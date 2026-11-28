@@ -520,7 +520,12 @@ internal fun MonthCalendarSection(
     palette: AdaptivePalette,
     accent: Color,
     onDayClick: (McDate) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Đổi giá trị này để làm mới sự kiện thủ công (sau khi thêm / xóa). */
+    manualRefresh: Int = 0,
+    /** Bấm nút "+" cạnh "Hôm nay": truyền ngày gợi ý (hôm nay, hoặc mùng 1 của tháng đang xem). */
+    onAddManualEvent: (McDate) -> Unit = {},
+    onManualEventsChanged: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val engine = remember { McEngine(context) }
@@ -577,6 +582,10 @@ internal fun MonthCalendarSection(
             .filter { it.events.isNotEmpty() }
     }
 
+    val manualOccs = remember(viewYear, viewMonth, manualRefresh) {
+        ManualEventHelper.eventsInMonth(context, viewYear, viewMonth)
+    }
+
     val cardShape = RoundedCornerShape(24.dp)
     val headers = if (MC_WEEK_STARTS_MONDAY) {
         listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
@@ -610,16 +619,27 @@ internal fun MonthCalendarSection(
                     color = palette.textSecondary,
                     fontWeight = FontWeight.Bold
                 )
-                McPill(
-                    text = "Hôm nay",
-                    color = accent,
-                    filled = false,
-                    textColor = accent,
-                    onClick = {
-                        viewYear = today.year
-                        viewMonth = today.month
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    McPill(
+                        text = "Hôm nay",
+                        color = accent,
+                        filled = false,
+                        textColor = accent,
+                        onClick = {
+                            viewYear = today.year
+                            viewMonth = today.month
+                        }
+                    )
+                    AddEventButton(size = 32, accent = accent) {
+                        onAddManualEvent(
+                            if (viewYear == today.year && viewMonth == today.month) today
+                            else McDate(viewYear, viewMonth, 1)
+                        )
                     }
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -701,6 +721,7 @@ internal fun MonthCalendarSection(
                         accent = accent,
                         hidden = hidden,
                         scorer = scorer,
+                        manualRefresh = manualRefresh,
                         onDayClick = onDayClick
                     )
                 }
@@ -778,7 +799,7 @@ internal fun MonthCalendarSection(
                 color = palette.textSecondary,
                 fontWeight = FontWeight.Bold
             )
-            if (monthEvents.isEmpty()) {
+            if (monthEvents.isEmpty() && manualOccs.isEmpty()) {
                 Text(
                     "Tháng này chưa có ngày lễ, tiết khí, ngày giỗ hay ngày Rằm / Mùng 1 nào.",
                     fontSize = 12.5.sp,
@@ -848,6 +869,17 @@ internal fun MonthCalendarSection(
                     }
                 }
             }
+            if (manualOccs.isNotEmpty()) {
+                Text(
+                    "SỰ KIỆN CỦA BẠN",
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.8.sp,
+                    color = palette.textSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                ManualEventsList(manualOccs, onManualEventsChanged)
+            }
         }
     }
 }
@@ -862,9 +894,14 @@ private fun McMonthGrid(
     accent: Color,
     hidden: Set<McMarker>,
     scorer: McScorer?,
+    manualRefresh: Int,
     onDayClick: (McDate) -> Unit
 ) {
+    val context = LocalContext.current
     val cells = remember(year, month) { mcMonthGrid(year, month) }
+    val manualKeys = remember(year, month, manualRefresh) {
+        ManualEventHelper.dayKeysBetween(context, cells.first().key(), cells.last().key())
+    }
     val infos = remember(year, month) { cells.map { engine.dayInfo(it) } }
     val scores = remember(year, month, scorer) {
         if (scorer == null) null else cells.associateWith { scorer.score(it) }
@@ -883,6 +920,7 @@ private fun McMonthGrid(
                         isToday = info.date == today,
                         isPast = info.date.isBefore(today),
                         hidden = hidden,
+                        hasManual = info.date.key() in manualKeys,
                         score = scores?.get(info.date),
                         palette = palette,
                         accent = accent,
@@ -902,6 +940,7 @@ private fun McDayCell(
     isToday: Boolean,
     isPast: Boolean,
     hidden: Set<McMarker>,
+    hasManual: Boolean,
     score: Int?,
     palette: AdaptivePalette,
     accent: Color,
@@ -918,6 +957,8 @@ private fun McDayCell(
         else -> 0
     }
     val shownMarkers = info.markers.filter { it !in hidden }
+    // Sự kiện thủ công dùng chấm tím (cùng nhóm "Giỗ / Sự kiện")
+    val showManualDot = hasManual && McMarker.MEMORIAL !in hidden && McMarker.MEMORIAL !in info.markers
     val isSunday = info.weekday == Calendar.SUNDAY
     val solarColor = when {
         isToday -> palette.onAccentText
@@ -994,6 +1035,14 @@ private fun McDayCell(
                         .size(5.dp)
                         .clip(CircleShape)
                         .background(mcMarkerColor(m))
+                )
+            }
+            if (showManualDot) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(mcMarkerColor(McMarker.MEMORIAL))
                 )
             }
         }

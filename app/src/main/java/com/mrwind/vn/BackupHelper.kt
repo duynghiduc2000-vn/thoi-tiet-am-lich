@@ -34,6 +34,8 @@ object BackupHelper {
 
     private const val MAX_BIRTHDAYS = 10
     private const val MAX_LUNAR_EVENTS = 40
+    private const val MAX_MANUAL_EVENTS = 300
+    private const val MAX_MANUAL_REMINDER_MIN = 43_200
     private const val MAX_HISTORY = 20
 
     private enum class Kind { BOOL, INT, FLOAT, STRING, STRING_ARRAY }
@@ -94,7 +96,8 @@ object BackupHelper {
         val lunarHistory: Int,
         val ageHistory: Int,
         val goodBadHistory: Int,
-        val notes: Int
+        val notes: Int,
+        val manualEvents: Int = 0
     ) {
         val historyTotal: Int get() = lunarHistory + ageHistory + goodBadHistory
     }
@@ -110,7 +113,9 @@ object BackupHelper {
         internal val lunarHistory: List<LunarLookupHistoryItem>,
         internal val ageHistory: List<AgeHistoryItem>,
         internal val goodBadHistory: JSONArray,
-        internal val notes: Map<String, String>
+        internal val notes: Map<String, String>,
+        /** null = file sao lưu cũ không có mục này -> giữ nguyên sự kiện hiện có trên máy. */
+        internal val manualEvents: List<ManualEvent>? = null
     )
 
     fun suggestedFileName(): String {
@@ -179,6 +184,23 @@ object BackupHelper {
             )
         }
         root.put("lunarEvents", events)
+
+        // Sự kiện thêm thủ công (có giờ, nhắc nhở, lặp lại)
+        val manual = JSONArray()
+        ManualEventHelper.loadAll(context).forEach {
+            manual.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("title", it.title)
+                    .put("description", it.description)
+                    .put("allDay", it.allDay)
+                    .put("start", it.startMillis)
+                    .put("end", it.endMillis)
+                    .put("reminder", it.reminderMinutes)
+                    .put("repeat", it.repeat.key)
+            )
+        }
+        root.put("manualEvents", manual)
 
         // Lịch sử
         val history = JSONObject()
@@ -348,6 +370,36 @@ object BackupHelper {
             }
         }
 
+        // ----- Sự kiện thêm thủ công -----
+        var manualEvents: List<ManualEvent>? = null
+        root.optJSONArray("manualEvents")?.let { arr ->
+            val list = ArrayList<ManualEvent>()
+            usedIds.clear()
+            for (i in 0 until arr.length()) {
+                if (list.size >= MAX_MANUAL_EVENTS) break
+                val o = arr.optJSONObject(i) ?: continue
+                val start = (o.opt("start") as? Number)?.toLong() ?: continue
+                val end = (o.opt("end") as? Number)?.toLong() ?: continue
+                if (start <= 0L || end < start) continue
+                val repeat = EventRepeat.fromKey(o.optString("repeat", "never"))
+                val reminder = intIn(o, "reminder", 0, MAX_MANUAL_REMINDER_MIN)
+                    ?: ManualEventHelper.DEFAULT_REMINDER_MINUTES
+                list.add(
+                    ManualEvent(
+                        id = uniqueId(o, usedIds),
+                        title = str(o, "title", 120).trim(),
+                        description = str(o, "description", 1000).trim(),
+                        allDay = o.optBoolean("allDay", false),
+                        startMillis = start,
+                        endMillis = end,
+                        reminderMinutes = reminder,
+                        repeat = repeat
+                    )
+                )
+            }
+            manualEvents = list
+        }
+
         // ----- Lịch sử -----
         val historyJson = root.optJSONObject("history") ?: JSONObject()
 
@@ -436,7 +488,8 @@ object BackupHelper {
             lunarHistory = lunarHistory.size,
             ageHistory = ageHistory.size,
             goodBadHistory = goodBad.length(),
-            notes = notes.size
+            notes = notes.size,
+            manualEvents = manualEvents?.size ?: 0
         )
         return ParsedBackup(
             exportedAt = root.optLong("exportedAt", 0L),
@@ -448,7 +501,8 @@ object BackupHelper {
             lunarHistory = lunarHistory,
             ageHistory = ageHistory,
             goodBadHistory = goodBad,
-            notes = notes
+            notes = notes,
+            manualEvents = manualEvents
         )
     }
 
@@ -530,6 +584,7 @@ object BackupHelper {
 
         AppPrefs.saveBirthdays(context, data.birthdays)
         AppPrefs.saveLunarCustomEvents(context, data.lunarEvents)
+        data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
         AppPrefs.saveLunarHistory(context, data.lunarHistory)
         AppPrefs.saveAgeHistory(context, data.ageHistory)
         context.getSharedPreferences(GBD_PREFS, Context.MODE_PRIVATE)

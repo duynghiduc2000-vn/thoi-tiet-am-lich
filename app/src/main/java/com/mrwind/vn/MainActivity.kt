@@ -4763,6 +4763,8 @@ class MainActivity : ComponentActivity() {
 
         WeatherService.scheduleTwoHourlySync(this)
         BirthdayHelper.runDailyBackgroundReminders(this)
+        ManualEventHelper.ensureChannel(this)
+        ManualEventHelper.rescheduleAll(this)
         WeatherLunarWidget.updateAllWidgets(this)
         val initialTasks = TodoHelper.ensureCurrentDayOrReset(this)
         TodoHelper.scheduleAllTodayAlarms(this, initialTasks)
@@ -5931,6 +5933,9 @@ fun ThoiTietAmLichApp() {
     var showBirthdayPopup by remember { mutableStateOf(false) }
     var showMonthDetail by remember { mutableStateOf(false) }
     var monthDetailDate by remember { mutableStateOf(McDate.today()) }
+    var showAddManualEvent by remember { mutableStateOf(false) }
+    var manualEventRefresh by remember { mutableStateOf(0) }
+    var manualEventInitialMillis by remember { mutableStateOf(System.currentTimeMillis()) }
 
     fun refreshTodosAndCheckDueTasks() {
         val currentList = TodoHelper.ensureCurrentDayOrReset(context)
@@ -7104,7 +7109,18 @@ fun ThoiTietAmLichApp() {
                                 onDayClick = { date ->
                                     monthDetailDate = date
                                     showMonthDetail = true
-                                }
+                                },
+                                manualRefresh = manualEventRefresh,
+                                onAddManualEvent = { date ->
+                                    manualEventInitialMillis = Calendar.getInstance(
+                                        TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+                                    ).apply {
+                                        clear()
+                                        set(date.year, date.month - 1, date.day, 12, 0, 0)
+                                    }.timeInMillis
+                                    showAddManualEvent = true
+                                },
+                                onManualEventsChanged = { manualEventRefresh++ }
                             )
                         }
                         }
@@ -9404,6 +9420,17 @@ fun ThoiTietAmLichApp() {
                         .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
                 )
 
+                if (showAddManualEvent) {
+                    ManualEventDialog(
+                        initialDateMillis = manualEventInitialMillis,
+                        onDismiss = { showAddManualEvent = false },
+                        onSaved = {
+                            showAddManualEvent = false
+                            manualEventRefresh++
+                        }
+                    )
+                }
+
                 // Pop-up chi tiết ngày: tờ lịch xé kiểu Liquid Glass
                 AnimatedPopupOverlay(
                     visible = showMonthDetail,
@@ -11684,6 +11711,7 @@ fun ThoiTietAmLichApp() {
                                         "• Cài đặt: ${sm.settings} mục\n" +
                                         "• Sinh nhật: ${sm.birthdays}\n" +
                                         "• Ngày kỷ niệm Âm lịch: ${sm.lunarEvents}\n" +
+                                        "• Sự kiện thủ công: ${sm.manualEvents}\n" +
                                         "• Lịch sử: ${sm.historyTotal}\n" +
                                         "• Ghi chú ngày Âm lịch: ${sm.notes}",
                                     style = MaterialTheme.typography.bodyMedium,
