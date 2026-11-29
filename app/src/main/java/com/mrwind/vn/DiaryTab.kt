@@ -82,6 +82,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -530,7 +531,8 @@ private fun DiaryEntryCard(
     val revealPx = with(density) { 84.dp.toPx() }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(18.dp)
+    val sheenTop = if (palette.isDark) 0.16f else 0.50f
 
     LaunchedEffect(closeSignal) {
         if (offset.value != 0f) offset.animateTo(0f, spring(dampingRatio = 0.8f))
@@ -544,19 +546,21 @@ private fun DiaryEntryCard(
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        // Lớp nút xóa nằm phía sau thẻ
+        // Lớp nút xóa nằm phía sau thẻ: chỉ lộ ra đúng phần thẻ đã trượt đi
+        // (thẻ kính hơi trong suốt nên không thể tô đỏ cả lớp nền như trước)
         Box(
-            contentAlignment = Alignment.CenterEnd,
             modifier = Modifier
                 .matchParentSize()
                 .clip(shape)
-                .background(Color(0xFFE53935))
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .width(84.dp)
+                    .align(Alignment.CenterEnd)
                     .fillMaxHeight()
+                    .width(84.dp)
+                    .graphicsLayer { translationX = (revealPx + offset.value).coerceAtLeast(0f) }
+                    .background(Color(0xFFE53935))
                     .clickable { onDelete() }
             ) {
                 Icon(
@@ -569,14 +573,20 @@ private fun DiaryEntryCard(
         }
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(offset.value.roundToInt(), 0) }
                 .clip(shape)
-                .background(palette.cardBg)
+                // Hiệu ứng kính giống thẻ tiêu đề mục (tab Nhắc nhở): nền trong + ánh kính + vệt sáng phía trên
+                .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.55f else 0.35f))
                 .background(palette.liquidGlassBrush)
-                .border(1.dp, palette.liquidGlassBorder, shape)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = sheenTop), Color.Transparent)
+                    )
+                )
+                .border(1.2.dp, palette.liquidGlassBorder, shape)
                 .pointerInput(revealPx) {
                     // Vuốt ngang là kéo được ngay (không cần ấn giữ)
                     detectHorizontalDragGestures(
@@ -607,7 +617,7 @@ private fun DiaryEntryCard(
                         }
                     }
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -616,7 +626,7 @@ private fun DiaryEntryCard(
                 Text(
                     entry.title.ifBlank { "Nhật kí ${index + 1}" },
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontSize = 13.5.sp,
                     color = accent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -624,14 +634,14 @@ private fun DiaryEntryCard(
                 )
                 Text(
                     DiaryStore.timeLabel(entry.createdAt),
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     color = palette.textSecondary
                 )
             }
             Text(
                 entry.text.replace('\n', ' '),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
                 color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
