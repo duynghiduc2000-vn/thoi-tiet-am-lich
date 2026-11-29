@@ -6628,6 +6628,7 @@ fun ThoiTietAmLichApp() {
     var bdayCardWish by remember { mutableStateOf("") }
     var bdayCardSeed by remember { mutableIntStateOf(0) }
     var bdayCardBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var showBdayWishInput by remember { mutableStateOf(false) }
     var isSavingBdayCard by remember { mutableStateOf(false) }
     var showMonthDetail by remember { mutableStateOf(false) }
     var monthDetailDate by remember { mutableStateOf(McDate.today()) }
@@ -6890,7 +6891,9 @@ fun ThoiTietAmLichApp() {
         showAdminBirthdayToday,
         showMonthDetail,
         showCheckInPopup,
-        badgeUnlockQueue
+        badgeUnlockQueue,
+        bdayCardName,
+        showBdayWishInput
     ) {
         isOptimizingBattery ||
             isSearchingFood ||
@@ -6928,7 +6931,9 @@ fun ThoiTietAmLichApp() {
             (showBirthdayPopup && (todayBirthdays.isNotEmpty() || showAdminBirthdayToday)) ||
             showMonthDetail ||
             showCheckInPopup ||
-            badgeUnlockQueue.isNotEmpty()
+            badgeUnlockQueue.isNotEmpty() ||
+            bdayCardName != null ||
+            showBdayWishInput
     }
 
     val canAnimateVisuals = isAppResumed && !hasBlockingPopup
@@ -7301,7 +7306,8 @@ fun ThoiTietAmLichApp() {
     fun openBirthdayCard(name: String, dateLabel: String) {
         bdayCardDate = dateLabel
         bdayCardWish = ShareCardHelper.randomBirthdayWish()
-        bdayCardSeed = Random.nextInt()
+        bdayCardSeed = ShareCardHelper.nextBirthdaySeed()
+        showBdayWishInput = false
         bdayCardName = name
     }
 
@@ -7553,14 +7559,23 @@ fun ThoiTietAmLichApp() {
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        "Thời tiết & Âm lịch",
+                                        "Thời tiết, âm lịch và tiện ích",
                                         color = palette.textPrimary,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = (-0.3).sp,
                                         maxLines = 1,
                                         softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
+                                        // Tên dài hơn chỗ trống thì tự chạy ngang (marquee), ngắn thì đứng yên
+                                        overflow = TextOverflow.Clip,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clipToBounds()
+                                            .basicMarquee(
+                                                iterations = Int.MAX_VALUE,
+                                                repeatDelayMillis = 1500,
+                                                velocity = 30.dp
+                                            )
                                     )
                                 }
                             },
@@ -14147,16 +14162,45 @@ fun ThoiTietAmLichApp() {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(
                                     onClick = {
+                                        // Chỉ đổi lời chúc, GIỮ NGUYÊN nền thẻ
                                         bdayCardWish = ShareCardHelper.randomBirthdayWish(bdayCardWish)
-                                        bdayCardSeed = Random.nextInt()
                                     },
                                     shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(46.dp)
                                 ) {
                                     Text("🎲 Đổi lời chúc", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        // Chỉ đổi nền (màu + hiệu ứng), GIỮ NGUYÊN lời chúc
+                                        bdayCardSeed = ShareCardHelper.nextBirthdaySeed(bdayCardSeed)
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Text("🎨 Đổi nền", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = { showBdayWishInput = true },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Text("✍️ Tự nhập lời chúc", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                 }
                                 Button(
                                     onClick = { saveBdayCard() },
@@ -14188,6 +14232,84 @@ fun ThoiTietAmLichApp() {
                             Spacer(modifier = Modifier.height(8.dp))
                             TextButton(onClick = { bdayCardName = null }) {
                                 Text("Đóng", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up tự nhập lời chúc sinh nhật
+                AnimatedPopupOverlay(
+                    visible = showBdayWishInput && bdayCardName != null,
+                    onDismiss = {},
+                    dismissOnBackdropClick = false
+                ) {
+                    var draft by remember(showBdayWishInput) { mutableStateOf(bdayCardWish) }
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                "Nhập lời chúc sinh nhật",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = draft,
+                                onValueChange = { draft = it.take(150) },
+                                placeholder = {
+                                    Text("Ví dụ: Chúc mừng sinh nhật, chúc bạn luôn vui khỏe!", color = palette.popupTextSecondary)
+                                },
+                                supportingText = {
+                                    Text("${draft.length}/150", color = palette.popupTextSecondary)
+                                },
+                                minLines = 3,
+                                maxLines = 5,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = palette.popupTextPrimary,
+                                    unfocusedTextColor = palette.popupTextPrimary,
+                                    focusedBorderColor = accentCompose,
+                                    unfocusedBorderColor = palette.border,
+                                    cursorColor = accentCompose
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showBdayWishInput = false },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = {
+                                        val text = draft.trim()
+                                        // Để trống -> quay về lời chúc ngẫu nhiên
+                                        bdayCardWish = text.ifEmpty { ShareCardHelper.randomBirthdayWish(bdayCardWish) }
+                                        showBdayWishInput = false
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accentCompose,
+                                        contentColor = palette.onAccentText
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("Áp dụng", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
                             }
                         }
                     }
