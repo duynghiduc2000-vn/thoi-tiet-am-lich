@@ -3520,7 +3520,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
     MainTab.CALENDAR to listOf(
         "lunar_and_age_row_section",
         "good_bad_day_section",
-        "lunar_useful_info_section"
+        "lunar_useful_info_section",
+        "tuvi_canchi_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.SETTINGS to listOf(
@@ -3589,6 +3590,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Thông tin hữu ích theo ngày Âm lịch", MainTab.CALENDAR, ExpandableSection.LUNAR_USEFUL_INFO, "lunar_useful_info_section",
         listOf("hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "can chi", "ngày hôm nay")
+    ),
+    FeatureSearchTarget(
+        "Tử vi / Can chi hằng ngày", MainTab.CALENDAR, ExpandableSection.TUVI_CANCHI, "tuvi_canchi_section",
+        listOf("tử vi", "tu vi", "can chi", "hằng ngày", "tuổi", "mệnh", "ngũ hành", "con giáp", "giờ hợp tuổi", "xem tuổi", "xóa ngày sinh", "giới tính", "sao chiếu mệnh")
     ),
     FeatureSearchTarget(
         "Việc cần làm hôm nay", MainTab.REMINDERS, ExpandableSection.TODO, "todo_section",
@@ -4361,6 +4366,7 @@ private enum class ExpandableSection {
     TODO,
     LUNAR_LOOKUP,
     LUNAR_USEFUL_INFO,
+    TUVI_CANCHI,
     AGE_CALC,
     GOOD_BAD_DAY,
     BIRTHDAY,
@@ -5882,6 +5888,725 @@ private fun convertSolarToLunarSummary(day: Int, month: Int, year: Int): String 
     val yCanChi = canChiYear(lunarYear)
 
     return "Âm lịch: Ngày $lunarDay/$lunarMonth/$lunarYear$leapText • Ngày $dCanChi • Tháng $mCanChi • Năm $yCanChi"
+}
+
+// =====================================================================================
+//  TỬ VI / CAN CHI HẰNG NGÀY — thẻ ở tab "Tính năng"
+//  - Nhập ngày tháng năm sinh (dương lịch) 1 lần, lưu trong SharedPreferences "tuvi_canchi_prefs".
+//  - Mỗi ngày mở thẻ là tự tính lại theo ngày hôm nay (can chi ngày, ngũ hành, tuổi hợp/xung...).
+//  - Có nút xóa ngày sinh để nhập ngày sinh mới.
+//  - Nội dung dựa trên quy tắc can chi / ngũ hành nạp âm, mang tính tham khảo.
+// =====================================================================================
+
+private data class LunarParts(
+    val day: Int,
+    val month: Int,
+    val year: Int,
+    val leap: Boolean,
+    val jd: Int
+)
+
+/** Đổi dương lịch -> âm lịch (cùng thuật toán với [convertSolarToLunarSummary]) nhưng trả về số liệu thô. */
+private fun solarToLunarParts(day: Int, month: Int, year: Int): LunarParts {
+    val timeZoneOffset = 7.0
+    val dayNumber = jdFromDate(day, month, year)
+    val k = floor((dayNumber - 2415021.076998695) / 29.530588853).toInt()
+    var monthStart = newMoonDayNumber(k + 1, timeZoneOffset)
+    if (monthStart > dayNumber) {
+        monthStart = newMoonDayNumber(k, timeZoneOffset)
+    }
+    var a11 = lunarMonth11(year, timeZoneOffset)
+    var b11 = a11
+    val lunarYear: Int
+    if (a11 >= monthStart) {
+        lunarYear = year
+        a11 = lunarMonth11(year - 1, timeZoneOffset)
+    } else {
+        lunarYear = year + 1
+        b11 = lunarMonth11(year + 1, timeZoneOffset)
+    }
+    val lunarDay = dayNumber - monthStart + 1
+    val diff = floor((monthStart - a11) / 29.0).toInt()
+    var lunarLeap = false
+    var lunarMonth = diff + 11
+    if (b11 - a11 > 365) {
+        val leapOff = leapMonthOffset(a11, timeZoneOffset)
+        if (diff >= leapOff) {
+            lunarMonth = diff + 10
+            if (diff == leapOff) lunarLeap = true
+        }
+    }
+    if (lunarMonth > 12) lunarMonth -= 12
+    return LunarParts(lunarDay, lunarMonth, lunarYear, lunarLeap, dayNumber)
+}
+
+/** 30 cặp nạp âm theo vòng Lục thập hoa giáp (mỗi nạp âm ứng với 2 năm/ngày liền nhau). */
+private val NAP_AM_NAMES = arrayOf(
+    "Hải Trung Kim", "Lư Trung Hỏa", "Đại Lâm Mộc", "Lộ Bàng Thổ", "Kiếm Phong Kim",
+    "Sơn Đầu Hỏa", "Giản Hạ Thủy", "Thành Đầu Thổ", "Bạch Lạp Kim", "Dương Liễu Mộc",
+    "Tuyền Trung Thủy", "Ốc Thượng Thổ", "Tích Lịch Hỏa", "Tùng Bách Mộc", "Trường Lưu Thủy",
+    "Sa Trung Kim", "Sơn Hạ Hỏa", "Bình Địa Mộc", "Bích Thượng Thổ", "Kim Bạch Kim",
+    "Phúc Đăng Hỏa", "Thiên Hà Thủy", "Đại Dịch Thổ", "Thoa Xuyến Kim", "Tang Đố Mộc",
+    "Đại Khê Thủy", "Sa Trung Thổ", "Thiên Thượng Hỏa", "Thạch Lựu Mộc", "Đại Hải Thủy"
+)
+
+private val ZODIAC_ANIMALS = arrayOf(
+    "Chuột", "Trâu", "Hổ", "Mèo", "Rồng", "Rắn", "Ngựa", "Dê", "Khỉ", "Gà", "Chó", "Heo"
+)
+private val ZODIAC_EMOJIS = arrayOf(
+    "🐭", "🐂", "🐯", "🐱", "🐲", "🐍", "🐴", "🐐", "🐵", "🐔", "🐶", "🐷"
+)
+private val WEEKDAY_NAMES_VN = arrayOf(
+    "", "Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"
+)
+
+/** Thứ tự tương sinh: Kim → Thủy → Mộc → Hỏa → Thổ → Kim. */
+private val ELEMENT_SINH_ORDER = listOf("Kim", "Thủy", "Mộc", "Hỏa", "Thổ")
+
+/** Thứ tự tương khắc: Kim → Mộc → Thổ → Thủy → Hỏa → Kim. */
+private val ELEMENT_KHAC_ORDER = listOf("Kim", "Mộc", "Thổ", "Thủy", "Hỏa")
+
+private fun napAmOfSexagenary(n: Int): String = NAP_AM_NAMES[(((n % 60) + 60) % 60) / 2]
+
+private fun elementOfNapAm(napAm: String): String = napAm.substringAfterLast(' ')
+
+private fun elementGenerates(a: String, b: String): Boolean {
+    val i = ELEMENT_SINH_ORDER.indexOf(a)
+    return i >= 0 && ELEMENT_SINH_ORDER[(i + 1) % 5] == b
+}
+
+private fun elementOvercomes(a: String, b: String): Boolean {
+    val i = ELEMENT_KHAC_ORDER.indexOf(a)
+    return i >= 0 && ELEMENT_KHAC_ORDER[(i + 1) % 5] == b
+}
+
+private fun chiHourLabel(chiIdx: Int): String {
+    val start = (chiIdx * 2 + 23) % 24
+    val end = (chiIdx * 2 + 1) % 24
+    return "${CHI_NAMES[chiIdx]} (${start}h–${end}h)"
+}
+
+private fun elementLuckyColors(element: String): String = when (element) {
+    "Kim" -> "Trắng, xám, ghi (hợp) • Vàng, nâu (tương sinh)"
+    "Mộc" -> "Xanh lá (hợp) • Xanh dương, đen (tương sinh)"
+    "Thủy" -> "Xanh dương, đen (hợp) • Trắng, xám (tương sinh)"
+    "Hỏa" -> "Đỏ, cam, hồng, tím (hợp) • Xanh lá (tương sinh)"
+    else -> "Vàng, nâu (hợp) • Đỏ, cam, hồng (tương sinh)"
+}
+
+private fun elementLuckyNumbers(element: String): String = when (element) {
+    "Kim" -> "4, 9"
+    "Mộc" -> "3, 8"
+    "Thủy" -> "1, 6"
+    "Hỏa" -> "2, 7"
+    else -> "5, 0"
+}
+
+/** Quan hệ giữa chi của ngày và chi của tuổi: 0 trùng, 1 lục hợp, 2 tam hợp, 3 xung, 4 hại, 5 bình thường. */
+private fun chiRelationType(ownChi: Int, dayChi: Int): Int = when {
+    ownChi == dayChi -> 0
+    (ownChi + dayChi) % 12 == 1 -> 1
+    ownChi % 4 == dayChi % 4 -> 2
+    (dayChi - ownChi + 12) % 12 == 6 -> 3
+    (ownChi + dayChi) % 12 == 7 -> 4
+    else -> 5
+}
+
+private data class TuViBirth(val day: Int, val month: Int, val year: Int, val isMale: Boolean)
+
+private data class DailyTuVi(
+    val todayLabel: String,
+    val lunarLabel: String,
+    val dayCanChi: String,
+    val monthCanChi: String,
+    val yearCanChi: String,
+    val ownerCanChi: String,
+    val ownerZodiac: String,
+    val ownerNapAm: String,
+    val dayNapAm: String,
+    val chiRelationText: String,
+    val elementRelationText: String,
+    val stars: Int,
+    val verdict: String,
+    val advice: String,
+    val luckyHours: String,
+    val avoidHours: String,
+    val luckyColors: String,
+    val luckyNumbers: String,
+    val lunarAge: Int,
+    val starName: String,
+    val starNote: String
+)
+
+/** Cửu diệu (9 sao chiếu mệnh): thứ tự khác nhau giữa nam và nữ, tính theo tuổi âm (tuổi mụ). */
+private val CUU_DIEU_MALE = arrayOf(
+    "La Hầu", "Thổ Tú", "Thủy Diệu", "Thái Bạch", "Thái Dương", "Vân Hán", "Kế Đô", "Thái Âm", "Mộc Đức"
+)
+private val CUU_DIEU_FEMALE = arrayOf(
+    "Kế Đô", "Vân Hán", "Mộc Đức", "Thái Âm", "Thổ Tú", "La Hầu", "Thái Dương", "Thái Bạch", "Thủy Diệu"
+)
+
+private fun cuuDieuNote(star: String): String = when (star) {
+    "La Hầu" -> "xấu: dễ thị phi, giấy tờ, nên cẩn trọng lời nói."
+    "Thổ Tú" -> "xấu nhẹ: dễ trì trệ, hao tốn, nên giữ gìn sức khỏe."
+    "Thủy Diệu" -> "bình thường: thuận tài lộc nhưng nên giữ lời ăn tiếng nói."
+    "Thái Bạch" -> "xấu: dễ hao tài, nên tính toán chi tiêu."
+    "Thái Dương" -> "tốt: thuận lợi công danh, dễ có quý nhân giúp."
+    "Vân Hán" -> "xấu nhẹ: dễ vướng thị phi, cần kiên nhẫn."
+    "Kế Đô" -> "xấu: dễ phiền muộn, nên chú ý sức khỏe."
+    "Thái Âm" -> "tốt: thuận tài lộc, tình cảm êm đềm."
+    else -> "tốt: may mắn, thuận lợi sức khỏe và tình cảm."
+}
+
+private fun computeDailyTuVi(birth: TuViBirth, todayKey: Int): DailyTuVi {
+    val td = todayKey % 100
+    val tm = (todayKey / 100) % 100
+    val ty = todayKey / 10000
+
+    // --- Người xem (theo NĂM ÂM LỊCH của ngày sinh) ---
+    val birthLunar = solarToLunarParts(birth.day, birth.month, birth.year)
+    val ownChi = ((birthLunar.year + 8) % 12 + 12) % 12
+    val ownNapAm = napAmOfSexagenary(birthLunar.year - 4)
+    val ownElement = elementOfNapAm(ownNapAm)
+    val ownCanChiYear = canChiYear(birthLunar.year)
+
+    // --- Hôm nay ---
+    val today = solarToLunarParts(td, tm, ty)
+    val dayChi = (today.jd + 1) % 12
+    val dayNapAm = napAmOfSexagenary(today.jd - 11)
+    val dayElement = elementOfNapAm(dayNapAm)
+
+    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+        set(ty, tm - 1, td)
+    }
+    val weekday = WEEKDAY_NAMES_VN[cal.get(Calendar.DAY_OF_WEEK)]
+    val todayLabel = "$weekday, ${td.toString().padStart(2, '0')}/${tm.toString().padStart(2, '0')}/$ty"
+    val leapText = if (today.leap) " (nhuận)" else ""
+    val lunarLabel = "Âm lịch: ${today.day}/${today.month}/${today.year}$leapText"
+
+    val ownChiName = CHI_NAMES[ownChi]
+    val dayChiName = CHI_NAMES[dayChi]
+
+    // --- Điểm số: bắt đầu từ 3 sao, cộng/trừ theo chi và ngũ hành ---
+    var score = 3
+    val relType = chiRelationType(ownChi, dayChi)
+    val chiText = when (relType) {
+        0 -> "Ngày $dayChiName trùng tuổi $ownChiName: bình hòa nhưng dễ nhạy cảm, nên giữ tâm thế ổn định."
+        1 -> { score += 2; "Ngày $dayChiName lục hợp với tuổi $ownChiName: thuận lợi, dễ được giúp đỡ, hợp gặp gỡ và hợp tác." }
+        2 -> { score += 1; "Ngày $dayChiName tam hợp với tuổi $ownChiName: hanh thông, hợp làm việc nhóm và bàn bạc." }
+        3 -> { score -= 2; "Ngày $dayChiName xung với tuổi $ownChiName: dễ xáo trộn hoặc bất đồng, nên cẩn trọng." }
+        4 -> { score -= 1; "Ngày $dayChiName lục hại với tuổi $ownChiName: dễ hiểu lầm nhỏ, cẩn trọng lời nói." }
+        else -> "Ngày $dayChiName không hợp cũng không xung với tuổi $ownChiName: một ngày bình thường."
+    }
+
+    val elementText = when {
+        dayElement == ownElement ->
+            "Hành ngày ($dayElement) cùng hành với mệnh bạn ($ownElement): bình hòa."
+        elementGenerates(dayElement, ownElement) -> {
+            score += 1
+            "Hành ngày ($dayElement) sinh hành mệnh ($ownElement): được hỗ trợ, thuận lợi."
+        }
+        elementGenerates(ownElement, dayElement) ->
+            "Mệnh $ownElement sinh hành ngày ($dayElement): dễ tốn sức vì người khác, nên giữ sức."
+        elementOvercomes(dayElement, ownElement) -> {
+            score -= 1
+            "Hành ngày ($dayElement) khắc mệnh $ownElement: dễ gặp trở ngại, nên làm chậm và chắc."
+        }
+        else ->
+            "Mệnh $ownElement khắc hành ngày ($dayElement): bạn chủ động, kiểm soát được tình hình."
+    }
+
+    val stars = score.coerceIn(1, 5)
+    val verdict = when (stars) {
+        5 -> "Rất tốt"
+        4 -> "Tốt"
+        3 -> "Bình thường"
+        2 -> "Cần thận trọng"
+        else -> "Nên cẩn trọng"
+    }
+    val adviceOptions = when (stars) {
+        5 -> listOf(
+            "Ngày rất thuận lợi: hãy chủ động bắt đầu việc quan trọng, gặp gỡ đối tác hoặc chốt quyết định bạn đã cân nhắc kỹ.",
+            "Năng lượng hôm nay đang nâng đỡ bạn. Hợp để đề xuất ý tưởng, ký kết hoặc hẹn gặp người quan trọng.",
+            "Mọi thứ khá xuôi chèo, đừng bỏ lỡ những cơ hội nhỏ xuất hiện trong ngày."
+        )
+        4 -> listOf(
+            "Ngày tốt, công việc và các mối quan hệ nhìn chung thuận lợi. Giữ nhịp đều và tập trung vào việc ưu tiên.",
+            "Hôm nay hợp để hoàn thành việc tồn đọng và kết nối với người thân, đồng nghiệp.",
+            "Vận khí khá ổn, có thể thử điều mới nhưng vẫn nên tính toán kỹ."
+        )
+        3 -> listOf(
+            "Ngày bình thường, không quá nổi bật. Hợp với việc quen thuộc và hoàn thiện công việc dang dở.",
+            "Một ngày nhẹ nhàng: sắp xếp lại kế hoạch, chăm sóc sức khỏe và dành thời gian cho bản thân.",
+            "Không có điểm nhấn lớn, hãy giữ sự đều đặn và đừng vội đặt cược vào việc mạo hiểm."
+        )
+        2 -> listOf(
+            "Ngày cần thận trọng hơn: tránh quyết định vội, kiểm tra kỹ giấy tờ, lời nói và chi tiêu.",
+            "Nên chậm lại một nhịp, ưu tiên việc nhỏ, chắc chắn và hạn chế tranh luận không cần thiết.",
+            "Dễ có chút trục trặc, chuẩn bị phương án dự phòng sẽ giúp bạn yên tâm hơn."
+        )
+        else -> listOf(
+            "Ngày nên giữ bình tĩnh và chậm lại: hạn chế tranh cãi, hoãn việc lớn nếu có thể, ưu tiên nghỉ ngơi.",
+            "Hôm nay hãy kiên nhẫn, tránh ký kết hay chi tiêu lớn, dành thời gian cho việc nhẹ nhàng.",
+            "Vận khí kém thuận, giữ lời nói ôn hòa và đừng để cảm xúc dẫn dắt quyết định."
+        )
+    }
+    val advice = adviceOptions[((today.jd % 3) + 3) % 3]
+
+    // --- Giờ hợp / giờ nên tránh theo chi của tuổi ---
+    val luckyHours = (0..11)
+        .filter { h ->
+            val t = chiRelationType(ownChi, h)
+            t == 1 || t == 2
+        }
+        .joinToString(", ") { chiHourLabel(it) }
+    val avoidHours = (0..11)
+        .filter { chiRelationType(ownChi, it) == 3 }
+        .joinToString(", ") { chiHourLabel(it) }
+
+    // --- Sao chiếu mệnh năm nay (cần giới tính + tuổi âm) ---
+    val lunarAge = (today.year - birthLunar.year + 1).coerceAtLeast(1)
+    val starName = (if (birth.isMale) CUU_DIEU_MALE else CUU_DIEU_FEMALE)[(lunarAge - 1) % 9]
+
+    return DailyTuVi(
+        todayLabel = todayLabel,
+        lunarLabel = lunarLabel,
+        dayCanChi = canChiDay(today.jd),
+        monthCanChi = canChiMonth(today.month, today.year),
+        yearCanChi = canChiYear(today.year),
+        ownerCanChi = ownCanChiYear,
+        ownerZodiac = "${ZODIAC_EMOJIS[ownChi]} ${ZODIAC_ANIMALS[ownChi]}",
+        ownerNapAm = ownNapAm,
+        dayNapAm = dayNapAm,
+        chiRelationText = chiText,
+        elementRelationText = elementText,
+        stars = stars,
+        verdict = verdict,
+        advice = advice,
+        luckyHours = luckyHours,
+        avoidHours = avoidHours,
+        luckyColors = elementLuckyColors(ownElement),
+        luckyNumbers = elementLuckyNumbers(ownElement),
+        lunarAge = lunarAge,
+        starName = starName,
+        starNote = cuuDieuNote(starName)
+    )
+}
+
+private object TuViCanChiStore {
+    private const val PREFS_NAME = "tuvi_canchi_prefs"
+    private const val KEY_DAY = "birth_day"
+    private const val KEY_MONTH = "birth_month"
+    private const val KEY_YEAR = "birth_year"
+    private const val KEY_MALE = "birth_is_male"
+
+    fun load(context: Context): TuViBirth? {
+        return try {
+            val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val d = p.getInt(KEY_DAY, 0)
+            val m = p.getInt(KEY_MONTH, 0)
+            val y = p.getInt(KEY_YEAR, 0)
+            if (d in 1..31 && m in 1..12 && y in 1900..2200) TuViBirth(d, m, y, p.getBoolean(KEY_MALE, true)) else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun save(context: Context, birth: TuViBirth) {
+        try {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_DAY, birth.day)
+                .putInt(KEY_MONTH, birth.month)
+                .putInt(KEY_YEAR, birth.year)
+                .putBoolean(KEY_MALE, birth.isMale)
+                .apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun clear(context: Context) {
+        try {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+        } catch (_: Exception) {
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TuViCanChiSection(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    bounceEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var birth by remember { mutableStateOf(TuViCanChiStore.load(context)) }
+    var dayText by remember { mutableStateOf("") }
+    var monthText by remember { mutableStateOf("") }
+    var yearText by remember { mutableStateOf("") }
+    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    val todayKey = run {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)
+    }
+    val daily = remember(birth, todayKey) {
+        birth?.let { b ->
+            try {
+                computeDailyTuVi(b, todayKey)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    CollapsibleSectionCard(
+        title = "Tử vi / Can chi hằng ngày",
+        badgeText = daily?.let { "${it.stars}/5 ★" } ?: "Chưa nhập",
+        accentColor = accentColor,
+        palette = palette,
+        bounceEnabled = bounceEnabled,
+        expanded = expanded,
+        onToggle = onToggle,
+        modifier = modifier
+    ) {
+        val currentBirth = birth
+        if (currentBirth == null || daily == null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Nhập ngày, tháng, năm sinh (dương lịch) một lần. Từ đó mỗi ngày bạn chỉ cần mở thẻ này để xem tử vi và can chi của ngày hôm nay.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernTextField(
+                        value = dayText,
+                        onValueChange = {
+                            dayText = it.filter { ch -> ch.isDigit() }.take(2)
+                            formError = null
+                        },
+                        label = "Ngày sinh",
+                        accentColor = accentColor,
+                        palette = palette,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernTextField(
+                        value = monthText,
+                        onValueChange = {
+                            monthText = it.filter { ch -> ch.isDigit() }.take(2)
+                            formError = null
+                        },
+                        label = "Tháng sinh",
+                        accentColor = accentColor,
+                        palette = palette,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernTextField(
+                        value = yearText,
+                        onValueChange = {
+                            yearText = it.filter { ch -> ch.isDigit() }.take(4)
+                            formError = null
+                        },
+                        label = "Năm sinh",
+                        accentColor = accentColor,
+                        palette = palette,
+                        modifier = Modifier.weight(1.35f)
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Chọn giới tính",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textPrimary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
+                            val isSel = genderChoice == g
+                            val iconTint = if (isSel) palette.onAccentText else accentColor
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSel) accentColor else palette.subtleBg)
+                                    .border(
+                                        width = 1.2.dp,
+                                        color = if (isSel) accentColor else palette.border,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .clickable {
+                                        genderChoice = g
+                                        formError = null
+                                    }
+                            ) {
+                                GenderSymbolIcon(
+                                    gender = g,
+                                    tint = iconTint,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (formError != null) {
+                    Text(
+                        formError!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val d = dayText.toIntOrNull() ?: 0
+                        val m = monthText.toIntOrNull() ?: 0
+                        val y = yearText.toIntOrNull() ?: 0
+                        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+                        val curYear = Calendar.getInstance(tz).get(Calendar.YEAR)
+                        if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
+                            formError = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
+                            return@Button
+                        }
+                        val chosenGender = genderChoice
+                        if (chosenGender == null) {
+                            formError = "Vui lòng chọn giới tính."
+                            return@Button
+                        }
+                        try {
+                            val cal = Calendar.getInstance(tz).apply {
+                                isLenient = false
+                                set(Calendar.YEAR, y)
+                                set(Calendar.MONTH, m - 1)
+                                set(Calendar.DAY_OF_MONTH, d)
+                            }
+                            if (cal.timeInMillis > System.currentTimeMillis()) {
+                                formError = "Ngày sinh không thể ở tương lai."
+                                return@Button
+                            }
+                            val newBirth = TuViBirth(d, m, y, chosenGender == AuspiciousGender.MALE)
+                            TuViCanChiStore.save(context, newBirth)
+                            birth = newBirth
+                            formError = null
+                        } catch (_: Exception) {
+                            formError = "Ngày tháng năm sinh không tồn tại."
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = palette.onAccentText
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text("Lưu ngày sinh & xem tử vi", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                }
+            }
+        } else {
+            val stars = "★".repeat(daily.stars) + "☆".repeat(5 - daily.stars)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // --- Thông tin người xem ---
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GenderSymbolIcon(
+                            gender = if (currentBirth.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
+                            tint = accentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            "Tuổi ${daily.ownerCanChi} ${daily.ownerZodiac}",
+                            color = accentColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Text(
+                        "Mệnh ${daily.ownerNapAm} • Sinh ${currentBirth.day.toString().padStart(2, '0')}/" +
+                            "${currentBirth.month.toString().padStart(2, '0')}/${currentBirth.year} (dương lịch)",
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                HorizontalDivider(color = palette.border)
+
+                // --- Can chi hôm nay ---
+                Column {
+                    Text(
+                        "Hôm nay • ${daily.todayLabel}",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        "${daily.lunarLabel} • Ngày ${daily.dayCanChi} (${daily.dayNapAm})",
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    Text(
+                        "Tháng ${daily.monthCanChi} • Năm ${daily.yearCanChi}",
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                HorizontalDivider(color = palette.border)
+
+                // --- Tử vi hôm nay ---
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Tử vi hôm nay",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            "$stars  ${daily.verdict}",
+                            color = accentColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Text(
+                        daily.advice,
+                        color = palette.textPrimary,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "• ${daily.chiRelationText}",
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "• ${daily.elementRelationText}",
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "• Năm nay bạn ${daily.lunarAge} tuổi (âm lịch), sao chiếu mệnh là ${daily.starName} — ${daily.starNote}",
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                HorizontalDivider(color = palette.border)
+
+                // --- Giờ, màu, số ---
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column {
+                        Text(
+                            "Giờ hợp tuổi",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            daily.luckyHours,
+                            color = accentColor,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Column {
+                        Text(
+                            "Giờ nên tránh (xung tuổi)",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            daily.avoidHours,
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Column {
+                        Text(
+                            "Màu hợp mệnh",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            daily.luckyColors,
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Column {
+                        Text(
+                            "Con số hợp mệnh",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            daily.luckyNumbers,
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                Text(
+                    "Nội dung dựa trên can chi và ngũ hành, mang tính tham khảo.",
+                    color = palette.textSecondary.copy(alpha = 0.75f),
+                    fontSize = 11.sp
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        TuViCanChiStore.clear(context)
+                        birth = null
+                        dayText = ""
+                        monthText = ""
+                        yearText = ""
+                        genderChoice = null
+                        formError = null
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "Xóa ngày sinh để nhập lại",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun sendFeedbackViaMail(
@@ -10028,6 +10753,18 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
+                        if (selectedMainTab == MainTab.CALENDAR) {
+                        item(key = "tuvi_canchi_section") {
+                            TuViCanChiSection(
+                                expanded = expandedSection == ExpandableSection.TUVI_CANCHI,
+                                onToggle = { toggleSection(ExpandableSection.TUVI_CANCHI) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled
+                            )
+                        }
+                        }
+
                         if (selectedMainTab == MainTab.REMINDERS) {
                         item(key = "birthday_and_holiday_row_section") {
                             val activeHolidayCount = if (holidayReminderEnabled) enabledHolidayIds.size else 0
@@ -13566,7 +14303,8 @@ fun ThoiTietAmLichApp() {
                                         "• Sự kiện thủ công: ${sm.manualEvents}\n" +
                                         "• Lịch sử: ${sm.historyTotal}\n" +
                                         "• Ghi chú ngày Âm lịch: ${sm.notes}" +
-                                        (if (sm.hasBadges) "\n• Điểm danh & huy hiệu: ${sm.badges} huy hiệu" else ""),
+                                        (if (sm.hasBadges) "\n• Điểm danh & huy hiệu: ${sm.badges} huy hiệu" else "") +
+                                        (if (sm.hasTuVi) "\n• Ngày sinh xem Tử vi / Can chi" else ""),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.popupTextPrimary
                                 )

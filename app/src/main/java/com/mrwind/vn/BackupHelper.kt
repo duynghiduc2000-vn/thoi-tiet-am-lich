@@ -32,6 +32,13 @@ object BackupHelper {
     private const val GBD_PREFS = "good_bad_day_history_prefs"
     private const val GBD_KEY = "entries"
 
+    // Ngày sinh + giới tính của thẻ Tử vi / Can chi (MainActivity: TuViCanChiStore)
+    private const val TUVI_PREFS = "tuvi_canchi_prefs"
+    private const val TUVI_DAY = "birth_day"
+    private const val TUVI_MONTH = "birth_month"
+    private const val TUVI_YEAR = "birth_year"
+    private const val TUVI_MALE = "birth_is_male"
+
     private const val MAX_BIRTHDAYS = 10
     private const val MAX_LUNAR_EVENTS = 40
     private const val MAX_MANUAL_EVENTS = 300
@@ -100,10 +107,20 @@ object BackupHelper {
         val manualEvents: Int = 0,
         /** Số huy hiệu đã đạt trong file (chỉ có nghĩa khi [hasBadges] = true). */
         val badges: Int = 0,
-        val hasBadges: Boolean = false
+        val hasBadges: Boolean = false,
+        /** Có ngày sinh xem Tử vi / Can chi trong file (chỉ có nghĩa khi file có mục này). */
+        val hasTuVi: Boolean = false
     ) {
         val historyTotal: Int get() = lunarHistory + ageHistory + goodBadHistory
     }
+
+    /** Ngày sinh + giới tính dùng cho thẻ Tử vi / Can chi. */
+    class TuViData internal constructor(
+        val day: Int,
+        val month: Int,
+        val year: Int,
+        val isMale: Boolean
+    )
 
     /** Dữ liệu đã kiểm tra hợp lệ, sẵn sàng ghi vào máy. */
     class ParsedBackup internal constructor(
@@ -120,7 +137,11 @@ object BackupHelper {
         /** null = file sao lưu cũ không có mục này -> giữ nguyên sự kiện hiện có trên máy. */
         internal val manualEvents: List<ManualEvent>? = null,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên điểm danh / huy hiệu hiện có trên máy. */
-        internal val badges: BadgeState? = null
+        internal val badges: BadgeState? = null,
+        /** false = file sao lưu cũ không có mục này -> giữ nguyên ngày sinh Tử vi hiện có trên máy. */
+        internal val tuViProvided: Boolean = false,
+        /** Khi [tuViProvided] = true: null nghĩa là file không có ngày sinh (xóa ngày sinh trên máy). */
+        internal val tuVi: TuViData? = null
     )
 
     fun suggestedFileName(): String {
@@ -252,7 +273,25 @@ object BackupHelper {
         // Điểm danh & huy hiệu
         root.put("badges", BadgeHelper.exportJson(context))
 
+        // Ngày sinh Tử vi / Can chi (object rỗng = chưa nhập)
+        root.put("tuvi", readTuViJson(context))
+
         return root.toString(2)
+    }
+
+    private fun readTuViJson(context: Context): JSONObject {
+        val o = JSONObject()
+        try {
+            val p = context.getSharedPreferences(TUVI_PREFS, Context.MODE_PRIVATE)
+            val d = p.getInt(TUVI_DAY, 0)
+            val m = p.getInt(TUVI_MONTH, 0)
+            val y = p.getInt(TUVI_YEAR, 0)
+            if (d in 1..31 && m in 1..12 && y in 1900..2200) {
+                o.put("day", d).put("month", m).put("year", y).put("male", p.getBoolean(TUVI_MALE, true))
+            }
+        } catch (_: Exception) {
+        }
+        return o
     }
 
     private fun readGoodBadDayRaw(context: Context): JSONArray {
@@ -491,6 +530,18 @@ object BackupHelper {
         // ----- Điểm danh & huy hiệu -----
         val badges = BadgeHelper.fromJson(root.optJSONObject("badges"))
 
+        // ----- Ngày sinh Tử vi / Can chi -----
+        val tuViProvided = root.has("tuvi")
+        var tuVi: TuViData? = null
+        root.optJSONObject("tuvi")?.let { o ->
+            val d = intIn(o, "day", 1, 31)
+            val m = intIn(o, "month", 1, 12)
+            val y = intIn(o, "year", 1900, 2200)
+            if (d != null && m != null && y != null) {
+                tuVi = TuViData(d, m, y, o.optBoolean("male", true))
+            }
+        }
+
         val settingsCount = put.keys.count { it !in LOCATION_KEYS } + if (LOCATION_KEYS.all { it in put }) 1 else 0
         val summary = Summary(
             settings = settingsCount,
@@ -502,7 +553,8 @@ object BackupHelper {
             notes = notes.size,
             manualEvents = manualEvents?.size ?: 0,
             badges = badges?.unlocked?.size ?: 0,
-            hasBadges = badges != null
+            hasBadges = badges != null,
+            hasTuVi = tuVi != null
         )
         return ParsedBackup(
             exportedAt = root.optLong("exportedAt", 0L),
@@ -516,7 +568,9 @@ object BackupHelper {
             goodBadHistory = goodBad,
             notes = notes,
             manualEvents = manualEvents,
-            badges = badges
+            badges = badges,
+            tuViProvided = tuViProvided,
+            tuVi = tuVi
         )
     }
 
@@ -600,6 +654,19 @@ object BackupHelper {
         AppPrefs.saveLunarCustomEvents(context, data.lunarEvents)
         data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
         data.badges?.let { BadgeHelper.restore(context, it) }
+        if (data.tuViProvided) {
+            val tp = context.getSharedPreferences(TUVI_PREFS, Context.MODE_PRIVATE).edit()
+            val t = data.tuVi
+            if (t != null) {
+                tp.putInt(TUVI_DAY, t.day)
+                    .putInt(TUVI_MONTH, t.month)
+                    .putInt(TUVI_YEAR, t.year)
+                    .putBoolean(TUVI_MALE, t.isMale)
+            } else {
+                tp.clear()
+            }
+            tp.commit()
+        }
         AppPrefs.saveLunarHistory(context, data.lunarHistory)
         AppPrefs.saveAgeHistory(context, data.ageHistory)
         context.getSharedPreferences(GBD_PREFS, Context.MODE_PRIVATE)
