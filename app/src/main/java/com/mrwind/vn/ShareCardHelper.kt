@@ -23,9 +23,15 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -896,6 +902,258 @@ object ShareCardHelper {
         bitmap: Bitmap,
         filePrefix: String = "TheThoiTiet"
     ): Boolean = withContext(Dispatchers.IO) { saveToGallery(context, bitmap, filePrefix) }
+
+    // ---------------------------------------------------------------------
+    //  NỀN VÀ THẺ ẢNH NHẬT KÍ
+    //  Cùng một hàm vẽ nền được dùng cho khung viết nhật kí (xem trước) và cho thẻ tải về,
+    //  nên nền trong khung và nền trên thẻ luôn giống hệt nhau.
+    // ---------------------------------------------------------------------
+
+    /** Kết quả vẽ nền: ảnh nền (1080x1350) + nền tối hay sáng (để chọn màu chữ cho dễ đọc). */
+    class DiaryBgResult(val bitmap: Bitmap, val isDark: Boolean)
+
+    // Nền sáng (pastel): chữ tối sẽ dễ đọc
+    private val DIARY_LIGHT_THEMES = listOf(
+        Theme(0xFFFFF4DB.toInt(), 0xFFFFD9A0.toInt(), 0xFFFFA726.toInt()), // kem mật ong
+        Theme(0xFFFFE3EC.toInt(), 0xFFFFB8CC.toInt(), 0xFFF06292.toInt()), // hồng phấn
+        Theme(0xFFE0F7EF.toInt(), 0xFFA8E6CF.toInt(), 0xFF26A69A.toInt()), // bạc hà
+        Theme(0xFFE3F2FD.toInt(), 0xFFB3D4FC.toInt(), 0xFF42A5F5.toInt()), // xanh trời
+        Theme(0xFFEDE7F6.toInt(), 0xFFD1C4F5.toInt(), 0xFF7E57C2.toInt()), // tím nhạt
+        Theme(0xFFFFF0E6.toInt(), 0xFFFFCDB2.toInt(), 0xFFFF7043.toInt()), // đào
+        Theme(0xFFFFFBD6.toInt(), 0xFFF5EA8A.toInt(), 0xFFFBC02D.toInt()), // chanh
+        Theme(0xFFF3F4F6.toInt(), 0xFFD8DEE6.toInt(), 0xFF78909C.toInt()), // xám bạc
+        Theme(0xFFE8F5E9.toInt(), 0xFFC5E1A5.toInt(), 0xFF66BB6A.toInt())  // xanh lá non
+    )
+
+    /** Chọn ngẫu nhiên một nền mới (khoảng 40% nền sáng, 60% nền tối). */
+    fun randomDiaryBg(): DiaryBgSpec {
+        val rnd = Random(System.nanoTime())
+        return if (rnd.nextInt(100) < 40) {
+            DiaryBgSpec(1, rnd.nextInt(), rnd.nextInt(DIARY_LIGHT_THEMES.size), rnd.nextInt(4))
+        } else {
+            DiaryBgSpec(0, rnd.nextInt(), rnd.nextInt(THEMES.size), rnd.nextInt(STYLE_COUNT))
+        }
+    }
+
+    private fun drawLightDecor(canvas: Canvas, style: Int, rnd: Random, theme: Theme) {
+        val w = W.toFloat()
+        val h = H.toFloat()
+        when (style) {
+            0 -> {
+                // Vòng sáng mềm
+                repeat(14) {
+                    val r = 60f + rnd.nextFloat() * 200f
+                    val x = rnd.nextFloat() * w
+                    val y = rnd.nextFloat() * h
+                    val c = if (rnd.nextBoolean()) Color.WHITE else theme.glow
+                    canvas.drawCircle(x, y, r, fillPaint(c, 40 + rnd.nextInt(50)))
+                }
+            }
+            1 -> {
+                // Sóng mềm
+                for (k in 0 until 4) {
+                    val path = Path()
+                    val baseY = h * (0.45f + 0.14f * k)
+                    val amp = 28f + rnd.nextFloat() * 40f
+                    val len = 380f + rnd.nextFloat() * 240f
+                    path.moveTo(0f, baseY)
+                    var x = 0f
+                    while (x <= w + len) {
+                        path.quadTo(x + len / 4f, baseY - amp, x + len / 2f, baseY)
+                        path.quadTo(x + len * 3f / 4f, baseY + amp, x + len, baseY)
+                        x += len
+                    }
+                    path.lineTo(x, h)
+                    path.lineTo(0f, h)
+                    path.close()
+                    canvas.drawPath(path, fillPaint(if (k % 2 == 0) Color.WHITE else theme.glow, 45 + rnd.nextInt(30)))
+                }
+            }
+            2 -> {
+                // Sọc chéo mềm
+                canvas.save()
+                canvas.rotate(-18f, w / 2f, h / 2f)
+                var x = -w
+                while (x < w * 2f) {
+                    val bw = 60f + rnd.nextFloat() * 80f
+                    canvas.drawRect(x, -h, x + bw, h * 2f, fillPaint(Color.WHITE, 36 + rnd.nextInt(30)))
+                    x += bw + 90f + rnd.nextFloat() * 110f
+                }
+                canvas.restore()
+            }
+            else -> {
+                // Chấm tròn đều
+                val step = 90f
+                var y = 40f
+                var row = 0
+                while (y < h) {
+                    var x = if (row % 2 == 0) 40f else 40f + step / 2f
+                    while (x < w) {
+                        canvas.drawCircle(x, y, 7f, fillPaint(theme.glow, 70))
+                        x += step
+                    }
+                    y += step * 0.9f
+                    row++
+                }
+            }
+        }
+    }
+
+    private fun photoLuminance(photo: Bitmap): Float {
+        val small = Bitmap.createScaledBitmap(photo, 16, 20, true)
+        var sum = 0.0
+        for (y in 0 until 20) {
+            for (x in 0 until 16) {
+                val c = small.getPixel(x, y)
+                sum += 0.2126 * Color.red(c) + 0.7152 * Color.green(c) + 0.0722 * Color.blue(c)
+            }
+        }
+        if (small !== photo) small.recycle()
+        return (sum / (16 * 20) / 255.0).toFloat()
+    }
+
+    private fun drawPhotoCover(canvas: Canvas, photo: Bitmap) {
+        val scale = maxOf(W.toFloat() / photo.width, H.toFloat() / photo.height)
+        val cropW = (W / scale).toInt().coerceIn(1, photo.width)
+        val cropH = (H / scale).toInt().coerceIn(1, photo.height)
+        val left = (photo.width - cropW) / 2
+        val top = (photo.height - cropH) / 2
+        canvas.drawBitmap(
+            photo,
+            Rect(left, top, left + cropW, top + cropH),
+            Rect(0, 0, W, H),
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        )
+    }
+
+    /** Vẽ nền nhật kí (1080x1350). Nên gọi ở luồng nền. */
+    fun renderDiaryBackground(spec: DiaryBgSpec, photo: Bitmap?): DiaryBgResult {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        if (spec.kind == 2 && photo != null) {
+            val dark = photoLuminance(photo) < 0.55f
+            drawPhotoCover(canvas, photo)
+            // Lớp phủ nhẹ giúp chữ dễ đọc: ảnh tối phủ đen nhẹ, ảnh sáng phủ trắng nhẹ
+            canvas.drawRect(
+                0f, 0f, W.toFloat(), H.toFloat(),
+                Paint().apply { color = if (dark) 0x55000000 else 0x4DFFFFFF }
+            )
+            return DiaryBgResult(bmp, dark)
+        }
+        val rnd = Random(spec.seed)
+        return if (spec.kind == 1) {
+            val theme = DIARY_LIGHT_THEMES[spec.themeIndex.coerceIn(0, DIARY_LIGHT_THEMES.size - 1)]
+            drawBackgroundGradient(canvas, theme, rnd)
+            drawLightDecor(canvas, spec.styleIndex.coerceIn(0, 3), rnd, theme)
+            DiaryBgResult(bmp, false)
+        } else {
+            val theme = THEMES[spec.themeIndex.coerceIn(0, THEMES.size - 1)]
+            drawBackgroundGradient(canvas, theme, rnd)
+            drawDecor(canvas, spec.styleIndex.coerceIn(0, STYLE_COUNT - 1), rnd, theme)
+            DiaryBgResult(bmp, true)
+        }
+    }
+
+    suspend fun renderDiaryBackgroundAsync(spec: DiaryBgSpec, photo: Bitmap?): DiaryBgResult =
+        withContext(Dispatchers.Default) { renderDiaryBackground(spec, photo) }
+
+    private fun diaryPaint(size: Float, bold: Boolean, alpha: Int, ink: Int, shadow: Boolean): TextPaint =
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink
+            this.alpha = alpha
+            textSize = size
+            typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+            if (shadow) setShadowLayer(8f, 0f, 2f, 0x80000000.toInt())
+        }
+
+    private fun buildDiarySpannable(text: String, runs: List<DiaryRun>): SpannableStringBuilder {
+        val sb = SpannableStringBuilder(text)
+        for (r in runs) {
+            val s = r.start.coerceIn(0, text.length)
+            val e = r.end.coerceIn(s, text.length)
+            if (e <= s) continue
+            val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            if (r.bold && r.italic) sb.setSpan(StyleSpan(Typeface.BOLD_ITALIC), s, e, flags)
+            else if (r.bold) sb.setSpan(StyleSpan(Typeface.BOLD), s, e, flags)
+            else if (r.italic) sb.setSpan(StyleSpan(Typeface.ITALIC), s, e, flags)
+            if (r.underline) sb.setSpan(UnderlineSpan(), s, e, flags)
+            if (r.fg != 0) sb.setSpan(ForegroundColorSpan(r.fg), s, e, flags)
+            if (r.bg != 0) sb.setSpan(BackgroundColorSpan(r.bg), s, e, flags)
+        }
+        return sb
+    }
+
+    /**
+     * Thẻ nhật kí: nền (ngẫu nhiên hoặc ảnh người dùng) + ngày + nội dung (giữ nguyên định dạng
+     * đậm / nghiêng / gạch chân / màu chữ / màu nền chữ). Nên gọi ở luồng nền.
+     */
+    fun renderDiary(
+        context: Context,
+        dateLabel: String,
+        text: String,
+        runs: List<DiaryRun>,
+        spec: DiaryBgSpec,
+        photo: Bitmap?
+    ): Bitmap {
+        val bgResult = renderDiaryBackground(spec, photo)
+        val bmp = bgResult.bitmap
+        val canvas = Canvas(bmp)
+        val dark = bgResult.isDark
+        val ink = if (dark) Color.WHITE else 0xFF1F2430.toInt()
+
+        drawCentered(canvas, "📖 Nhật kí", 112f, diaryPaint(40f, true, 225, ink, dark))
+        drawCentered(canvas, dateLabel, 176f, diaryPaint(50f, true, 255, ink, dark))
+
+        val panel = RectF(70f, 220f, W - 70f, 1095f)
+        canvas.drawRoundRect(panel, 48f, 48f, fillPaint(Color.WHITE, if (dark) 38 else 115))
+        canvas.drawRoundRect(panel, 48f, 48f, strokePaint(if (dark) Color.WHITE else ink, if (dark) 90 else 50, 2.5f))
+
+        val pad = 44f
+        val textWidth = (panel.width() - pad * 2).toInt()
+        val maxH = (panel.height() - pad * 2).toInt()
+        val spannable = buildDiarySpannable(text, runs)
+        var size = 54f
+        var layout: StaticLayout
+        while (true) {
+            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ink
+                textSize = size
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                if (dark) setShadowLayer(6f, 0f, 2f, 0x66000000)
+            }
+            layout = StaticLayout.Builder
+                .obtain(spannable, 0, spannable.length, tp, textWidth)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(0f, 1.15f)
+                .build()
+            if (layout.height <= maxH || size <= 26f) break
+            size -= 2f
+        }
+        val top = panel.top + pad + (maxH - layout.height).coerceAtLeast(0) / 2f
+        drawLayoutAt(canvas, layout, panel.left + pad, top)
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawCentered(canvas, appName, 1292f, diaryPaint(30f, false, 170, ink, dark), maxWidth = 620f)
+        drawCentered(canvas, "by Mr.Wind", 1328f, diaryPaint(24f, false, 140, ink, dark), maxWidth = 620f)
+        QrCodeGen.drawDownloadQr(canvas, W, H, 1f)
+        return bmp
+    }
+
+    suspend fun renderDiaryAsync(
+        context: Context,
+        dateLabel: String,
+        text: String,
+        runs: List<DiaryRun>,
+        spec: DiaryBgSpec,
+        photo: Bitmap?
+    ): Bitmap = withContext(Dispatchers.Default) {
+        renderDiary(context, dateLabel, text, runs, spec, photo)
+    }
 
     // ---------------------------------------------------------------------
     //  THẺ ẢNH KẾT QUẢ RÚT XĂM

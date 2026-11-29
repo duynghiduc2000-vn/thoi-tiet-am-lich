@@ -1,0 +1,1323 @@
+package com.mrwind.vn
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+// =====================================================================
+//  TRẠNG THÁI
+// =====================================================================
+
+enum class DiaryPinFlow { NONE, MENU, CREATE, CHANGE_OLD, CHANGE_NEW, REMOVE, FINGERPRINT_OFFER }
+
+/** Một phiên viết / sửa nhật kí đang mở trong pop-up. */
+class DiaryEditorSession(
+    val entryId: String?,
+    val date: String,
+    createdAt: Long,
+    initialText: String,
+    initialRuns: List<DiaryRun>,
+    initialBg: DiaryBgSpec,
+    initialPhoto: Bitmap?
+) {
+    val buffer = RichBuffer(initialText, initialRuns)
+    var bg by mutableStateOf(initialBg)
+    var photo by mutableStateOf(initialPhoto)
+    var photoChanged by mutableStateOf(false)
+    var bgDirty by mutableStateOf(false)
+    var savedId by mutableStateOf(entryId)
+    var savedCreatedAt by mutableStateOf(createdAt)
+    var bgPreview by mutableStateOf<Bitmap?>(null)
+    var bgIsDark by mutableStateOf(true)
+    var cropSource by mutableStateOf<Bitmap?>(null)
+    var showUnsaved by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+
+    val dirty: Boolean get() = buffer.dirty || bgDirty
+}
+
+@Stable
+class DiaryUiState(private val appContext: Context) {
+    var entries by mutableStateOf<List<DiaryEntry>>(emptyList())
+    var loaded by mutableStateOf(false)
+    var selectedDate by mutableStateOf(DiaryStore.todayKey())
+
+    var pinEnabled by mutableStateOf(DiaryStore.hasPin(appContext))
+    var biometricOn by mutableStateOf(DiaryStore.biometricEnabled(appContext))
+    var unlocked by mutableStateOf(false)
+    var pinFlow by mutableStateOf(DiaryPinFlow.NONE)
+    var forgotConfirm by mutableStateOf(false)
+
+    var searchOpen by mutableStateOf(false)
+    var searchQuery by mutableStateOf("")
+    var searchButtonBounds by mutableStateOf(Rect.Zero)
+    var searchCardBounds by mutableStateOf(Rect.Zero)
+
+    var editor by mutableStateOf<DiaryEditorSession?>(null)
+    var deleteTarget by mutableStateOf<DiaryEntry?>(null)
+    var closeSwipeTick by mutableIntStateOf(0)
+
+    /** Đã tự bật hộp thoại vân tay trong lần khóa này chưa. */
+    var autoPrompted = false
+
+    private var failCount = 0
+    private var lockedUntil = 0L
+    private var leftAt = 0L
+
+    val isOpen: Boolean get() = !pinEnabled || unlocked
+
+    suspend fun load() {
+        entries = DiaryStore.loadAll(appContext)
+        loaded = true
+    }
+
+    /** Khóa lại nhật kí (chỉ có tác dụng nếu đã đặt mã PIN). */
+    fun lock() {
+        if (!pinEnabled) return
+        unlocked = false
+        autoPrompted = false
+        searchOpen = false
+        searchQuery = ""
+    }
+
+    fun onLeaveTab() {
+        searchOpen = false
+        searchQuery = ""
+        lock()
+    }
+
+    /** Rời app quá 2 phút rồi quay lại thì khóa lại (trừ khi đang viết dở). */
+    fun onAppResumedChanged(resumed: Boolean) {
+        if (!resumed) {
+            leftAt = System.currentTimeMillis()
+        } else {
+            if (leftAt > 0L && editor == null && System.currentTimeMillis() - leftAt > 120_000L) lock()
+            leftAt = 0L
+        }
+    }
+
+    /** Kiểm tra mã PIN, có giới hạn số lần nhập sai. Trả về thông báo lỗi, hoặc null nếu đúng. */
+    fun verifyPinWithLimit(pin: String): String? {
+        val now = System.currentTimeMillis()
+        if (now < lockedUntil) {
+            return "Nhập sai nhiều lần, thử lại sau ${(lockedUntil - now) / 1000 + 1} giây"
+        }
+        return if (DiaryStore.verifyPin(appContext, pin)) {
+            failCount = 0
+            null
+        } else {
+            failCount++
+            if (failCount >= 5) {
+                failCount = 0
+                lockedUntil = now + 30_000L
+                "Sai mã PIN 5 lần, thử lại sau 30 giây"
+            } else {
+                "Mã PIN không đúng"
+            }
+        }
+    }
+
+    fun openNew() {
+        editor = DiaryEditorSession(
+            entryId = null,
+            date = selectedDate,
+            createdAt = 0L,
+            initialText = "",
+            initialRuns = emptyList(),
+            initialBg = ShareCardHelper.randomDiaryBg(),
+            initialPhoto = null
+        )
+    }
+
+    suspend fun openEntry(e: DiaryEntry) {
+        val photo = if (e.bg.kind == 2) DiaryStore.loadPhoto(appContext, e.id) else null
+        val bg = if (e.bg.kind == 2 && photo == null) DiaryBgSpec(0, e.bg.seed, 0, 0) else e.bg
+        editor = DiaryEditorSession(e.id, e.date, e.createdAt, e.text, e.runs, bg, photo)
+    }
+
+    suspend fun save(session: DiaryEditorSession): Boolean {
+        val text = session.buffer.text
+        if (text.isBlank()) return false
+        val now = System.currentTimeMillis()
+        val id = session.savedId ?: DiaryStore.newId()
+        val created = if (session.savedId == null) now else session.savedCreatedAt
+        val entry = DiaryEntry(id, session.date, created, now, text, session.buffer.toRuns(), session.bg)
+        val photoToWrite = if (session.bg.kind == 2 && session.photoChanged) session.photo else null
+        val ok = DiaryStore.save(appContext, entry, photoToWrite)
+        if (ok) {
+            session.savedId = id
+            session.savedCreatedAt = created
+            session.buffer.dirty = false
+            session.bgDirty = false
+            session.photoChanged = false
+            entries = (entries.filter { it.id != id } + entry)
+                .sortedWith(compareBy<DiaryEntry>({ it.date }, { it.createdAt }))
+        }
+        return ok
+    }
+
+    suspend fun delete(e: DiaryEntry) {
+        DiaryStore.delete(appContext, e.id)
+        entries = entries.filter { it.id != e.id }
+    }
+
+    /** Quên mã PIN: xóa toàn bộ nhật kí và mã PIN (có thể khôi phục lại từ file sao lưu). */
+    suspend fun resetEverything() {
+        DiaryStore.deleteAll(appContext)
+        DiaryStore.clearPin(appContext)
+        entries = emptyList()
+        pinEnabled = false
+        biometricOn = false
+        unlocked = false
+        autoPrompted = false
+    }
+}
+
+@Composable
+fun rememberDiaryUiState(): DiaryUiState {
+    val context = LocalContext.current
+    return remember { DiaryUiState(context.applicationContext) }
+}
+
+// =====================================================================
+//  NÚT DÙNG CHUNG
+// =====================================================================
+
+@Composable
+private fun DiaryGlassButton(
+    palette: AdaptivePalette,
+    accent: Color,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(48.dp)
+            .clip(shape)
+            .background(palette.cardBg)
+            .background(palette.liquidGlassBrush)
+            .background(if (active) accent.copy(alpha = 0.22f) else Color.Transparent)
+            .border(1.dp, if (active) accent else Color.Transparent, shape)
+            .border(1.dp, palette.liquidGlassBorder, shape)
+            .clickable(onClick = onClick)
+    ) {
+        content()
+    }
+}
+
+// =====================================================================
+//  NỘI DUNG TAB NHẬT KÍ
+// =====================================================================
+
+@Composable
+fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { if (!state.loaded) state.load() }
+
+    fun pickDate() {
+        val (y, m, d) = DiaryStore.parseKey(state.selectedDate) ?: return
+        val dlg = android.app.DatePickerDialog(
+            context,
+            { _, yy, mm, dd ->
+                state.selectedDate = DiaryStore.keyOf(yy, mm + 1, dd)
+                state.closeSwipeTick++
+            },
+            y,
+            m - 1,
+            d
+        )
+        // Không cho chọn ngày trong tương lai
+        dlg.datePicker.maxDate = System.currentTimeMillis()
+        dlg.show()
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 8.dp)
+    ) {
+        Text(
+            "Nhật kí",
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = palette.textPrimary
+        )
+
+        if (!state.isOpen) {
+            DiaryLockScreen(state, palette, accent)
+            return@Column
+        }
+
+        // Hàng điều khiển: nút ngày | kính lúp | mã PIN
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            val capsule = RoundedCornerShape(50)
+            val isToday = state.selectedDate == DiaryStore.todayKey()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(capsule)
+                    .background(palette.cardBg)
+                    .background(palette.liquidGlassBrush)
+                    .border(1.dp, palette.liquidGlassBorder, capsule)
+                    .clickable { pickDate() }
+                    .padding(horizontal = 16.dp)
+            ) {
+                Icon(
+                    Icons.Default.CalendarMonth,
+                    contentDescription = "Chọn ngày",
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    DiaryStore.displayDate(state.selectedDate),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = palette.textPrimary,
+                    maxLines = 1
+                )
+                if (isToday) {
+                    Text(
+                        "Hôm nay",
+                        fontSize = 12.sp,
+                        color = accent,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+            DiaryGlassButton(
+                palette = palette,
+                accent = accent,
+                active = state.searchOpen,
+                modifier = Modifier.onGloballyPositioned { state.searchButtonBounds = it.boundsInRoot() },
+                onClick = { state.searchOpen = !state.searchOpen }
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Tìm trong nhật kí",
+                    tint = accent,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            DiaryGlassButton(
+                palette = palette,
+                accent = accent,
+                active = state.pinEnabled,
+                onClick = {
+                    state.pinFlow = if (state.pinEnabled) DiaryPinFlow.MENU else DiaryPinFlow.CREATE
+                }
+            ) {
+                Icon(
+                    if (state.pinEnabled) Icons.Default.Lock else Icons.Default.LockOpen,
+                    contentDescription = "Mã PIN",
+                    tint = if (state.pinEnabled) accent else palette.textSecondary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        // Danh sách nhật kí của ngày đang chọn (dạng thẻ)
+        val dayEntries = remember(state.entries, state.selectedDate) {
+            state.entries.filter { it.date == state.selectedDate }.sortedBy { it.createdAt }
+        }
+        Text(
+            DiaryStore.fullDateLabel(state.selectedDate) +
+                if (dayEntries.isNotEmpty()) " • ${dayEntries.size} nhật kí" else "",
+            fontSize = 13.sp,
+            color = palette.textSecondary
+        )
+
+        if (!state.loaded) {
+            Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = accent, modifier = Modifier.size(28.dp))
+            }
+        } else if (dayEntries.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(palette.subtleBg)
+                    .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 26.dp)
+            ) {
+                Text(
+                    "Chưa có nhật kí nào trong ngày này.\nBấm dấu + để viết nhật kí mới.",
+                    fontSize = 14.sp,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            dayEntries.forEachIndexed { index, entry ->
+                key(entry.id) {
+                    DiaryEntryCard(
+                        index = index,
+                        entry = entry,
+                        palette = palette,
+                        accent = accent,
+                        closeSignal = state.closeSwipeTick,
+                        onOpen = { scope.launch { state.openEntry(entry) } },
+                        onDelete = { state.deleteTarget = entry }
+                    )
+                }
+            }
+        }
+
+        // Nút + viết nhật kí mới
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+                    .clickable { state.openNew() }
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = "Viết nhật kí mới",
+                    tint = palette.onAccentText,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Thẻ nhật kí. Chạm để mở; ấn giữ rồi kéo sang trái để hiện nút xóa.
+ */
+@Composable
+private fun DiaryEntryCard(
+    index: Int,
+    entry: DiaryEntry,
+    palette: AdaptivePalette,
+    accent: Color,
+    closeSignal: Int,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val revealPx = with(density) { 84.dp.toPx() }
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(20.dp)
+
+    LaunchedEffect(closeSignal) {
+        if (offset.value != 0f) offset.animateTo(0f, spring(dampingRatio = 0.8f))
+    }
+
+    fun settle() {
+        scope.launch {
+            val target = if (offset.value < -revealPx * 0.5f) -revealPx else 0f
+            offset.animateTo(target, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium))
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // Lớp nút xóa nằm phía sau thẻ
+        Box(
+            contentAlignment = Alignment.CenterEnd,
+            modifier = Modifier
+                .matchParentSize()
+                .clip(shape)
+                .background(Color(0xFFE53935))
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .width(84.dp)
+                    .fillMaxHeight()
+                    .clickable { onDelete() }
+            ) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = "Xóa nhật kí",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .clip(shape)
+                .background(palette.cardBg)
+                .background(palette.liquidGlassBrush)
+                .border(1.dp, palette.liquidGlassBorder, shape)
+                .pointerInput(revealPx) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { },
+                        onDragEnd = { settle() },
+                        onDragCancel = { settle() },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                offset.snapTo((offset.value + dragAmount.x).coerceIn(-revealPx, 0f))
+                            }
+                        }
+                    )
+                }
+                .clickable {
+                    if (offset.value < -1f) {
+                        scope.launch { offset.animateTo(0f, spring(dampingRatio = 0.8f)) }
+                    } else {
+                        onOpen()
+                    }
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "Nhật kí ${index + 1}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = accent,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    DiaryStore.timeLabel(entry.createdAt),
+                    fontSize = 12.sp,
+                    color = palette.textSecondary
+                )
+            }
+            Text(
+                entry.text.replace('\n', ' '),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = palette.textPrimary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// =====================================================================
+//  Ô TÌM KIẾM TRONG NHẬT KÍ (nổi phía trên, giống ô tìm kiếm tính năng)
+// =====================================================================
+
+@Composable
+fun DiarySearchCard(
+    state: DiaryUiState,
+    palette: AdaptivePalette,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    originFraction: Float = 0.62f
+) {
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val visible = state.searchOpen && state.isOpen
+    LaunchedEffect(visible) {
+        if (visible) {
+            delay(180)
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        }
+    }
+    val shape = RoundedCornerShape(22.dp)
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) +
+            scaleIn(
+                initialScale = 0.5f,
+                transformOrigin = TransformOrigin(originFraction, 0f),
+                animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
+            ) +
+            slideInVertically(animationSpec = tween(260, easing = FastOutSlowInEasing)) { it / 5 * -1 },
+        exit = fadeOut(tween(200, easing = FastOutSlowInEasing)) +
+            scaleOut(
+                targetScale = 0.5f,
+                transformOrigin = TransformOrigin(originFraction, 0f),
+                animationSpec = tween(240, easing = FastOutSlowInEasing)
+            ) +
+            slideOutVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)) { it / 6 * -1 },
+        modifier = modifier
+    ) {
+        Surface(
+            shape = shape,
+            color = Color.Transparent,
+            shadowElevation = 14.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { state.searchCardBounds = it.boundsInRoot() }
+                .clip(shape)
+                .background(palette.cardBg)
+                .background(palette.liquidGlassBrush)
+                .border(1.2.dp, palette.liquidGlassBorder, shape)
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(14.dp)
+            ) {
+                Text(
+                    "Tìm trong nhật kí",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = { state.searchQuery = it.take(100) },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            "Gõ chính xác từ / cụm từ trong nhật kí",
+                            color = palette.textSecondary,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            androidx.compose.material3.IconButton(onClick = { state.searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Xóa", tint = accent)
+                            }
+                        } else {
+                            Icon(Icons.Default.Search, contentDescription = null, tint = accent)
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary,
+                        focusedBorderColor = accent,
+                        unfocusedBorderColor = palette.border,
+                        cursorColor = accent,
+                        unfocusedContainerColor = palette.subtleBg,
+                        focusedContainerColor = palette.subtleBg
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+                val query = state.searchQuery.trim()
+                val hits = remember(state.entries, query) { DiaryStore.search(state.entries, query) }
+                if (query.isNotEmpty()) {
+                    if (hits.isEmpty()) {
+                        Text(
+                            "Không có nhật kí nào chứa \"$query\". Hãy gõ chính xác hơn.",
+                            fontSize = 12.5.sp,
+                            color = palette.textSecondary
+                        )
+                    } else {
+                        Text(
+                            "Tìm thấy ${hits.size} nhật kí — bấm để mở",
+                            fontSize = 12.sp,
+                            color = palette.textSecondary
+                        )
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 300.dp)
+                        ) {
+                            items(hits, key = { it.entry.id }) { hit ->
+                                val rowShape = RoundedCornerShape(12.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(rowShape)
+                                        .background(palette.subtleBg)
+                                        .border(0.8.dp, palette.border, rowShape)
+                                        .clickable {
+                                            focusManager.clearFocus()
+                                            scope.launch {
+                                                state.selectedDate = hit.entry.date
+                                                state.searchOpen = false
+                                                state.openEntry(hit.entry)
+                                            }
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                ) {
+                                    Text(
+                                        DiaryStore.fullDateLabel(hit.entry.date) +
+                                            " • " + DiaryStore.timeLabel(hit.entry.createdAt),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent
+                                    )
+                                    Text(
+                                        buildAnnotatedString {
+                                            append(hit.snippet.substring(0, hit.hlStart.coerceIn(0, hit.snippet.length)))
+                                            withStyle(
+                                                SpanStyle(
+                                                    fontWeight = FontWeight.Bold,
+                                                    background = accent.copy(alpha = 0.28f)
+                                                )
+                                            ) {
+                                                append(
+                                                    hit.snippet.substring(
+                                                        hit.hlStart.coerceIn(0, hit.snippet.length),
+                                                        hit.hlEnd.coerceIn(0, hit.snippet.length)
+                                                    )
+                                                )
+                                            }
+                                            append(hit.snippet.substring(hit.hlEnd.coerceIn(0, hit.snippet.length)))
+                                        },
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp,
+                                        color = palette.textPrimary,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================
+//  BÀN PHÍM SỐ NHẬP PIN
+// =====================================================================
+
+@Composable
+private fun DiaryPinPad(
+    title: String,
+    subtitle: String?,
+    error: String?,
+    palette: AdaptivePalette,
+    accent: Color,
+    showFingerprint: Boolean,
+    onFingerprint: () -> Unit,
+    onComplete: (String) -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    LaunchedEffect(pin) {
+        if (pin.length == 4) {
+            val done = pin
+            delay(120)
+            onComplete(done)
+            pin = ""
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            title,
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            color = palette.textPrimary,
+            textAlign = TextAlign.Center
+        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                fontSize = 13.sp,
+                color = palette.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            repeat(4) { i ->
+                Box(
+                    modifier = Modifier
+                        .size(15.dp)
+                        .clip(CircleShape)
+                        .background(if (i < pin.length) accent else Color.Transparent)
+                        .border(1.5.dp, if (i < pin.length) accent else palette.textSecondary, CircleShape)
+                )
+            }
+        }
+        Text(
+            error ?: " ",
+            fontSize = 12.5.sp,
+            color = Color(0xFFE53935),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+        )
+
+        val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"))
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 5.dp)) {
+                row.forEach { d ->
+                    PinKey(palette = palette, onClick = { if (pin.length < 4) pin += d }) {
+                        Text(d, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 5.dp)) {
+            if (showFingerprint) {
+                PinKey(palette = palette, onClick = onFingerprint) {
+                    Icon(Icons.Default.Fingerprint, contentDescription = "Vân tay", tint = accent, modifier = Modifier.size(28.dp))
+                }
+            } else {
+                Spacer(Modifier.size(62.dp))
+            }
+            PinKey(palette = palette, onClick = { if (pin.length < 4) pin += "0" }) {
+                Text("0", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+            }
+            PinKey(palette = palette, onClick = { if (pin.isNotEmpty()) pin = pin.dropLast(1) }) {
+                Icon(Icons.Default.Backspace, contentDescription = "Xóa số", tint = palette.textSecondary, modifier = Modifier.size(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinKey(palette: AdaptivePalette, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(62.dp)
+            .clip(CircleShape)
+            .background(palette.subtleBg)
+            .border(0.8.dp, palette.border, CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        content()
+    }
+}
+
+// =====================================================================
+//  MÀN HÌNH KHÓA (khi đã đặt mã PIN)
+// =====================================================================
+
+@Composable
+private fun DiaryLockScreen(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    val context = LocalContext.current
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun promptFingerprint() {
+        DiaryBiometric.authenticate(
+            context = context,
+            title = "Mở khóa nhật kí",
+            subtitle = "Dùng vân tay để mở nhật kí",
+            onSuccess = { state.unlocked = true },
+            onFailOrCancel = { }
+        )
+    }
+
+    val bioReady = state.biometricOn && DiaryBiometric.isAvailable(context)
+    LaunchedEffect(bioReady) {
+        if (bioReady && !state.autoPrompted) {
+            state.autoPrompted = true
+            delay(250)
+            promptFingerprint()
+        }
+    }
+
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.cardBg)
+            .background(palette.liquidGlassBrush)
+            .border(1.dp, palette.liquidGlassBorder, shape)
+            .padding(horizontal = 16.dp, vertical = 22.dp)
+    ) {
+        Icon(Icons.Default.Lock, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
+        Spacer(Modifier.height(8.dp))
+        DiaryPinPad(
+            title = "Nhật kí đã được khóa",
+            subtitle = "Nhập mã PIN 4 số để mở",
+            error = error,
+            palette = palette,
+            accent = accent,
+            showFingerprint = bioReady,
+            onFingerprint = { promptFingerprint() },
+            onComplete = { pin ->
+                error = state.verifyPinWithLimit(pin)
+                if (error == null) state.unlocked = true
+            }
+        )
+        TextButton(onClick = { state.forgotConfirm = true }) {
+            Text("Quên mã PIN?", color = palette.textSecondary, fontSize = 13.sp)
+        }
+    }
+}
+
+// =====================================================================
+//  CÁC POP-UP Ở TẦNG NGOÀI CÙNG (đặt 1 lần ở gốc màn hình)
+// =====================================================================
+
+@Composable
+fun DiaryOverlays(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    DiaryEditorOverlay(state, palette, accent)
+    DiaryPinOverlay(state, palette, accent)
+    DiaryDeleteOverlay(state, palette, accent)
+    DiaryForgotOverlay(state, palette, accent)
+}
+
+@Composable
+private fun DiaryDeleteOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    fun dismiss() {
+        state.deleteTarget = null
+        state.closeSwipeTick++
+    }
+    AnimatedPopupOverlay(
+        visible = state.deleteTarget != null,
+        onDismiss = { dismiss() },
+        dismissOnBackdropClick = true
+    ) {
+        LiquidGlassPopupSurface(palette = palette) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(20.dp)
+            ) {
+                Text(
+                    "Xóa nhật kí này?",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.popupTextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Bạn có chắc chắn muốn xóa nhật kí này không? Sau khi xóa sẽ không thể khôi phục (trừ khi bạn đã sao lưu).",
+                    fontSize = 14.sp,
+                    color = palette.popupTextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { dismiss() },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    Button(
+                        onClick = {
+                            val target = state.deleteTarget
+                            state.deleteTarget = null
+                            if (target != null) {
+                                scope.launch {
+                                    state.delete(target)
+                                    state.closeSwipeTick++
+                                    Toast.makeText(context, "Đã xóa nhật kí", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935), contentColor = Color.White),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Xóa", fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiaryForgotOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    AnimatedPopupOverlay(
+        visible = state.forgotConfirm,
+        onDismiss = { state.forgotConfirm = false },
+        dismissOnBackdropClick = true
+    ) {
+        LiquidGlassPopupSurface(palette = palette) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(20.dp)
+            ) {
+                Text(
+                    "Quên mã PIN?",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.popupTextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Mã PIN không thể khôi phục. Nếu tiếp tục, TOÀN BỘ nhật kí trong máy và mã PIN sẽ bị xóa. " +
+                        "Bạn có thể khôi phục lại nhật kí từ file sao lưu (Cài đặt > Sao lưu và khôi phục).",
+                    fontSize = 14.sp,
+                    color = palette.popupTextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { state.forgotConfirm = false },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Giữ lại", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    Button(
+                        onClick = {
+                            state.forgotConfirm = false
+                            scope.launch {
+                                state.resetEverything()
+                                Toast.makeText(context, "Đã xóa nhật kí và mã PIN", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935), contentColor = Color.White),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Xóa tất cả", fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+            }
+        }
+    }
+}
+
+/** Tạo mã PIN mới: nhập 2 lần để xác nhận. */
+@Composable
+private fun DiaryPinCreateSteps(
+    title: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    onDone: (String) -> Unit
+) {
+    var first by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    DiaryPinPad(
+        title = if (first == null) title else "Nhập lại mã PIN để xác nhận",
+        subtitle = if (first == null) "Gồm 4 chữ số" else null,
+        error = error,
+        palette = palette,
+        accent = accent,
+        showFingerprint = false,
+        onFingerprint = { },
+        onComplete = { pin ->
+            val f = first
+            if (f == null) {
+                first = pin
+                error = null
+            } else if (f == pin) {
+                onDone(pin)
+            } else {
+                error = "Hai mã PIN không khớp, hãy nhập lại"
+                first = null
+            }
+        }
+    )
+}
+
+@Composable
+private fun DiaryPinOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    val context = LocalContext.current
+    val flow = state.pinFlow
+    fun close() {
+        state.pinFlow = DiaryPinFlow.NONE
+    }
+
+    AnimatedPopupOverlay(
+        visible = flow != DiaryPinFlow.NONE,
+        onDismiss = { close() },
+        dismissOnBackdropClick = flow == DiaryPinFlow.MENU || flow == DiaryPinFlow.FINGERPRINT_OFFER
+    ) {
+        LiquidGlassPopupSurface(palette = palette) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp)
+            ) {
+                // Bàn phím PIN dùng chung màu của pop-up
+                val popupPalette = palette.copy(
+                    textPrimary = palette.popupTextPrimary,
+                    textSecondary = palette.popupTextSecondary
+                )
+                when (flow) {
+                    DiaryPinFlow.CREATE -> key("create") {
+                        DiaryPinCreateSteps("Tạo mã PIN cho nhật kí", popupPalette, accent) { pin ->
+                            DiaryStore.setPin(context, pin)
+                            state.pinEnabled = true
+                            state.unlocked = true
+                            state.biometricOn = false
+                            Toast.makeText(context, "Đã tạo mã PIN", Toast.LENGTH_SHORT).show()
+                            state.pinFlow = if (DiaryBiometric.isAvailable(context)) DiaryPinFlow.FINGERPRINT_OFFER else DiaryPinFlow.NONE
+                        }
+                    }
+
+                    DiaryPinFlow.FINGERPRINT_OFFER -> {
+                        Icon(Icons.Default.Fingerprint, contentDescription = null, tint = accent, modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Thêm dấu vân tay?",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.popupTextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Chọn \"Có\" để mở khóa nhật kí bằng vân tay (vẫn có thể dùng mã PIN). Chọn \"Không\" thì chỉ dùng mã PIN.",
+                            fontSize = 14.sp,
+                            color = palette.popupTextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { close() },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) { Text("Không", fontWeight = FontWeight.Bold, maxLines = 1) }
+                            Button(
+                                onClick = {
+                                    DiaryBiometric.authenticate(
+                                        context = context,
+                                        title = "Thêm dấu vân tay",
+                                        subtitle = "Quét vân tay để xác nhận",
+                                        onSuccess = {
+                                            DiaryStore.setBiometricEnabled(context, true)
+                                            state.biometricOn = true
+                                            Toast.makeText(context, "Đã bật mở khóa bằng vân tay", Toast.LENGTH_SHORT).show()
+                                            close()
+                                        },
+                                        onFailOrCancel = { }
+                                    )
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) { Text("Có", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        }
+                    }
+
+                    DiaryPinFlow.MENU -> {
+                        Icon(Icons.Default.Lock, contentDescription = null, tint = accent, modifier = Modifier.size(34.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Mã PIN nhật kí",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.popupTextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Button(
+                            onClick = { state.pinFlow = DiaryPinFlow.CHANGE_OLD },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Text("Đổi mã PIN", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { state.pinFlow = DiaryPinFlow.REMOVE },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE53935)),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Text("Xóa mã PIN (không dùng mã PIN)", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        if (DiaryBiometric.isAvailable(context)) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Fingerprint, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "Mở khóa bằng vân tay",
+                                    fontSize = 14.sp,
+                                    color = palette.popupTextPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = state.biometricOn,
+                                    onCheckedChange = { on ->
+                                        if (on) {
+                                            DiaryBiometric.authenticate(
+                                                context = context,
+                                                title = "Bật mở khóa bằng vân tay",
+                                                subtitle = "Quét vân tay để xác nhận",
+                                                onSuccess = {
+                                                    DiaryStore.setBiometricEnabled(context, true)
+                                                    state.biometricOn = true
+                                                },
+                                                onFailOrCancel = { }
+                                            )
+                                        } else {
+                                            DiaryStore.setBiometricEnabled(context, false)
+                                            state.biometricOn = false
+                                        }
+                                    },
+                                    colors = SwitchDefaults.colors(checkedTrackColor = accent)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        TextButton(onClick = { close() }) {
+                            Text("Đóng", color = palette.popupTextSecondary)
+                        }
+                    }
+
+                    DiaryPinFlow.CHANGE_OLD -> key("change_old") {
+                        var error by remember { mutableStateOf<String?>(null) }
+                        DiaryPinPad(
+                            title = "Nhập mã PIN cũ",
+                            subtitle = "Để đổi sang mã PIN mới",
+                            error = error,
+                            palette = popupPalette,
+                            accent = accent,
+                            showFingerprint = false,
+                            onFingerprint = { },
+                            onComplete = { pin ->
+                                error = state.verifyPinWithLimit(pin)
+                                if (error == null) state.pinFlow = DiaryPinFlow.CHANGE_NEW
+                            }
+                        )
+                        TextButton(onClick = { close() }) { Text("Hủy", color = palette.popupTextSecondary) }
+                    }
+
+                    DiaryPinFlow.CHANGE_NEW -> key("change_new") {
+                        DiaryPinCreateSteps("Nhập mã PIN mới", popupPalette, accent) { pin ->
+                            DiaryStore.setPin(context, pin)
+                            Toast.makeText(context, "Đã đổi mã PIN", Toast.LENGTH_SHORT).show()
+                            close()
+                        }
+                        TextButton(onClick = { close() }) { Text("Hủy", color = palette.popupTextSecondary) }
+                    }
+
+                    DiaryPinFlow.REMOVE -> key("remove") {
+                        var error by remember { mutableStateOf<String?>(null) }
+                        DiaryPinPad(
+                            title = "Nhập mã PIN để xóa",
+                            subtitle = "Sau khi xóa, nhật kí sẽ không còn bị khóa",
+                            error = error,
+                            palette = popupPalette,
+                            accent = accent,
+                            showFingerprint = false,
+                            onFingerprint = { },
+                            onComplete = { pin ->
+                                error = state.verifyPinWithLimit(pin)
+                                if (error == null) {
+                                    DiaryStore.clearPin(context)
+                                    state.pinEnabled = false
+                                    state.biometricOn = false
+                                    state.unlocked = true
+                                    Toast.makeText(context, "Đã xóa mã PIN", Toast.LENGTH_SHORT).show()
+                                    close()
+                                }
+                            }
+                        )
+                        TextButton(onClick = { close() }) { Text("Hủy", color = palette.popupTextSecondary) }
+                    }
+
+                    DiaryPinFlow.NONE -> Spacer(Modifier.height(1.dp))
+                }
+            }
+        }
+    }
+}

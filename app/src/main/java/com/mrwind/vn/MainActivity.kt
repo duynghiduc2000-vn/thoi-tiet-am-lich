@@ -98,6 +98,7 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
@@ -3511,6 +3512,7 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
     MONTH_GRID("Lịch", Icons.Default.CalendarMonth),
     CALENDAR("Tính năng", Icons.Default.Build),
     REMINDERS("Nhắc nhở", Icons.Default.Notifications),
+    JOURNAL("Nhật kí", Icons.Default.Book),
     SETTINGS("Cài đặt", Icons.Default.Settings)
 }
 
@@ -3525,6 +3527,7 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "tuvi_canchi_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
+    MainTab.JOURNAL to listOf("diary_tab"),
     MainTab.SETTINGS to listOf(
         "accent_color_section",
         "app_and_widget_appearance_row_section",
@@ -4067,6 +4070,38 @@ private fun AnimatedTabIcon(
                 }
             )
         }
+        MainTab.JOURNAL -> {
+            // Cuốn sách mở bìa ra, giữ một nhịp rồi khép lại
+            val open by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 2600
+                        0f at 0
+                        -58f at 420
+                        -58f at 1000
+                        0f at 1500
+                        0f at 2600
+                    },
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "book_open"
+            )
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                tint = tint,
+                modifier = modifier.graphicsLayer {
+                    transformOrigin = TransformOrigin(0.12f, 0.5f)
+                    rotationY = open
+                    cameraDistance = 14f * density
+                    val sc = 1f + 0.08f * (abs(open) / 58f)
+                    scaleX = sc
+                    scaleY = sc
+                }
+            )
+        }
         MainTab.SETTINGS -> {
             // Bánh răng quay chậm
             val rot by transition.animateFloat(
@@ -4211,8 +4246,8 @@ private fun MainBottomTabBar(
                     .align(Alignment.CenterStart)
                     .offset { IntOffset((pos.value * tabWidthPx).roundToInt(), 0) }
                     .width(with(density) { tabWidthPx.toDp() })
-                    .height(38.dp)
-                    .padding(horizontal = 3.dp)
+                    .height(36.dp)
+                    .padding(horizontal = 2.dp)
                     .clip(capsule)
                     .background(
                         Brush.verticalGradient(
@@ -4245,7 +4280,7 @@ private fun MainBottomTabBar(
                             tint = tint,
                             active = animateIcons && userInteracted && tab == selected,
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(24.dp)
                                 .graphicsLayer {
                                     val sc = 1f + 0.14f * prox
                                     scaleX = sc
@@ -5584,12 +5619,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class AccentOption(
+internal data class AccentOption(
     val name: String,
     val colorInt: Int
 )
 
-private val ACCENT_OPTIONS = listOf(
+internal val ACCENT_OPTIONS = listOf(
     AccentOption("Xanh ngọc trời", 0xFF4FC3F7.toInt()),
     AccentOption("Xanh ngọc bích", 0xFF26A69A.toInt()),
     AccentOption("Xanh dương đậm", 0xFF29B6F6.toInt()),
@@ -7118,7 +7153,7 @@ private fun WidgetPreviewBox(
 }
 
 @Composable
-private fun LiquidGlassPopupSurface(
+internal fun LiquidGlassPopupSurface(
     palette: AdaptivePalette,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
@@ -7146,7 +7181,7 @@ private fun LiquidGlassPopupSurface(
 }
 
 @Composable
-private fun AnimatedPopupOverlay(
+internal fun AnimatedPopupOverlay(
     visible: Boolean,
     onDismiss: () -> Unit,
     dismissOnBackdropClick: Boolean = false,
@@ -7529,6 +7564,14 @@ fun ThoiTietAmLichApp() {
         tabExiting = false
         tabTransition.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
     }
+
+    // ----- Nhật kí -----
+    val diaryState = rememberDiaryUiState()
+    LaunchedEffect(contentTab) {
+        // Rời tab Nhật kí thì khóa lại (nếu đã đặt mã PIN) và đóng ô tìm kiếm
+        if (contentTab != MainTab.JOURNAL) diaryState.onLeaveTab()
+    }
+    LaunchedEffect(isAppResumed) { diaryState.onAppResumedChanged(isAppResumed) }
     val focusManager = LocalFocusManager.current
     var showFeatureSearch by remember { mutableStateOf(false) }
     var featureSearchQuery by remember { mutableStateOf("") }
@@ -8618,6 +8661,50 @@ fun ThoiTietAmLichApp() {
         }
     }
 
+    // Sao lưu / khôi phục riêng cho nhật kí (kèm ảnh nền)
+    val diaryExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            scope.launch {
+                backupBusy = true
+                val ok = DiaryStore.exportAllToUri(context, uri)
+                backupBusy = false
+                backupMessage = if (ok) {
+                    "✅ Đã lưu file sao lưu nhật kí. Hãy giữ file cẩn thận vì nhật kí không được mã hóa."
+                } else {
+                    "❌ Không ghi được file sao lưu nhật kí, hãy thử chọn nơi lưu khác."
+                }
+            }
+        }
+    }
+
+    val diaryImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            scope.launch {
+                backupBusy = true
+                try {
+                    val parsed = DiaryStore.readBackup(context, uri)
+                    val n = DiaryStore.restore(context, parsed)
+                    diaryState.load()
+                    backupMessage = if (n > 0) {
+                        "✅ Đã khôi phục $n bài nhật kí."
+                    } else {
+                        "ℹ️ Không có bài nhật kí mới để khôi phục (máy đã có đủ hoặc bản trong máy mới hơn)."
+                    }
+                } catch (e: Exception) {
+                    backupMessage = "❌ " + (e.message ?: "Không đọc được file sao lưu nhật kí")
+                } finally {
+                    backupBusy = false
+                }
+            }
+        }
+    }
+
     val dailyWarmMessage = remember(nowCal) { dailyWarmMessageForToday(nowCal) }
 
     fun performLunarLookup(day: Int, month: Int, year: Int) {
@@ -8682,6 +8769,21 @@ fun ThoiTietAmLichApp() {
                             if (!searchCardBounds.contains(p) && !searchButtonBounds.contains(p)) {
                                 focusManager.clearFocus()
                                 showFeatureSearch = false
+                            }
+                        }
+                    }
+                    .pointerInput(diaryState.searchOpen) {
+                        // Chạm ra ngoài ô tìm trong nhật kí (hoặc nút kính lúp của nhật kí) -> tự đóng
+                        if (!diaryState.searchOpen) return@pointerInput
+                        awaitEachGesture {
+                            val down = awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial
+                            )
+                            val p = down.position
+                            if (!diaryState.searchCardBounds.contains(p) && !diaryState.searchButtonBounds.contains(p)) {
+                                focusManager.clearFocus()
+                                diaryState.searchOpen = false
                             }
                         }
                     }
@@ -9291,6 +9393,16 @@ fun ThoiTietAmLichApp() {
                                 onManualEventsChanged = { manualEventRefresh++ }
                             )
                         }
+                        }
+
+                        if (contentTab == MainTab.JOURNAL) {
+                            item(key = "diary_tab") {
+                                DiaryTabContent(
+                                    state = diaryState,
+                                    palette = palette,
+                                    accent = accentCompose
+                                )
+                            }
                         }
 
                         if (contentTab == MainTab.SETTINGS) {
@@ -11492,6 +11604,84 @@ fun ThoiTietAmLichApp() {
                                     )
                                 }
 
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Text(
+                                    "📖 Nhật kí (file riêng, kèm cả ảnh nền)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            if (diaryState.pinEnabled && !diaryState.unlocked) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Hãy mở khóa tab Nhật kí (nhập mã PIN) trước khi sao lưu",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            } else {
+                                                backupMessage = null
+                                                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                                    type = "application/json"
+                                                    putExtra(Intent.EXTRA_TITLE, DiaryStore.suggestedBackupFileName())
+                                                }
+                                                try {
+                                                    diaryExportLauncher.launch(intent)
+                                                } catch (_: Exception) {
+                                                    Toast.makeText(context, "Máy không mở được hộp thoại lưu file", Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        },
+                                        enabled = !backupBusy,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accentCompose,
+                                            contentColor = palette.onAccentText
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Text("📤 Xuất nhật kí", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            backupMessage = null
+                                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                                addCategory(Intent.CATEGORY_OPENABLE)
+                                                type = "*/*"
+                                                putExtra(
+                                                    Intent.EXTRA_MIME_TYPES,
+                                                    arrayOf("application/json", "text/plain", "application/octet-stream")
+                                                )
+                                            }
+                                            try {
+                                                diaryImportLauncher.launch(intent)
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "Máy không mở được hộp thoại chọn file", Toast.LENGTH_LONG).show()
+                                            }
+                                        },
+                                        enabled = !backupBusy,
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            contentColor = palette.textPrimary
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Text("📥 Nhập nhật kí", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 Text(
@@ -11692,6 +11882,23 @@ fun ThoiTietAmLichApp() {
                                 .onGloballyPositioned { searchCardBounds = it.boundsInRoot() },
                             originFraction = searchOriginFraction
                         )
+
+                        // Ô tìm trong nhật kí (chỉ tìm trong nhật kí, bấm kết quả để nhảy tới nhật kí ngày đó)
+                        val diaryOriginFraction = if (diaryState.searchButtonBounds.width > 0f) {
+                            val sidePad = with(LocalDensity.current) { 16.dp.toPx() }
+                            val cardW = (context.resources.displayMetrics.widthPixels - 2 * sidePad).coerceAtLeast(1f)
+                            ((diaryState.searchButtonBounds.center.x - sidePad) / cardW).coerceIn(0.05f, 0.95f)
+                        } else 0.62f
+                        DiarySearchCard(
+                            state = diaryState,
+                            palette = palette,
+                            accent = accentCompose,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(innerPadding)
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            originFraction = diaryOriginFraction
+                        )
                     }
 }
 
@@ -11706,7 +11913,14 @@ fun ThoiTietAmLichApp() {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(start = 28.dp, end = 28.dp, bottom = 10.dp)
+                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
+                )
+
+                // Các pop-up của nhật kí (viết/sửa, mã PIN, xóa...) nằm trên cùng, che cả thanh tab
+                DiaryOverlays(
+                    state = diaryState,
+                    palette = palette,
+                    accent = accentCompose
                 )
 
                 if (showAddManualEvent) {

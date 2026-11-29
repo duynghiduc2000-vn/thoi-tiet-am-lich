@@ -1,0 +1,852 @@
+package com.mrwind.vn
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatColorFill
+import androidx.compose.material.icons.filled.FormatColorText
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+private val DiaryToolbarBg = Color(0xF21B1C22)
+
+// =====================================================================
+//  NÚT VUÔNG BO GÓC Ở HÀNG TRÊN (ấn giữ để hiện thẻ tên)
+// =====================================================================
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DiaryToolButton(
+    icon: ImageVector,
+    label: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    filled: Boolean = false,
+    onClick: () -> Unit
+) {
+    var showLabel by remember { mutableStateOf(false) }
+    LaunchedEffect(showLabel) {
+        if (showLabel) {
+            delay(1500)
+            showLabel = false
+        }
+    }
+    val density = LocalDensity.current
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(52.dp)
+            .clip(shape)
+            .background(if (filled) accent else palette.cardBg)
+            .background(if (filled) Color.Transparent else accent.copy(alpha = 0.10f))
+            .border(1.dp, if (filled) accent else palette.border, shape)
+            .combinedClickable(onClick = onClick, onLongClick = { showLabel = true })
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (filled) palette.onAccentText else palette.textPrimary,
+            modifier = Modifier.size(24.dp)
+        )
+        if (showLabel) {
+            Popup(
+                alignment = Alignment.TopCenter,
+                offset = IntOffset(0, with(density) { 58.dp.roundToPx() }),
+                properties = PopupProperties(focusable = false)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.cardBg.copy(alpha = 0.96f))
+                        .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================
+//  THANH ĐỊNH DẠNG CHỮ (nút T): B / I / U / màu chữ / nền chữ / X
+// =====================================================================
+
+@Composable
+private fun DiaryFormatButton(
+    active: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
+            .clickable(onClick = onClick)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun DiaryFormatToolbar(
+    buf: RichBuffer,
+    accent: Color,
+    pickerMode: Int,
+    onPickerMode: (Int) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bold = buf.isActive { it.bold }
+    val italic = buf.isActive { it.italic }
+    val underline = buf.isActive { it.underline }
+    val fg = buf.currentFg()
+    val bg = buf.currentBg()
+    val capsule = RoundedCornerShape(50)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(capsule)
+            .background(DiaryToolbarBg)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        DiaryFormatButton(active = bold, accent = accent, onClick = {
+            buf.toggle({ it.bold }, { c, v -> c.copy(bold = v) })
+        }) {
+            Icon(Icons.Default.FormatBold, contentDescription = "In đậm", tint = if (bold) accent else Color.White, modifier = Modifier.size(24.dp))
+        }
+        DiaryFormatButton(active = italic, accent = accent, onClick = {
+            buf.toggle({ it.italic }, { c, v -> c.copy(italic = v) })
+        }) {
+            Icon(Icons.Default.FormatItalic, contentDescription = "In nghiêng", tint = if (italic) accent else Color.White, modifier = Modifier.size(24.dp))
+        }
+        DiaryFormatButton(active = underline, accent = accent, onClick = {
+            buf.toggle({ it.underline }, { c, v -> c.copy(underline = v) })
+        }) {
+            Icon(Icons.Default.FormatUnderlined, contentDescription = "Gạch chân", tint = if (underline) accent else Color.White, modifier = Modifier.size(24.dp))
+        }
+        DiaryFormatButton(active = pickerMode == 1, accent = accent, onClick = {
+            onPickerMode(if (pickerMode == 1) 0 else 1)
+        }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.FormatColorText, contentDescription = "Màu chữ", tint = Color.White, modifier = Modifier.size(22.dp))
+                Box(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (fg != 0) Color(fg) else Color.White.copy(alpha = 0.35f))
+                )
+            }
+        }
+        DiaryFormatButton(active = pickerMode == 2, accent = accent, onClick = {
+            onPickerMode(if (pickerMode == 2) 0 else 2)
+        }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.FormatColorFill, contentDescription = "Màu nền chữ", tint = Color.White, modifier = Modifier.size(22.dp))
+                Box(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (bg != 0) Color(bg).copy(alpha = 1f) else Color.White.copy(alpha = 0.35f))
+                )
+            }
+        }
+        DiaryFormatButton(active = false, accent = accent, onClick = onClose) {
+            Icon(Icons.Default.Close, contentDescription = "Đóng thanh định dạng", tint = accent, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/** Bảng chọn màu: màu mặc định, đen/trắng/xám và toàn bộ màu chủ đề của ứng dụng. */
+@Composable
+private fun DiarySwatchRow(mode: Int, buf: RichBuffer, modifier: Modifier = Modifier) {
+    val colors = remember {
+        listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF616161.toInt()) + ACCENT_OPTIONS.map { it.colorInt }
+    }
+    val capsule = RoundedCornerShape(50)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(capsule)
+            .background(DiaryToolbarBg)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        // Mặc định (bỏ màu đã chọn)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                .clickable { if (mode == 1) buf.setFg(0) else buf.setBg(0) }
+        ) {
+            Icon(Icons.Default.Block, contentDescription = "Mặc định", tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+        colors.forEach { c ->
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Color(c))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+                    .clickable {
+                        if (mode == 1) buf.setFg(c)
+                        else buf.setBg((c and 0x00FFFFFF) or (0x99 shl 24)) // nền chữ hơi trong để chữ vẫn dễ đọc
+                    }
+            )
+        }
+    }
+}
+
+// =====================================================================
+//  CẮT ẢNH NỀN (kéo để di chuyển, chụm hai ngón để phóng to)
+// =====================================================================
+
+@Composable
+private fun DiaryCropOverlay(
+    src: Bitmap?,
+    palette: AdaptivePalette,
+    accent: Color,
+    onCancel: () -> Unit,
+    onDone: (Bitmap) -> Unit
+) {
+    AnimatedPopupOverlay(visible = src != null, onDismiss = {}, dismissOnBackdropClick = false) {
+        if (src != null) {
+            var zoom by remember(src) { mutableStateOf(1f) }
+            var offX by remember(src) { mutableStateOf(0f) }
+            var offY by remember(src) { mutableStateOf(0f) }
+            var frame by remember(src) { mutableStateOf(IntSize.Zero) }
+            val image = remember(src) { src.asImageBitmap() }
+
+            fun baseScale(): Float =
+                if (frame.width == 0) 1f
+                else maxOf(frame.width.toFloat() / src.width, frame.height.toFloat() / src.height)
+
+            fun maxOffX(z: Float): Float = ((src.width * baseScale() * z - frame.width) / 2f).coerceAtLeast(0f)
+            fun maxOffY(z: Float): Float = ((src.height * baseScale() * z - frame.height) / 2f).coerceAtLeast(0f)
+
+            LiquidGlassPopupSurface(palette = palette) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        "Cắt ảnh nền",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.popupTextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Kéo để di chuyển • Chụm hai ngón để phóng to",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.popupTextSecondary,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(0.8f)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.Black)
+                            .onSizeChanged { frame = it }
+                            .pointerInput(src) {
+                                detectTransformGestures { _, pan, gestureZoom, _ ->
+                                    val newZoom = (zoom * gestureZoom).coerceIn(1f, 5f)
+                                    zoom = newZoom
+                                    offX = (offX + pan.x).coerceIn(-maxOffX(newZoom), maxOffX(newZoom))
+                                    offY = (offY + pan.y).coerceIn(-maxOffY(newZoom), maxOffY(newZoom))
+                                }
+                            }
+                    ) {
+                        Image(
+                            bitmap = image,
+                            contentDescription = "Ảnh cần cắt",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = offX
+                                    translationY = offY
+                                }
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = onCancel,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        OutlinedButton(
+                            onClick = {
+                                zoom = 1f
+                                offX = 0f
+                                offY = 0f
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Đặt lại", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        Button(
+                            onClick = {
+                                val sc = baseScale() * zoom
+                                if (sc > 0f && frame.width > 0) {
+                                    val visW = frame.width / sc
+                                    val visH = frame.height / sc
+                                    val cx = src.width / 2f - offX / sc
+                                    val cy = src.height / 2f - offY / sc
+                                    val w = visW.toInt().coerceIn(1, src.width)
+                                    val h = visH.toInt().coerceIn(1, src.height)
+                                    val l = (cx - visW / 2f).toInt().coerceIn(0, src.width - w)
+                                    val t = (cy - visH / 2f).toInt().coerceIn(0, src.height - h)
+                                    var out = Bitmap.createBitmap(src, l, t, w, h)
+                                    if (out.width > 1080) {
+                                        out = Bitmap.createScaledBitmap(
+                                            out,
+                                            1080,
+                                            (out.height * 1080f / out.width).toInt().coerceAtLeast(1),
+                                            true
+                                        )
+                                    }
+                                    onDone(out)
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Xong", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================
+//  POP-UP VIẾT / SỬA NHẬT KÍ
+// =====================================================================
+
+@Composable
+fun DiaryEditorOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    val session = state.editor
+    var last by remember { mutableStateOf<DiaryEditorSession?>(null) }
+    LaunchedEffect(session) { if (session != null) last = session }
+    val shown = session ?: last
+    AnimatedVisibility(
+        visible = session != null,
+        enter = fadeIn(tween(200)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 8 },
+        exit = fadeOut(tween(180)) + slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it / 8 },
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (shown != null) DiaryEditorScreen(state, shown, palette, accent)
+    }
+}
+
+@Composable
+private fun DiaryEditorScreen(
+    state: DiaryUiState,
+    s: DiaryEditorSession,
+    palette: AdaptivePalette,
+    accent: Color
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val buf = s.buffer
+    var toolbarOpen by remember { mutableStateOf(false) }
+    var pickerMode by remember { mutableIntStateOf(0) }
+
+    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+
+    // Vẽ nền xem trước mỗi khi đổi nền / ảnh (nền trong khung = nền của thẻ tải về)
+    LaunchedEffect(s.bg, s.photo) {
+        val (small, dark) = withContext(Dispatchers.Default) {
+            val res = ShareCardHelper.renderDiaryBackground(s.bg, s.photo)
+            val sm = Bitmap.createScaledBitmap(res.bitmap, 540, 675, true)
+            if (sm !== res.bitmap) res.bitmap.recycle()
+            Pair(sm, res.isDark)
+        }
+        s.bgPreview = small
+        s.bgIsDark = dark
+    }
+
+    LaunchedEffect(Unit) {
+        if (s.entryId == null) {
+            delay(320)
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun closeEditor() {
+        focusManager.clearFocus()
+        state.editor = null
+    }
+
+    fun requestClose() {
+        if (s.dirty) s.showUnsaved = true else closeEditor()
+    }
+
+    fun doSave(thenClose: Boolean) {
+        if (buf.text.isBlank()) {
+            toast("Hãy viết nội dung trước khi lưu nhật kí")
+            return
+        }
+        if (s.busy) return
+        s.busy = true
+        scope.launch {
+            val ok = state.save(s)
+            s.busy = false
+            if (ok) {
+                toast("Đã lưu nhật kí ✓")
+                if (thenClose) closeEditor()
+            } else {
+                toast("Không lưu được nhật kí, hãy thử lại")
+            }
+        }
+    }
+
+    fun renderAndSaveCard() {
+        if (s.busy) return
+        s.busy = true
+        scope.launch {
+            try {
+                val bmp = ShareCardHelper.renderDiaryAsync(
+                    context,
+                    DiaryStore.fullDateLabel(s.date),
+                    buf.text,
+                    buf.toRuns(),
+                    s.bg,
+                    s.photo
+                )
+                val ok = ShareCardHelper.saveToGalleryAsync(context, bmp, "NhatKi")
+                toast(if (ok) "Đã tải thẻ nhật kí về máy ✓" else "Không lưu được thẻ, hãy thử lại")
+            } catch (_: Exception) {
+                toast("Không tạo được thẻ nhật kí")
+            } finally {
+                s.busy = false
+            }
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) renderAndSaveCard() else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun downloadCard() {
+        val len = buf.text.length
+        if (len <= DiaryStore.CARD_MIN_EXCLUSIVE) {
+            toast("Cần nhiều hơn ${DiaryStore.CARD_MIN_EXCLUSIVE} ký tự mới tạo được thẻ (hiện có $len)")
+            return
+        }
+        if (len > DiaryStore.CARD_MAX) {
+            toast("Nhật kí dài quá ${DiaryStore.CARD_MAX} ký tự nên chưa tạo được thẻ (hiện có $len)")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveCard()
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val photo = ShareCardHelper.loadPhotoAsync(context, uri)
+                if (photo == null) toast("Không mở được ảnh này, hãy chọn ảnh khác") else s.cropSource = photo
+            }
+        }
+    }
+
+    // Nút Back của hệ thống: giống nút Trở về (đóng bảng màu trước nếu đang mở)
+    BackHandler(enabled = true) {
+        if (s.cropSource != null) s.cropSource = null
+        else if (s.showUnsaved) s.showUnsaved = false
+        else if (pickerMode != 0) pickerMode = 0
+        else requestClose()
+    }
+
+    val ink = if (s.bgIsDark) Color.White else Color(0xFF1F2430)
+    val visual = remember(buf.version, buf.tfv.text) { buf.visualTransformation() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.screenBg)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            // Hàng 5 nút vuông bo góc: Trở về | Nền ngẫu nhiên | Ảnh nền | Tải về | Lưu
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                DiaryToolButton(Icons.Default.ArrowBack, "Trở về", palette, accent) { requestClose() }
+                DiaryToolButton(Icons.Default.Casino, "Nền ngẫu nhiên", palette, accent) {
+                    s.bg = ShareCardHelper.randomDiaryBg()
+                    s.bgDirty = true
+                }
+                DiaryToolButton(Icons.Default.AddPhotoAlternate, "Ảnh nền của bạn", palette, accent) {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                DiaryToolButton(Icons.Default.Download, "Tải thẻ nhật kí", palette, accent) { downloadCard() }
+                DiaryToolButton(Icons.Default.Save, "Lưu nhật kí", palette, accent, filled = true) { doSave(false) }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    DiaryStore.fullDateLabel(s.date) + if (s.savedId == null) " • Nhật kí mới" else "",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textSecondary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1
+                )
+                val len = buf.text.length
+                Text(
+                    "$len/${DiaryStore.MAX_CHARS}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (len >= DiaryStore.MAX_CHARS) Color(0xFFE53935) else palette.textSecondary
+                )
+                if (s.dirty) {
+                    Text("  • chưa lưu", fontSize = 12.sp, color = accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            // Khung nhập nhật kí: nền (ngẫu nhiên / ảnh của bạn) + chữ tự đổi sáng/tối
+            val frameShape = RoundedCornerShape(24.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(frameShape)
+                    .background(palette.cardBg)
+                    .border(1.dp, palette.border, frameShape)
+            ) {
+                val preview = s.bgPreview
+                if (preview != null) {
+                    val img = remember(preview) { preview.asImageBitmap() }
+                    Image(
+                        bitmap = img,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 72.dp)
+                ) {
+                    BasicTextField(
+                        value = buf.tfv,
+                        onValueChange = { buf.onValueChange(it) },
+                        textStyle = TextStyle(color = ink, fontSize = 17.sp, lineHeight = 25.sp, fontFamily = FontFamily.SansSerif),
+                        cursorBrush = SolidColor(ink),
+                        visualTransformation = visual,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRequester(focusRequester),
+                        decorationBox = { inner ->
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                if (buf.text.isEmpty()) {
+                                    Text(
+                                        "Hôm nay của bạn thế nào…",
+                                        color = ink.copy(alpha = 0.5f),
+                                        fontSize = 17.sp
+                                    )
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
+
+                if (buf.hitLimit) {
+                    Text(
+                        "Đã đủ ${DiaryStore.MAX_CHARS} ký tự",
+                        fontSize = 12.sp,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xCCE53935))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                // Bảng chọn màu (nằm phía trên thanh định dạng)
+                AnimatedVisibility(
+                    visible = toolbarOpen && pickerMode != 0,
+                    enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
+                    exit = fadeOut(tween(120)) + slideOutVertically(tween(150)) { it / 2 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 10.dp, end = 10.dp, bottom = 66.dp)
+                ) {
+                    DiarySwatchRow(mode = if (pickerMode == 0) 1 else pickerMode, buf = buf)
+                }
+
+                // Thanh định dạng: B / I / U / màu chữ / nền chữ / X
+                AnimatedVisibility(
+                    visible = toolbarOpen,
+                    enter = fadeIn(tween(150)) + expandHorizontally(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.End),
+                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.End),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(10.dp)
+                ) {
+                    DiaryFormatToolbar(
+                        buf = buf,
+                        accent = accent,
+                        pickerMode = pickerMode,
+                        onPickerMode = { pickerMode = it },
+                        onClose = {
+                            toolbarOpen = false
+                            pickerMode = 0
+                        }
+                    )
+                }
+
+                // Nút chữ T (góc dưới bên phải khung)
+                AnimatedVisibility(
+                    visible = !toolbarOpen,
+                    enter = fadeIn(tween(150)) + scaleIn(tween(180), initialScale = 0.6f),
+                    exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.6f),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(DiaryToolbarBg)
+                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                            .clickable { toolbarOpen = true }
+                    ) {
+                        Text("T", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                    }
+                }
+
+                if (s.busy) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f))
+                    ) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(32.dp))
+                    }
+                }
+            }
+        }
+
+        // Cảnh báo chưa lưu khi bấm Trở về
+        AnimatedPopupOverlay(
+            visible = s.showUnsaved,
+            onDismiss = { s.showUnsaved = false },
+            dismissOnBackdropClick = true
+        ) {
+            LiquidGlassPopupSurface(palette = palette) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Bạn chưa lưu nhật kí",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.popupTextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Lưu ngay để không mất nội dung vừa viết?",
+                        fontSize = 14.sp,
+                        color = palette.popupTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                s.showUnsaved = false
+                                closeEditor()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Không lưu", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        Button(
+                            onClick = {
+                                s.showUnsaved = false
+                                doSave(true)
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Lưu ngay", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    }
+                }
+            }
+        }
+
+        // Cắt ảnh nền rồi áp dụng
+        DiaryCropOverlay(
+            src = s.cropSource,
+            palette = palette,
+            accent = accent,
+            onCancel = { s.cropSource = null },
+            onDone = { cropped ->
+                s.photo = cropped
+                s.photoChanged = true
+                s.bg = DiaryBgSpec(2, Random.nextInt(), 0, 0)
+                s.bgDirty = true
+                s.cropSource = null
+            }
+        )
+    }
+}

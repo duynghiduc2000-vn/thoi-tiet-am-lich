@@ -1,0 +1,592 @@
+package com.mrwind.vn
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import android.util.JsonReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedWriter
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.HashMap
+import java.util.Locale
+import java.util.UUID
+
+/** Định dạng của một đoạn chữ trong nhật kí. [fg]/[bg] = 0 nghĩa là dùng màu mặc định / không tô nền. */
+data class DiaryRun(
+    val start: Int,
+    val end: Int,
+    val bold: Boolean,
+    val italic: Boolean,
+    val underline: Boolean,
+    val fg: Int,
+    val bg: Int
+)
+
+/**
+ * Nền của trang nhật kí.
+ * [kind]: 0 = nền tối ngẫu nhiên, 1 = nền sáng ngẫu nhiên, 2 = ảnh của người dùng.
+ */
+data class DiaryBgSpec(
+    val kind: Int = 0,
+    val seed: Int = 1,
+    val themeIndex: Int = 0,
+    val styleIndex: Int = 0
+)
+
+data class DiaryEntry(
+    val id: String,
+    val date: String, // yyyy-MM-dd
+    val createdAt: Long,
+    val updatedAt: Long,
+    val text: String,
+    val runs: List<DiaryRun>,
+    val bg: DiaryBgSpec
+)
+
+class DiarySearchHit(
+    val entry: DiaryEntry,
+    val snippet: String,
+    val hlStart: Int,
+    val hlEnd: Int
+)
+
+class DiaryParsedEntry(val entry: DiaryEntry, val photoBytes: ByteArray?)
+
+object DiaryStore {
+    /** Mỗi bài nhật kí tối đa 1000 ký tự. */
+    const val MAX_CHARS = 1000
+
+    /** Tạo được thẻ khi nhiều hơn 20 ký tự và không vượt quá 500 ký tự. */
+    const val CARD_MIN_EXCLUSIVE = 20
+    const val CARD_MAX = 500
+
+    private const val DIR = "diary"
+    private const val PREFS = "diary_prefs"
+    private const val MAX_BACKUP_ENTRIES = 20000
+    private val ID_REGEX = Regex("[A-Za-z0-9_-]{8,64}")
+    private val KEY_REGEX = Regex("\\d{4}-\\d{2}-\\d{2}")
+    private val WEEKDAYS = arrayOf("Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy")
+
+    // ---------------------------------------------------------------------
+    //  NGÀY THÁNG
+    // ---------------------------------------------------------------------
+
+    fun keyOf(year: Int, month: Int, day: Int): String =
+        String.format(Locale.US, "%04d-%02d-%02d", year, month, day)
+
+    fun todayKey(): String {
+        val c = Calendar.getInstance()
+        return keyOf(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+    }
+
+    fun parseKey(key: String): Triple<Int, Int, Int>? {
+        if (!KEY_REGEX.matches(key)) return null
+        val y = key.substring(0, 4).toIntOrNull() ?: return null
+        val m = key.substring(5, 7).toIntOrNull() ?: return null
+        val d = key.substring(8, 10).toIntOrNull() ?: return null
+        return Triple(y, m, d)
+    }
+
+    fun isValidKey(key: String): Boolean {
+        val (y, m, d) = parseKey(key) ?: return false
+        if (y !in 2000..2200) return false
+        return try {
+            val c = Calendar.getInstance()
+            c.isLenient = false
+            c.clear()
+            c.set(y, m - 1, d)
+            c.timeInMillis
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** yyyy-MM-dd -> dd/MM/yyyy */
+    fun displayDate(key: String): String {
+        val (y, m, d) = parseKey(key) ?: return key
+        return String.format(Locale.US, "%02d/%02d/%04d", d, m, y)
+    }
+
+    fun weekdayName(key: String): String {
+        val (y, m, d) = parseKey(key) ?: return ""
+        val c = Calendar.getInstance()
+        c.clear()
+        c.set(y, m - 1, d)
+        return WEEKDAYS[(c.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+    }
+
+    fun fullDateLabel(key: String): String = "${weekdayName(key)}, ${displayDate(key)}"
+
+    fun timeLabel(millis: Long): String =
+        SimpleDateFormat("HH:mm", Locale.US).format(Date(millis))
+
+    fun newId(): String = UUID.randomUUID().toString().replace("-", "")
+
+    // ---------------------------------------------------------------------
+    //  LƯU TRỮ: mỗi bài là 1 file JSON trong bộ nhớ riêng của app (+ 1 file ảnh nền nếu có)
+    // ---------------------------------------------------------------------
+
+    private fun dir(context: Context): File {
+        val d = File(context.filesDir, DIR)
+        if (!d.exists()) d.mkdirs()
+        return d
+    }
+
+    private fun entryFile(context: Context, id: String) = File(dir(context), "$id.json")
+    fun photoFile(context: Context, id: String) = File(dir(context), "$id.jpg")
+
+    private fun writeAtomic(file: File, bytes: ByteArray) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            if (!tmp.renameTo(file)) {
+                file.writeBytes(bytes)
+                tmp.delete()
+            }
+        }
+    }
+
+    private fun encode(e: DiaryEntry): JSONObject {
+        val o = JSONObject()
+        o.put("id", e.id)
+        o.put("date", e.date)
+        o.put("created", e.createdAt)
+        o.put("updated", e.updatedAt)
+        o.put("text", e.text)
+        val runs = JSONArray()
+        for (r in e.runs) {
+            runs.put(
+                JSONObject()
+                    .put("s", r.start)
+                    .put("e", r.end)
+                    .put("b", r.bold)
+                    .put("i", r.italic)
+                    .put("u", r.underline)
+                    .put("fg", r.fg)
+                    .put("bg", r.bg)
+            )
+        }
+        o.put("runs", runs)
+        o.put(
+            "bg",
+            JSONObject()
+                .put("k", e.bg.kind)
+                .put("seed", e.bg.seed)
+                .put("t", e.bg.themeIndex)
+                .put("st", e.bg.styleIndex)
+        )
+        return o
+    }
+
+    private fun decode(o: JSONObject): DiaryEntry? {
+        val id = o.optString("id")
+        if (!ID_REGEX.matches(id)) return null
+        val date = o.optString("date")
+        if (!isValidKey(date)) return null
+        var text = o.optString("text", "")
+        if (text.length > MAX_CHARS) text = text.substring(0, MAX_CHARS)
+        val runs = ArrayList<DiaryRun>()
+        val arr = o.optJSONArray("runs")
+        if (arr != null) {
+            for (i in 0 until minOf(arr.length(), 500)) {
+                val r = arr.optJSONObject(i) ?: continue
+                val s = r.optInt("s", 0).coerceIn(0, text.length)
+                val e = r.optInt("e", 0).coerceIn(s, text.length)
+                if (e > s) {
+                    runs.add(
+                        DiaryRun(
+                            s, e,
+                            r.optBoolean("b"), r.optBoolean("i"), r.optBoolean("u"),
+                            r.optInt("fg", 0), r.optInt("bg", 0)
+                        )
+                    )
+                }
+            }
+        }
+        val b = o.optJSONObject("bg")
+        val bg = if (b != null) {
+            DiaryBgSpec(
+                kind = b.optInt("k", 0).coerceIn(0, 2),
+                seed = b.optInt("seed", 1),
+                themeIndex = b.optInt("t", 0).coerceAtLeast(0),
+                styleIndex = b.optInt("st", 0).coerceAtLeast(0)
+            )
+        } else {
+            DiaryBgSpec()
+        }
+        val created = o.optLong("created", System.currentTimeMillis())
+        val updated = o.optLong("updated", created)
+        return DiaryEntry(id, date, created, updated, text, runs, bg)
+    }
+
+    /** Đọc toàn bộ nhật kí (đã sắp theo ngày rồi giờ tạo, cũ trước). */
+    suspend fun loadAll(context: Context): List<DiaryEntry> = withContext(Dispatchers.IO) {
+        val files = dir(context).listFiles { f -> f.isFile && f.name.endsWith(".json") }
+            ?: return@withContext emptyList<DiaryEntry>()
+        val out = ArrayList<DiaryEntry>()
+        for (f in files) {
+            try {
+                val e = decode(JSONObject(f.readText(Charsets.UTF_8)))
+                if (e != null) out.add(e)
+            } catch (_: Exception) {
+            }
+        }
+        out.sortedWith(compareBy<DiaryEntry>({ it.date }, { it.createdAt }))
+    }
+
+    /** Lưu 1 bài. [photo] chỉ cần truyền khi nền là ảnh và ảnh mới được chọn/cắt. */
+    suspend fun save(context: Context, entry: DiaryEntry, photo: Bitmap?): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                if (entry.bg.kind == 2) {
+                    if (photo != null) {
+                        val bos = ByteArrayOutputStream()
+                        photo.compress(Bitmap.CompressFormat.JPEG, 88, bos)
+                        writeAtomic(photoFile(context, entry.id), bos.toByteArray())
+                    }
+                } else {
+                    photoFile(context, entry.id).delete()
+                }
+                writeAtomic(entryFile(context, entry.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+    suspend fun loadPhoto(context: Context, id: String): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            val f = photoFile(context, id)
+            if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun delete(context: Context, id: String) = withContext(Dispatchers.IO) {
+        if (!ID_REGEX.matches(id)) return@withContext
+        entryFile(context, id).delete()
+        photoFile(context, id).delete()
+    }
+
+    suspend fun deleteAll(context: Context) = withContext(Dispatchers.IO) {
+        dir(context).listFiles()?.forEach { it.delete() }
+        Unit
+    }
+
+    // ---------------------------------------------------------------------
+    //  TÌM KIẾM: gõ đúng cụm ký tự có trong nhật kí (không phân biệt hoa/thường).
+    //  Gõ càng chính xác thì kết quả càng đúng.
+    // ---------------------------------------------------------------------
+
+    fun search(entries: List<DiaryEntry>, rawQuery: String, limit: Int = 60): List<DiarySearchHit> {
+        val q = rawQuery.trim()
+        if (q.isEmpty()) return emptyList()
+        val hits = ArrayList<DiarySearchHit>()
+        val ordered = entries.sortedWith(
+            compareByDescending<DiaryEntry> { it.date }.thenByDescending { it.createdAt }
+        )
+        for (e in ordered) {
+            val idx = e.text.indexOf(q, ignoreCase = true)
+            if (idx < 0) continue
+            val from = (idx - 40).coerceAtLeast(0)
+            val to = (idx + q.length + 80).coerceAtMost(e.text.length)
+            val pre = if (from > 0) "…" else ""
+            val post = if (to < e.text.length) "…" else ""
+            val snip = pre + e.text.substring(from, to).replace('\n', ' ') + post
+            val hs = pre.length + (idx - from)
+            hits.add(DiarySearchHit(e, snip, hs, (hs + q.length).coerceAtMost(snip.length)))
+            if (hits.size >= limit) break
+        }
+        return hits
+    }
+
+    // ---------------------------------------------------------------------
+    //  MÃ PIN 4 SỐ (+ vân tay do DiaryBiometric xử lý)
+    // ---------------------------------------------------------------------
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun hashPin(salt: String, pin: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val bytes = md.digest(("$salt:$pin").toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    fun hasPin(context: Context): Boolean = !prefs(context).getString("pin_hash", null).isNullOrEmpty()
+
+    fun setPin(context: Context, pin: String) {
+        val saltBytes = ByteArray(16)
+        SecureRandom().nextBytes(saltBytes)
+        val salt = saltBytes.joinToString("") { "%02x".format(it) }
+        prefs(context).edit()
+            .putString("pin_salt", salt)
+            .putString("pin_hash", hashPin(salt, pin))
+            .apply()
+    }
+
+    fun verifyPin(context: Context, pin: String): Boolean {
+        val p = prefs(context)
+        val salt = p.getString("pin_salt", null) ?: return false
+        val hash = p.getString("pin_hash", null) ?: return false
+        return MessageDigest.isEqual(hash.toByteArray(Charsets.UTF_8), hashPin(salt, pin).toByteArray(Charsets.UTF_8))
+    }
+
+    fun clearPin(context: Context) {
+        prefs(context).edit().remove("pin_salt").remove("pin_hash").remove("bio").apply()
+    }
+
+    /** Vân tay chỉ có tác dụng khi đã có mã PIN. */
+    fun biometricEnabled(context: Context): Boolean =
+        hasPin(context) && prefs(context).getBoolean("bio", false)
+
+    fun setBiometricEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("bio", enabled && hasPin(context)).apply()
+    }
+
+    // ---------------------------------------------------------------------
+    //  SAO LƯU / KHÔI PHỤC: 1 file JSON riêng cho nhật kí (kèm ảnh nền nếu có)
+    // ---------------------------------------------------------------------
+
+    fun suggestedBackupFileName(): String =
+        "nhat_ky_" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) + ".json"
+
+    suspend fun exportAllToUri(context: Context, uri: Uri): Boolean {
+        val all = loadAll(context)
+        return withContext(Dispatchers.IO) {
+            try {
+                val stream = context.contentResolver.openOutputStream(uri, "wt") ?: return@withContext false
+                stream.use { out ->
+                    val w = BufferedWriter(OutputStreamWriter(out, Charsets.UTF_8), 64 * 1024)
+                    w.write("{\"app\":\"thoi_tiet_am_lich\",\"type\":\"diary\",\"version\":1,\"entries\":[")
+                    var first = true
+                    for (e in all) {
+                        val o = encode(e)
+                        if (e.bg.kind == 2) {
+                            val pf = photoFile(context, e.id)
+                            if (pf.exists() && pf.length() < 2_000_000L) {
+                                o.put("photoB64", Base64.encodeToString(pf.readBytes(), Base64.NO_WRAP))
+                            }
+                        }
+                        if (!first) w.write(",")
+                        first = false
+                        w.write(o.toString())
+                    }
+                    w.write("]}")
+                    w.flush()
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    suspend fun readBackup(context: Context, uri: Uri): List<DiaryParsedEntry> =
+        withContext(Dispatchers.IO) {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IOException("Không mở được file đã chọn")
+            input.use { ins ->
+                val reader = JsonReader(InputStreamReader(ins, Charsets.UTF_8))
+                try {
+                    parseBackup(reader)
+                } catch (e: IOException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw IOException("File không đúng định dạng sao lưu nhật kí")
+                } finally {
+                    try {
+                        reader.close()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+
+    private fun parseBackup(r: JsonReader): List<DiaryParsedEntry> {
+        var type: String? = null
+        val list = ArrayList<DiaryParsedEntry>()
+        r.beginObject()
+        while (r.hasNext()) {
+            when (r.nextName()) {
+                "type" -> type = r.nextString()
+                "entries" -> {
+                    r.beginArray()
+                    while (r.hasNext()) {
+                        if (list.size >= MAX_BACKUP_ENTRIES) {
+                            r.skipValue()
+                        } else {
+                            val p = parseEntry(r)
+                            if (p != null) list.add(p)
+                        }
+                    }
+                    r.endArray()
+                }
+                else -> r.skipValue()
+            }
+        }
+        r.endObject()
+        if (type != "diary") throw IOException("Đây không phải file sao lưu nhật kí")
+        return list
+    }
+
+    private fun parseEntry(r: JsonReader): DiaryParsedEntry? {
+        var id = ""
+        var date = ""
+        var created = 0L
+        var updated = 0L
+        var text = ""
+        val runs = ArrayList<DiaryRun>()
+        var bg = DiaryBgSpec()
+        var photo: ByteArray? = null
+        r.beginObject()
+        while (r.hasNext()) {
+            when (r.nextName()) {
+                "id" -> id = r.nextString()
+                "date" -> date = r.nextString()
+                "created" -> created = r.nextLong()
+                "updated" -> updated = r.nextLong()
+                "text" -> text = r.nextString()
+                "runs" -> {
+                    r.beginArray()
+                    while (r.hasNext()) {
+                        if (runs.size < 500) runs.add(parseRun(r)) else r.skipValue()
+                    }
+                    r.endArray()
+                }
+                "bg" -> bg = parseBg(r)
+                "photoB64" -> {
+                    val s = r.nextString()
+                    if (s.length < 3_000_000) {
+                        photo = try {
+                            Base64.decode(s, Base64.NO_WRAP)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+                else -> r.skipValue()
+            }
+        }
+        r.endObject()
+        if (!ID_REGEX.matches(id) || !isValidKey(date)) return null
+        if (text.length > MAX_CHARS) text = text.substring(0, MAX_CHARS)
+        val clamped = runs.mapNotNull { run ->
+            val s = run.start.coerceIn(0, text.length)
+            val e = run.end.coerceIn(s, text.length)
+            if (e > s) run.copy(start = s, end = e) else null
+        }
+        if (created <= 0L) created = System.currentTimeMillis()
+        if (updated <= 0L) updated = created
+        val safeBg = bg.copy(
+            kind = bg.kind.coerceIn(0, 2),
+            themeIndex = bg.themeIndex.coerceAtLeast(0),
+            styleIndex = bg.styleIndex.coerceAtLeast(0)
+        )
+        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg), photo)
+    }
+
+    private fun parseRun(r: JsonReader): DiaryRun {
+        var s = 0
+        var e = 0
+        var b = false
+        var i = false
+        var u = false
+        var fg = 0
+        var bg = 0
+        r.beginObject()
+        while (r.hasNext()) {
+            when (r.nextName()) {
+                "s" -> s = r.nextInt()
+                "e" -> e = r.nextInt()
+                "b" -> b = r.nextBoolean()
+                "i" -> i = r.nextBoolean()
+                "u" -> u = r.nextBoolean()
+                "fg" -> fg = r.nextInt()
+                "bg" -> bg = r.nextInt()
+                else -> r.skipValue()
+            }
+        }
+        r.endObject()
+        return DiaryRun(s, e, b, i, u, fg, bg)
+    }
+
+    private fun parseBg(r: JsonReader): DiaryBgSpec {
+        var k = 0
+        var seed = 1
+        var t = 0
+        var st = 0
+        r.beginObject()
+        while (r.hasNext()) {
+            when (r.nextName()) {
+                "k" -> k = r.nextInt()
+                "seed" -> seed = r.nextInt()
+                "t" -> t = r.nextInt()
+                "st" -> st = r.nextInt()
+                else -> r.skipValue()
+            }
+        }
+        r.endObject()
+        return DiaryBgSpec(k, seed, t, st)
+    }
+
+    /**
+     * Khôi phục: thêm các bài chưa có trong máy; bài trùng mã thì bản nào mới hơn (theo lần sửa cuối) sẽ được giữ.
+     * Trả về số bài được thêm/cập nhật.
+     */
+    suspend fun restore(context: Context, parsed: List<DiaryParsedEntry>): Int =
+        withContext(Dispatchers.IO) {
+            val existing = HashMap<String, Long>()
+            dir(context).listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
+                try {
+                    val e = decode(JSONObject(f.readText(Charsets.UTF_8)))
+                    if (e != null) existing[e.id] = e.updatedAt
+                } catch (_: Exception) {
+                }
+            }
+            var count = 0
+            for (p in parsed) {
+                val e = p.entry
+                val cur = existing[e.id]
+                if (cur != null && e.updatedAt <= cur) continue
+                var entry = e
+                if (e.bg.kind == 2) {
+                    val bytes = p.photoBytes
+                    val ok = bytes != null && try {
+                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                        opts.outWidth > 0 && opts.outHeight > 0
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (ok && bytes != null) {
+                        writeAtomic(photoFile(context, e.id), bytes)
+                    } else {
+                        // Mất ảnh nền: dùng nền ngẫu nhiên thay thế
+                        entry = e.copy(bg = DiaryBgSpec(0, e.bg.seed, 0, 0))
+                    }
+                } else {
+                    photoFile(context, e.id).delete()
+                }
+                writeAtomic(entryFile(context, e.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
+                count++
+            }
+            count
+        }
+}
