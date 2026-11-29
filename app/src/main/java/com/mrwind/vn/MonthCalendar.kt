@@ -111,6 +111,7 @@ private val MC_GOLD = Color(0xFFFFA000)
 private val MC_PURPLE = Color(0xFFAB47BC)
 private val MC_GREEN = Color(0xFF43A047)
 private val MC_TEAL = Color(0xFF00ACC1)
+private val MC_PINK = Color(0xFFEC407A)
 private val MC_GOOD = Color(0xFF00C853)
 
 /** Ngưỡng điểm trùng với kết luận trong BirthdayHelper.evaluateGoodBadDayForActivity. */
@@ -121,6 +122,7 @@ private val MC_FILTERS = listOf(
     McMarker.MOON to "Mùng 1 / Rằm",
     McMarker.HOLIDAY to "Ngày lễ",
     McMarker.MEMORIAL to "Giỗ / Sự kiện",
+    McMarker.BIRTHDAY to "Sinh nhật",
     McMarker.HOANG_DAO to "Hoàng đạo",
     McMarker.TIET_KHI to "Tiết khí"
 )
@@ -155,7 +157,7 @@ data class McDate(val year: Int, val month: Int, val day: Int) {
     }
 }
 
-enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI }
+enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY }
 
 /** Ngày sinh + giới tính dùng để chấm điểm ngày tốt (lưu trong McPrefs). */
 data class McBirthProfile(val day: Int, val month: Int, val year: Int, val isMale: Boolean)
@@ -262,6 +264,7 @@ private fun mcMarkerColor(m: McMarker): Color = when (m) {
     McMarker.MEMORIAL -> MC_PURPLE
     McMarker.HOANG_DAO -> MC_GREEN
     McMarker.TIET_KHI -> MC_TEAL
+    McMarker.BIRTHDAY -> MC_PINK
 }
 
 // ---------------------------------------------------------------- Prefs / âm thanh / chấm điểm
@@ -375,6 +378,7 @@ private class McTearSound(context: Context) {
 class McEngine(context: Context) {
     private val holidays: List<HolidayDefinition>
     private val memorials: List<LunarCustomEventItem>
+    private val birthdays: List<BirthdayItem>
     private val lunarCache = HashMap<McDate, LunarDateInfo>()
     private val infoCache = HashMap<McDate, McDayInfo>()
 
@@ -383,6 +387,7 @@ class McEngine(context: Context) {
         val enabled = AppPrefs.getEnabledHolidayIds(context)
         holidays = if (enabled == null) all else all.filter { it.id in enabled }
         memorials = AppPrefs.getLunarCustomEvents(context)
+        birthdays = AppPrefs.getBirthdays(context)
     }
 
     fun lunarOf(d: McDate): LunarDateInfo =
@@ -433,6 +438,13 @@ class McEngine(context: Context) {
             }
         }
 
+        // Sinh nhật (ngày Dương lịch, lặp lại mỗi năm) từ mục nhắc sinh nhật của app
+        for (b in birthdays) {
+            if (b.day == d.day && b.month == d.month) {
+                events.add(McEventLine("Sinh nhật ${b.name}", McMarker.BIRTHDAY))
+            }
+        }
+
         // Tiết khí: ngày Mặt Trời đi qua mỗi 15° (24 ngày/năm)
         val solarTerm = BirthdayHelper.solarTermStartingOn(d.day, d.month, d.year)
         if (solarTerm != null) events.add(McEventLine("Tiết $solarTerm", McMarker.TIET_KHI))
@@ -441,6 +453,7 @@ class McEngine(context: Context) {
         if (isMungMot || isRam) markers.add(McMarker.MOON)
         if (events.any { it.marker == McMarker.HOLIDAY }) markers.add(McMarker.HOLIDAY)
         if (events.any { it.marker == McMarker.MEMORIAL }) markers.add(McMarker.MEMORIAL)
+        if (events.any { it.marker == McMarker.BIRTHDAY }) markers.add(McMarker.BIRTHDAY)
         if (isHoangDao) markers.add(McMarker.HOANG_DAO)
         if (solarTerm != null) markers.add(McMarker.TIET_KHI)
 
