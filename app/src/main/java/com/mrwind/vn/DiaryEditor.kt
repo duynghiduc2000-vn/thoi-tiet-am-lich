@@ -67,7 +67,6 @@ import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatUnderlined
@@ -98,8 +97,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.geometry.getDistance
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -126,6 +134,62 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private val DiaryToolbarBg = Color(0xF21B1C22)
+
+/** Biểu tượng đổi font: chữ "f" viết tay (vòng trên, thân dài, vòng dưới, gạch ngang), khác hẳn biểu tượng đổi cỡ chữ. */
+private val DiaryFontIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "DiaryFontF",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.5f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(11.4f, 8.6f)
+            quadTo(12.6f, 8.4f, 13.55f, 8.15f)
+            quadTo(14.5f, 7.9f, 15.15f, 7.40f)
+            quadTo(15.8f, 6.9f, 16.40f, 6.10f)
+            quadTo(17.0f, 5.3f, 17.15f, 4.60f)
+            quadTo(17.3f, 3.9f, 17.15f, 3.30f)
+            quadTo(17.0f, 2.7f, 16.60f, 2.35f)
+            quadTo(16.2f, 2.0f, 15.70f, 2.25f)
+            quadTo(15.2f, 2.5f, 14.50f, 3.40f)
+            quadTo(13.8f, 4.3f, 13.30f, 5.75f)
+            quadTo(12.8f, 7.2f, 12.60f, 9.20f)
+            quadTo(12.4f, 11.2f, 12.30f, 13.15f)
+            quadTo(12.2f, 15.1f, 12.00f, 16.70f)
+            quadTo(11.8f, 18.3f, 11.40f, 19.30f)
+            quadTo(11.0f, 20.3f, 10.40f, 21.00f)
+            quadTo(9.8f, 21.7f, 9.40f, 21.85f)
+            quadTo(9.0f, 22.0f, 8.40f, 21.55f)
+            quadTo(7.8f, 21.1f, 7.30f, 20.10f)
+            quadTo(6.8f, 19.1f, 6.70f, 18.50f)
+            quadTo(6.6f, 17.9f, 6.85f, 17.00f)
+            quadTo(7.1f, 16.1f, 7.80f, 15.40f)
+            quadTo(8.5f, 14.7f, 9.65f, 14.25f)
+            lineTo(10.8f, 13.8f)
+        }
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.5f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(8.7f, 12.8f)
+            quadTo(11.7f, 11.9f, 12.70f, 11.45f)
+            quadTo(13.7f, 11.0f, 14.90f, 10.35f)
+            lineTo(16.1f, 9.7f)
+        }
+    }.build()
+}
+
 
 // =====================================================================
 //  NÚT VUÔNG BO GÓC Ở HÀNG TRÊN (ấn giữ để hiện thẻ tên)
@@ -311,7 +375,7 @@ private fun DiaryFormatToolbar(
             onPickerMode(if (pickerMode == 4) 0 else 4)
         }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.TextFields, contentDescription = "Đổi font chữ", tint = if (font.isNotEmpty()) accent else Color.White, modifier = Modifier.size(22.dp))
+                Icon(DiaryFontIcon, contentDescription = "Đổi font chữ", tint = if (font.isNotEmpty()) accent else Color.White, modifier = Modifier.size(22.dp))
                 Box(
                     modifier = Modifier
                         .width(18.dp)
@@ -969,6 +1033,22 @@ private fun DiaryEditorScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        // Chạm nhanh vào khung nhập (không kéo, không ấn giữ) thì đóng thanh chữ T.
+                        // Không chặn sự kiện nên con trỏ vẫn đặt bình thường; ấn giữ / kéo để bôi đen chữ thì giữ nguyên thanh.
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                    waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                                }
+                                if (up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) {
+                                    if (toolbarOpen) {
+                                        toolbarOpen = false
+                                        pickerMode = 0
+                                    }
+                                }
+                            }
+                        }
                         .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 72.dp)
                 ) {
                     BasicTextField(
