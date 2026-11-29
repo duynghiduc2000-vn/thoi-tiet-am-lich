@@ -6310,6 +6310,83 @@ private object TuViCanChiStore {
     }
 }
 
+/** Màn chờ "Đang xem tử vi / can chi cho bạn…" hiện ~2 giây trước khi lộ thông tin tử vi. */
+@Composable
+private fun TuViLoadingPanel(accentColor: Color, palette: AdaptivePalette) {
+    val infinite = rememberInfiniteTransition(label = "tuvi_loading")
+    val spin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "tuvi_spin"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "tuvi_pulse"
+    )
+    val dotsPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
+        label = "tuvi_dots"
+    )
+    // Ba ngôi sao nhấp nháy lần lượt
+    val twinkle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+        label = "tuvi_twinkle"
+    )
+    val dots = ".".repeat(dotsPhase.toInt().coerceIn(0, 2) + 1).padEnd(3, '\u2007')
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 150.dp)
+            .padding(vertical = 8.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(3) { i ->
+                val d = kotlin.math.abs(twinkle - i).let { if (it > 1.5f) 3f - it else it }
+                val a = (1f - d).coerceIn(0.25f, 1f)
+                Text(
+                    "★",
+                    fontSize = 14.sp,
+                    color = accentColor.copy(alpha = a),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = 0.8f + 0.4f * a
+                        scaleY = 0.8f + 0.4f * a
+                    }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            "☯",
+            fontSize = 44.sp,
+            color = accentColor,
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                }
+                .rotate(spin)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            "Đang xem tử vi / can chi cho bạn$dots",
+            color = palette.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TuViCanChiSection(
@@ -6334,6 +6411,20 @@ private fun TuViCanChiSection(
         val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)
     }
+    // Lần mở thẻ đầu tiên trong ngày: hiện màn chờ "Đang xem tử vi…" ~2 giây rồi mới lộ thông tin.
+    // Các lần mở sau trong cùng ngày (kể cả sau khi tắt app) hiện thông tin ngay.
+    val loadingPrefs = remember { context.getSharedPreferences("tuvi_loading", Context.MODE_PRIVATE) }
+    var shownDay by remember { mutableStateOf(loadingPrefs.getInt("shown_day", 0)) }
+    val showLoading = expanded && shownDay != todayKey
+    LaunchedEffect(expanded, todayKey, birth != null) {
+        // Chỉ tính là "đã xem hôm nay" khi thật sự có thông tin tử vi để xem (đã nhập ngày sinh)
+        if (expanded && birth != null && shownDay != todayKey) {
+            delay(2000)
+            loadingPrefs.edit().putInt("shown_day", todayKey).apply()
+            shownDay = todayKey
+        }
+    }
+
     val daily = remember(birth, todayKey) {
         birth?.let { b ->
             try {
@@ -6543,6 +6634,8 @@ private fun TuViCanChiSection(
                     Text("Lưu ngày sinh & xem tử vi", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
             }
+        } else if (showLoading) {
+            TuViLoadingPanel(accentColor, palette)
         } else {
             val stars = "★".repeat(daily.stars) + "☆".repeat(5 - daily.stars)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
