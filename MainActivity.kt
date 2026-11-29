@@ -3567,6 +3567,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("widget", "ghim", "ra màn hình chính")
     ),
     FeatureSearchTarget(
+        "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "top_bento_editorial",
+        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "việc cần làm", "sinh nhật sắp tới")
+    ),
+    FeatureSearchTarget(
         "Lịch tháng", MainTab.MONTH_GRID, null, "month_calendar_section",
         listOf("lịch", "lịch tháng", "lịch âm", "tờ lịch", "xé lịch", "rằm", "mùng 1", "ngày giỗ", "ngày lễ", "hoàng đạo", "xem ngày")
     ),
@@ -4085,6 +4089,7 @@ private fun MainBottomTabBar(
     accentColor: Color,
     palette: AdaptivePalette,
     animateIcons: Boolean = true,
+    hapticEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val tabs = MainTab.entries
@@ -4106,7 +4111,7 @@ private fun MainBottomTabBar(
 
     // Rung rất nhẹ khi chạm hoặc kéo qua từng tab
     fun tick() {
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
     LaunchedEffect(selected) {
@@ -4165,7 +4170,7 @@ private fun MainBottomTabBar(
                         },
                         onLongPress = { offset ->
                             val idx = (offset.x / tabWidthPx).toInt().coerceIn(0, lastIndex)
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             labelIndex = idx
                         }
                     )
@@ -4287,7 +4292,46 @@ private fun MainBottomTabBar(
     }
 }
 
+@Composable
+private fun TodayInfoRow(
+    emoji: String,
+    label: String,
+    text: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    onClick: (() -> Unit)?
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 8.dp, horizontal = 2.dp)
+    ) {
+        Text(emoji, fontSize = 20.sp)
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                label,
+                fontSize = 11.sp,
+                color = accent,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text,
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
+                color = palette.textPrimary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 private enum class ExpandableSection {
+    TODAY_INFO,
     APP_APPEARANCE_AUDIO,
     CLOCK_THEME_BG,
     ACCENT_COLOR,
@@ -6402,6 +6446,9 @@ fun ThoiTietAmLichApp() {
     var topWeatherBgEnabled by remember { mutableStateOf(false) }
 
     var bgMusicEnabled by remember { mutableStateOf(AppPrefs.isBgMusicEnabled(context)) }
+    var tabHapticEnabled by remember {
+        mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("tab_haptic", true))
+    }
     var bgMusicVolume by remember {
         mutableFloatStateOf(
             try {
@@ -7270,6 +7317,81 @@ fun ThoiTietAmLichApp() {
         pendingQuickToolAction = null
     }
 
+    // ----- Thẻ "Hôm nay cần biết" (Trang chủ) -----
+    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight) {
+        val vn = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+
+        val pending = todoTasks.filter { !it.isDone }
+        val todoLine = when {
+            todoTasks.isEmpty() -> "Hôm nay chưa có việc nào trong danh sách"
+            pending.isEmpty() -> "Đã hoàn thành hết ${todoTasks.size} việc 🎉"
+            else -> "Còn ${pending.size}/${todoTasks.size} việc: " +
+                pending.take(2).joinToString("; ") { "${it.timeFormatted} ${it.title}" }
+        }
+
+        // Số ngày tới lần sinh nhật tiếp theo (0 = hôm nay)
+        val todayStart = Calendar.getInstance(vn).apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        fun daysUntil(day: Int, month: Int): Int? {
+            for (add in 0..4) {
+                val c = Calendar.getInstance(vn)
+                c.isLenient = false
+                c.clear()
+                c.set(todayStart.get(Calendar.YEAR) + add, month - 1, day)
+                val t = try { c.timeInMillis } catch (e: Exception) { continue }
+                if (t >= todayStart.timeInMillis) return ((t - todayStart.timeInMillis) / 86_400_000L).toInt()
+            }
+            return null
+        }
+        val upcoming = birthdays.mapNotNull { b -> daysUntil(b.day, b.month)?.let { b.name to it } }
+        val todayNames = upcoming.filter { it.second == 0 }.map { it.first }
+        val nextOne = upcoming.filter { it.second in 1..30 }.minByOrNull { it.second }
+        val birthdayLine = when {
+            todayNames.isNotEmpty() -> "Hôm nay là sinh nhật ${todayNames.joinToString(", ")} 🎉"
+            nextOne != null -> "Sắp tới: ${nextOne.first} (còn ${nextOne.second} ngày)"
+            else -> null
+        }
+
+        val hasWeather = weather.lastUpdated != 0L
+        val temp = Regex("-?\\d+").find(weather.currentTemp)?.value?.toIntOrNull()
+        val code = weather.weatherCode
+        val tipLine = if (!hasWeather) null else when {
+            code in 95..99 -> "Có dông, hạn chế ra ngoài và tránh gốc cây ⚡"
+            code in 51..67 || code in 80..82 -> "Có mưa, nhớ mang ô hoặc áo mưa ☔"
+            temp != null && temp >= 35 -> "Trời nóng, uống đủ nước và che chắn khi ra đường"
+            temp != null && temp <= 17 -> "Trời lạnh, nhớ mặc ấm khi ra ngoài"
+            else -> null
+        }
+
+        TodayCardData(
+            solarLabel = solarToday,
+            location = weather.locationName,
+            weatherLine = if (hasWeather) "${weather.currentTemp} • ${weather.description}" else "Chưa có dữ liệu thời tiết",
+            lunarLine = "${lunarInsight.lunarDateLabel} • Ngày ${lunarInsight.dayCanChi}",
+            dayLine = "${lunarInsight.auspiciousStatus}: ${lunarInsight.auspiciousDetail}",
+            hoursLine = lunarInsight.auspiciousHours,
+            todoLine = todoLine,
+            birthdayLine = birthdayLine,
+            tipLine = tipLine
+        )
+    }
+
+    fun shareTodayCard() {
+        if (isSharingCard) return
+        scope.launch {
+            isSharingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderTodayAsync(context, todayCardData)
+                CardSharer.share(context, bmp, "HomNayCanBiet")
+            } catch (e: Exception) {
+                false
+            }
+            isSharingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun shareCardImage(bmp: android.graphics.Bitmap?, prefix: String) {
         if (bmp == null || isSharingCard) return
         scope.launch {
@@ -8122,6 +8244,56 @@ fun ThoiTietAmLichApp() {
                                             }
                                         }
                                     }
+
+                                    CollapsibleSectionCard(
+                                        title = "Hôm nay cần biết",
+                                        badgeText = lunarInsight.auspiciousStatus,
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        bounceEnabled = cardBounceEnabled,
+                                        expanded = expandedSection == ExpandableSection.TODAY_INFO,
+                                        onToggle = { toggleSection(ExpandableSection.TODAY_INFO) }
+                                    ) {
+                                        TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
+                                            selectedMainTab = MainTab.CALENDAR
+                                        }
+                                        SectionHairline(palette)
+                                        TodayInfoRow("☯️", "Ngày tốt xấu", todayCardData.dayLine, palette, accentCompose) {
+                                            selectedMainTab = MainTab.CALENDAR
+                                        }
+                                        SectionHairline(palette)
+                                        TodayInfoRow("✅", "Việc cần làm", todayCardData.todoLine, palette, accentCompose) {
+                                            selectedMainTab = MainTab.REMINDERS
+                                        }
+                                        todayCardData.birthdayLine?.let { line ->
+                                            SectionHairline(palette)
+                                            TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
+                                                selectedMainTab = MainTab.REMINDERS
+                                            }
+                                        }
+                                        todayCardData.tipLine?.let { line ->
+                                            SectionHairline(palette)
+                                            TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
+                                        }
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        OutlinedButton(
+                                            onClick = { shareTodayCard() },
+                                            enabled = !isSharingCard,
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(46.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Share,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Chia sẻ thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -8414,6 +8586,37 @@ fun ThoiTietAmLichApp() {
                                                             AppPrefs.setBgMusicVolume(context, clamped)
                                                         } catch (_: Exception) {
                                                         }
+                                                    }
+                                                )
+                                            }
+
+                                            SectionHairline(palette)
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp)
+                                            ) {
+                                                Text(
+                                                    "Rung nhẹ khi chạm thanh tab",
+                                                    fontSize = 13.5.sp,
+                                                    color = palette.textPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Switch(
+                                                    checked = tabHapticEnabled,
+                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
+                                                    onCheckedChange = { checked ->
+                                                        tabHapticEnabled = checked
+                                                        context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+                                                            .edit().putBoolean("tab_haptic", checked).apply()
                                                     }
                                                 )
                                             }
@@ -10505,6 +10708,7 @@ fun ThoiTietAmLichApp() {
                     accentColor = accentCompose,
                     palette = palette,
                     animateIcons = canAnimateVisuals,
+                    hapticEnabled = tabHapticEnabled,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
