@@ -27,6 +27,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -5788,7 +5789,7 @@ private fun newMoonDayNumber(k: Int, timeZoneOffset: Double = 7.0): Int {
     return floor(jdNew + 0.5 + timeZoneOffset / 24.0).toInt()
 }
 
-private fun sunLongitude(jdn: Int, timeZoneOffset: Double = 7.0): Double {
+private fun sunLongitude(jdn: Double, timeZoneOffset: Double = 7.0): Double {
     val t = (jdn - 2451545.0 - timeZoneOffset / 24.0) / 36525.0
     val t2 = t * t
     val dr = Math.PI / 180.0
@@ -5803,7 +5804,7 @@ private fun sunLongitude(jdn: Int, timeZoneOffset: Double = 7.0): Double {
 }
 
 private fun sunMajorTerm(dayNumber: Int, timeZoneOffset: Double = 7.0): Int {
-    return floor(sunLongitude(dayNumber - 0.5.toInt(), timeZoneOffset) / Math.PI * 6).toInt()
+    return floor(sunLongitude(dayNumber - 0.5, timeZoneOffset) / Math.PI * 6).toInt()
 }
 
 private fun lunarMonth11(yy: Int, timeZoneOffset: Double = 7.0): Int {
@@ -7506,6 +7507,28 @@ fun ThoiTietAmLichApp() {
 
     var selectedMainTab by rememberSaveable { mutableStateOf(MainTab.WEATHER) }
     val mainListState = rememberLazyListState()
+
+    // ----- Hiệu ứng chuyển tab -----
+    // selectedMainTab: tab đang được chọn trên thanh tab (đổi ngay khi bấm).
+    // contentTab: tab đang hiển thị nội dung. Khi đổi tab: nội dung cũ trượt ra + mờ dần,
+    // sau đó đổi sang nội dung mới rồi trượt vào theo đúng hướng của tab (trái <-> phải).
+    var contentTab by remember { mutableStateOf(selectedMainTab) }
+    val tabTransition = remember { Animatable(1f) } // 1 = nội dung hiện đầy đủ, 0 = ẩn hoàn toàn
+    var tabSlideDir by remember { mutableIntStateOf(1) } // 1: sang tab bên phải, -1: sang tab bên trái
+    var tabExiting by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedMainTab) {
+        if (contentTab == selectedMainTab) {
+            // Người dùng quay lại đúng tab đang hiển thị (ví dụ kéo thanh tab qua lại): trả nội dung về chỗ cũ
+            if (tabTransition.value < 1f) tabTransition.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+            return@LaunchedEffect
+        }
+        tabSlideDir = if (selectedMainTab.ordinal > contentTab.ordinal) 1 else -1
+        tabExiting = true
+        tabTransition.animateTo(0f, tween(100, easing = FastOutLinearInEasing))
+        contentTab = selectedMainTab
+        tabExiting = false
+        tabTransition.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+    }
     val focusManager = LocalFocusManager.current
     var showFeatureSearch by remember { mutableStateOf(false) }
     var featureSearchQuery by remember { mutableStateOf("") }
@@ -7541,7 +7564,7 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    LaunchedEffect(selectedMainTab) {
+    LaunchedEffect(contentTab) {
         if (pendingSearchTarget == null) {
             expandedSection = null
             mainListState.scrollToItem(0)
@@ -8981,12 +9004,23 @@ fun ThoiTietAmLichApp() {
                         state = mainListState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .graphicsLayer {
+                                val p = tabTransition.value
+                                val hidden = 1f - p
+                                // Thoát: trượt ngược hướng tab mới; vào: trượt từ phía tab mới về vị trí cũ
+                                val sign = if (tabExiting) -tabSlideDir else tabSlideDir
+                                translationX = hidden * sign * size.width * 0.16f
+                                alpha = p.coerceIn(0f, 1f)
+                                val sc = 0.96f + 0.04f * p.coerceIn(0f, 1f)
+                                scaleX = sc
+                                scaleY = sc
+                            }
                             .padding(innerPadding)
                             .imePadding(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (selectedMainTab == MainTab.WEATHER) {
+                        if (contentTab == MainTab.WEATHER) {
                         item(key = "top_bento_editorial") {
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 Column(
@@ -9235,7 +9269,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.MONTH_GRID) {
+                        if (contentTab == MainTab.MONTH_GRID) {
                         item(key = "month_calendar_section") {
                             MonthCalendarSection(
                                 palette = palette,
@@ -9259,7 +9293,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS) {
                         item(key = "accent_color_section") {
                             CollapsibleSectionCard(
                                 title = "Màu chủ đề (Áp dụng App & Widget)",
@@ -9309,7 +9343,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS) {
                         item(key = "app_and_widget_appearance_row_section") {
                             val themeLabels = listOf("Hệ thống", "Sáng", "Tối")
                             val currentThemeLabel = themeLabels.getOrElse(appThemeMode) { "Hệ thống" }
@@ -9757,7 +9791,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS) {
                         item(key = "location_and_signature_section") {
                             CollapsibleSectionCard(
                                 title = "Vị trí cập nhật thời tiết & Chữ ký trên Widget",
@@ -9928,7 +9962,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS) {
                         item(key = "font_scale_section") {
                             CollapsibleSectionCard(
                                 title = "Kích cỡ chữ trên Widget",
@@ -9999,7 +10033,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.REMINDERS) {
+                        if (contentTab == MainTab.REMINDERS) {
                         item(key = "todo_section") {
                             Column(
                                 modifier = Modifier
@@ -10210,7 +10244,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.CALENDAR) {
+                        if (contentTab == MainTab.CALENDAR) {
                         item(key = "lunar_and_age_row_section") {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -10718,7 +10752,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.CALENDAR) {
+                        if (contentTab == MainTab.CALENDAR) {
                         item(key = "good_bad_day_section") {
                             GoodBadDayExpandableSection(
                                 expanded = expandedSection == ExpandableSection.GOOD_BAD_DAY,
@@ -10731,7 +10765,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.CALENDAR) {
+                        if (contentTab == MainTab.CALENDAR) {
                         item(key = "lunar_useful_info_section") {
                             Column(
                                 modifier = Modifier
@@ -10868,7 +10902,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.CALENDAR) {
+                        if (contentTab == MainTab.CALENDAR) {
                         item(key = "tuvi_canchi_section") {
                             TuViCanChiSection(
                                 expanded = expandedSection == ExpandableSection.TUVI_CANCHI,
@@ -10885,7 +10919,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.REMINDERS) {
+                        if (contentTab == MainTab.REMINDERS) {
                         item(key = "birthday_and_holiday_row_section") {
                             val activeHolidayCount = if (holidayReminderEnabled) enabledHolidayIds.size else 0
 
@@ -11252,7 +11286,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.REMINDERS) {
+                        if (contentTab == MainTab.REMINDERS) {
                         item(key = "weather_alert_section") {
                             val onWeatherAlertToggle: (Boolean) -> Unit = { checked ->
                                 weatherAlertEnabled = checked
@@ -11367,7 +11401,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS) {
                         item(key = "backup_restore_section") {
                             CollapsibleSectionCard(
                                 title = "Sao lưu và khôi phục",
@@ -11471,7 +11505,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS) {
                         item(key = "bug_report_section") {
                             Column(
                                 modifier = Modifier
@@ -11608,7 +11642,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (selectedMainTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS) {
                         item(key = "bottom_contact_button_row") {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
