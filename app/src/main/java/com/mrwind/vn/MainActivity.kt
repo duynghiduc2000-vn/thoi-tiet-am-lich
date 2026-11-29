@@ -12794,6 +12794,7 @@ fun ThoiTietAmLichApp() {
                                 onClick = {
                                     BirthdayHelper.markHolidayAlertHandledToday(context)
                                     ackPopupToday(context, "holiday")
+                                    BirthdayHelper.cancelReminderNotification(context, "holiday")
                                     showHolidayPopup = false
                                 },
                                 shape = RoundedCornerShape(16.dp),
@@ -13731,6 +13732,7 @@ fun ThoiTietAmLichApp() {
                                 onClick = {
                                     BirthdayHelper.markRamMung1AlertHandledToday(context)
                                     ackPopupToday(context, "rammung1")
+                                    BirthdayHelper.cancelReminderNotification(context, "rammung1")
                                     showRamMung1Popup = false
                                 },
                                 shape = RoundedCornerShape(16.dp),
@@ -14531,6 +14533,7 @@ fun ThoiTietAmLichApp() {
                                 onClick = {
                                     BirthdayHelper.markBirthdayPopupShownToday(context)
                                     ackPopupToday(context, "birthday")
+                                    BirthdayHelper.cancelReminderNotification(context, "birthday")
                                     showBirthdayPopup = false
                                 },
                                 shape = RoundedCornerShape(16.dp),

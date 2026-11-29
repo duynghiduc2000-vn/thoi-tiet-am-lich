@@ -251,7 +251,16 @@ object TodoHelper {
         if (getPendingPopupTaskId(context) == taskId) {
             setPendingPopupTaskId(context, null)
         }
+        cancelTaskNotification(context, taskId)
         return updated
+    }
+
+    /** Xóa thông báo hệ thống của việc này (khi đã làm / bỏ qua trong app). */
+    private fun cancelTaskNotification(context: Context, taskId: String) {
+        try {
+            NotificationManagerCompat.from(context).cancel(taskId.hashCode())
+        } catch (_: Exception) {
+        }
     }
 
     fun markTaskSkipped(context: Context, taskId: String): List<TodoTaskItem> {
@@ -262,6 +271,7 @@ object TodoHelper {
         if (getPendingPopupTaskId(context) == taskId) {
             setPendingPopupTaskId(context, null)
         }
+        cancelTaskNotification(context, taskId)
         return updated
     }
 

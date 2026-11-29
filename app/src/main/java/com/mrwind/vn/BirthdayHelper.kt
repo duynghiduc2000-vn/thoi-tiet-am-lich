@@ -768,42 +768,34 @@ object BirthdayHelper {
         }
     }
 
-    private fun isHolidayReminderEnabled(context: Context): Boolean {
-        return try {
-            val method = AppPrefs::class.java.getMethod("isHolidayReminderEnabled", Context::class.java)
-            method.invoke(null, context) as? Boolean ?: true
-        } catch (_: Exception) {
-            true
-        }
-    }
+    // Gọi trực tiếp AppPrefs. Trước đây dùng "reflection" (getMethod/invoke với null) nên luôn lỗi
+    // ngầm vì AppPrefs là object Kotlin => khóa chống lặp không bao giờ được lưu/đọc => thông báo lặp mãi.
+    private fun isHolidayReminderEnabled(context: Context): Boolean =
+        AppPrefs.isHolidayReminderEnabled(context)
 
-    private fun getEnabledHolidayIds(context: Context): Set<String>? {
-        return try {
-            val method = AppPrefs::class.java.getMethod("getEnabledHolidayIds", Context::class.java)
-            @Suppress("UNCHECKED_CAST")
-            method.invoke(null, context) as? Set<String>
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun getEnabledHolidayIds(context: Context): Set<String>? =
+        AppPrefs.getEnabledHolidayIds(context)
 
-    private fun getLastHolidayAlertKey(context: Context): String? {
-        return try {
-            val method = AppPrefs::class.java.getMethod("getLastHolidayAlertKey", Context::class.java)
-            method.invoke(null, context) as? String
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun getLastHolidayAlertKey(context: Context): String? =
+        AppPrefs.getLastHolidayAlertKey(context)
 
     private fun setLastHolidayAlertKey(context: Context, value: String) {
+        AppPrefs.setLastHolidayAlertKey(context, value)
+    }
+
+    /**
+     * Xóa thông báo trên thanh trạng thái khi người dùng đã bấm xác nhận trong app.
+     * [kind]: "birthday", "holiday", "rammung1".
+     */
+    fun cancelReminderNotification(context: Context, kind: String) {
+        val id = when (kind) {
+            "birthday" -> 1001
+            "holiday" -> HOLIDAY_NOTIFICATION_ID
+            "rammung1" -> RAM_MUNG1_NOTIFICATION_ID
+            else -> return
+        }
         try {
-            val method = AppPrefs::class.java.getMethod(
-                "setLastHolidayAlertKey",
-                Context::class.java,
-                String::class.java
-            )
-            method.invoke(null, context, value)
+            NotificationManagerCompat.from(context).cancel(id)
         } catch (_: Exception) {
         }
     }
