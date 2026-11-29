@@ -339,7 +339,8 @@ object BadgeShareCard {
         } catch (_: Exception) {
             "Thời tiết và Âm lịch"
         }
-        canvas.drawText(appName, W / 2f, 1315f, text(28f, alpha = 160))
+        canvas.drawText(appName, W / 2f, 1302f, text(28f, alpha = 160))
+        canvas.drawText("by Mr.Wind", W / 2f, 1334f, text(22f, alpha = 130))
         return bmp
     }
 

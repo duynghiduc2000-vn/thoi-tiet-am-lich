@@ -218,6 +218,12 @@ object ShareCardHelper {
         canvas.drawText(fitted, W / 2f, cy, p)
     }
 
+    /** Chân trang chung của mọi thẻ chia sẻ: tên app + dòng "by Mr.Wind", căn giữa. */
+    private fun drawFooter(canvas: Canvas, appName: String) {
+        drawCentered(canvas, appName, 1292f, paint(30f, alpha = 170))
+        drawCentered(canvas, "by Mr.Wind", 1328f, paint(24f, alpha = 140))
+    }
+
     // ---------------------------------------------------------------------
     //  NỀN NGẪU NHIÊN: 15 kiểu hiệu ứng, tất cả đều nhẹ để chữ trắng vẫn dễ đọc
     // ---------------------------------------------------------------------
@@ -713,7 +719,7 @@ object ShareCardHelper {
         } catch (_: Exception) {
             "Thời tiết và Âm lịch"
         }
-        drawCentered(canvas, appName, 1305f, paint(30f, alpha = 170))
+        drawFooter(canvas, appName)
 
         return bmp
     }
@@ -868,7 +874,8 @@ object ShareCardHelper {
             val r = RectF((W - pillW) / 2f, y, (W + pillW) / 2f, y + pillH)
             c.drawRoundRect(r, pillH / 2f, pillH / 2f, fillPaint(gradeColor, 150))
             c.drawRoundRect(r, pillH / 2f, pillH / 2f, strokePaint(Color.WHITE, 210, 3f))
-            drawLayoutAt(c, pillLayout, (W - pillTextW) / 2f - 0f, y + (pillH - pillLayout.height) / 2f)
+            // pillLayout rộng bằng contentW và đã căn giữa, nên chỉ cần đặt tại mép trái của vùng nội dung
+            drawLayoutAt(c, pillLayout, left, y + (pillH - pillLayout.height) / 2f)
         }
 
         centered(xamLayout("$line1\n$line2", 44f * s, contentW, bold = true, italic = true), 26f * s)
@@ -923,8 +930,9 @@ object ShareCardHelper {
         drawBackgroundGradient(canvas, theme, rnd)
         drawDecor(canvas, listOf(0, 2, 4, 12).random(rnd), rnd, theme)
 
-        val areaTop = 70f
-        val areaH = 1200f
+        val areaTop = 60f
+        // Vùng nội dung kết thúc ở y=1220, chừa chỗ cho chân trang (tên app + by Mr.Wind)
+        val areaH = 1160f
         var s = 1f
         var blocks: List<XamBlock>
         var total: Float
@@ -946,7 +954,7 @@ object ShareCardHelper {
         } catch (_: Exception) {
             "Thời tiết và Âm lịch"
         }
-        drawCentered(canvas, appName, 1305f, paint(30f, alpha = 170))
+        drawFooter(canvas, appName)
         return bmp
     }
 
@@ -970,16 +978,263 @@ object ShareCardHelper {
     //  THẺ CHÚC MỪNG SINH NHẬT
     // ---------------------------------------------------------------------
 
+    // Bảng màu tiệc sinh nhật: tươi vui nhưng vẫn đủ đậm để chữ trắng dễ đọc
     private val BDAY_THEMES = listOf(
-        Theme(0xFFB24592.toInt(), 0xFFF15F79.toInt(), 0xFFFFD1DC.toInt()), // hồng cánh sen
-        Theme(0xFF8E2DE2.toInt(), 0xFF4A00E0.toInt(), 0xFFE0C3FC.toInt()), // tím điện
-        Theme(0xFFCC5333.toInt(), 0xFFE8913A.toInt(), 0xFFFFE29A.toInt()), // cam nắng ấm
-        Theme(0xFF642B73.toInt(), 0xFFC6426E.toInt(), 0xFFFFC0D9.toInt()), // mận hồng
-        Theme(0xFF0A2342.toInt(), 0xFF2CA58D.toInt(), 0xFFB8F2E6.toInt()), // đêm - bạc hà
-        Theme(0xFF3D348B.toInt(), 0xFF7678ED.toInt(), 0xFFD6D3FF.toInt()), // tím phiên
-        Theme(0xFF8A2387.toInt(), 0xFFE94057.toInt(), 0xFFFFD0A6.toInt()), // tím - đỏ rực
-        Theme(0xFF1E3C72.toInt(), 0xFF2A5298.toInt(), 0xFF7FB3FF.toInt())  // xanh biển đêm
+        Theme(0xFFC2185B.toInt(), 0xFFFF6F91.toInt(), 0xFFFFE0EC.toInt()), // hồng kẹo
+        Theme(0xFF6A1B9A.toInt(), 0xFFE0559E.toInt(), 0xFFFFD6F0.toInt()), // tím - hồng mộng mơ
+        Theme(0xFFD9480F.toInt(), 0xFFFFA94D.toInt(), 0xFFFFF0C2.toInt()), // cam đào rực rỡ
+        Theme(0xFF00796B.toInt(), 0xFF4DD0B8.toInt(), 0xFFE0FFF6.toInt()), // xanh ngọc tiệc
+        Theme(0xFF3949AB.toInt(), 0xFF9575CD.toInt(), 0xFFE6DEFF.toInt()), // chàm - tím phiên
+        Theme(0xFFB71C4A.toInt(), 0xFFFF8A65.toInt(), 0xFFFFE3D2.toInt()), // hoàng hôn dâu tây
+        Theme(0xFF1565C0.toInt(), 0xFF26C6DA.toInt(), 0xFFD7F6FF.toInt()), // xanh biển - ngọc
+        Theme(0xFF7B1FA2.toInt(), 0xFFFF7043.toInt(), 0xFFFFE0B2.toInt())  // tím - cam pháo hoa
     )
+
+    /** Số kiểu nền sinh nhật (xem [drawBirthdayDecor]). */
+    private const val BDAY_STYLE_COUNT = 8
+
+    private val PARTY_COLORS = intArrayOf(
+        0xFFFF5C8A.toInt(), 0xFFFFC93C.toInt(), 0xFF4DD0E1.toInt(), 0xFF9B7BFF.toInt(),
+        0xFF6EE7A6.toInt(), 0xFFFF8A4C.toInt(), 0xFFFFFFFF.toInt()
+    )
+
+    /** Chọn seed mới sao cho nền (màu + kiểu hiệu ứng) khác nền của [previousSeed]. */
+    fun nextBirthdaySeed(previousSeed: Int? = null): Int {
+        val prev = previousSeed?.let { bdayBackgroundOf(it) }
+        var seed: Int
+        var tries = 0
+        do {
+            seed = Random.nextInt()
+            tries++
+        } while (prev != null && tries < 50 && bdayBackgroundOf(seed).let { it.first == prev.first || it.second == prev.second })
+        return seed
+    }
+
+    /** (chỉ số màu, chỉ số kiểu hiệu ứng) được suy ra từ seed; renderBirthday dùng đúng hai giá trị này. */
+    private fun bdayBackgroundOf(seed: Int): Pair<Int, Int> {
+        val r = Random(seed)
+        return r.nextInt(BDAY_THEMES.size) to r.nextInt(BDAY_STYLE_COUNT)
+    }
+
+    private fun partyColor(rnd: Random): Int = PARTY_COLORS[rnd.nextInt(PARTY_COLORS.size)]
+
+    private fun heartPath(cx: Float, cy: Float, s: Float): Path = Path().apply {
+        moveTo(cx, cy + s * 0.9f)
+        cubicTo(cx - s * 1.4f, cy + s * 0.1f, cx - s * 0.8f, cy - s * 0.9f, cx, cy - s * 0.3f)
+        cubicTo(cx + s * 0.8f, cy - s * 0.9f, cx + s * 1.4f, cy + s * 0.1f, cx, cy + s * 0.9f)
+        close()
+    }
+
+    /** Kiểu 0: hoa giấy rải khắp nền */
+    private fun bdayConfetti(canvas: Canvas, rnd: Random) {
+        repeat(90) {
+            val x = rnd.nextFloat() * W
+            val y = rnd.nextFloat() * H
+            val p = fillPaint(partyColor(rnd), 120 + rnd.nextInt(90))
+            canvas.save()
+            canvas.rotate(rnd.nextFloat() * 360f, x, y)
+            if (rnd.nextInt(3) == 0) {
+                canvas.drawCircle(x, y, 6f + rnd.nextFloat() * 6f, p)
+            } else {
+                val w = 14f + rnd.nextFloat() * 20f
+                canvas.drawRoundRect(RectF(x, y, x + w, y + w * 0.45f), 3f, 3f, p)
+            }
+            canvas.restore()
+        }
+    }
+
+    /** Kiểu 1: bóng bay bay lên */
+    private fun bdayBalloons(canvas: Canvas, rnd: Random) {
+        repeat(11) {
+            val rw = 46f + rnd.nextFloat() * 36f
+            val rh = rw * 1.22f
+            val cx = rnd.nextFloat() * W
+            val cy = H * (0.1f + 0.85f * rnd.nextFloat())
+            val color = partyColor(rnd).let { if (it == Color.WHITE) PARTY_COLORS[0] else it }
+            val a = 110 + rnd.nextInt(50)
+            // dây bóng
+            val string = Path().apply {
+                moveTo(cx, cy + rh)
+                quadTo(cx + 26f, cy + rh + 60f, cx - 10f, cy + rh + 130f)
+            }
+            canvas.drawPath(string, strokePaint(Color.WHITE, 110, 3f))
+            // nút thắt
+            val knot = Path().apply {
+                moveTo(cx, cy + rh - 4f)
+                lineTo(cx - 9f, cy + rh + 12f)
+                lineTo(cx + 9f, cy + rh + 12f)
+                close()
+            }
+            canvas.drawPath(knot, fillPaint(color, a))
+            canvas.drawOval(RectF(cx - rw, cy - rh, cx + rw, cy + rh), fillPaint(color, a))
+            // vệt sáng
+            canvas.drawOval(
+                RectF(cx - rw * 0.55f, cy - rh * 0.65f, cx - rw * 0.2f, cy - rh * 0.25f),
+                fillPaint(Color.WHITE, 90)
+            )
+        }
+    }
+
+    /** Kiểu 2: dây cờ tam giác treo phía trên + hoa giấy nhỏ */
+    private fun bdayBunting(canvas: Canvas, rnd: Random) {
+        val rows = listOf(150f to 70f, 330f to 55f)
+        for ((rowIndex, row) in rows.withIndex()) {
+            val (baseY, sag) = row
+            val flags = 9
+            val line = Path()
+            for (i in 0..60) {
+                val t = i / 60f
+                val x = -20f + t * (W + 40f)
+                val y = baseY + sin(t * PI.toFloat()) * sag
+                if (i == 0) line.moveTo(x, y) else line.lineTo(x, y)
+            }
+            canvas.drawPath(line, strokePaint(Color.WHITE, 150, 4f))
+            for (i in 0 until flags) {
+                val t = (i + 0.5f) / flags
+                val x = -20f + t * (W + 40f)
+                val y = baseY + sin(t * PI.toFloat()) * sag
+                val half = 38f
+                val tri = Path().apply {
+                    moveTo(x - half, y)
+                    lineTo(x + half, y)
+                    lineTo(x, y + 88f)
+                    close()
+                }
+                canvas.drawPath(tri, fillPaint(PARTY_COLORS[(i + rowIndex * 3) % (PARTY_COLORS.size - 1)], 175))
+            }
+        }
+        repeat(36) {
+            val x = rnd.nextFloat() * W
+            val y = 420f + rnd.nextFloat() * (H - 420f)
+            canvas.drawCircle(x, y, 4f + rnd.nextFloat() * 5f, fillPaint(partyColor(rnd), 120 + rnd.nextInt(80)))
+        }
+    }
+
+    /** Kiểu 3: pháo hoa */
+    private fun bdayFireworks(canvas: Canvas, rnd: Random, theme: Theme) {
+        val bursts = 4
+        for (b in 0 until bursts) {
+            val cx = W * (0.12f + 0.76f * rnd.nextFloat())
+            val cy = H * (0.08f + 0.5f * rnd.nextFloat())
+            val color = if (b % 2 == 0) theme.glow else partyColor(rnd)
+            val n = 14
+            val r0 = 30f
+            val r1 = 120f + rnd.nextFloat() * 80f
+            for (i in 0 until n) {
+                val a = (i * 2.0 * PI / n).toFloat()
+                val x0 = cx + cos(a) * r0
+                val y0 = cy + sin(a) * r0
+                val x1 = cx + cos(a) * r1
+                val y1 = cy + sin(a) * r1
+                canvas.drawLine(x0, y0, x1, y1, strokePaint(color, 140, 5f))
+                canvas.drawCircle(cx + cos(a) * (r1 + 22f), cy + sin(a) * (r1 + 22f), 5f, fillPaint(color, 190))
+            }
+            canvas.drawCircle(cx, cy, 10f, fillPaint(Color.WHITE, 200))
+        }
+        repeat(30) {
+            sparkle(canvas, rnd.nextFloat() * W, rnd.nextFloat() * H, 8f + rnd.nextFloat() * 14f, fillPaint(Color.WHITE, 150))
+        }
+    }
+
+    /** Kiểu 4: trái tim */
+    private fun bdayHearts(canvas: Canvas, rnd: Random) {
+        repeat(26) {
+            val s = 18f + rnd.nextFloat() * 46f
+            val p = fillPaint(if (rnd.nextBoolean()) Color.WHITE else partyColor(rnd), 45 + rnd.nextInt(75))
+            val x = rnd.nextFloat() * W
+            val y = rnd.nextFloat() * H
+            canvas.save()
+            canvas.rotate(-25f + rnd.nextFloat() * 50f, x, y)
+            canvas.drawPath(heartPath(x, y, s), p)
+            canvas.restore()
+        }
+    }
+
+    /** Kiểu 5: dải ruy băng (streamer) rủ từ trên xuống */
+    private fun bdayStreamers(canvas: Canvas, rnd: Random) {
+        val twoPi = (2.0 * PI).toFloat()
+        repeat(8) { i ->
+            val x0 = (i + 0.3f + 0.4f * rnd.nextFloat()) * (W / 8f)
+            val len = 260f + rnd.nextFloat() * 360f
+            val amp = 26f + rnd.nextFloat() * 26f
+            val waveLen = 130f + rnd.nextFloat() * 90f
+            val phase = rnd.nextFloat() * twoPi
+            val path = Path()
+            var y = -20f
+            path.moveTo(x0, y)
+            while (y < len) {
+                y += 8f
+                path.lineTo(x0 + sin(y / waveLen * twoPi + phase) * amp, y)
+            }
+            canvas.drawPath(path, strokePaint(partyColor(rnd), 150, 14f))
+        }
+        repeat(44) {
+            val x = rnd.nextFloat() * W
+            val y = 450f + rnd.nextFloat() * (H - 450f)
+            val p = fillPaint(partyColor(rnd), 110 + rnd.nextInt(80))
+            canvas.save()
+            canvas.rotate(rnd.nextFloat() * 360f, x, y)
+            canvas.drawRoundRect(RectF(x, y, x + 20f, y + 9f), 3f, 3f, p)
+            canvas.restore()
+        }
+    }
+
+    /** Kiểu 6: ánh nến ấm áp (bokeh vàng cam + lấp lánh) */
+    private fun bdayCandleGlow(canvas: Canvas, rnd: Random, theme: Theme) {
+        val warm = 0xFFFFD27A.toInt()
+        repeat(14) {
+            val r = 50f + rnd.nextFloat() * 170f
+            val c = if (rnd.nextInt(3) == 0) theme.glow else warm
+            canvas.drawCircle(rnd.nextFloat() * W, rnd.nextFloat() * H, r, fillPaint(c, 20 + rnd.nextInt(30)))
+        }
+        repeat(18) {
+            val r = 5f + rnd.nextFloat() * 14f
+            val paint = fillPaint(warm, 120 + rnd.nextInt(100)).apply {
+                maskFilter = BlurMaskFilter(r * 0.8f, BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.drawCircle(rnd.nextFloat() * W, rnd.nextFloat() * H, r, paint)
+        }
+        repeat(26) {
+            sparkle(canvas, rnd.nextFloat() * W, rnd.nextFloat() * H, 8f + rnd.nextFloat() * 16f, fillPaint(Color.WHITE, 170))
+        }
+    }
+
+    /** Kiểu 7: những hộp quà nhỏ */
+    private fun bdayGifts(canvas: Canvas, rnd: Random) {
+        repeat(14) {
+            val s = 44f + rnd.nextFloat() * 50f
+            val x = rnd.nextFloat() * W
+            val y = rnd.nextFloat() * H
+            val box = partyColor(rnd).let { if (it == Color.WHITE) PARTY_COLORS[1] else it }
+            canvas.save()
+            canvas.rotate(-30f + rnd.nextFloat() * 60f, x, y)
+            canvas.drawRoundRect(RectF(x - s / 2f, y - s / 2f, x + s / 2f, y + s / 2f), s * 0.1f, s * 0.1f, fillPaint(box, 105))
+            val ribbon = fillPaint(Color.WHITE, 150)
+            canvas.drawRect(x - s * 0.07f, y - s / 2f, x + s * 0.07f, y + s / 2f, ribbon)
+            canvas.drawRect(x - s / 2f, y - s * 0.07f, x + s / 2f, y + s * 0.07f, ribbon)
+            canvas.drawCircle(x - s * 0.14f, y - s * 0.58f, s * 0.14f, strokePaint(Color.WHITE, 150, 3f))
+            canvas.drawCircle(x + s * 0.14f, y - s * 0.58f, s * 0.14f, strokePaint(Color.WHITE, 150, 3f))
+            canvas.restore()
+        }
+    }
+
+    private fun drawBirthdayDecor(canvas: Canvas, style: Int, rnd: Random, theme: Theme) {
+        when (style) {
+            0 -> bdayConfetti(canvas, rnd)
+            1 -> bdayBalloons(canvas, rnd)
+            2 -> bdayBunting(canvas, rnd)
+            3 -> bdayFireworks(canvas, rnd, theme)
+            4 -> bdayHearts(canvas, rnd)
+            5 -> bdayStreamers(canvas, rnd)
+            6 -> bdayCandleGlow(canvas, rnd, theme)
+            else -> bdayGifts(canvas, rnd)
+        }
+        // Lớp tối nhẹ về phía dưới giúp chữ luôn dễ đọc
+        val vignette = Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, H.toFloat(), 0x00000000, 0x33000000, Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, W.toFloat(), H.toFloat(), vignette)
+    }
 
     private val BIRTHDAY_WISHES = listOf(
         "Chúc mừng sinh nhật! Chúc bạn tuổi mới thật nhiều sức khỏe, bình an và niềm vui ngập tràn.",
@@ -1027,7 +1282,8 @@ object ShareCardHelper {
             val r = RectF((W - pillW) / 2f, y, (W + pillW) / 2f, y + pillH)
             c.drawRoundRect(r, pillH / 2f, pillH / 2f, fillPaint(Color.WHITE, 45))
             c.drawRoundRect(r, pillH / 2f, pillH / 2f, strokePaint(Color.WHITE, 210, 3f))
-            drawLayoutAt(c, pillLayout, (W - pillTextW) / 2f, y + (pillH - pillLayout.height) / 2f)
+            // pillLayout rộng bằng contentW và đã căn giữa, nên chỉ cần đặt tại mép trái của vùng nội dung
+            drawLayoutAt(c, pillLayout, left, y + (pillH - pillLayout.height) / 2f)
         }
 
         val pad = 40f * s
@@ -1056,9 +1312,11 @@ object ShareCardHelper {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val rnd = Random(seed)
+        // Hai giá trị đầu của rnd luôn là (màu, kiểu nền) - xem bdayBackgroundOf()
         val theme = BDAY_THEMES[rnd.nextInt(BDAY_THEMES.size)]
+        val styleIndex = rnd.nextInt(BDAY_STYLE_COUNT)
         drawBackgroundGradient(canvas, theme, rnd)
-        drawDecor(canvas, listOf(0, 2, 4, 11, 12).random(rnd), rnd, theme)
+        drawBirthdayDecor(canvas, styleIndex, rnd, theme)
 
         // Hoa giấy lấp lánh
         val confetti = fillPaint(Color.WHITE, 190)
@@ -1067,13 +1325,14 @@ object ShareCardHelper {
         }
 
         val safeName = name.trim().take(40)
+        val safeWish = wish.trim().ifEmpty { BIRTHDAY_WISHES.first() }
         val areaTop = 70f
         val areaH = 1180f
         var s = 1f
         var blocks: List<XamBlock>
         var total: Float
         while (true) {
-            blocks = buildBirthdayBlocks(s, safeName, wish, dateLabel, theme.glow)
+            blocks = buildBirthdayBlocks(s, safeName, safeWish, dateLabel, theme.glow)
             total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
             if (total <= areaH || s <= 0.4f) break
             s -= 0.04f
@@ -1089,7 +1348,7 @@ object ShareCardHelper {
         } catch (_: Exception) {
             "Thời tiết và Âm lịch"
         }
-        drawCentered(canvas, appName, 1305f, paint(30f, alpha = 170))
+        drawFooter(canvas, appName)
         return bmp
     }
 
