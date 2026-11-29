@@ -13,7 +13,7 @@ import java.util.UUID
 
 /**
  * Sao lưu & chuyển máy: xuất / nhập cài đặt, lịch sử, ghi chú ngày Âm lịch,
- * sinh nhật và ngày kỷ niệm Âm lịch ra một file JSON.
+ * sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra một file JSON.
  *
  * - File chỉ chứa dữ liệu của người dùng, KHÔNG chứa mật khẩu hay khoá nào.
  * - Khi nhập, mọi giá trị đều được kiểm tra (kiểu, phạm vi, độ dài) và chỉ những khoá
@@ -97,7 +97,10 @@ object BackupHelper {
         val ageHistory: Int,
         val goodBadHistory: Int,
         val notes: Int,
-        val manualEvents: Int = 0
+        val manualEvents: Int = 0,
+        /** Số huy hiệu đã đạt trong file (chỉ có nghĩa khi [hasBadges] = true). */
+        val badges: Int = 0,
+        val hasBadges: Boolean = false
     ) {
         val historyTotal: Int get() = lunarHistory + ageHistory + goodBadHistory
     }
@@ -115,7 +118,9 @@ object BackupHelper {
         internal val goodBadHistory: JSONArray,
         internal val notes: Map<String, String>,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên sự kiện hiện có trên máy. */
-        internal val manualEvents: List<ManualEvent>? = null
+        internal val manualEvents: List<ManualEvent>? = null,
+        /** null = file sao lưu cũ không có mục này -> giữ nguyên điểm danh / huy hiệu hiện có trên máy. */
+        internal val badges: BadgeState? = null
     )
 
     fun suggestedFileName(): String {
@@ -243,6 +248,9 @@ object BackupHelper {
             if (NOTE_KEY_REGEX.matches(noteKey)) notes.put(noteKey, text.take(MAX_NOTE_LEN))
         }
         root.put("notes", notes)
+
+        // Điểm danh & huy hiệu
+        root.put("badges", BadgeHelper.exportJson(context))
 
         return root.toString(2)
     }
@@ -480,6 +488,9 @@ object BackupHelper {
             }
         }
 
+        // ----- Điểm danh & huy hiệu -----
+        val badges = BadgeHelper.fromJson(root.optJSONObject("badges"))
+
         val settingsCount = put.keys.count { it !in LOCATION_KEYS } + if (LOCATION_KEYS.all { it in put }) 1 else 0
         val summary = Summary(
             settings = settingsCount,
@@ -489,7 +500,9 @@ object BackupHelper {
             ageHistory = ageHistory.size,
             goodBadHistory = goodBad.length(),
             notes = notes.size,
-            manualEvents = manualEvents?.size ?: 0
+            manualEvents = manualEvents?.size ?: 0,
+            badges = badges?.unlocked?.size ?: 0,
+            hasBadges = badges != null
         )
         return ParsedBackup(
             exportedAt = root.optLong("exportedAt", 0L),
@@ -502,7 +515,8 @@ object BackupHelper {
             ageHistory = ageHistory,
             goodBadHistory = goodBad,
             notes = notes,
-            manualEvents = manualEvents
+            manualEvents = manualEvents,
+            badges = badges
         )
     }
 
@@ -585,6 +599,7 @@ object BackupHelper {
         AppPrefs.saveBirthdays(context, data.birthdays)
         AppPrefs.saveLunarCustomEvents(context, data.lunarEvents)
         data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
+        data.badges?.let { BadgeHelper.restore(context, it) }
         AppPrefs.saveLunarHistory(context, data.lunarHistory)
         AppPrefs.saveAgeHistory(context, data.ageHistory)
         context.getSharedPreferences(GBD_PREFS, Context.MODE_PRIVATE)

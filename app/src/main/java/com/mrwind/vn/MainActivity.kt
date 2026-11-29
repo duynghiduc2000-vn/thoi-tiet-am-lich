@@ -1026,6 +1026,81 @@ private fun TopBarXamButton(
 }
 
 @Composable
+private fun TopBarCheckInButton(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    isActive: Boolean,
+    onClick: () -> Unit,
+    tooltipText: String = "Điểm danh & huy hiệu",
+    modifier: Modifier = Modifier
+) {
+    val scale: Float
+    val tilt: Float
+    if (isActive) {
+        val transition = rememberInfiniteTransition(label = "top_checkin_anim")
+        scale = transition.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "checkin_btn_scale"
+        ).value
+        tilt = transition.animateFloat(
+            initialValue = -6f,
+            targetValue = 6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1300, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "checkin_btn_tilt"
+        ).value
+    } else {
+        scale = 1f
+        tilt = 0f
+    }
+
+    CircleActionTooltipWrapper(
+        tooltipText = tooltipText,
+        palette = palette,
+        accentColor = accentColor,
+        onClick = onClick,
+        modifier = modifier.size(35.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = palette.cardBg,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(12.dp))
+                .border(
+                    width = 1.dp,
+                    color = Color(0xFFFF8A3D).copy(alpha = 0.60f),
+                    shape = RoundedCornerShape(12.dp)
+                )
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Text(
+                    text = "📅",
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        rotationZ = tilt
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun TopBarFoodChoiceButton(
     palette: AdaptivePalette,
     accentColor: Color,
@@ -3464,6 +3539,7 @@ private enum class QuickToolAction(val inMenu: Boolean, val emoji: String? = nul
     SHARE_CARD(true),
     LIXI(true, "🧧"),
     XAM(true, "🎋"),
+    CHECKIN(true, "📅"),
     MOOD(false, "😊"),
     GREETING(false, "🌤️")
 }
@@ -3605,6 +3681,14 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         "Rút xăm đầu năm", MainTab.WEATHER, null, "",
         listOf("xăm", "rút xăm", "xin xăm", "xin quẻ", "quẻ", "lắc xăm", "bói", "vận may", "tết", "mùng 1", "đầu năm", "xam"),
         QuickToolAction.XAM
+    ),
+    FeatureSearchTarget(
+        "Điểm danh & Huy hiệu", MainTab.WEATHER, null, "",
+        listOf(
+            "điểm danh", "diem danh", "huy hiệu", "sưu tập", "check-in", "checkin", "chuỗi ngày",
+            "thành tích", "badge", "lịch điểm danh", "vua cảm xúc", "sành ăn", "food reviewer"
+        ),
+        QuickToolAction.CHECKIN
     )
 )
 
@@ -6218,6 +6302,23 @@ fun ThoiTietAmLichApp() {
     // 0 = đóng, 1 = nhật ký theo giờ, 2 = biểu đồ tâm trạng, 3 = đánh giá cảm xúc theo tháng
     var moodJournalScreen by remember { mutableIntStateOf(0) }
 
+    // ----- Điểm danh & sưu tập huy hiệu -----
+    var showCheckInPopup by remember { mutableStateOf(false) }
+    var badgeUnlockQueue by remember { mutableStateOf<List<BadgeDef>>(emptyList()) }
+    fun recordBadgeProgress(track: BadgeTrack, announceCheckIn: Boolean = false) {
+        val result = BadgeHelper.record(appContext, track)
+        if (result.unlocked.isNotEmpty()) {
+            badgeUnlockQueue = badgeUnlockQueue + result.unlocked
+        }
+        if (announceCheckIn && result.firstToday) {
+            Toast.makeText(
+                appContext,
+                "📅 Đã tự động điểm danh hôm nay • chuỗi ${result.streak} ngày",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     var appThemeMode by remember { mutableIntStateOf(AppPrefs.getAppThemeMode(context)) }
     var cardBounceEnabled by remember { mutableStateOf(AppPrefs.isCardBounceEnabled(context)) }
     var topWeatherBgEnabled by remember { mutableStateOf(false) }
@@ -6558,6 +6659,7 @@ fun ThoiTietAmLichApp() {
         isSearchingFood = false
         if (result != null) {
             foodResultPopup = result
+            recordBadgeProgress(BadgeTrack.FOOD)
         }
     }
 
@@ -6696,6 +6798,7 @@ fun ThoiTietAmLichApp() {
                     isAppResumed = true
                     applyBgMusicState()
                     TodoHelper.ensureChannel(context)
+                    recordBadgeProgress(BadgeTrack.CHECKIN, announceCheckIn = true)
                     dailyMoodState = DailyMoodHelper.loadOrResetToday(context)
                     liXiSeason = isLiXiSeasonNow()
                     refreshTodosAndCheckDueTasks()
@@ -6764,7 +6867,9 @@ fun ThoiTietAmLichApp() {
         showBirthdayPopup,
         todayBirthdays,
         showAdminBirthdayToday,
-        showMonthDetail
+        showMonthDetail,
+        showCheckInPopup,
+        badgeUnlockQueue
     ) {
         isOptimizingBattery ||
             isSearchingFood ||
@@ -6800,7 +6905,9 @@ fun ThoiTietAmLichApp() {
             showSecondsWarningPopup ||
             pendingBatteryWarningTarget != null ||
             (showBirthdayPopup && (todayBirthdays.isNotEmpty() || showAdminBirthdayToday)) ||
-            showMonthDetail
+            showMonthDetail ||
+            showCheckInPopup ||
+            badgeUnlockQueue.isNotEmpty()
     }
 
     val canAnimateVisuals = isAppResumed && !hasBlockingPopup
@@ -6930,6 +7037,8 @@ fun ThoiTietAmLichApp() {
 
         while (true) {
             delay(60_000L)
+            // Qua nửa đêm khi app đang mở: điểm danh cho ngày mới
+            if (isAppResumed) recordBadgeProgress(BadgeTrack.CHECKIN, announceCheckIn = true)
             dailyMoodState = DailyMoodHelper.loadOrResetToday(context)
             liXiSeason = isLiXiSeasonNow()
             refreshTodosAndCheckDueTasks()
@@ -7055,6 +7164,9 @@ fun ThoiTietAmLichApp() {
             }
             QuickToolAction.XAM -> {
                 if (liXiSeason && xamStage == 0 && liXiStage == 0) xamStage = 1
+            }
+            QuickToolAction.CHECKIN -> {
+                showCheckInPopup = true
             }
         }
         pendingQuickToolAction = null
@@ -7509,11 +7621,22 @@ fun ThoiTietAmLichApp() {
                                                             }
                                                         }
 
-                                                        // Hàng 3: 3 ô trống dự phòng (đủ khung lưới 3x3)
+                                                        // Hàng 3: Điểm danh & huy hiệu, Rút xăm (mùa Tết) + ô trống dự phòng
                                                         Row(
                                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
+                                                            TopBarCheckInButton(
+                                                                palette = palette,
+                                                                accentColor = accentCompose,
+                                                                isActive = canAnimateVisuals,
+                                                                tooltipText = "Điểm danh & huy hiệu",
+                                                                onClick = {
+                                                                    showQuickToolsMenu = false
+                                                                    showCheckInPopup = true
+                                                                },
+                                                                modifier = Modifier.size(38.dp)
+                                                            )
                                                             if (liXiSeason) {
                                                                 TopBarXamButton(
                                                                     palette = palette,
@@ -7529,7 +7652,6 @@ fun ThoiTietAmLichApp() {
                                                             } else {
                                                                 Spacer(modifier = Modifier.size(38.dp))
                                                             }
-                                                            Spacer(modifier = Modifier.size(38.dp))
                                                             Spacer(modifier = Modifier.size(38.dp))
                                                         }
                                                     }
@@ -9784,7 +9906,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.BACKUP_RESTORE) }
                             ) {
                                 Text(
-                                    "Xuất cài đặt, lịch sử, ghi chú ngày Âm lịch, sinh nhật và ngày kỷ niệm Âm lịch ra 1 file để không mất dữ liệu khi đổi điện thoại.",
+                                    "Xuất cài đặt, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -10980,6 +11102,7 @@ fun ThoiTietAmLichApp() {
                                                                 mood = moodItem,
                                                                 weatherCode = weather.weatherCode
                                                             )
+                                                            recordBadgeProgress(BadgeTrack.MOOD)
                                                             showMoodPickerPopup = false
                                                             moodConfirmedPreviousLabel = prevBeforePick
                                                             moodConfirmedPopup = moodItem
@@ -12650,6 +12773,45 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
+                // Pop-up Điểm danh & Sưu tập huy hiệu
+                AnimatedPopupOverlay(
+                    visible = showCheckInPopup,
+                    onDismiss = { showCheckInPopup = false },
+                    dismissOnBackdropClick = true
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        CheckInPopupContent(
+                            palette = palette,
+                            accent = accentCompose,
+                            animate = isAppResumed,
+                            onClose = { showCheckInPopup = false }
+                        )
+                    }
+                }
+
+                // Pop-up chúc mừng nhận huy hiệu mới (xếp hàng nếu đạt nhiều huy hiệu cùng lúc)
+                val newBadgeNow = badgeUnlockQueue.firstOrNull()
+                val lastNewBadgeHolder = remember { arrayOfNulls<BadgeDef>(1) }
+                if (newBadgeNow != null) lastNewBadgeHolder[0] = newBadgeNow
+                AnimatedPopupOverlay(
+                    visible = newBadgeNow != null,
+                    onDismiss = {},
+                    dismissOnBackdropClick = false
+                ) {
+                    val shownBadge = lastNewBadgeHolder[0]
+                    if (shownBadge != null) {
+                        LiquidGlassPopupSurface(palette = palette) {
+                            BadgeUnlockedContent(
+                                palette = palette,
+                                accent = accentCompose,
+                                badge = shownBadge,
+                                animate = isAppResumed,
+                                onOk = { badgeUnlockQueue = badgeUnlockQueue.drop(1) }
+                            )
+                        }
+                    }
+                }
+
                 // Pop-up xác nhận khôi phục dữ liệu từ file sao lưu
                 AnimatedPopupOverlay(
                     visible = showRestoreConfirm,
@@ -12684,7 +12846,8 @@ fun ThoiTietAmLichApp() {
                                         "• Ngày kỷ niệm Âm lịch: ${sm.lunarEvents}\n" +
                                         "• Sự kiện thủ công: ${sm.manualEvents}\n" +
                                         "• Lịch sử: ${sm.historyTotal}\n" +
-                                        "• Ghi chú ngày Âm lịch: ${sm.notes}",
+                                        "• Ghi chú ngày Âm lịch: ${sm.notes}" +
+                                        (if (sm.hasBadges) "\n• Điểm danh & huy hiệu: ${sm.badges} huy hiệu" else ""),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.popupTextPrimary
                                 )
