@@ -308,10 +308,14 @@ object ShareCardHelper {
         canvas.drawText(fitted, W / 2f, cy, p)
     }
 
-    /** Chân trang chung của mọi thẻ chia sẻ: tên app + dòng "by Mr.Wind", căn giữa. */
+    /**
+     * Chân trang chung của mọi thẻ chia sẻ: tên app + dòng "by Mr.Wind" căn giữa,
+     * và mã QR tải app ở góc dưới bên phải (khung ~172x190px, nội dung thẻ phải kết thúc trước y ≈ 1110).
+     */
     private fun drawFooter(canvas: Canvas, appName: String) {
-        drawCentered(canvas, appName, 1292f, paint(30f, alpha = 170))
-        drawCentered(canvas, "by Mr.Wind", 1328f, paint(24f, alpha = 140))
+        drawCentered(canvas, appName, 1292f, paint(30f, alpha = 170), maxWidth = 620f)
+        drawCentered(canvas, "by Mr.Wind", 1328f, paint(24f, alpha = 140), maxWidth = 620f)
+        QrCodeGen.drawDownloadQr(canvas, W, H)
     }
 
     // ---------------------------------------------------------------------
@@ -740,32 +744,32 @@ object ShareCardHelper {
         }
 
         // Vị trí + ngày dương lịch
-        drawCentered(canvas, "📍 ${weather.locationName}", 130f, paint(46f, bold = true))
-        drawCentered(canvas, solarLabel, 200f, paint(38f, alpha = 225))
+        drawCentered(canvas, "📍 ${weather.locationName}", 110f, paint(46f, bold = true))
+        drawCentered(canvas, solarLabel, 170f, paint(38f, alpha = 225))
 
         // Biểu tượng thời tiết + nhiệt độ
         val emojiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 250f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(weatherEmoji(weather.weatherCode), W / 2f, 500f, emojiPaint)
-        drawCentered(canvas, weather.currentTemp, 720f, paint(190f, bold = true))
-        drawCentered(canvas, weather.description, 800f, paint(54f, bold = true, alpha = 240))
+        canvas.drawText(weatherEmoji(weather.weatherCode), W / 2f, 440f, emojiPaint)
+        drawCentered(canvas, weather.currentTemp, 640f, paint(190f, bold = true))
+        drawCentered(canvas, weather.description, 715f, paint(54f, bold = true, alpha = 240))
         drawCentered(
             canvas,
             "Cao ${weather.maxTemp}  •  Thấp ${weather.minTemp}",
-            875f,
+            785f,
             paint(42f, alpha = 230)
         )
         drawCentered(
             canvas,
             "Độ ẩm ${weather.humidity}  •  Gió ${weather.windSpeed}",
-            935f,
+            840f,
             paint(38f, alpha = 210)
         )
 
         // Thẻ kính mờ: ngày âm + câu chúc
-        val card = RectF(70f, 990f, W - 70f, 1250f)
+        val card = RectF(70f, 870f, W - 70f, 1100f)
         val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             alpha = 40
@@ -780,11 +784,11 @@ object ShareCardHelper {
         canvas.drawRoundRect(card, 56f, 56f, cardStroke)
 
         val lunarLine = if (lunarLabel.contains("âm", ignoreCase = true)) lunarLabel else "Âm lịch: $lunarLabel"
-        drawCentered(canvas, lunarLine, 1052f, paint(36f, bold = true), maxWidth = 880f)
+        drawCentered(canvas, lunarLine, 928f, paint(36f, bold = true), maxWidth = 880f)
 
         // Câu chúc tự co cỡ chữ để vừa khung
         val textWidth = (card.width() - 90f).toInt()
-        val maxTextHeight = 150
+        val maxTextHeight = 120
         var size = 44f
         var layout: StaticLayout
         while (true) {
@@ -797,7 +801,7 @@ object ShareCardHelper {
             if (layout.height <= maxTextHeight || size <= 28f) break
             size -= 2f
         }
-        val top = 1082f + (maxTextHeight - layout.height).coerceAtLeast(0) / 2f
+        val top = 960f + (maxTextHeight - layout.height).coerceAtLeast(0) / 2f
         canvas.save()
         canvas.translate(card.left + 45f, top)
         layout.draw(canvas)
@@ -1021,8 +1025,8 @@ object ShareCardHelper {
         drawDecor(canvas, listOf(0, 2, 4, 12).random(rnd), rnd, theme)
 
         val areaTop = 60f
-        // Vùng nội dung kết thúc ở y=1220, chừa chỗ cho chân trang (tên app + by Mr.Wind)
-        val areaH = 1160f
+        // Vùng nội dung kết thúc ở y=1100, chừa chỗ cho chân trang (tên app + by Mr.Wind) và mã QR
+        val areaH = 1040f
         var s = 1f
         var blocks: List<XamBlock>
         var total: Float
@@ -1123,7 +1127,7 @@ object ShareCardHelper {
         drawDecor(canvas, listOf(0, 1, 2, 8, 12, 13).random(rnd), rnd, theme)
 
         val areaTop = 60f
-        val areaH = 1160f
+        val areaH = 1040f
         var s = 1f
         var blocks: List<XamBlock>
         var total: Float
@@ -1504,7 +1508,7 @@ object ShareCardHelper {
         val safeName = name.trim().take(40)
         val safeWish = wish.trim().ifEmpty { BIRTHDAY_WISHES.first() }
         val areaTop = 70f
-        val areaH = 1180f
+        val areaH = 1030f
         var s = 1f
         var blocks: List<XamBlock>
         var total: Float

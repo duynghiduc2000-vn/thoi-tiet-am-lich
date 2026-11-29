@@ -319,11 +319,11 @@ object BadgeShareCard {
         canvas.drawRoundRect(chipRect, 31f, 31f, stroke(Color.WHITE, 150, 2f))
         canvas.drawText(chipText, W / 2f, 1063f, chipPaint)
 
-        drawFitted(canvas, badge.description, W / 2f, 1150f, text(34f, alpha = 225))
+        drawFitted(canvas, badge.description, W / 2f, 1150f, text(34f, alpha = 225), maxWidth = 640f)
         drawFitted(
             canvas,
             "Đạt ngày ${BadgeHelper.displayDate(achievedDate)}",
-            W / 2f, 1210f, text(36f, bold = true)
+            W / 2f, 1210f, text(36f, bold = true), maxWidth = 640f
         )
         val streakLine = if (badge.track == BadgeTrack.CARE) {
             "🎂 Đã lưu sinh nhật của ${badge.days} người thân quen"
@@ -332,7 +332,7 @@ object BadgeShareCard {
         } else {
             "Chuỗi dài nhất $bestStreak ngày"
         }
-        drawFitted(canvas, streakLine, W / 2f, 1262f, text(30f, alpha = 200))
+        drawFitted(canvas, streakLine, W / 2f, 1262f, text(30f, alpha = 200), maxWidth = 640f)
 
         val appName = try {
             context.getString(R.string.app_name)
@@ -341,6 +341,8 @@ object BadgeShareCard {
         }
         canvas.drawText(appName, W / 2f, 1302f, text(28f, alpha = 160))
         canvas.drawText("by Mr.Wind", W / 2f, 1334f, text(22f, alpha = 130))
+        // Mã QR tải app ở góc dưới bên phải
+        QrCodeGen.drawDownloadQr(canvas, W, H)
         return bmp
     }
 

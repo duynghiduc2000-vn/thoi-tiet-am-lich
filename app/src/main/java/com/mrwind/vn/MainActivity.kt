@@ -4292,6 +4292,18 @@ private fun MainBottomTabBar(
     }
 }
 
+/** Người dùng đã bấm "Đã rõ!" ở pop-up ngày lễ / kỷ niệm trong hôm nay (bấm X thì không tính). */
+private fun isHolidayPopupAckedToday(context: Context): Boolean =
+    context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+        .getString("holiday_popup_ack_day", null) == BirthdayHelper.todayDateKey().toString()
+
+private fun ackHolidayPopupToday(context: Context) {
+    context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+        .edit()
+        .putString("holiday_popup_ack_day", BirthdayHelper.todayDateKey().toString())
+        .apply()
+}
+
 @Composable
 private fun TodayInfoRow(
     emoji: String,
@@ -7130,7 +7142,8 @@ fun ThoiTietAmLichApp() {
         val currentAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
         activeHolidayAlerts = currentAlerts
         if (currentAlerts.isNotEmpty() &&
-            AppPrefs.getLastHolidayAlertKey(context) != BirthdayHelper.todayDateKey()
+            AppPrefs.getLastHolidayAlertKey(context) != BirthdayHelper.todayDateKey() &&
+            !isHolidayPopupAckedToday(context)
         ) {
             showHolidayPopup = true
         }
@@ -7143,9 +7156,10 @@ fun ThoiTietAmLichApp() {
             showRamMung1Popup = true
         }
 
+        // Chỉ đánh dấu "đã xem hôm nay" khi người dùng bấm "Tuyệt vời, đã nhớ!";
+        // bấm X / chạm nền thì lần vào app sau vẫn hiện lại.
         if (BirthdayHelper.shouldShowAppPopupToday(context)) {
             showBirthdayPopup = true
-            BirthdayHelper.markAppPopupShownToday(context)
         }
 
         // Xin quyền khi vào app: thông báo (Android 13+) và vị trí (nếu đang bật tự động theo GPS).
@@ -7389,6 +7403,47 @@ fun ThoiTietAmLichApp() {
             }
             isSharingCard = false
             if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Lưu thẻ "Hôm nay cần biết" về thư viện ảnh (nền do app tự chọn ngẫu nhiên mỗi lần lưu)
+    fun renderAndSaveTodayCard() {
+        if (isSharingCard) return
+        scope.launch {
+            isSharingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderTodayAsync(context, todayCardData)
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "HomNayCanBiet")
+            } catch (e: Exception) {
+                false
+            }
+            isSharingCard = false
+            Toast.makeText(
+                context,
+                if (ok) "Đã lưu thẻ vào thư viện ảnh" else "Không lưu được thẻ, vui lòng thử lại",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val todayStoragePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            renderAndSaveTodayCard()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun saveTodayCard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            todayStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveTodayCard()
         }
     }
 
@@ -8276,22 +8331,46 @@ fun ThoiTietAmLichApp() {
                                             TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
                                         }
                                         Spacer(modifier = Modifier.height(12.dp))
-                                        OutlinedButton(
-                                            onClick = { shareTodayCard() },
-                                            enabled = !isSharingCard,
-                                            shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(46.dp)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            Icon(
-                                                Icons.Default.Share,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Chia sẻ thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                            OutlinedButton(
+                                                onClick = { shareTodayCard() },
+                                                enabled = !isSharingCard,
+                                                shape = RoundedCornerShape(16.dp),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(46.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Share,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Chia sẻ thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { saveTodayCard() },
+                                                enabled = !isSharingCard,
+                                                shape = RoundedCornerShape(16.dp),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(46.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Download,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Lưu thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                            }
                                         }
                                     }
                                 }
@@ -12610,7 +12689,6 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showHolidayPopup && activeHolidayAlerts.isNotEmpty(),
                     onDismiss = {
-                        BirthdayHelper.markAppPopupShownToday(context)
                         showHolidayPopup = false
                     },
                     dismissOnBackdropClick = true
@@ -12626,7 +12704,6 @@ fun ThoiTietAmLichApp() {
                             ) {
                                 IconButton(
                                     onClick = {
-                                        BirthdayHelper.markAppPopupShownToday(context)
                                         showHolidayPopup = false
                                     },
                                     modifier = Modifier.size(32.dp)
@@ -12709,6 +12786,7 @@ fun ThoiTietAmLichApp() {
                             Button(
                                 onClick = {
                                     BirthdayHelper.markAppPopupShownToday(context)
+                                    ackHolidayPopupToday(context)
                                     showHolidayPopup = false
                                 },
                                 shape = RoundedCornerShape(16.dp),
@@ -13548,7 +13626,6 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showRamMung1Popup && activeRamMung1Alerts.isNotEmpty(),
                     onDismiss = {
-                        BirthdayHelper.markRamMung1AlertHandledToday(context)
                         showRamMung1Popup = false
                     },
                     dismissOnBackdropClick = true
@@ -13564,7 +13641,6 @@ fun ThoiTietAmLichApp() {
                             ) {
                                 IconButton(
                                     onClick = {
-                                        BirthdayHelper.markRamMung1AlertHandledToday(context)
                                         showRamMung1Popup = false
                                     },
                                     modifier = Modifier.size(32.dp)
@@ -14444,7 +14520,10 @@ fun ThoiTietAmLichApp() {
                             Spacer(modifier = Modifier.height(18.dp))
 
                             Button(
-                                onClick = { showBirthdayPopup = false },
+                                onClick = {
+                                    BirthdayHelper.markAppPopupShownToday(context)
+                                    showBirthdayPopup = false
+                                },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = accentCompose,
