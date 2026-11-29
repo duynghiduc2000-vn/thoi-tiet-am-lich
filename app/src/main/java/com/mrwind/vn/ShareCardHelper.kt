@@ -130,6 +130,60 @@ object ShareCardHelper {
         "Nắng gắt thế này, bạn nhớ che chắn kỹ khi ra đường nha."
     )
 
+    // ----- Câu chúc vui theo thời tiết / nhiệt độ (phong cách "meme" nhẹ nhàng) -----
+    private val FUNNY_COLD = listOf(
+        "Lạnh thế này, chăn ấm đệm êm mới là chân ái 🥶",
+        "Trời rét như đang ở trong tủ lạnh. Nhớ mặc ấm nha!",
+        "Lạnh đến mức chỉ muốn dính chặt với cái chăn. Ai cứu tui với!",
+        "Hôm nay lạnh, ly trà nóng là người bạn tốt nhất."
+    )
+    private val FUNNY_COOL = listOf(
+        "Trời se se lạnh, hợp để cuộn mình trong chăn thêm 5 phút nữa.",
+        "Thời tiết mát mẻ, làm gì cũng thấy dễ chịu và vui hơn.",
+        "Gió mát thế này, không đi cà phê thì phí cả một ngày."
+    )
+    private val FUNNY_WARM = listOf(
+        "Trời nóng nóng, nhớ uống nước kẻo cạn pin giữa ngày.",
+        "Nóng nhẹ thôi mà mồ hôi cứ chảy như chạy marathon.",
+        "Hôm nay trời nóng, quạt máy đang làm việc hết công suất."
+    )
+    private val FUNNY_SCORCH = listOf(
+        "Nóng như rang, ở nhà bật điều hòa là chân ái 🥵",
+        "Trời nóng thế này, ra đường là tự động có thêm chức năng nướng.",
+        "Nắng gắt đến mức mặt trời cũng muốn xin nghỉ phép.",
+        "Nóng chảy cả người. Kem và nước mát mau tới giúp!"
+    )
+    private val FUNNY_RAIN = listOf(
+        "Mưa rồi, nằm chăn ăn mì tôm là hết ý 🌧️",
+        "Trời mưa, đi làm thì khổ, ở nhà thì sướng. Chọn đi!",
+        "Mưa thế này, nhớ mang áo mưa kẻo thành chuột lột nha.",
+        "Mưa rơi tí tách, cà phê nóng và nhạc chill là đủ.",
+        "Ngày mưa dễ buồn ngủ, nhưng deadline thì không buồn đâu nhé."
+    )
+    private val FUNNY_THUNDER = listOf(
+        "Có sấm chớp, tránh đứng dưới gốc cây và đi đường cẩn thận nha ⚡",
+        "Trời nổi giông, cứ ở trong nhà cho an toàn nhé ⛈️"
+    )
+    private val FUNNY_FOG = listOf(
+        "Sương mù dày đặc, đi đường chậm lại, đừng vội nha 🌫️",
+        "Trời mù mịt như phim kinh dị, nhớ bật đèn khi đi đường."
+    )
+    private val FUNNY_CLOUDY = listOf(
+        "Trời âm u, tâm trạng đừng u theo nha ☁️",
+        "Mây kéo đầy trời, hợp để ngủ nướng hơn là chạy deadline.",
+        "Trời nhiều mây, uống ly trà sữa cho tươi lại nào."
+    )
+    private val FUNNY_SUNNY = listOf(
+        "Nắng đẹp thế này, không chụp tấm hình thì phí lắm ☀️",
+        "Trời đẹp rực rỡ, mặc kệ deadline, ra ngoài hít thở tí đã.",
+        "Nắng lên rồi, nhớ chống nắng kẻo thành cục than nha.",
+        "Hôm nay nắng đẹp, tâm trạng cũng phải đẹp theo!"
+    )
+    private val FUNNY_CLEAR_NIGHT = listOf(
+        "Trời quang sao sáng, ngắm một chút rồi đi ngủ nhé 🌙",
+        "Đêm đẹp thế này, nhưng ngủ sớm vẫn là đẳng cấp."
+    )
+
     private fun isRainCode(code: Int) = code in 51..67 || code in 80..82 || code in 95..99
 
     private fun parseTemp(text: String): Int? =
@@ -150,9 +204,32 @@ object ShareCardHelper {
             else -> GREETINGS_NIGHT
         }
         val pool = timePool.toMutableList()
-        if (isRainCode(weather.weatherCode)) pool += GREETINGS_RAIN
+        val code = weather.weatherCode
+        val isDay = minutes in (6 * 60) until (18 * 60)
+
+        // Theo kiểu thời tiết
+        if (isRainCode(code)) {
+            pool += GREETINGS_RAIN
+            pool += FUNNY_RAIN
+        }
+        if (code in 95..99) pool += FUNNY_THUNDER
+        if (code == 45 || code == 48) pool += FUNNY_FOG
+        if (code == 2 || code == 3) pool += FUNNY_CLOUDY
+        if (code == 0 || code == 1) pool += if (isDay) FUNNY_SUNNY else FUNNY_CLEAR_NIGHT
+
+        // Theo nhiệt độ hiện tại (khoảng 24-30 độ là dễ chịu nên không thêm câu riêng)
         val temp = parseTemp(weather.currentTemp)
-        if (temp != null && temp >= 35) pool += GREETINGS_HOT
+        if (temp != null) {
+            when {
+                temp <= 17 -> pool += FUNNY_COLD
+                temp in 18..23 -> pool += FUNNY_COOL
+                temp in 31..34 -> pool += FUNNY_WARM
+                temp >= 35 -> {
+                    pool += GREETINGS_HOT
+                    pool += FUNNY_SCORCH
+                }
+            }
+        }
         return pool
     }
 
