@@ -6193,6 +6193,32 @@ private fun computeDailyTuVi(birth: TuViBirth, todayKey: Int): DailyTuVi {
     )
 }
 
+private fun buildTuViCardData(daily: DailyTuVi, isMale: Boolean): TuViCardData {
+    val verdictColor = when (daily.stars) {
+        5, 4 -> 0xFF2E9E5B.toInt()
+        3 -> 0xFFC98A1B.toInt()
+        2 -> 0xFFD9661F.toInt()
+        else -> 0xFFC0392B.toInt()
+    }
+    return TuViCardData(
+        dateLabel = daily.todayLabel,
+        lunarLabel = "${daily.lunarLabel} • Ngày ${daily.dayCanChi}",
+        ownerLine = "${if (isMale) "Nam" else "Nữ"} • Tuổi ${daily.ownerCanChi} ${daily.ownerZodiac} • Mệnh ${daily.ownerNapAm}",
+        stars = daily.stars,
+        verdict = daily.verdict,
+        verdictColor = verdictColor,
+        advice = daily.advice,
+        rows = listOf(
+            "Can chi" to "Ngày ${daily.dayCanChi} • Tháng ${daily.monthCanChi} • Năm ${daily.yearCanChi}",
+            "Ngày và tuổi" to "${daily.chiRelationText} ${daily.elementRelationText}",
+            "Sao chiếu mệnh năm nay" to "${daily.starName} (${daily.lunarAge} tuổi âm lịch) — ${daily.starNote}",
+            "Giờ hợp tuổi" to daily.luckyHours,
+            "Giờ nên tránh" to daily.avoidHours,
+            "Màu & số hợp mệnh" to "${daily.luckyColors} • Số ${daily.luckyNumbers}"
+        )
+    )
+}
+
 private object TuViCanChiStore {
     private const val PREFS_NAME = "tuvi_canchi_prefs"
     private const val KEY_DAY = "birth_day"
@@ -6250,6 +6276,8 @@ private fun TuViCanChiSection(
     var yearText by remember { mutableStateOf("") }
     var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
     var formError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var isSavingCard by remember { mutableStateOf(false) }
 
     val todayKey = run {
         val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
@@ -6262,6 +6290,49 @@ private fun TuViCanChiSection(
             } catch (_: Exception) {
                 null
             }
+        }
+    }
+
+    // Lưu thẻ ảnh về thư viện (nền do app tự tạo, mỗi lần lưu một nền khác)
+    fun renderAndSaveTuViCard() {
+        val d = daily ?: return
+        val b = birth ?: return
+        if (isSavingCard) return
+        scope.launch {
+            isSavingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderTuViAsync(context, buildTuViCardData(d, b.isMale))
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "TuViCanChi")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingCard = false
+            Toast.makeText(
+                context,
+                if (ok) "Đã lưu thẻ tử vi vào thư viện ảnh" else "Không lưu được thẻ, vui lòng thử lại",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val tuViStoragePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            renderAndSaveTuViCard()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun saveTuViCard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            tuViStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveTuViCard()
         }
     }
 
@@ -6577,6 +6648,31 @@ private fun TuViCanChiSection(
                     color = palette.textSecondary.copy(alpha = 0.75f),
                     fontSize = 11.sp
                 )
+
+                Button(
+                    onClick = { saveTuViCard() },
+                    enabled = !isSavingCard,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentColor,
+                        contentColor = palette.onAccentText
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        if (isSavingCard) "Đang tạo thẻ..." else "Tải thẻ tử vi về máy",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    )
+                }
 
                 OutlinedButton(
                     onClick = {

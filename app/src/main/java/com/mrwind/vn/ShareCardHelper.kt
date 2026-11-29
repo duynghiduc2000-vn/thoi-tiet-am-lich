@@ -63,6 +63,21 @@ data class TodayCardData(
 )
 
 /**
+ * Nội dung thẻ "Tử vi / Can chi hằng ngày". Cố ý KHÔNG chứa ngày sinh đầy đủ
+ * để người dùng yên tâm khi chia sẻ ảnh.
+ */
+data class TuViCardData(
+    val dateLabel: String,
+    val lunarLabel: String,
+    val ownerLine: String,
+    val stars: Int,
+    val verdict: String,
+    val verdictColor: Int,
+    val advice: String,
+    val rows: List<Pair<String, String>>
+)
+
+/**
  * Tạo thẻ ảnh chia sẻ (thời tiết + ngày âm + câu chúc) bằng Canvas, không cần thư viện ngoài.
  * Kích thước 1080x1350 (tỉ lệ 4:5) - hiển thị đẹp trên Zalo / Messenger.
  */
@@ -312,10 +327,10 @@ object ShareCardHelper {
      * Chân trang chung của mọi thẻ chia sẻ: tên app + dòng "by Mr.Wind" căn giữa,
      * và mã QR tải app ở góc dưới bên phải (khung ~172x190px, nội dung thẻ phải kết thúc trước y ≈ 1110).
      */
-    private fun drawFooter(canvas: Canvas, appName: String) {
+    private fun drawFooter(canvas: Canvas, appName: String, qrScale: Float = 1f) {
         drawCentered(canvas, appName, 1292f, paint(30f, alpha = 170), maxWidth = 620f)
         drawCentered(canvas, "by Mr.Wind", 1328f, paint(24f, alpha = 140), maxWidth = 620f)
-        QrCodeGen.drawDownloadQr(canvas, W, H)
+        QrCodeGen.drawDownloadQr(canvas, W, H, qrScale)
     }
 
     // ---------------------------------------------------------------------
@@ -1154,6 +1169,108 @@ object ShareCardHelper {
 
     suspend fun renderTodayAsync(context: Context, data: TodayCardData): Bitmap =
         withContext(Dispatchers.Default) { renderToday(context, data) }
+
+    // ---------------------------------------------------------------------
+    //  THẺ "TỬ VI / CAN CHI HẰNG NGÀY"
+    // ---------------------------------------------------------------------
+
+    private fun buildTuViBlocks(s: Float, d: TuViCardData, glow: Int): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("🔮 TỬ VI HÔM NAY", 50f * s, contentW, bold = true, color = XAM_GOLD), 8f * s)
+        centered(xamLayout(d.dateLabel, 32f * s, contentW, alpha = 230), 2f * s)
+        centered(xamLayout(d.lunarLabel, 30f * s, contentW, alpha = 205), 16f * s)
+        centered(xamLayout(d.ownerLine, 34f * s, contentW, bold = true), 8f * s)
+
+        val starText = "★".repeat(d.stars.coerceIn(0, 5)) + "☆".repeat(5 - d.stars.coerceIn(0, 5))
+        centered(xamLayout(starText, 80f * s, contentW, color = XAM_GOLD), 2f * s)
+
+        // Nhãn mức độ dạng viên thuốc
+        val pillLayout = xamLayout(d.verdict, 34f * s, contentW, bold = true)
+        val pillTextW = (0 until pillLayout.lineCount).maxOf { pillLayout.getLineWidth(it) }
+        val pillW = pillTextW + 80f * s
+        val pillH = 60f * s
+        blocks += XamBlock(pillH, 20f * s) { c, y ->
+            val r = RectF((W - pillW) / 2f, y, (W + pillW) / 2f, y + pillH)
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, fillPaint(d.verdictColor, 150))
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, strokePaint(Color.WHITE, 210, 3f))
+            drawLayoutAt(c, pillLayout, left, y + (pillH - pillLayout.height) / 2f)
+        }
+
+        centered(xamLayout(d.advice, 33f * s, contentW, italic = true, alpha = 245), 22f * s)
+
+        // Khung kính mờ: các mục chi tiết
+        val pad = 28f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = d.rows.map { (label, text) ->
+            xamLayout(label, 26f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 28f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 12f * s
+        val cardH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardH, 16f * s) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 44f * s, 44f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 44f * s, 44f * s, strokePaint(Color.WHITE, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+
+        centered(xamLayout("Dựa trên can chi và ngũ hành, chỉ mang tính tham khảo", 23f * s, contentW, alpha = 170), 0f)
+        return blocks
+    }
+
+    /**
+     * Vẽ thẻ ảnh Tử vi / Can chi (1080x1350). Nền (màu + hiệu ứng) do app tự chọn theo [seed].
+     * Thẻ nhiều nội dung nên mã QR được thu nhỏ (0.75) để chừa chỗ; nội dung kết thúc trước y ≈ 1160.
+     * Nên gọi ở luồng nền.
+     */
+    fun renderTuVi(context: Context, data: TuViCardData, seed: Int = Random.nextInt()): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = THEMES[rnd.nextInt(THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(0, 1, 2, 8, 12, 13).random(rnd), rnd, theme)
+
+        val areaTop = 60f
+        val areaH = 1100f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildTuViBlocks(s, data, theme.glow)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawFooter(canvas, appName, qrScale = 0.75f)
+        return bmp
+    }
+
+    suspend fun renderTuViAsync(context: Context, data: TuViCardData): Bitmap =
+        withContext(Dispatchers.Default) { renderTuVi(context, data) }
 
     // ---------------------------------------------------------------------
     //  THẺ CHÚC MỪNG SINH NHẬT

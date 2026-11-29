@@ -375,13 +375,17 @@ object QrCodeGen {
      * Khung rộng ~172px, cao ~190px, cách mép phải 40px và mép dưới 36px (thẻ 1080x1350).
      * Nội dung thẻ cần kết thúc phía trên y = [canvasH] - 36 - 190 - ~14 để không bị đè.
      */
-    fun drawDownloadQr(canvas: Canvas, canvasW: Int, canvasH: Int) {
+    /**
+     * @param scale 1f = kích thước chuẩn (ô QR 4px). Thẻ có nhiều nội dung có thể truyền 0.75f
+     * (ô QR 3px, vẫn quét được) để chừa thêm chỗ cho nội dung.
+     */
+    fun drawDownloadQr(canvas: Canvas, canvasW: Int, canvasH: Int, scale: Float = 1f) {
         val matrix = qrMatrix ?: return
         val n = matrix.size
-        val module = 4f
+        val module = 4f * scale
         val qrSize = n * module
-        val pad = 12f
-        val captionArea = 30f
+        val pad = 12f * scale
+        val captionArea = 30f * scale
         val panelW = qrSize + pad * 2
         val panelH = pad + qrSize + captionArea
 
@@ -391,11 +395,11 @@ object QrCodeGen {
 
         // khung trắng + viền mờ nhẹ
         canvas.drawRoundRect(
-            panel, 20f, 20f,
+            panel, 20f * scale, 20f * scale,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         )
         canvas.drawRoundRect(
-            panel, 20f, 20f,
+            panel, 20f * scale, 20f * scale,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.BLACK
                 alpha = 35
@@ -430,11 +434,12 @@ object QrCodeGen {
         val caption = "Quét để tải app"
         val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF3A3A3A.toInt()
-            textSize = 20f
+            textSize = 20f * scale
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
         }
-        while (tp.measureText(caption) > panelW - 16f && tp.textSize > 12f) tp.textSize -= 1f
-        canvas.drawText(caption, left + panelW / 2f, qrTop + qrSize + 21f, tp)
+        val minCaptionSize = 12f * scale
+        while (tp.measureText(caption) > panelW - 16f * scale && tp.textSize > minCaptionSize) tp.textSize -= 1f
+        canvas.drawText(caption, left + panelW / 2f, qrTop + qrSize + 21f * scale, tp)
     }
 }
