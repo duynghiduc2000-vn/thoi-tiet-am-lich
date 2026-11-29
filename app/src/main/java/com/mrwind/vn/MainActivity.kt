@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.view.HapticFeedbackConstants
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.hardware.Sensor
@@ -205,6 +206,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -4083,22 +4085,41 @@ private fun MainBottomTabBar(
     accentColor: Color,
     palette: AdaptivePalette,
     animateIcons: Boolean = true,
+    hapticEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val tabs = MainTab.entries
     val lastIndex = tabs.size - 1
     val density = LocalDensity.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val pos = remember { Animatable(selected.ordinal.toFloat()) }
     var dragging by remember { mutableStateOf(false) }
     var userInteracted by remember { mutableStateOf(false) }
     var areaWidthPx by remember { mutableFloatStateOf(0f) }
+    // Tab đang hiện nhãn tên (khi nhấn giữ biểu tượng)
+    var labelIndex by remember { mutableStateOf<Int?>(null) }
+    // Tab gần nhất lần rung gần đây khi kéo (để chỉ rung khi kéo sang tab khác)
+    var lastTickIndex by remember { mutableStateOf(-1) }
     val tabWidthPx = if (areaWidthPx > 0f) areaWidthPx / tabs.size else 1f
     val capsule = RoundedCornerShape(50)
     val snapSpec = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
 
+    // Rung rất nhẹ khi chạm hoặc kéo qua từng tab
+    fun tick() {
+        if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
     LaunchedEffect(selected) {
         if (!dragging) pos.animateTo(selected.ordinal.toFloat(), snapSpec)
+    }
+
+    // Nhãn tên tự ẩn sau một lúc
+    LaunchedEffect(labelIndex) {
+        if (labelIndex != null) {
+            delay(1600L)
+            labelIndex = null
+        }
     }
 
     fun posFromX(x: Float): Float =
@@ -4112,69 +4133,89 @@ private fun MainBottomTabBar(
         onSelect(tabs[idx])
     }
 
-    val sheenTop = if (palette.isDark) 0.12f else 0.45f
+    val sheenTop = if (palette.isDark) 0.07f else 0.35f
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = 16.dp, shape = capsule)
+            .shadow(elevation = 12.dp, shape = capsule)
             .clip(capsule)
-            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.55f else 0.35f))
+            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.60f else 0.40f))
             .background(palette.liquidGlassBrush)
             .background(
                 Brush.verticalGradient(
                     listOf(Color.White.copy(alpha = sheenTop), Color.Transparent)
                 )
             )
-            .border(1.2.dp, palette.liquidGlassBorder, capsule)
-            .padding(6.dp)
+            .border(1.dp, palette.liquidGlassBorder, capsule)
+            .padding(5.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
+                .height(52.dp)
                 .onSizeChanged { areaWidthPx = it.width.toFloat() }
                 .pointerInput(tabWidthPx) {
-                    detectTapGestures { offset ->
-                        val idx = (offset.x / tabWidthPx).toInt().coerceIn(0, lastIndex)
-                        userInteracted = true
-                        scope.launch { pos.animateTo(idx.toFloat(), snapSpec) }
-                        onSelect(tabs[idx])
-                    }
+                    detectTapGestures(
+                        onTap = { offset ->
+                            val idx = (offset.x / tabWidthPx).toInt().coerceIn(0, lastIndex)
+                            labelIndex = null
+                            userInteracted = true
+                            tick()
+                            scope.launch { pos.animateTo(idx.toFloat(), snapSpec) }
+                            onSelect(tabs[idx])
+                        },
+                        onLongPress = { offset ->
+                            val idx = (offset.x / tabWidthPx).toInt().coerceIn(0, lastIndex)
+                            if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            labelIndex = idx
+                        }
+                    )
                 }
                 .pointerInput(tabWidthPx) {
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
                             dragging = true
+                            labelIndex = null
+                            lastTickIndex = posFromX(offset.x).roundToInt()
+                            tick()
                             scope.launch { pos.snapTo(posFromX(offset.x)) }
                         },
                         onDragEnd = { commitToNearest() },
                         onDragCancel = { commitToNearest() },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
-                            scope.launch { pos.snapTo(posFromX(change.position.x)) }
+                            val p = posFromX(change.position.x)
+                            val idx = p.roundToInt()
+                            if (idx != lastTickIndex) {
+                                lastTickIndex = idx
+                                tick()
+                            }
+                            scope.launch { pos.snapTo(p) }
                         }
                     )
                 }
         ) {
-            // Viên kính trượt theo ngón tay / theo tab đang chọn
+            // Viên kính (hình viên thuốc) trượt theo ngón tay / theo tab đang chọn
             Box(
                 modifier = Modifier
+                    .align(Alignment.CenterStart)
                     .offset { IntOffset((pos.value * tabWidthPx).roundToInt(), 0) }
                     .width(with(density) { tabWidthPx.toDp() })
-                    .fillMaxHeight()
-                    .padding(2.dp)
+                    .height(38.dp)
+                    .padding(horizontal = 3.dp)
                     .clip(capsule)
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.60f),
-                                accentColor.copy(alpha = 0.16f)
+                                Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.55f),
+                                accentColor.copy(alpha = 0.18f)
                             )
                         )
                     )
-                    .border(0.9.dp, Color.White.copy(alpha = if (palette.isDark) 0.28f else 0.70f), capsule)
+                    .border(0.8.dp, Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.55f), capsule)
             )
 
+            // Chỉ còn biểu tượng; nhấn giữ để xem tên tab
             Row(modifier = Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { i, tab ->
                     val prox = (1f - abs(pos.value - i)).coerceIn(0f, 1f)
@@ -4183,9 +4224,8 @@ private fun MainBottomTabBar(
                         accentColor,
                         prox
                     )
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -4195,24 +4235,93 @@ private fun MainBottomTabBar(
                             tint = tint,
                             active = animateIcons && userInteracted && tab == selected,
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(26.dp)
                                 .graphicsLayer {
                                     val sc = 1f + 0.14f * prox
                                     scaleX = sc
                                     scaleY = sc
                                 }
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
+                    }
+                }
+            }
+
+            // Nhãn tên nổi phía trên tab khi nhấn giữ
+            val li = labelIndex
+            if (li != null) {
+                val gapPx = with(density) { 12.dp.roundToPx() }
+                Popup(
+                    popupPositionProvider = object : PopupPositionProvider {
+                        override fun calculatePosition(
+                            anchorBounds: IntRect,
+                            windowSize: IntSize,
+                            layoutDirection: LayoutDirection,
+                            popupContentSize: IntSize
+                        ): IntOffset {
+                            val cx = anchorBounds.left + ((li + 0.5f) * tabWidthPx).roundToInt()
+                            val x = (cx - popupContentSize.width / 2)
+                                .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                            val y = anchorBounds.top - popupContentSize.height - gapPx
+                            return IntOffset(x, y)
+                        }
+                    },
+                    properties = PopupProperties(focusable = false)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.cardBg.copy(alpha = 0.96f))
+                            .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
                         Text(
-                            tab.label,
-                            fontSize = if (tabs.size > 4) 10.5.sp else 11.5.sp,
-                            fontWeight = if (prox > 0.5f) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = tint,
+                            tabs[li].label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
                             maxLines = 1
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TodayInfoRow(
+    emoji: String,
+    label: String,
+    text: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    onClick: (() -> Unit)?
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 8.dp, horizontal = 2.dp)
+    ) {
+        Text(emoji, fontSize = 20.sp)
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                label,
+                fontSize = 11.sp,
+                color = accent,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text,
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
+                color = palette.textPrimary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -6332,6 +6441,9 @@ fun ThoiTietAmLichApp() {
     var topWeatherBgEnabled by remember { mutableStateOf(false) }
 
     var bgMusicEnabled by remember { mutableStateOf(AppPrefs.isBgMusicEnabled(context)) }
+    var tabHapticEnabled by remember {
+        mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("tab_haptic", true))
+    }
     var bgMusicVolume by remember {
         mutableFloatStateOf(
             try {
@@ -7200,6 +7312,81 @@ fun ThoiTietAmLichApp() {
         pendingQuickToolAction = null
     }
 
+    // ----- Thẻ "Hôm nay cần biết" (Trang chủ) -----
+    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight) {
+        val vn = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+
+        val pending = todoTasks.filter { !it.isDone }
+        val todoLine = when {
+            todoTasks.isEmpty() -> "Hôm nay chưa có việc nào trong danh sách"
+            pending.isEmpty() -> "Đã hoàn thành hết ${todoTasks.size} việc 🎉"
+            else -> "Còn ${pending.size}/${todoTasks.size} việc: " +
+                pending.take(2).joinToString("; ") { "${it.timeFormatted} ${it.title}" }
+        }
+
+        // Số ngày tới lần sinh nhật tiếp theo (0 = hôm nay)
+        val todayStart = Calendar.getInstance(vn).apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        fun daysUntil(day: Int, month: Int): Int? {
+            for (add in 0..4) {
+                val c = Calendar.getInstance(vn)
+                c.isLenient = false
+                c.clear()
+                c.set(todayStart.get(Calendar.YEAR) + add, month - 1, day)
+                val t = try { c.timeInMillis } catch (e: Exception) { continue }
+                if (t >= todayStart.timeInMillis) return ((t - todayStart.timeInMillis) / 86_400_000L).toInt()
+            }
+            return null
+        }
+        val upcoming = birthdays.mapNotNull { b -> daysUntil(b.day, b.month)?.let { b.name to it } }
+        val todayNames = upcoming.filter { it.second == 0 }.map { it.first }
+        val nextOne = upcoming.filter { it.second in 1..30 }.minByOrNull { it.second }
+        val birthdayLine = when {
+            todayNames.isNotEmpty() -> "Hôm nay là sinh nhật ${todayNames.joinToString(", ")} 🎉"
+            nextOne != null -> "Sắp tới: ${nextOne.first} (còn ${nextOne.second} ngày)"
+            else -> null
+        }
+
+        val hasWeather = weather.lastUpdated != 0L
+        val temp = Regex("-?\\d+").find(weather.currentTemp)?.value?.toIntOrNull()
+        val code = weather.weatherCode
+        val tipLine = if (!hasWeather) null else when {
+            code in 95..99 -> "Có dông, hạn chế ra ngoài và tránh gốc cây ⚡"
+            code in 51..67 || code in 80..82 -> "Có mưa, nhớ mang ô hoặc áo mưa ☔"
+            temp != null && temp >= 35 -> "Trời nóng, uống đủ nước và che chắn khi ra đường"
+            temp != null && temp <= 17 -> "Trời lạnh, nhớ mặc ấm khi ra ngoài"
+            else -> null
+        }
+
+        TodayCardData(
+            solarLabel = solarToday,
+            location = weather.locationName,
+            weatherLine = if (hasWeather) "${weather.currentTemp} • ${weather.description}" else "Chưa có dữ liệu thời tiết",
+            lunarLine = "${lunarInsight.lunarDateLabel} • Ngày ${lunarInsight.dayCanChi}",
+            dayLine = "${lunarInsight.auspiciousStatus}: ${lunarInsight.auspiciousDetail}",
+            hoursLine = lunarInsight.auspiciousHours,
+            todoLine = todoLine,
+            birthdayLine = birthdayLine,
+            tipLine = tipLine
+        )
+    }
+
+    fun shareTodayCard() {
+        if (isSharingCard) return
+        scope.launch {
+            isSharingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderTodayAsync(context, todayCardData)
+                CardSharer.share(context, bmp, "HomNayCanBiet")
+            } catch (e: Exception) {
+                false
+            }
+            isSharingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun shareCardImage(bmp: android.graphics.Bitmap?, prefix: String) {
         if (bmp == null || isSharingCard) return
         scope.launch {
@@ -8052,6 +8239,64 @@ fun ThoiTietAmLichApp() {
                                             }
                                         }
                                     }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(24.dp),
+                                        color = palette.cardBg,
+                                        contentColor = palette.textPrimary,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    "HÔM NAY CẦN BIẾT",
+                                                    fontSize = 11.sp,
+                                                    letterSpacing = 0.8.sp,
+                                                    color = palette.textSecondary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                IconButton(
+                                                    onClick = { shareTodayCard() },
+                                                    enabled = !isSharingCard,
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Share,
+                                                        contentDescription = "Chia sẻ thẻ",
+                                                        tint = accentCompose,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                            TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
+                                                selectedMainTab = MainTab.CALENDAR
+                                            }
+                                            SectionHairline(palette)
+                                            TodayInfoRow("☯️", "Ngày tốt xấu", todayCardData.dayLine, palette, accentCompose) {
+                                                selectedMainTab = MainTab.CALENDAR
+                                            }
+                                            SectionHairline(palette)
+                                            TodayInfoRow("✅", "Việc cần làm", todayCardData.todoLine, palette, accentCompose) {
+                                                selectedMainTab = MainTab.REMINDERS
+                                            }
+                                            todayCardData.birthdayLine?.let { line ->
+                                                SectionHairline(palette)
+                                                TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
+                                                    selectedMainTab = MainTab.REMINDERS
+                                                }
+                                            }
+                                            todayCardData.tipLine?.let { line ->
+                                                SectionHairline(palette)
+                                                TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -8344,6 +8589,37 @@ fun ThoiTietAmLichApp() {
                                                             AppPrefs.setBgMusicVolume(context, clamped)
                                                         } catch (_: Exception) {
                                                         }
+                                                    }
+                                                )
+                                            }
+
+                                            SectionHairline(palette)
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp)
+                                            ) {
+                                                Text(
+                                                    "Rung nhẹ khi chạm thanh tab",
+                                                    fontSize = 13.5.sp,
+                                                    color = palette.textPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Switch(
+                                                    checked = tabHapticEnabled,
+                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
+                                                    onCheckedChange = { checked ->
+                                                        tabHapticEnabled = checked
+                                                        context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+                                                            .edit().putBoolean("tab_haptic", checked).apply()
                                                     }
                                                 )
                                             }
@@ -10435,10 +10711,11 @@ fun ThoiTietAmLichApp() {
                     accentColor = accentCompose,
                     palette = palette,
                     animateIcons = canAnimateVisuals,
+                    hapticEnabled = tabHapticEnabled,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
+                        .padding(start = 28.dp, end = 28.dp, bottom = 10.dp)
                 )
 
                 if (showAddManualEvent) {
