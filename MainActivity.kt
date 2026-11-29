@@ -5789,7 +5789,7 @@ private fun newMoonDayNumber(k: Int, timeZoneOffset: Double = 7.0): Int {
     return floor(jdNew + 0.5 + timeZoneOffset / 24.0).toInt()
 }
 
-private fun sunLongitude(jdn: Int, timeZoneOffset: Double = 7.0): Double {
+private fun sunLongitude(jdn: Double, timeZoneOffset: Double = 7.0): Double {
     val t = (jdn - 2451545.0 - timeZoneOffset / 24.0) / 36525.0
     val t2 = t * t
     val dr = Math.PI / 180.0
@@ -5804,7 +5804,7 @@ private fun sunLongitude(jdn: Int, timeZoneOffset: Double = 7.0): Double {
 }
 
 private fun sunMajorTerm(dayNumber: Int, timeZoneOffset: Double = 7.0): Int {
-    return floor(sunLongitude(dayNumber - 0.5.toInt(), timeZoneOffset) / Math.PI * 6).toInt()
+    return floor(sunLongitude(dayNumber - 0.5, timeZoneOffset) / Math.PI * 6).toInt()
 }
 
 private fun lunarMonth11(yy: Int, timeZoneOffset: Double = 7.0): Int {
