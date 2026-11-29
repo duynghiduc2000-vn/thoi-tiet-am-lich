@@ -86,6 +86,7 @@ import kotlin.math.sin
 //  - 3 nhóm huy hiệu tính theo CHUỖI NGÀY LIÊN TỤC: Điểm danh, Cảm xúc, Ăn uống.
 //  - Nhóm "Quan tâm người khác" tính theo SỐ SINH NHẬT đang lưu (xóa bớt -> huy hiệu bị thu hồi).
 //  - Mỗi tháng có 3 lượt điểm danh bù cho ngày hôm qua (chỉ khi quên đúng 1 ngày).
+//    Đạt huy hiệu điểm danh 30 / 50 / 100 ngày / 1 năm -> tăng lên 5 / 7 / 10 / 15 lượt mỗi tháng.
 //  - Huy hiệu đã đạt được giữ vĩnh viễn (kể cả khi chuỗi bị đứt).
 //  - Dữ liệu lưu trong SharedPreferences "badge_prefs", có xuất / nhập qua BackupHelper.
 // =====================================================================================
@@ -178,10 +179,19 @@ data class BadgeState(
 ) {
     fun track(t: BadgeTrack): BadgeTrackState = tracks[t] ?: BadgeTrackState()
 
+    /** Tổng số lượt điểm danh bù mỗi tháng, tăng theo huy hiệu điểm danh đã mở khóa. */
+    fun makeupQuota(): Int {
+        var quota = BadgeHelper.MAKEUP_BASE
+        for ((days, q) in BadgeHelper.MAKEUP_TIERS) {
+            if (unlocked.containsKey("${BadgeTrack.CHECKIN.key}_$days")) quota = max(quota, q)
+        }
+        return quota
+    }
+
     /** Số lượt điểm danh bù còn lại trong tháng của [today]. */
     fun makeupsLeft(today: String): Int {
         val month = today.take(7)
-        return (BadgeHelper.MAKEUP_PER_MONTH - makeups.count { it.startsWith(month) }).coerceAtLeast(0)
+        return (makeupQuota() - makeups.count { it.startsWith(month) }).coerceAtLeast(0)
     }
 
     /**
@@ -207,7 +217,10 @@ object BadgeHelper {
     private const val KEY_STATE = "state_v1"
     private const val TZ_ID = "Asia/Ho_Chi_Minh"
     const val MAX_CHECKIN_DAYS = 800
-    const val MAKEUP_PER_MONTH = 3
+    /** Số lượt điểm danh bù mỗi tháng mặc định. */
+    const val MAKEUP_BASE = 3
+    /** Mốc huy hiệu điểm danh (số ngày) -> số lượt bù mỗi tháng tương ứng. */
+    val MAKEUP_TIERS = listOf(30 to 5, 50 to 7, 100 to 10, 365 to 15)
     /** Khung giờ "dậy sớm": từ 4h00 đến trước 6h00 sáng (giờ Việt Nam). */
     const val EARLY_START_HOUR = 4
     const val EARLY_END_HOUR = 6
@@ -1308,7 +1321,7 @@ private fun CheckInCalendarScreen(
                 .heightIn(min = 44.dp)
         ) {
             Text(
-                text = "🩹 Điểm danh bù hôm qua (còn ${state.makeupsLeft(today)}/${BadgeHelper.MAKEUP_PER_MONTH} lượt tháng này)",
+                text = "🩹 Điểm danh bù hôm qua (còn ${state.makeupsLeft(today)}/${state.makeupQuota()} lượt tháng này)",
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
