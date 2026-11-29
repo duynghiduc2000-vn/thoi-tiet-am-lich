@@ -449,7 +449,7 @@ private fun DiaryCropOverlay(
 // =====================================================================
 
 @Composable
-fun DiaryEditorOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+internal fun DiaryEditorOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
     val session = state.editor
     var last by remember { mutableStateOf<DiaryEditorSession?>(null) }
     LaunchedEffect(session) { if (session != null) last = session }
@@ -723,7 +723,7 @@ private fun DiaryEditorScreen(
                 }
 
                 // Bảng chọn màu (nằm phía trên thanh định dạng)
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = toolbarOpen && pickerMode != 0,
                     enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
                     exit = fadeOut(tween(120)) + slideOutVertically(tween(150)) { it / 2 },
@@ -735,7 +735,7 @@ private fun DiaryEditorScreen(
                 }
 
                 // Thanh định dạng: B / I / U / màu chữ / nền chữ / X
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = toolbarOpen,
                     enter = fadeIn(tween(150)) + expandHorizontally(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.End),
                     exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.End),
@@ -756,7 +756,7 @@ private fun DiaryEditorScreen(
                 }
 
                 // Nút chữ T (góc dưới bên phải khung)
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = !toolbarOpen,
                     enter = fadeIn(tween(150)) + scaleIn(tween(180), initialScale = 0.6f),
                     exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.6f),

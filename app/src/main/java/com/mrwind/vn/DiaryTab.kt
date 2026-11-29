@@ -309,7 +309,7 @@ private fun DiaryGlassButton(
 // =====================================================================
 
 @Composable
-fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { if (!state.loaded) state.load() }
@@ -613,7 +613,7 @@ private fun DiaryEntryCard(
 // =====================================================================
 
 @Composable
-fun DiarySearchCard(
+internal fun DiarySearchCard(
     state: DiaryUiState,
     palette: AdaptivePalette,
     accent: Color,
@@ -961,7 +961,7 @@ private fun DiaryLockScreen(state: DiaryUiState, palette: AdaptivePalette, accen
 // =====================================================================
 
 @Composable
-fun DiaryOverlays(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+internal fun DiaryOverlays(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
     DiaryEditorOverlay(state, palette, accent)
     DiaryPinOverlay(state, palette, accent)
     DiaryDeleteOverlay(state, palette, accent)
