@@ -92,11 +92,11 @@ import kotlin.math.sin
 // =====================================================================================
 
 enum class BadgeTrack(val key: String, val title: String, val emoji: String, val howTo: String) {
-    CHECKIN("checkin", "Điểm danh", "📅", "Điểm danh hằng ngày để nhận huy hiệu khi đạt mốc"),
-    MOOD("mood", "Cảm xúc", "😊", "Ghi lại cảm xúc hằng ngày để nhận huy hiệu khi đạt mốc"),
-    FOOD("food", "Ăn uống", "🍽️", "Sử dụng tính năng gợi ý món ăn hằng ngày để nhận huy hiệu"),
-    EARLY("early", "Dậy sớm", "🌅", "Mở ứng dụng trong khoảng 4h - 6h hằng ngày để nhận huy hiệu"),
-    CARE("care", "Quan tâm người khác", "🎂", "Thêm nhắc ngày sinh nhật đạt mốc để nhận huy hiệu")
+    CHECKIN("checkin", "Điểm danh", "📅", "Điểm danh hằng ngày để nhận huy hiệu khi đạt mốc!"),
+    MOOD("mood", "Cảm xúc", "😊", "Ghi lại cảm xúc hằng ngày để nhận huy hiệu khi đạt mốc!"),
+    FOOD("food", "Ăn uống", "🍽️", "Sử dụng tính năng gợi ý món ăn hằng ngày để nhận huy hiệu khi đạt mốc!"),
+    EARLY("early", "Dậy sớm", "🌅", "Mở ứng dụng trong khoảng 4h - 6h hằng ngày để nhận huy hiệu khi đạt mốc!"),
+    CARE("care", "Quan tâm người khác", "🎂", "Thêm nhắc ngày sinh nhật và nhận huy hiệu khi đạt mốc!")
 }
 
 private val BADGE_TIER_NAMES = listOf("Đồng", "Bạc", "Vàng", "Đỏ", "Siêu cấp", "Huyền thoại")
