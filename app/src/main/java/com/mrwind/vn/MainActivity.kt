@@ -4292,15 +4292,19 @@ private fun MainBottomTabBar(
     }
 }
 
-/** Người dùng đã bấm "Đã rõ!" ở pop-up ngày lễ / kỷ niệm trong hôm nay (bấm X thì không tính). */
-private fun isHolidayPopupAckedToday(context: Context): Boolean =
+/**
+ * Ghi nhớ riêng (không phụ thuộc BirthdayHelper) việc người dùng đã bấm nút xác nhận
+ * ("Tuyệt vời, đã nhớ!" / "Đã rõ!") ở một pop-up nhắc trong hôm nay. Bấm X thì không ghi.
+ * [kind]: "birthday", "holiday", "rammung1".
+ */
+private fun isPopupAckedToday(context: Context, kind: String): Boolean =
     context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
-        .getString("holiday_popup_ack_day", null) == BirthdayHelper.todayDateKey().toString()
+        .getString("popup_ack_day_$kind", null) == BirthdayHelper.todayDateKey().toString()
 
-private fun ackHolidayPopupToday(context: Context) {
+private fun ackPopupToday(context: Context, kind: String) {
     context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
         .edit()
-        .putString("holiday_popup_ack_day", BirthdayHelper.todayDateKey().toString())
+        .putString("popup_ack_day_$kind", BirthdayHelper.todayDateKey().toString())
         .apply()
 }
 
@@ -7143,7 +7147,7 @@ fun ThoiTietAmLichApp() {
         activeHolidayAlerts = currentAlerts
         if (currentAlerts.isNotEmpty() &&
             AppPrefs.getLastHolidayAlertKey(context) != BirthdayHelper.todayDateKey() &&
-            !isHolidayPopupAckedToday(context)
+            !isPopupAckedToday(context, "holiday")
         ) {
             showHolidayPopup = true
         }
@@ -7151,14 +7155,17 @@ fun ThoiTietAmLichApp() {
         val currentRamMung1Alerts = BirthdayHelper.getActiveRamMung1AlertsForToday(context)
         activeRamMung1Alerts = currentRamMung1Alerts
         if (currentRamMung1Alerts.isNotEmpty() &&
-            AppPrefs.getLastRamMung1AlertKey(context) != BirthdayHelper.todayDateKey()
+            AppPrefs.getLastRamMung1AlertKey(context) != BirthdayHelper.todayDateKey() &&
+            !isPopupAckedToday(context, "rammung1")
         ) {
             showRamMung1Popup = true
         }
 
         // Chỉ đánh dấu "đã xem hôm nay" khi người dùng bấm "Tuyệt vời, đã nhớ!";
         // bấm X / chạm nền thì lần vào app sau vẫn hiện lại.
-        if (BirthdayHelper.shouldShowAppPopupToday(context)) {
+        if (BirthdayHelper.shouldShowAppPopupToday(context) &&
+            !isPopupAckedToday(context, "birthday")
+        ) {
             showBirthdayPopup = true
         }
 
@@ -12785,8 +12792,8 @@ fun ThoiTietAmLichApp() {
 
                             Button(
                                 onClick = {
-                                    BirthdayHelper.markAppPopupShownToday(context)
-                                    ackHolidayPopupToday(context)
+                                    BirthdayHelper.markHolidayAlertHandledToday(context)
+                                    ackPopupToday(context, "holiday")
                                     showHolidayPopup = false
                                 },
                                 shape = RoundedCornerShape(16.dp),
@@ -13723,6 +13730,7 @@ fun ThoiTietAmLichApp() {
                             Button(
                                 onClick = {
                                     BirthdayHelper.markRamMung1AlertHandledToday(context)
+                                    ackPopupToday(context, "rammung1")
                                     showRamMung1Popup = false
                                 },
                                 shape = RoundedCornerShape(16.dp),
@@ -14521,7 +14529,8 @@ fun ThoiTietAmLichApp() {
 
                             Button(
                                 onClick = {
-                                    BirthdayHelper.markAppPopupShownToday(context)
+                                    BirthdayHelper.markBirthdayPopupShownToday(context)
+                                    ackPopupToday(context, "birthday")
                                     showBirthdayPopup = false
                                 },
                                 shape = RoundedCornerShape(16.dp),
