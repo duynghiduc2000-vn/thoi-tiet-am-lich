@@ -87,7 +87,8 @@ import kotlin.math.sin
 //  - Nhóm "Quan tâm người khác" tính theo SỐ SINH NHẬT đang lưu (xóa bớt -> huy hiệu bị thu hồi).
 //  - Mỗi tháng có 3 lượt điểm danh bù cho ngày hôm qua (chỉ khi quên đúng 1 ngày).
 //    Đạt huy hiệu điểm danh 30 / 50 / 100 ngày / 1 năm -> tăng lên 5 / 7 / 10 / 15 lượt mỗi tháng.
-//  - Huy hiệu đã đạt được giữ vĩnh viễn (kể cả khi chuỗi bị đứt).
+//  - Nhóm "Chuyên gia tướng số" tính theo TỔNG SỐ NGÀY đã mở Tử vi / Can chi hằng ngày (không cần liên tiếp).
+//  - Huy hiệu đã đạt được giữ vĩnh viễn (kể cả khi chuỗi bị đứt), chỉ mất khi bấm nút Reset chuỗi.
 //  - Dữ liệu lưu trong SharedPreferences "badge_prefs", có xuất / nhập qua BackupHelper.
 // =====================================================================================
 
@@ -96,7 +97,11 @@ enum class BadgeTrack(val key: String, val title: String, val emoji: String, val
     MOOD("mood", "Cảm xúc", "😊", "Ghi lại cảm xúc hằng ngày để nhận huy hiệu khi đạt mốc!"),
     FOOD("food", "Ăn uống", "🍽️", "Sử dụng tính năng gợi ý món ăn hằng ngày để nhận huy hiệu khi đạt mốc!"),
     EARLY("early", "Dậy sớm", "🌅", "Mở ứng dụng trong khoảng 4h - 6h hằng ngày để nhận huy hiệu khi đạt mốc!"),
-    CARE("care", "Quan tâm người khác", "🎂", "Thêm nhắc ngày sinh nhật và nhận huy hiệu khi đạt mốc!")
+    CARE("care", "Quan tâm người khác", "🎂", "Thêm nhắc ngày sinh nhật và nhận huy hiệu khi đạt mốc!"),
+    TUVI("tuvi", "Chuyên gia tướng số", "🔮", "Mở tính năng Tử vi / Can chi hằng ngày để nhận huy hiệu khi đạt mốc (không cần liên tiếp)!");
+
+    /** Nhóm tính theo TỔNG SỐ NGÀY đã dùng (đứt ngày vẫn được), không phải chuỗi liên tiếp. */
+    val cumulative: Boolean get() = this == TUVI
 }
 
 private val BADGE_TIER_NAMES = listOf("Đồng", "Bạc", "Vàng", "Đỏ", "Siêu cấp", "Huyền thoại")
@@ -123,6 +128,7 @@ data class BadgeDef(
             BadgeTrack.FOOD -> "Chọn gợi ý món ăn liên tục $milestoneLabel."
             BadgeTrack.EARLY -> "Mở ứng dụng trong khung ${BadgeHelper.EARLY_START_HOUR}h–${BadgeHelper.EARLY_END_HOUR}h sáng liên tục $milestoneLabel."
             BadgeTrack.CARE -> "Lưu ngày sinh nhật của $days người và giữ nguyên, không xóa."
+            BadgeTrack.TUVI -> "Mở Tử vi / Can chi hằng ngày tổng cộng $milestoneLabel (không cần liên tiếp)."
         }
 }
 
@@ -146,6 +152,10 @@ object BadgeCatalog {
     private val CARE_COUNTS = listOf(1, 3, 5, 7, 10)
     private val CARE_NAMES = listOf("Người ghi nhớ", "Người chu đáo", "Trái tim ấm áp", "Người kết nối", "Bậc thầy quan tâm")
     private val CARE_GLYPHS = listOf("🎂", "🎁", "💝", "🤝", "💖")
+    // Chuyên gia tướng số: hạng 0 (Đồng, 3 ngày) không có hiệu ứng, các mốc sau tăng dần.
+    private val TUVI_DAYS = listOf(3, 7, 30, 60, 100)
+    private val TUVI_NAMES = listOf("Xem cho vui", "Tạm tạm", "Tin tưởng", "Chuyên gia tướng số", "Bậc thầy tử vi")
+    private val TUVI_GLYPHS = listOf("🔮", "🃏", "☯️", "🧿", "🌌")
 
     val all: List<BadgeDef> by lazy {
         val list = ArrayList<BadgeDef>()
@@ -154,6 +164,7 @@ object BadgeCatalog {
         STREAK_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.FOOD, d, i, FOOD_NAMES[i], FOOD_GLYPHS[i])) }
         EARLY_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.EARLY, d, i, EARLY_NAMES[i], EARLY_GLYPHS[i])) }
         CARE_COUNTS.forEachIndexed { i, n -> list.add(BadgeDef(BadgeTrack.CARE, n, i, CARE_NAMES[i], CARE_GLYPHS[i])) }
+        TUVI_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.TUVI, d, i, TUVI_NAMES[i], TUVI_GLYPHS[i])) }
         list
     }
 
@@ -210,6 +221,10 @@ data class BadgeState(
         val s = track(t)
         return if (s.last == today || s.last == BadgeHelper.shiftDay(today, -1)) s.streak else 0
     }
+
+    /** Tiến độ hiện tại: tổng số ngày (nhóm cộng dồn như Tử vi) hoặc chuỗi liên tiếp (các nhóm còn lại). */
+    fun progress(t: BadgeTrack, today: String): Int =
+        if (t.cumulative) track(t).total else currentStreak(t, today)
 }
 
 object BadgeHelper {
@@ -293,9 +308,11 @@ object BadgeHelper {
         val state = load(context)
         val cur = state.track(track)
         // Đã ghi hôm nay (hoặc đồng hồ máy bị chỉnh lùi): không làm gì
-        if (cur.last >= today) return RecordResult(false, cur.streak, emptyList())
+        if (cur.last >= today) return RecordResult(false, if (track.cumulative) cur.total else cur.streak, emptyList())
 
         val newStreak = if (cur.last == shiftDay(today, -1)) cur.streak + 1 else 1
+        // Nhóm cộng dồn (Tử vi): tính theo tổng số ngày đã dùng, đứt ngày vẫn không mất tiến độ
+        val progressCount = if (track.cumulative) cur.total + 1 else newStreak
         val newTrack = BadgeTrackState(
             last = today,
             streak = newStreak,
@@ -305,7 +322,7 @@ object BadgeHelper {
         val unlocked = state.unlocked.toMutableMap()
         val newly = ArrayList<BadgeDef>()
         for (b in BadgeCatalog.forTrack(track)) {
-            if (newStreak >= b.days && !unlocked.containsKey(b.id)) {
+            if (progressCount >= b.days && !unlocked.containsKey(b.id)) {
                 unlocked[b.id] = today
                 newly.add(b)
             }
@@ -316,7 +333,7 @@ object BadgeHelper {
             state.checkInDays
         }
         save(context, BadgeState(state.tracks + (track to newTrack), unlocked, days, state.makeups))
-        return RecordResult(true, newStreak, newly)
+        return RecordResult(true, progressCount, newly)
     }
 
     /**
@@ -366,7 +383,8 @@ object BadgeHelper {
     }
 
     /**
-     * Reset chuỗi điểm danh, cảm xúc, ăn uống: chuỗi về 0, huy hiệu của 3 nhóm này bị xóa, lịch điểm danh xóa sạch.
+     * Reset chuỗi điểm danh, cảm xúc, ăn uống, dậy sớm và số ngày xem tử vi: về 0, huy hiệu của các nhóm này
+     * (kể cả Chuyên gia tướng số) bị xóa, lịch điểm danh xóa sạch.
      * Giữ lại: huy hiệu "Quan tâm người khác" (tính theo sinh nhật đang lưu) và lịch sử dùng lượt điểm danh bù
      * (để không thể reset nhằm lấy thêm lượt).
      */
@@ -1461,10 +1479,10 @@ private fun BadgeCollectionScreen(
     BadgeTrack.entries.forEach { track ->
         val list = BadgeCatalog.forTrack(track)
         val got = list.count { state.unlocked.containsKey(it.id) }
-        val progressLabel = if (track == BadgeTrack.CARE) {
-            "Đang lưu: $careCount người"
-        } else {
-            "Chuỗi: ${state.currentStreak(track, today)} ngày"
+        val progressLabel = when {
+            track == BadgeTrack.CARE -> "Đang lưu: $careCount người"
+            track.cumulative -> "Tổng: ${state.progress(track, today)} ngày"
+            else -> "Chuỗi: ${state.currentStreak(track, today)} ngày"
         }
         Spacer(modifier = Modifier.height(16.dp))
         Row(
@@ -1556,7 +1574,7 @@ private fun BadgeDetailScreen(
     val unlockedDate = state.unlocked[badge.id]
     val unlocked = unlockedDate != null
     val isCare = badge.track == BadgeTrack.CARE
-    val current = if (isCare) careCount else state.currentStreak(badge.track, today)
+    val current = if (isCare) careCount else state.progress(badge.track, today)
     val unit = if (isCare) "người" else "ngày"
 
     Box(modifier = Modifier.size(200.dp), contentAlignment = Alignment.Center) {
@@ -1633,6 +1651,8 @@ private fun BadgeDetailScreen(
         Text(
             text = if (isCare) {
                 "Còn ${(badge.days - current).coerceAtLeast(0)} người nữa. Hãy lưu sinh nhật ở mục Nhắc ngày sinh nhật."
+            } else if (badge.track.cumulative) {
+                "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. Chỉ cần mở Tử vi / Can chi mỗi ngày, bỏ lỡ ngày nào cũng không sao."
             } else {
                 "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. Nếu bỏ lỡ 1 ngày, chuỗi sẽ tính lại từ đầu."
             },

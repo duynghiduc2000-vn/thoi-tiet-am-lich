@@ -7552,6 +7552,7 @@ fun ThoiTietAmLichApp() {
         selectedMainTab = t.tab
         delay(140)
         expandedSection = t.section
+        if (t.section == ExpandableSection.TUVI_CANCHI) recordBadgeProgress(BadgeTrack.TUVI)
         delay(160)
         val idx = (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0)
         mainListState.animateScrollToItem(idx)
@@ -10871,7 +10872,12 @@ fun ThoiTietAmLichApp() {
                         item(key = "tuvi_canchi_section") {
                             TuViCanChiSection(
                                 expanded = expandedSection == ExpandableSection.TUVI_CANCHI,
-                                onToggle = { toggleSection(ExpandableSection.TUVI_CANCHI) },
+                                onToggle = {
+                                    val willOpen = expandedSection != ExpandableSection.TUVI_CANCHI
+                                    toggleSection(ExpandableSection.TUVI_CANCHI)
+                                    // Huy hiệu Chuyên gia tướng số: mỗi ngày mở thẻ Tử vi / Can chi tính 1 lần (không cần liên tiếp)
+                                    if (willOpen) recordBadgeProgress(BadgeTrack.TUVI)
+                                },
                                 accentColor = accentCompose,
                                 palette = palette,
                                 bounceEnabled = cardBounceEnabled
@@ -14310,14 +14316,14 @@ fun ThoiTietAmLichApp() {
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Tính năng này sẽ reset toàn bộ chuỗi điểm danh, chuỗi cảm xúc, chuỗi món ăn và chuỗi dậy sớm của bạn. Bạn chắc chắn chứ?",
+                                text = "Tính năng này sẽ reset toàn bộ chuỗi điểm danh, chuỗi cảm xúc, chuỗi món ăn, chuỗi dậy sớm và số ngày xem tử vi của bạn. Bạn chắc chắn chứ?",
                                 fontSize = 14.sp,
                                 color = palette.popupTextPrimary,
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Khi đồng ý, toàn bộ chuỗi sẽ về 0, huy hiệu đã đạt sẽ biến mất và bạn phải điểm danh lại từ đầu " +
+                                text = "Khi đồng ý, toàn bộ chuỗi sẽ về 0, huy hiệu đã đạt (kể cả Chuyên gia tướng số) sẽ biến mất và bạn phải điểm danh lại từ đầu " +
                                     "(huy hiệu Quan tâm người khác không bị ảnh hưởng).",
                                 fontSize = 12.5.sp,
                                 color = palette.popupTextSecondary,
