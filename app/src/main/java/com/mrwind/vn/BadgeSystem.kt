@@ -1,6 +1,7 @@
 package com.mrwind.vn
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -82,7 +83,9 @@ import kotlin.math.sin
 // =====================================================================================
 //  ĐIỂM DANH & SƯU TẬP HUY HIỆU
 //  - Tự điểm danh khi mở app lần đầu trong ngày (giờ Việt Nam).
-//  - 3 nhóm huy hiệu: Điểm danh, Cảm xúc, Ăn uống. Mỗi nhóm tính theo CHUỖI NGÀY LIÊN TỤC.
+//  - 3 nhóm huy hiệu tính theo CHUỖI NGÀY LIÊN TỤC: Điểm danh, Cảm xúc, Ăn uống.
+//  - Nhóm "Quan tâm người khác" tính theo SỐ SINH NHẬT đang lưu (xóa bớt -> huy hiệu bị thu hồi).
+//  - Mỗi tháng có 3 lượt điểm danh bù cho ngày hôm qua (chỉ khi quên đúng 1 ngày).
 //  - Huy hiệu đã đạt được giữ vĩnh viễn (kể cả khi chuỗi bị đứt).
 //  - Dữ liệu lưu trong SharedPreferences "badge_prefs", có xuất / nhập qua BackupHelper.
 // =====================================================================================
@@ -90,7 +93,8 @@ import kotlin.math.sin
 enum class BadgeTrack(val key: String, val title: String, val emoji: String) {
     CHECKIN("checkin", "Điểm danh", "📅"),
     MOOD("mood", "Cảm xúc", "😊"),
-    FOOD("food", "Ăn uống", "🍽️")
+    FOOD("food", "Ăn uống", "🍽️"),
+    CARE("care", "Quan tâm người khác", "🎂")
 }
 
 private val BADGE_TIER_NAMES = listOf("Đồng", "Bạc", "Vàng", "Đỏ", "Siêu cấp", "Huyền thoại")
@@ -104,12 +108,18 @@ data class BadgeDef(
 ) {
     val id: String get() = "${track.key}_$days"
     val tierName: String get() = BADGE_TIER_NAMES[tier.coerceIn(0, BADGE_TIER_NAMES.lastIndex)]
-    val milestoneLabel: String get() = if (days >= 365) "1 năm" else "$days ngày"
+    val milestoneLabel: String
+        get() = when {
+            track == BadgeTrack.CARE -> "$days người"
+            days >= 365 -> "1 năm"
+            else -> "$days ngày"
+        }
     val description: String
         get() = when (track) {
             BadgeTrack.CHECKIN -> "Mở ứng dụng điểm danh liên tục $milestoneLabel."
             BadgeTrack.MOOD -> "Ghi lại cảm xúc liên tục $milestoneLabel."
             BadgeTrack.FOOD -> "Chọn gợi ý món ăn liên tục $milestoneLabel."
+            BadgeTrack.CARE -> "Lưu ngày sinh nhật của $days người và giữ nguyên, không xóa."
         }
 }
 
@@ -127,12 +137,16 @@ object BadgeCatalog {
     private val MOOD_GLYPHS = listOf("🙂", "😄", "🥰", "🤩", "👑")
     private val FOOD_NAMES = listOf("Ăn chơi", "Sành ăn", "Food reviewer", "Thánh ăn", "Bậc thầy ăn uống")
     private val FOOD_GLYPHS = listOf("🍜", "🍱", "🍽️", "😋", "🏆")
+    private val CARE_COUNTS = listOf(1, 3, 5, 7, 10)
+    private val CARE_NAMES = listOf("Người ghi nhớ", "Người chu đáo", "Trái tim ấm áp", "Người kết nối", "Bậc thầy quan tâm")
+    private val CARE_GLYPHS = listOf("🎂", "🎁", "💝", "🤝", "💖")
 
     val all: List<BadgeDef> by lazy {
         val list = ArrayList<BadgeDef>()
         CHECKIN_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.CHECKIN, d, i, CHECKIN_NAMES[i], "")) }
         STREAK_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.MOOD, d, i, MOOD_NAMES[i], MOOD_GLYPHS[i])) }
         STREAK_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.FOOD, d, i, FOOD_NAMES[i], FOOD_GLYPHS[i])) }
+        CARE_COUNTS.forEachIndexed { i, n -> list.add(BadgeDef(BadgeTrack.CARE, n, i, CARE_NAMES[i], CARE_GLYPHS[i])) }
         list
     }
 
@@ -152,9 +166,28 @@ data class BadgeState(
     /** id huy hiệu -> ngày đạt được (yyyy-MM-dd) */
     val unlocked: Map<String, String> = emptyMap(),
     /** Các ngày đã điểm danh (yyyy-MM-dd), tăng dần */
-    val checkInDays: List<String> = emptyList()
+    val checkInDays: List<String> = emptyList(),
+    /** Các ngày đã dùng lượt điểm danh bù (yyyy-MM-dd của ngày bấm bù) */
+    val makeups: List<String> = emptyList()
 ) {
     fun track(t: BadgeTrack): BadgeTrackState = tracks[t] ?: BadgeTrackState()
+
+    /** Số lượt điểm danh bù còn lại trong tháng của [today]. */
+    fun makeupsLeft(today: String): Int {
+        val month = today.take(7)
+        return (BadgeHelper.MAKEUP_PER_MONTH - makeups.count { it.startsWith(month) }).coerceAtLeast(0)
+    }
+
+    /**
+     * Được điểm danh bù khi: hôm qua quên điểm danh, hôm kia có điểm danh
+     * (quên liên tiếp 2 ngày thì không bù được) và còn lượt trong tháng.
+     */
+    fun canMakeUp(today: String): Boolean {
+        val days = checkInDays.toHashSet()
+        return !days.contains(BadgeHelper.shiftDay(today, -1)) &&
+            days.contains(BadgeHelper.shiftDay(today, -2)) &&
+            makeupsLeft(today) > 0
+    }
 
     /** Chuỗi hiện tại: chỉ còn hiệu lực nếu lần cuối là hôm nay hoặc hôm qua. */
     fun currentStreak(t: BadgeTrack, today: String): Int {
@@ -168,6 +201,8 @@ object BadgeHelper {
     private const val KEY_STATE = "state_v1"
     private const val TZ_ID = "Asia/Ho_Chi_Minh"
     const val MAX_CHECKIN_DAYS = 800
+    const val MAKEUP_PER_MONTH = 3
+    private const val MAX_MAKEUPS = 200
     private const val MAX_COUNT = 100_000
     private val DATE_REGEX = Regex("\\d{4}-\\d{2}-\\d{2}")
 
@@ -252,8 +287,94 @@ object BadgeHelper {
         } else {
             state.checkInDays
         }
-        save(context, BadgeState(state.tracks + (track to newTrack), unlocked, days))
+        save(context, BadgeState(state.tracks + (track to newTrack), unlocked, days, state.makeups))
         return RecordResult(true, newStreak, newly)
+    }
+
+    /**
+     * Điểm danh bù cho ngày hôm qua. Trả về null nếu không đủ điều kiện,
+     * ngược lại trả về danh sách huy hiệu vừa đạt được (có thể rỗng).
+     */
+    @Synchronized
+    fun makeUpYesterday(context: Context): List<BadgeDef>? {
+        val today = todayKey()
+        val state = load(context)
+        if (!state.canMakeUp(today)) return null
+        val yesterday = shiftDay(today, -1)
+        val days = (state.checkInDays + yesterday).distinct().sorted().takeLast(MAX_CHECKIN_DAYS)
+        val set = days.toHashSet()
+        val last = days.last()
+        var streak = 0
+        var k = last
+        while (set.contains(k)) {
+            streak++
+            k = shiftDay(k, -1)
+        }
+        val cur = state.track(BadgeTrack.CHECKIN)
+        val newTrack = BadgeTrackState(
+            last = last,
+            streak = streak,
+            best = max(cur.best, streak),
+            total = cur.total + 1
+        )
+        val unlocked = state.unlocked.toMutableMap()
+        val newly = ArrayList<BadgeDef>()
+        for (b in BadgeCatalog.forTrack(BadgeTrack.CHECKIN)) {
+            if (streak >= b.days && !unlocked.containsKey(b.id)) {
+                unlocked[b.id] = today
+                newly.add(b)
+            }
+        }
+        save(
+            context,
+            BadgeState(
+                state.tracks + (BadgeTrack.CHECKIN to newTrack),
+                unlocked,
+                days,
+                (state.makeups + today).takeLast(MAX_MAKEUPS)
+            )
+        )
+        return newly
+    }
+
+    /**
+     * Reset chuỗi điểm danh, cảm xúc, ăn uống: chuỗi về 0, huy hiệu của 3 nhóm này bị xóa, lịch điểm danh xóa sạch.
+     * Giữ lại: huy hiệu "Quan tâm người khác" (tính theo sinh nhật đang lưu) và lịch sử dùng lượt điểm danh bù
+     * (để không thể reset nhằm lấy thêm lượt).
+     */
+    @Synchronized
+    fun resetStreaks(context: Context) {
+        val state = load(context)
+        val unlocked = state.unlocked.filterKeys { BadgeCatalog.byId(it)?.track == BadgeTrack.CARE }
+        val tracks = state.tracks.filterKeys { it == BadgeTrack.CARE }
+        save(context, BadgeState(tracks, unlocked, emptyList(), state.makeups))
+    }
+
+    /**
+     * Đồng bộ huy hiệu "Quan tâm người khác" theo số sinh nhật đang lưu [count]:
+     * đủ mốc -> trao huy hiệu, hụt mốc (do xóa bớt) -> thu hồi.
+     * Trả về các huy hiệu vừa được trao.
+     */
+    @Synchronized
+    fun syncCareBadges(context: Context, count: Int): List<BadgeDef> {
+        val state = load(context)
+        val today = todayKey()
+        val unlocked = state.unlocked.toMutableMap()
+        val newly = ArrayList<BadgeDef>()
+        var changed = false
+        for (b in BadgeCatalog.forTrack(BadgeTrack.CARE)) {
+            val has = unlocked.containsKey(b.id)
+            if (count >= b.days && !has) {
+                unlocked[b.id] = today
+                newly.add(b)
+                changed = true
+            } else if (count < b.days && has) {
+                unlocked.remove(b.id)
+                changed = true
+            }
+        }
+        if (changed) save(context, BadgeState(state.tracks, unlocked, state.checkInDays, state.makeups))
+        return newly
     }
 
     fun load(context: Context): BadgeState {
@@ -292,7 +413,9 @@ object BadgeHelper {
         state.unlocked.forEach { (k, v) -> unlocked.put(k, v) }
         val days = JSONArray()
         state.checkInDays.forEach { days.put(it) }
-        return JSONObject().put("tracks", tracks).put("unlocked", unlocked).put("days", days)
+        val makeups = JSONArray()
+        state.makeups.forEach { makeups.put(it) }
+        return JSONObject().put("tracks", tracks).put("unlocked", unlocked).put("days", days).put("makeups", makeups)
     }
 
     private fun intIn(o: JSONObject, key: String): Int {
@@ -338,7 +461,15 @@ object BadgeHelper {
             }
         }
         val cleanDays = days.distinct().sorted().takeLast(MAX_CHECKIN_DAYS)
-        return BadgeState(tracks, unlocked, cleanDays)
+
+        val makeups = ArrayList<String>()
+        o.optJSONArray("makeups")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val k = arr.optString(i, "")
+                if (isValidKey(k)) makeups.add(k)
+            }
+        }
+        return BadgeState(tracks, unlocked, cleanDays, makeups.sorted().takeLast(MAX_MAKEUPS))
     }
 }
 
@@ -805,47 +936,212 @@ internal fun BadgeUnlockedContent(
 //  POP-UP ĐIỂM DANH: lịch tháng -> sưu tập huy hiệu -> chi tiết huy hiệu
 // =====================================================================================
 
-/** Nội dung pop-up Điểm danh (bọc trong LiquidGlassPopupSurface ở MainActivity). */
+/**
+ * Nội dung pop-up Điểm danh (bọc trong LiquidGlassPopupSurface ở MainActivity).
+ * Phần tiêu đề (nút quay lại / tiêu đề / nút reset) cố định, chỉ phần nội dung bên dưới được cuộn.
+ */
 @Composable
 internal fun CheckInPopupContent(
     palette: AdaptivePalette,
     accent: Color,
     animate: Boolean,
+    reloadSignal: Int,
+    onRequestReset: () -> Unit,
+    onBadgesUnlocked: (List<BadgeDef>) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
     val today = remember { BadgeHelper.todayKey() }
-    val state = remember { BadgeHelper.load(context) }
+    var state by remember { mutableStateOf(BadgeHelper.load(context)) }
     // 0 = lịch điểm danh, 1 = sưu tập huy hiệu, 2 = chi tiết 1 huy hiệu
     var screen by remember { mutableIntStateOf(0) }
     var detailId by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
+    val careCount = remember(state) {
+        try {
+            AppPrefs.getBirthdays(context).size
+        } catch (_: Exception) {
+            0
+        }
+    }
 
+    // Reset chuỗi xong (MainActivity báo qua reloadSignal) -> đọc lại dữ liệu
+    LaunchedEffect(reloadSignal) { state = BadgeHelper.load(context) }
     LaunchedEffect(screen) { scrollState.scrollTo(0) }
+
+    val detail = detailId?.let { BadgeCatalog.byId(it) }
+    val showDetail = screen == 2 && detail != null
+    val showCollection = !showDetail && screen == 1
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .heightIn(max = maxHeight)
-            .verticalScroll(scrollState)
-            .padding(20.dp)
+            .padding(top = 16.dp, start = 20.dp, end = 20.dp)
     ) {
-        val detail = detailId?.let { BadgeCatalog.byId(it) }
-        when {
-            screen == 2 && detail != null -> BadgeDetailScreen(
-                palette = palette, accent = accent, state = state, today = today,
-                badge = detail, animate = animate, onBack = { screen = 1 }
+        // ----- Phần cố định (không cuộn) -----
+        CheckInHeader(
+            title = when {
+                showDetail -> "Chi tiết huy hiệu"
+                showCollection -> "Sưu tập huy hiệu"
+                else -> "Điểm danh"
+            },
+            subtitle = if (showCollection) {
+                "Đã sưu tập ${state.unlocked.size}/${BadgeCatalog.all.size} • chạm vào huy hiệu để xem chi tiết"
+            } else {
+                null
+            },
+            showBack = showDetail || showCollection,
+            showReset = !showDetail && !showCollection,
+            palette = palette,
+            accent = accent,
+            onBack = { screen = if (showDetail) 1 else 0 },
+            onReset = onRequestReset
+        )
+
+        // ----- Phần cuộn -----
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(scrollState)
+        ) {
+            when {
+                showDetail && detail != null -> BadgeDetailScreen(
+                    palette = palette, accent = accent, state = state, today = today,
+                    badge = detail, careCount = careCount, animate = animate
+                )
+                showCollection -> BadgeCollectionScreen(
+                    palette = palette, accent = accent, state = state, today = today,
+                    careCount = careCount, animate = animate,
+                    onOpenDetail = { detailId = it; screen = 2 }
+                )
+                else -> CheckInCalendarScreen(
+                    palette = palette, accent = accent, state = state, today = today, animate = animate,
+                    onMakeUp = {
+                        val newly = BadgeHelper.makeUpYesterday(context)
+                        state = BadgeHelper.load(context)
+                        if (newly != null) {
+                            val streak = state.currentStreak(BadgeTrack.CHECKIN, today)
+                            Toast.makeText(
+                                context,
+                                "✅ Đã điểm danh bù hôm qua • chuỗi hiện tại $streak ngày",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            if (newly.isNotEmpty()) onBadgesUnlocked(newly)
+                        }
+                    },
+                    onOpenBadges = { screen = 1 },
+                    onClose = onClose
+                )
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
+
+/** Tiêu đề cố định của pop-up: [Quay lại] Tiêu đề; riêng màn lịch có nút Reset chuỗi ngay trên cùng. */
+@Composable
+private fun CheckInHeader(
+    title: String,
+    subtitle: String?,
+    showBack: Boolean,
+    showReset: Boolean,
+    palette: AdaptivePalette,
+    accent: Color,
+    onBack: () -> Unit,
+    onReset: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (showReset) {
+            val red = if (palette.isDark) Color(0xFFFF8A80) else Color(0xFFC62828)
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(red.copy(alpha = 0.14f))
+                        .border(1.dp, red.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .clickable(onClick = onReset)
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "↺ Reset chuỗi",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = red
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 34.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (showBack) {
+                Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                    CheckInBackButton(palette, accent, onBack)
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.popupTextPrimary,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 42.dp)
             )
-            screen == 1 -> BadgeCollectionScreen(
-                palette = palette, accent = accent, state = state, today = today, animate = animate,
-                onBack = { screen = 0 },
-                onOpenDetail = { detailId = it; screen = 2 }
+        }
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = palette.popupTextSecondary,
+                textAlign = TextAlign.Center
             )
-            else -> CheckInCalendarScreen(
-                palette = palette, accent = accent, state = state, today = today, animate = animate,
-                onOpenBadges = { screen = 1 },
-                onClose = onClose
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun CheckInBackButton(
+    palette: AdaptivePalette,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(palette.popupBoxBg)
+            .border(1.dp, accent.copy(alpha = 0.45f), CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        val arrowColor = palette.popupTextPrimary
+        Canvas(modifier = Modifier.size(16.dp)) {
+            val w = size.width
+            val h = size.height
+            val path = Path().apply {
+                moveTo(w * 0.92f, h * 0.5f)
+                lineTo(w * 0.10f, h * 0.5f)
+                moveTo(w * 0.46f, h * 0.12f)
+                lineTo(w * 0.10f, h * 0.5f)
+                lineTo(w * 0.46f, h * 0.88f)
+            }
+            drawPath(
+                path = path,
+                color = arrowColor,
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
     }
@@ -938,6 +1234,8 @@ private fun CalendarDayCell(
     }
 }
 
+
+
 @Composable
 private fun CheckInCalendarScreen(
     palette: AdaptivePalette,
@@ -945,6 +1243,7 @@ private fun CheckInCalendarScreen(
     state: BadgeState,
     today: String,
     animate: Boolean,
+    onMakeUp: () -> Unit,
     onOpenBadges: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -956,6 +1255,7 @@ private fun CheckInCalendarScreen(
     val checkTrack = state.track(BadgeTrack.CHECKIN)
     val earliestMonth = (state.checkInDays.firstOrNull() ?: today).substring(0, 7)
     val viewKey = String.format(Locale.US, "%04d-%02d", viewYear, viewMonth)
+    val canMakeUp = state.canMakeUp(today)
 
     fun shiftMonth(delta: Int) {
         val total = viewYear * 12 + (viewMonth - 1) + delta
@@ -963,13 +1263,6 @@ private fun CheckInCalendarScreen(
         viewMonth = total % 12 + 1
     }
 
-    Text(
-        text = "Điểm danh",
-        style = MaterialTheme.typography.titleMedium,
-        color = palette.popupTextPrimary,
-        fontWeight = FontWeight.Bold
-    )
-    Spacer(modifier = Modifier.height(8.dp))
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -983,6 +1276,29 @@ private fun CheckInCalendarScreen(
             fontWeight = FontWeight.SemiBold,
             color = palette.popupTextPrimary
         )
+    }
+
+    // Điểm danh bù: chỉ hiện khi quên đúng 1 ngày (hôm qua) và còn lượt trong tháng
+    if (canMakeUp) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = onMakeUp,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accent,
+                contentColor = palette.onAccentText
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+        ) {
+            Text(
+                text = "🩹 Điểm danh bù hôm qua (còn ${state.makeupsLeft(today)}/${BadgeHelper.MAKEUP_PER_MONTH} lượt tháng này)",
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
     Spacer(modifier = Modifier.height(12.dp))
 
@@ -1059,13 +1375,6 @@ private fun CheckInCalendarScreen(
         color = palette.popupTextSecondary,
         textAlign = TextAlign.Center
     )
-    Spacer(modifier = Modifier.height(4.dp))
-    Text(
-        text = "Việt Nam • múi giờ UTC+7 • tự điểm danh khi mở app lần đầu trong ngày",
-        fontSize = 11.sp,
-        color = palette.popupTextSecondary.copy(alpha = 0.8f),
-        textAlign = TextAlign.Center
-    )
 
     Spacer(modifier = Modifier.height(14.dp))
     val unlockedCount = state.unlocked.size
@@ -1117,28 +1426,19 @@ private fun BadgeCollectionScreen(
     accent: Color,
     state: BadgeState,
     today: String,
+    careCount: Int,
     animate: Boolean,
-    onBack: () -> Unit,
     onOpenDetail: (String) -> Unit
 ) {
-    Text(
-        text = "Sưu tập huy hiệu",
-        style = MaterialTheme.typography.titleMedium,
-        color = palette.popupTextPrimary,
-        fontWeight = FontWeight.Bold
-    )
-    Text(
-        text = "Đã sưu tập ${state.unlocked.size}/${BadgeCatalog.all.size} • chạm vào huy hiệu để xem chi tiết",
-        fontSize = 12.sp,
-        color = palette.popupTextSecondary,
-        textAlign = TextAlign.Center
-    )
-
     BadgeTrack.entries.forEach { track ->
-        Spacer(modifier = Modifier.height(16.dp))
         val list = BadgeCatalog.forTrack(track)
         val got = list.count { state.unlocked.containsKey(it.id) }
-        val streak = state.currentStreak(track, today)
+        val progressLabel = if (track == BadgeTrack.CARE) {
+            "Đang lưu: $careCount người"
+        } else {
+            "Chuỗi: ${state.currentStreak(track, today)} ngày"
+        }
+        Spacer(modifier = Modifier.height(16.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
@@ -1151,7 +1451,7 @@ private fun BadgeCollectionScreen(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "Chuỗi: $streak ngày",
+                text = progressLabel,
                 fontSize = 11.5.sp,
                 color = accent
             )
@@ -1205,18 +1505,6 @@ private fun BadgeCollectionScreen(
             }
         }
     }
-
-    Spacer(modifier = Modifier.height(6.dp))
-    OutlinedButton(
-        onClick = onBack,
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-    ) {
-        Text("Quay lại", fontWeight = FontWeight.Bold)
-    }
 }
 
 @Composable
@@ -1226,12 +1514,14 @@ private fun BadgeDetailScreen(
     state: BadgeState,
     today: String,
     badge: BadgeDef,
-    animate: Boolean,
-    onBack: () -> Unit
+    careCount: Int,
+    animate: Boolean
 ) {
     val unlockedDate = state.unlocked[badge.id]
     val unlocked = unlockedDate != null
-    val current = state.currentStreak(badge.track, today)
+    val isCare = badge.track == BadgeTrack.CARE
+    val current = if (isCare) careCount else state.currentStreak(badge.track, today)
+    val unit = if (isCare) "người" else "ngày"
 
     Box(modifier = Modifier.size(200.dp), contentAlignment = Alignment.Center) {
         if (animate && unlocked && badge.tier >= 2) {
@@ -1270,10 +1560,19 @@ private fun BadgeDetailScreen(
             fontWeight = FontWeight.Bold,
             color = palette.popupTextPrimary
         )
+        if (isCare) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Huy hiệu sẽ bị thu hồi nếu bạn xóa bớt sinh nhật và số người đã lưu xuống dưới ${badge.days}.",
+                fontSize = 12.sp,
+                color = palette.popupTextSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
     } else {
         val ratio = (current.toFloat() / badge.days.toFloat()).coerceIn(0f, 1f)
         Text(
-            text = "🔒 Chưa đạt • hiện tại $current/${badge.days} ngày",
+            text = "🔒 Chưa đạt • hiện tại $current/${badge.days} $unit",
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
             color = palette.popupTextPrimary
@@ -1296,22 +1595,14 @@ private fun BadgeDetailScreen(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. Nếu bỏ lỡ 1 ngày, chuỗi sẽ tính lại từ đầu.",
+            text = if (isCare) {
+                "Còn ${(badge.days - current).coerceAtLeast(0)} người nữa. Hãy lưu sinh nhật ở mục Nhắc ngày sinh nhật."
+            } else {
+                "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. Nếu bỏ lỡ 1 ngày, chuỗi sẽ tính lại từ đầu."
+            },
             fontSize = 12.sp,
             color = palette.popupTextSecondary,
             textAlign = TextAlign.Center
         )
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-    OutlinedButton(
-        onClick = onBack,
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-    ) {
-        Text("Quay lại", fontWeight = FontWeight.Bold)
     }
 }

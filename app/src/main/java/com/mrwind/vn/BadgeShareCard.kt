@@ -325,7 +325,9 @@ object BadgeShareCard {
             "Đạt ngày ${BadgeHelper.displayDate(achievedDate)}",
             W / 2f, 1210f, text(36f, bold = true)
         )
-        val streakLine = if (currentStreak > 0) {
+        val streakLine = if (badge.track == BadgeTrack.CARE) {
+            "🎂 Đã lưu sinh nhật của ${badge.days} người thân quen"
+        } else if (currentStreak > 0) {
             "🔥 Chuỗi hiện tại $currentStreak ngày • Dài nhất $bestStreak ngày"
         } else {
             "Chuỗi dài nhất $bestStreak ngày"

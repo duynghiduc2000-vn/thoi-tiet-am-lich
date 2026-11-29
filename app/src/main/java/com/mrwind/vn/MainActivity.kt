@@ -6304,6 +6304,8 @@ fun ThoiTietAmLichApp() {
 
     // ----- Điểm danh & sưu tập huy hiệu -----
     var showCheckInPopup by remember { mutableStateOf(false) }
+    var showResetStreakConfirm by remember { mutableStateOf(false) }
+    var checkInReloadSignal by remember { mutableIntStateOf(0) }
     var badgeUnlockQueue by remember { mutableStateOf<List<BadgeDef>>(emptyList()) }
     fun recordBadgeProgress(track: BadgeTrack, announceCheckIn: Boolean = false) {
         val result = BadgeHelper.record(appContext, track)
@@ -6461,6 +6463,12 @@ fun ThoiTietAmLichApp() {
     var activeTodoPopup by remember { mutableStateOf<TodoTaskItem?>(null) }
 
     var birthdays by remember { mutableStateOf(AppPrefs.getBirthdays(context)) }
+    // Huy hiệu "Quan tâm người khác": đủ mốc -> trao, xóa bớt sinh nhật làm hụt mốc -> thu hồi
+    LaunchedEffect(birthdays.size) {
+        val newly = BadgeHelper.syncCareBadges(appContext, birthdays.size)
+        if (newly.isNotEmpty()) badgeUnlockQueue = badgeUnlockQueue + newly
+        checkInReloadSignal++
+    }
     var bdayNameInput by remember { mutableStateOf("") }
     var bdayDayInput by remember { mutableStateOf("1") }
     var bdayMonthInput by remember { mutableStateOf("1") }
@@ -7572,7 +7580,7 @@ fun ThoiTietAmLichApp() {
                                                             )
                                                         }
 
-                                                        // Hàng 2: Tối ưu hóa ứng dụng, Chia sẻ thẻ thời tiết + 1 ô trống dự phòng
+                                                        // Hàng 2: Tối ưu hóa ứng dụng, Chia sẻ thẻ thời tiết, Điểm danh & huy hiệu
                                                         Row(
                                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                             verticalAlignment = Alignment.CenterVertically
@@ -7604,28 +7612,6 @@ fun ThoiTietAmLichApp() {
                                                                 },
                                                                 modifier = Modifier.size(38.dp)
                                                             )
-                                                            if (liXiSeason) {
-                                                                TopBarLiXiButton(
-                                                                    palette = palette,
-                                                                    accentColor = accentCompose,
-                                                                    isActive = canAnimateVisuals,
-                                                                    tooltipText = "Lắc lì xì",
-                                                                    onClick = {
-                                                                        showQuickToolsMenu = false
-                                                                        if (liXiStage == 0) liXiStage = 1
-                                                                    },
-                                                                    modifier = Modifier.size(38.dp)
-                                                                )
-                                                            } else {
-                                                                Spacer(modifier = Modifier.size(38.dp))
-                                                            }
-                                                        }
-
-                                                        // Hàng 3: Điểm danh & huy hiệu, Rút xăm (mùa Tết) + ô trống dự phòng
-                                                        Row(
-                                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
                                                             TopBarCheckInButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
@@ -7637,7 +7623,25 @@ fun ThoiTietAmLichApp() {
                                                                 },
                                                                 modifier = Modifier.size(38.dp)
                                                             )
-                                                            if (liXiSeason) {
+                                                        }
+
+                                                        // Hàng 3 (chỉ xuất hiện mùng 1..3 Tết): Lắc lì xì, Rút xăm đầu năm
+                                                        if (liXiSeason) {
+                                                            Row(
+                                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                                verticalAlignment = Alignment.CenterVertically
+                                                            ) {
+                                                                TopBarLiXiButton(
+                                                                    palette = palette,
+                                                                    accentColor = accentCompose,
+                                                                    isActive = canAnimateVisuals,
+                                                                    tooltipText = "Lắc lì xì",
+                                                                    onClick = {
+                                                                        showQuickToolsMenu = false
+                                                                        if (liXiStage == 0) liXiStage = 1
+                                                                    },
+                                                                    modifier = Modifier.size(38.dp)
+                                                                )
                                                                 TopBarXamButton(
                                                                     palette = palette,
                                                                     accentColor = accentCompose,
@@ -7649,10 +7653,7 @@ fun ThoiTietAmLichApp() {
                                                                     },
                                                                     modifier = Modifier.size(38.dp)
                                                                 )
-                                                            } else {
-                                                                Spacer(modifier = Modifier.size(38.dp))
                                                             }
-                                                            Spacer(modifier = Modifier.size(38.dp))
                                                         }
                                                     }
                                                 }
@@ -12784,8 +12785,80 @@ fun ThoiTietAmLichApp() {
                             palette = palette,
                             accent = accentCompose,
                             animate = isAppResumed,
+                            reloadSignal = checkInReloadSignal,
+                            onRequestReset = { showResetStreakConfirm = true },
+                            onBadgesUnlocked = { badgeUnlockQueue = badgeUnlockQueue + it },
                             onClose = { showCheckInPopup = false }
                         )
+                    }
+                }
+
+                // Pop-up xác nhận reset chuỗi (nằm trên pop-up Điểm danh)
+                AnimatedPopupOverlay(
+                    visible = showResetStreakConfirm,
+                    onDismiss = { showResetStreakConfirm = false },
+                    dismissOnBackdropClick = true
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        val resetRed = Color(0xFFD32F2F)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                text = "↺ Reset chuỗi",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Tính năng này sẽ reset toàn bộ chuỗi điểm danh, chuỗi cảm xúc và chuỗi món ăn của bạn. Bạn chắc chắn chứ?",
+                                fontSize = 14.sp,
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Khi đồng ý, toàn bộ chuỗi sẽ về 0, huy hiệu đã đạt sẽ biến mất và bạn phải điểm danh lại từ đầu " +
+                                    "(huy hiệu Quan tâm người khác không bị ảnh hưởng).",
+                                fontSize = 12.5.sp,
+                                color = palette.popupTextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = { showResetStreakConfirm = false },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Text("Hủy", fontWeight = FontWeight.Bold)
+                                }
+                                Button(
+                                    onClick = {
+                                        BadgeHelper.resetStreaks(appContext)
+                                        badgeUnlockQueue = emptyList()
+                                        checkInReloadSignal++
+                                        showResetStreakConfirm = false
+                                        Toast.makeText(appContext, "Đã reset toàn bộ chuỗi", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = resetRed,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Text("Đồng ý", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
 
