@@ -58,7 +58,9 @@ data class DiaryEntry(
     val updatedAt: Long,
     val text: String,
     val runs: List<DiaryRun>,
-    val bg: DiaryBgSpec
+    val bg: DiaryBgSpec,
+    /** Tên tiêu đề do người dùng đặt; rỗng = "Nhật kí N" theo thứ tự trong ngày. */
+    val title: String = ""
 )
 
 class DiarySearchHit(
@@ -71,6 +73,9 @@ class DiarySearchHit(
 class DiaryParsedEntry(val entry: DiaryEntry, val photoBytes: ByteArray?)
 
 object DiaryStore {
+    /** Độ dài tối đa của tiêu đề nhật kí do người dùng đặt. */
+    const val MAX_TITLE = 40
+
     /** Mỗi bài nhật kí tối đa 1000 ký tự. */
     const val MAX_CHARS = 1000
 
@@ -173,6 +178,7 @@ object DiaryStore {
         o.put("created", e.createdAt)
         o.put("updated", e.updatedAt)
         o.put("text", e.text)
+        if (e.title.isNotEmpty()) o.put("title", e.title)
         val runs = JSONArray()
         for (r in e.runs) {
             runs.put(
@@ -240,7 +246,7 @@ object DiaryStore {
         }
         val created = o.optLong("created", System.currentTimeMillis())
         val updated = o.optLong("updated", created)
-        return DiaryEntry(id, date, created, updated, text, runs, bg)
+        return DiaryEntry(id, date, created, updated, text, runs, bg, o.optString("title", "").take(MAX_TITLE))
     }
 
     /** Đọc toàn bộ nhật kí (đã sắp theo ngày rồi giờ tạo, cũ trước). */
@@ -462,6 +468,7 @@ object DiaryStore {
         var text = ""
         val runs = ArrayList<DiaryRun>()
         var bg = DiaryBgSpec()
+        var title = ""
         var photo: ByteArray? = null
         r.beginObject()
         while (r.hasNext()) {
@@ -471,6 +478,7 @@ object DiaryStore {
                 "created" -> created = r.nextLong()
                 "updated" -> updated = r.nextLong()
                 "text" -> text = r.nextString()
+                "title" -> title = if (r.peek() == android.util.JsonToken.STRING) r.nextString().take(MAX_TITLE) else { r.skipValue(); "" }
                 "runs" -> {
                     r.beginArray()
                     while (r.hasNext()) {
@@ -507,7 +515,7 @@ object DiaryStore {
             themeIndex = bg.themeIndex.coerceAtLeast(0),
             styleIndex = bg.styleIndex.coerceAtLeast(0)
         )
-        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg), photo)
+        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg, title), photo)
     }
 
     private fun parseRun(r: JsonReader): DiaryRun {

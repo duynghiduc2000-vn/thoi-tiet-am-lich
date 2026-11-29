@@ -11908,6 +11908,7 @@ fun ThoiTietAmLichApp() {
 }
 
                 // Thanh tab nổi kiểu Liquid Glass (bấm hoặc kéo để chọn)
+                var mainTabBarHeightPx by remember { mutableIntStateOf(0) }
                 MainBottomTabBar(
                     selected = selectedMainTab,
                     onSelect = { selectedMainTab = it },
@@ -11919,6 +11920,19 @@ fun ThoiTietAmLichApp() {
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
+                        .onGloballyPositioned { mainTabBarHeightPx = it.size.height }
+                )
+
+                // Nút + viết nhật kí: cố định ở cuối tab Nhật kí, ngay trên thanh tab, không bị cuộn đi
+                DiaryAddButton(
+                    state = diaryState,
+                    palette = palette,
+                    accent = accentCompose,
+                    visible = contentTab == MainTab.JOURNAL && selectedMainTab == MainTab.JOURNAL,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp)
                 )
 
                 // Các pop-up của nhật kí (viết/sửa, mã PIN, xóa...) nằm trên cùng, che cả thanh tab

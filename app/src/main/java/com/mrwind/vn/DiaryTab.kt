@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -162,6 +163,7 @@ class DiaryUiState(private val appContext: Context) {
 
     var editor by mutableStateOf<DiaryEditorSession?>(null)
     var deleteTarget by mutableStateOf<DiaryEntry?>(null)
+    var renameTarget by mutableStateOf<DiaryEntry?>(null)
     var closeSwipeTick by mutableIntStateOf(0)
 
     /** Đã tự bật hộp thoại vân tay trong lần khóa này chưa. */
@@ -255,7 +257,8 @@ class DiaryUiState(private val appContext: Context) {
         val now = System.currentTimeMillis()
         val id = session.savedId ?: DiaryStore.newId()
         val created = if (session.savedId == null) now else session.savedCreatedAt
-        val entry = DiaryEntry(id, session.date, created, now, text, session.buffer.toRuns(), session.bg)
+        val keepTitle = entries.firstOrNull { it.id == id }?.title ?: ""
+        val entry = DiaryEntry(id, session.date, created, now, text, session.buffer.toRuns(), session.bg, keepTitle)
         val photoToWrite = if (session.bg.kind == 2 && session.photoChanged) session.photo else null
         val ok = DiaryStore.save(appContext, entry, photoToWrite)
         if (ok) {
@@ -266,6 +269,17 @@ class DiaryUiState(private val appContext: Context) {
             session.photoChanged = false
             entries = (entries.filter { it.id != id } + entry)
                 .sortedWith(compareBy<DiaryEntry>({ it.date }, { it.createdAt }))
+        }
+        return ok
+    }
+
+    /** Đổi tên tiêu đề thẻ nhật kí. Tên trống = quay về "Nhật kí N". */
+    suspend fun rename(e: DiaryEntry, newTitle: String): Boolean {
+        val t = newTitle.trim().take(DiaryStore.MAX_TITLE)
+        val updated = e.copy(title = t, updatedAt = System.currentTimeMillis())
+        val ok = DiaryStore.save(appContext, updated, null)
+        if (ok) {
+            entries = entries.map { if (it.id == e.id) updated else it }
         }
         return ok
     }
@@ -485,36 +499,22 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
                         accent = accent,
                         closeSignal = state.closeSwipeTick,
                         onOpen = { scope.launch { state.openEntry(entry) } },
+                        onRename = { state.renameTarget = entry },
                         onDelete = { state.deleteTarget = entry }
                     )
                 }
             }
         }
 
-        // Nút + viết nhật kí mới
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(CircleShape)
-                    .background(accent)
-                    .clickable { state.openNew() }
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = "Viết nhật kí mới",
-                    tint = palette.onAccentText,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-        }
+        // Chừa chỗ cho nút + nổi cố định phía dưới (không bị cuộn đi)
+        Spacer(Modifier.height(84.dp))
     }
 }
 
 /**
- * Thẻ nhật kí. Chạm để mở; vuốt sang trái (không cần ấn giữ) để hiện nút xóa.
+ * Thẻ nhật kí. Chạm để mở; ấn giữ để đổi tên tiêu đề; vuốt sang trái để hiện nút xóa.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DiaryEntryCard(
     index: Int,
@@ -523,6 +523,7 @@ private fun DiaryEntryCard(
     accent: Color,
     closeSignal: Int,
     onOpen: () -> Unit,
+    onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -590,13 +591,22 @@ private fun DiaryEntryCard(
                         }
                     )
                 }
-                .clickable {
-                    if (offset.value < -1f) {
-                        scope.launch { offset.animateTo(0f, spring(dampingRatio = 0.8f)) }
-                    } else {
-                        onOpen()
+                .combinedClickable(
+                    onClick = {
+                        if (offset.value < -1f) {
+                            scope.launch { offset.animateTo(0f, spring(dampingRatio = 0.8f)) }
+                        } else {
+                            onOpen()
+                        }
+                    },
+                    onLongClick = {
+                        if (offset.value < -1f) {
+                            scope.launch { offset.animateTo(0f, spring(dampingRatio = 0.8f)) }
+                        } else {
+                            onRename()
+                        }
                     }
-                }
+                )
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Row(
@@ -604,10 +614,12 @@ private fun DiaryEntryCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "Nhật kí ${index + 1}",
+                    entry.title.ifBlank { "Nhật kí ${index + 1}" },
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
@@ -621,7 +633,7 @@ private fun DiaryEntryCard(
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = palette.textPrimary,
-                maxLines = 3,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -980,12 +992,124 @@ private fun DiaryLockScreen(state: DiaryUiState, palette: AdaptivePalette, accen
 //  CÁC POP-UP Ở TẦNG NGOÀI CÙNG (đặt 1 lần ở gốc màn hình)
 // =====================================================================
 
+/** Nút + viết nhật kí mới, đặt cố định ở cuối tab (phía trên thanh tab), không cuộn theo danh sách. */
+@Composable
+internal fun DiaryAddButton(
+    state: DiaryUiState,
+    palette: AdaptivePalette,
+    accent: Color,
+    visible: Boolean,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible && state.loaded && state.isOpen && state.editor == null,
+        enter = fadeIn(tween(180)) + scaleIn(tween(200), initialScale = 0.7f),
+        exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f),
+        modifier = modifier
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(58.dp)
+                .clip(CircleShape)
+                .background(accent)
+                .clickable { state.openNew() }
+        ) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = "Viết nhật kí mới",
+                tint = palette.onAccentText,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+    }
+}
+
 @Composable
 internal fun DiaryOverlays(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
     DiaryEditorOverlay(state, palette, accent)
+    DiaryRenameOverlay(state, palette, accent)
     DiaryPinOverlay(state, palette, accent)
     DiaryDeleteOverlay(state, palette, accent)
     DiaryForgotOverlay(state, palette, accent)
+}
+
+@Composable
+private fun DiaryRenameOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+    val scope = rememberCoroutineScope()
+    val focusRequester = remember { FocusRequester() }
+    val target = state.renameTarget
+    var lastTarget by remember { mutableStateOf<DiaryEntry?>(null) }
+    if (target != null) lastTarget = target
+    var name by remember { mutableStateOf("") }
+    LaunchedEffect(target?.id) {
+        if (target != null) {
+            name = target.title
+            kotlinx.coroutines.delay(250)
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun submit() {
+        val t = state.renameTarget ?: return
+        state.renameTarget = null
+        scope.launch { state.rename(t, name) }
+    }
+
+    AnimatedPopupOverlay(
+        visible = target != null,
+        onDismiss = { state.renameTarget = null },
+        dismissOnBackdropClick = true
+    ) {
+        LiquidGlassPopupSurface(palette = palette) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
+                Text(
+                    "Đổi tên nhật kí",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.popupTextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Để trống để dùng tên mặc định (Nhật kí 1, 2, 3...)",
+                    fontSize = 12.sp,
+                    color = palette.popupTextSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= DiaryStore.MAX_TITLE) name = it.replace("\n", " ") },
+                    singleLine = true,
+                    placeholder = { Text("Nhập tên nhật kí") },
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    supportingText = {
+                        Text("${name.length}/${DiaryStore.MAX_TITLE}", fontSize = 11.sp, color = palette.popupTextSecondary)
+                    },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { state.renameTarget = null },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    Button(
+                        onClick = { submit() },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Lưu", fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
