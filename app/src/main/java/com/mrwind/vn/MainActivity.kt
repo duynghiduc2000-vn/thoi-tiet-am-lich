@@ -5857,7 +5857,7 @@ private fun convertSolarToLunarSummary(day: Int, month: Int, year: Int): String 
     }
     var a11 = lunarMonth11(year, timeZoneOffset)
     var b11 = a11
-    val lunarYear: Int
+    var lunarYear: Int
     if (a11 >= monthStart) {
         lunarYear = year
         a11 = lunarMonth11(year - 1, timeZoneOffset)
@@ -5880,6 +5880,10 @@ private fun convertSolarToLunarSummary(day: Int, month: Int, year: Int): String 
     }
     if (lunarMonth > 12) {
         lunarMonth -= 12
+    }
+    // Hiệu chỉnh năm âm cho tháng 11, 12 (và tháng Chạp đầu năm dương trước Tết)
+    if (lunarMonth >= 11 && diff < 4) {
+        lunarYear -= 1
     }
 
     val leapText = if (lunarLeap) " (nhuận)" else ""
@@ -5917,7 +5921,7 @@ private fun solarToLunarParts(day: Int, month: Int, year: Int): LunarParts {
     }
     var a11 = lunarMonth11(year, timeZoneOffset)
     var b11 = a11
-    val lunarYear: Int
+    var lunarYear: Int
     if (a11 >= monthStart) {
         lunarYear = year
         a11 = lunarMonth11(year - 1, timeZoneOffset)
@@ -5937,6 +5941,8 @@ private fun solarToLunarParts(day: Int, month: Int, year: Int): LunarParts {
         }
     }
     if (lunarMonth > 12) lunarMonth -= 12
+    // Hiệu chỉnh năm âm cho tháng 11, 12 (và tháng Chạp đầu năm dương trước Tết)
+    if (lunarMonth >= 11 && diff < 4) lunarYear -= 1
     return LunarParts(lunarDay, lunarMonth, lunarYear, lunarLeap, dayNumber)
 }
 
