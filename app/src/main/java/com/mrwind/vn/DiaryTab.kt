@@ -712,7 +712,7 @@ internal fun DiarySearchCard(
                     singleLine = true,
                     placeholder = {
                         Text(
-                            "Gõ chính xác từ / cụm từ trong nhật kí",
+                            "Gõ từ / cụm từ trong tiêu đề hoặc nội dung",
                             color = palette.textSecondary,
                             fontSize = 13.5.sp,
                             maxLines = 1,
@@ -790,6 +790,30 @@ internal fun DiarySearchCard(
                                         fontWeight = FontWeight.Bold,
                                         color = accent
                                     )
+                                    if (hit.entry.title.isNotBlank()) {
+                                        val t = hit.entry.title
+                                        Text(
+                                            buildAnnotatedString {
+                                                if (hit.titleHlStart >= 0) {
+                                                    val a = hit.titleHlStart.coerceIn(0, t.length)
+                                                    val b = hit.titleHlEnd.coerceIn(a, t.length)
+                                                    append(t.substring(0, a))
+                                                    withStyle(SpanStyle(background = accent.copy(alpha = 0.28f))) {
+                                                        append(t.substring(a, b))
+                                                    }
+                                                    append(t.substring(b))
+                                                } else {
+                                                    append(t)
+                                                }
+                                            },
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
                                     Text(
                                         buildAnnotatedString {
                                             append(hit.snippet.substring(0, hit.hlStart.coerceIn(0, hit.snippet.length)))

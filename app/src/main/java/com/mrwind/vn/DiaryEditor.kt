@@ -85,10 +85,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
@@ -103,6 +107,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -132,97 +140,235 @@ import kotlin.random.Random
 private val DiaryToolbarBg = Color(0xF21B1C22)
 
 // =====================================================================
-//  NÚT VUÔNG BO GÓC Ở HÀNG TRÊN (ấn giữ để hiện thẻ tên)
+//  THANH TAB CÔNG CỤ Ở HÀNG TRÊN (khung viên thuốc dài: bấm chọn hoặc kéo qua kéo lại giữa các nút)
 // =====================================================================
 
-@OptIn(ExperimentalFoundationApi::class)
+private class DiaryToolItem(
+    val icon: ImageVector,
+    val label: String,
+    val filled: Boolean = false,
+    /** Kiểu hiệu ứng động của biểu tượng: 1 xoay, 2 phóng, 3 nhún xuống, 4 nghiêng + phóng, khác = trượt trái. */
+    val effect: Int = 0,
+    val onClick: () -> Unit
+)
+
+/**
+ * Khung dài kiểu kính giống thanh tab của app. Cách dùng:
+ * - Chạm vào nút: chạy hiệu ứng rồi thực hiện.
+ * - Đặt ngón tay rồi kéo qua lại: viên kính trượt theo ngón tay; thả ở nút nào thì chọn nút đó.
+ * - Ấn giữ: hiện tên nút.
+ */
 @Composable
-private fun DiaryToolButton(
-    icon: ImageVector,
-    label: String,
+private fun DiaryToolTabBar(
+    items: List<DiaryToolItem>,
     palette: AdaptivePalette,
     accent: Color,
-    filled: Boolean = false,
-    effect: Int = 0,
-    onClick: () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    var showLabel by remember { mutableStateOf(false) }
-    // Hiệu ứng chỉ chạy khi bấm; xong là trở về trạng thái tĩnh (scale = 1, progress = 0)
-    val pressScope = rememberCoroutineScope()
-    val pressScale = remember { Animatable(1f) }
-    val pressProgress = remember { Animatable(0f) }
-    fun playPressEffect() {
-        pressScope.launch {
-            pressScale.snapTo(0.82f)
-            pressScale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
-        }
-        pressScope.launch {
-            pressProgress.snapTo(0f)
-            pressProgress.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-            pressProgress.snapTo(0f)
-        }
-    }
-    LaunchedEffect(showLabel) {
-        if (showLabel) {
-            delay(1500)
-            showLabel = false
-        }
-    }
+    val n = items.size
+    val capsule = RoundedCornerShape(50)
     val density = LocalDensity.current
-    val shape = RoundedCornerShape(14.dp)
+    val scope = rememberCoroutineScope()
+    val latestItems by rememberUpdatedState(items)
+
+    val pos = remember { Animatable(0f) }
+    val pillAlpha = remember { Animatable(0f) }
+    val scales = remember(n) { List(n) { Animatable(1f) } }
+    val progresses = remember(n) { List(n) { Animatable(0f) } }
+    var labelIndex by remember { mutableStateOf<Int?>(null) }
+    var widthPx by remember { mutableFloatStateOf(0f) }
+    val itemW = if (widthPx > 0f) widthPx / n else 1f
+
+    LaunchedEffect(labelIndex) {
+        if (labelIndex != null) {
+            delay(1500)
+            labelIndex = null
+        }
+    }
+
+    // Hiệu ứng động của từng nút: chỉ chạy khi chọn, xong trở về trạng thái tĩnh
+    fun playEffect(i: Int) {
+        scope.launch {
+            scales[i].snapTo(0.82f)
+            scales[i].animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
+        }
+        scope.launch {
+            progresses[i].snapTo(0f)
+            progresses[i].animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+            progresses[i].snapTo(0f)
+        }
+    }
+
+    val sheenTop = if (palette.isDark) 0.07f else 0.35f
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(capsule)
+            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.60f else 0.40f))
+            .background(palette.liquidGlassBrush)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = sheenTop), Color.Transparent)
+                )
+            )
+            .border(1.dp, palette.liquidGlassBorder, capsule)
+            .padding(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .onSizeChanged { widthPx = it.width.toFloat() }
+                .pointerInput(n, itemW) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        fun posFromX(x: Float) = (x / itemW - 0.5f).coerceIn(0f, (n - 1).toFloat())
+                        val startIdx = (down.position.x / itemW).toInt().coerceIn(0, n - 1)
+                        var dragged = false
+                        var labelShown = false
+                        scope.launch {
+                            pos.snapTo(startIdx.toFloat())
+                            pillAlpha.animateTo(1f, tween(120))
+                        }
+                        val longJob = scope.launch {
+                            delay(viewConfiguration.longPressTimeoutMillis)
+                            if (!dragged) {
+                                labelShown = true
+                                labelIndex = startIdx
+                            }
+                        }
+                        var finished = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (ch.changedToUp()) {
+                                finished = true
+                                break
+                            }
+                            if (!dragged && kotlin.math.abs(ch.position.x - down.position.x) > viewConfiguration.touchSlop) {
+                                dragged = true
+                                longJob.cancel()
+                                labelIndex = null
+                            }
+                            if (dragged) {
+                                ch.consume()
+                                val p = posFromX(ch.position.x)
+                                scope.launch { pos.snapTo(p) }
+                            }
+                        }
+                        longJob.cancel()
+                        val idx = if (dragged) pos.value.roundToInt().coerceIn(0, n - 1) else startIdx
+                        scope.launch {
+                            pos.animateTo(idx.toFloat(), spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium))
+                            pillAlpha.animateTo(0f, tween(220))
+                        }
+                        if (finished && !labelShown) {
+                            labelIndex = null
+                            playEffect(idx)
+                            latestItems[idx].onClick()
+                        }
+                    }
+                }
+        ) {
+            // Viên kính trượt theo ngón tay (chỉ hiện khi đang chạm / kéo)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset { IntOffset((pos.value * itemW).roundToInt(), 0) }
+                    .width(with(density) { itemW.toDp() })
+                    .fillMaxHeight()
+                    .graphicsLayer { alpha = pillAlpha.value }
+                    .padding(horizontal = 2.dp)
+                    .clip(capsule)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.55f),
+                                accent.copy(alpha = 0.22f)
+                            )
+                        )
+                    )
+                    .border(0.8.dp, Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.55f), capsule)
+            )
+            Row(modifier = Modifier.fillMaxSize()) {
+                items.forEachIndexed { i, item ->
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        DiaryToolItemView(
+                            item = item,
+                            scale = scales[i].value,
+                            progress = progresses[i].value,
+                            showLabel = labelIndex == i,
+                            palette = palette,
+                            accent = accent
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Một nút trong thanh tab (chỉ vẽ; cử chỉ do [DiaryToolTabBar] xử lý). */
+@Composable
+private fun DiaryToolItemView(
+    item: DiaryToolItem,
+    scale: Float,
+    progress: Float,
+    showLabel: Boolean,
+    palette: AdaptivePalette,
+    accent: Color
+) {
+    val density = LocalDensity.current
+    val shape = RoundedCornerShape(50)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .graphicsLayer {
-                scaleX = pressScale.value
-                scaleY = pressScale.value
+                scaleX = scale
+                scaleY = scale
             }
-            .size(52.dp)
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp)
+            .height(40.dp)
             .clip(shape)
-            .background(if (filled) accent else palette.cardBg)
-            .background(if (filled) Color.Transparent else accent.copy(alpha = 0.10f))
+            .background(if (item.filled) accent else Color.Transparent)
             .drawBehind {
-                val p = pressProgress.value
-                if (p > 0f) {
+                if (progress > 0f) {
                     // Vòng sáng lan ra từ tâm nút rồi tan dần
                     drawCircle(
-                        color = (if (filled) Color.White else accent).copy(alpha = (1f - p) * 0.40f),
-                        radius = size.maxDimension * 0.75f * p,
+                        color = (if (item.filled) Color.White else accent).copy(alpha = (1f - progress) * 0.40f),
+                        radius = size.maxDimension * 0.75f * progress,
                         center = Offset(size.width / 2f, size.height / 2f)
                     )
                 }
             }
-            .border(1.dp, if (filled) accent else palette.border, shape)
-            .combinedClickable(
-                onClick = {
-                    playPressEffect()
-                    onClick()
-                },
-                onLongClick = { showLabel = true }
-            )
     ) {
         Icon(
-            icon,
-            contentDescription = label,
-            tint = if (filled) palette.onAccentText else palette.textPrimary,
+            item.icon,
+            contentDescription = item.label,
+            tint = if (item.filled) palette.onAccentText else palette.textPrimary,
             modifier = Modifier
                 .size(24.dp)
                 .graphicsLayer {
-                    val p = pressProgress.value
-                    val wave = sin(p * PI.toFloat())
-                    when (effect) {
-                        1 -> rotationZ = 360f * p                       // xúc xắc: xoay 1 vòng
-                        2 -> { scaleX = 1f + 0.3f * wave; scaleY = 1f + 0.3f * wave } // ảnh: phóng nhẹ
-                        3 -> translationY = 7.dp.toPx() * wave          // tải về: nhún xuống
+                    val wave = sin(progress * PI.toFloat())
+                    when (item.effect) {
+                        1 -> rotationZ = 360f * progress                                  // xúc xắc: xoay 1 vòng
+                        2 -> { scaleX = 1f + 0.3f * wave; scaleY = 1f + 0.3f * wave }     // ảnh: phóng nhẹ
+                        3 -> translationY = 7.dp.toPx() * wave                            // tải về: nhún xuống
                         4 -> { scaleX = 1f + 0.25f * wave; scaleY = 1f + 0.25f * wave; rotationZ = -12f * wave } // lưu
-                        else -> translationX = -7.dp.toPx() * wave     // trở về: trượt sang trái
+                        else -> translationX = -7.dp.toPx() * wave                        // trở về: trượt sang trái
                     }
                 }
         )
         if (showLabel) {
             Popup(
                 alignment = Alignment.TopCenter,
-                offset = IntOffset(0, with(density) { 58.dp.roundToPx() }),
+                offset = IntOffset(0, with(density) { 52.dp.roundToPx() }),
                 properties = PopupProperties(focusable = false)
             ) {
                 Box(
@@ -233,7 +379,7 @@ private fun DiaryToolButton(
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        label,
+                        item.label,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary,
@@ -265,6 +411,38 @@ private fun DiaryFormatButton(
             .clickable(onClick = onClick)
     ) {
         content()
+    }
+}
+
+/**
+ * Biểu tượng màu chữ / màu nền chữ kèm dải màu đang chọn.
+ * Biểu tượng gốc của Material tự có sẵn một dải ở đáy (hiện màu trắng), nên cắt bỏ phần đó đi
+ * và chỉ vẽ một dải màu duy nhất, đậm và rõ. [color] = 0 nghĩa là màu mặc định.
+ */
+@Composable
+private fun DiaryColorGlyph(icon: ImageVector, description: String, color: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier
+                .size(width = 22.dp, height = 17.dp)
+                .clipToBounds()
+        ) {
+            Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.requiredSize(22.dp))
+        }
+        Spacer(Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .width(24.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(if (color != 0) Color(color).copy(alpha = 1f) else Color.White.copy(alpha = 0.35f))
+                .border(
+                    1.dp,
+                    Color.White.copy(alpha = if (color != 0) 0.85f else 0.0f),
+                    RoundedCornerShape(3.dp)
+                )
+        )
     }
 }
 
@@ -337,28 +515,14 @@ private fun DiaryFormatToolbar(
             onPickerMode(if (pickerMode == 1) 0 else 1)
         }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.FormatColorText, contentDescription = "Màu chữ", tint = Color.White, modifier = Modifier.size(22.dp))
-                Box(
-                    modifier = Modifier
-                        .width(18.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (fg != 0) Color(fg) else Color.White.copy(alpha = 0.35f))
-                )
+                DiaryColorGlyph(Icons.Default.FormatColorText, "Màu chữ", fg)
             }
         }
         DiaryFormatButton(active = pickerMode == 2, accent = accent, onClick = {
             onPickerMode(if (pickerMode == 2) 0 else 2)
         }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.FormatColorFill, contentDescription = "Màu nền chữ", tint = Color.White, modifier = Modifier.size(22.dp))
-                Box(
-                    modifier = Modifier
-                        .width(18.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (bg != 0) Color(bg).copy(alpha = 1f) else Color.White.copy(alpha = 0.35f))
-                )
+                DiaryColorGlyph(Icons.Default.FormatColorFill, "Màu nền chữ", bg)
             }
         }
         DiaryFormatButton(active = pickerMode == 3, accent = accent, onClick = {
@@ -919,23 +1083,23 @@ private fun DiaryEditorScreen(
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            // Hàng 5 nút vuông bo góc: Trở về | Nền ngẫu nhiên | Ảnh nền | Tải về | Lưu
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                DiaryToolButton(Icons.Default.ArrowBack, "Trở về", palette, accent) { requestClose() }
-                DiaryToolButton(Icons.Default.Casino, "Nền ngẫu nhiên", palette, accent, effect = 1) {
-                    s.bg = ShareCardHelper.randomDiaryBg()
-                    s.bgDirty = true
-                }
-                DiaryToolButton(Icons.Default.AddPhotoAlternate, "Ảnh nền của bạn", palette, accent, effect = 2) {
-                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }
-                DiaryToolButton(Icons.Default.Download, "Tải thẻ nhật kí", palette, accent, effect = 3) { downloadCard() }
-                DiaryToolButton(Icons.Default.Save, "Lưu nhật kí", palette, accent, filled = true, effect = 4) { doSave(false, askContinue = true) }
-            }
+            // Thanh tab 5 nút: Trở về | Nền ngẫu nhiên | Ảnh nền | Tải về | Lưu (bấm hoặc kéo qua lại để chọn)
+            DiaryToolTabBar(
+                palette = palette,
+                accent = accent,
+                items = listOf(
+                    DiaryToolItem(Icons.Default.ArrowBack, "Trở về") { requestClose() },
+                    DiaryToolItem(Icons.Default.Casino, "Nền ngẫu nhiên", effect = 1) {
+                        s.bg = ShareCardHelper.randomDiaryBg()
+                        s.bgDirty = true
+                    },
+                    DiaryToolItem(Icons.Default.AddPhotoAlternate, "Ảnh nền của bạn", effect = 2) {
+                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    DiaryToolItem(Icons.Default.Download, "Tải thẻ nhật kí", effect = 3) { downloadCard() },
+                    DiaryToolItem(Icons.Default.Save, "Lưu nhật kí", filled = true, effect = 4) { doSave(false, askContinue = true) }
+                )
+            )
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(

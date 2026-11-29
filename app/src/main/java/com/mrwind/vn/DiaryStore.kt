@@ -67,7 +67,10 @@ class DiarySearchHit(
     val entry: DiaryEntry,
     val snippet: String,
     val hlStart: Int,
-    val hlEnd: Int
+    val hlEnd: Int,
+    /** Vị trí từ khóa trong tiêu đề (-1 = tiêu đề không khớp). */
+    val titleHlStart: Int = -1,
+    val titleHlEnd: Int = -1
 )
 
 class DiaryParsedEntry(val entry: DiaryEntry, val photoBytes: ByteArray?)
@@ -305,7 +308,7 @@ object DiaryStore {
     }
 
     // ---------------------------------------------------------------------
-    //  TÌM KIẾM: gõ đúng cụm ký tự có trong nhật kí (không phân biệt hoa/thường).
+    //  TÌM KIẾM: gõ đúng cụm ký tự có trong tiêu đề hoặc nội dung nhật kí (không phân biệt hoa/thường).
     //  Gõ càng chính xác thì kết quả càng đúng.
     // ---------------------------------------------------------------------
 
@@ -318,14 +321,22 @@ object DiaryStore {
         )
         for (e in ordered) {
             val idx = e.text.indexOf(q, ignoreCase = true)
-            if (idx < 0) continue
-            val from = (idx - 40).coerceAtLeast(0)
-            val to = (idx + q.length + 80).coerceAtMost(e.text.length)
-            val pre = if (from > 0) "…" else ""
-            val post = if (to < e.text.length) "…" else ""
-            val snip = pre + e.text.substring(from, to).replace('\n', ' ') + post
-            val hs = pre.length + (idx - from)
-            hits.add(DiarySearchHit(e, snip, hs, (hs + q.length).coerceAtMost(snip.length)))
+            val tIdx = if (e.title.isEmpty()) -1 else e.title.indexOf(q, ignoreCase = true)
+            if (idx < 0 && tIdx < 0) continue
+            val tEnd = if (tIdx >= 0) tIdx + q.length else -1
+            if (idx < 0) {
+                // Chỉ khớp tiêu đề: hiện phần đầu nội dung, không tô sáng trong nội dung
+                val head = e.text.take(120).replace('\n', ' ') + if (e.text.length > 120) "…" else ""
+                hits.add(DiarySearchHit(e, head, 0, 0, tIdx, tEnd))
+            } else {
+                val from = (idx - 40).coerceAtLeast(0)
+                val to = (idx + q.length + 80).coerceAtMost(e.text.length)
+                val pre = if (from > 0) "…" else ""
+                val post = if (to < e.text.length) "…" else ""
+                val snip = pre + e.text.substring(from, to).replace('\n', ' ') + post
+                val hs = pre.length + (idx - from)
+                hits.add(DiarySearchHit(e, snip, hs, (hs + q.length).coerceAtMost(snip.length), tIdx, tEnd))
+            }
             if (hits.size >= limit) break
         }
         return hits
