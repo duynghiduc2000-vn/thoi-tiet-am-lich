@@ -49,6 +49,19 @@ data class ShareCardSpec(
     val styleIndex: Int = 0
 )
 
+/** Nội dung thẻ "Hôm nay cần biết" (dùng cho cả thẻ trên Trang chủ và ảnh chia sẻ). */
+data class TodayCardData(
+    val solarLabel: String,
+    val location: String,
+    val weatherLine: String,
+    val lunarLine: String,
+    val dayLine: String,
+    val hoursLine: String,
+    val todoLine: String,
+    val birthdayLine: String? = null,
+    val tipLine: String? = null
+)
+
 /**
  * Tạo thẻ ảnh chia sẻ (thời tiết + ngày âm + câu chúc) bằng Canvas, không cần thư viện ngoài.
  * Kích thước 1080x1350 (tỉ lệ 4:5) - hiển thị đẹp trên Zalo / Messenger.
@@ -1050,6 +1063,93 @@ object ShareCardHelper {
     ): Bitmap = withContext(Dispatchers.Default) {
         renderXam(context, number, gradeName, gradeColor, line1, line2, overview, readings, advice, direction, luckyColor)
     }
+
+    // ---------------------------------------------------------------------
+    //  THẺ "HÔM NAY CẦN BIẾT"
+    // ---------------------------------------------------------------------
+
+    private fun buildTodayBlocks(s: Float, d: TodayCardData, glow: Int): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("📍 ${d.location}", 44f * s, contentW, bold = true), 6f * s)
+        centered(xamLayout(d.solarLabel, 34f * s, contentW, alpha = 225), 20f * s)
+        centered(xamLayout("HÔM NAY CẦN BIẾT", 54f * s, contentW, bold = true, color = XAM_GOLD), 10f * s)
+        centered(xamLayout(d.weatherLine, 38f * s, contentW, bold = true), 26f * s)
+
+        val rows = mutableListOf(
+            "🌙 Âm lịch" to d.lunarLine,
+            "☯️ Ngày tốt xấu" to d.dayLine,
+            "🕐 Giờ hoàng đạo" to d.hoursLine,
+            "✅ Việc cần làm" to d.todoLine
+        )
+        d.birthdayLine?.let { rows += "🎂 Sinh nhật" to it }
+        d.tipLine?.let { rows += "💡 Gợi ý hôm nay" to it }
+
+        val pad = 30f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = rows.map { (label, text) ->
+            xamLayout(label, 27f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 30f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 16f * s
+        val cardH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardH, 0f) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 44f * s, 44f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 44f * s, 44f * s, strokePaint(Color.WHITE, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+        return blocks
+    }
+
+    /** Vẽ thẻ ảnh "Hôm nay cần biết" (1080x1350). Nên gọi ở luồng nền. */
+    fun renderToday(context: Context, data: TodayCardData, seed: Int = Random.nextInt()): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = THEMES[rnd.nextInt(THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(0, 1, 2, 8, 12, 13).random(rnd), rnd, theme)
+
+        val areaTop = 60f
+        val areaH = 1160f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildTodayBlocks(s, data, theme.glow)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawFooter(canvas, appName)
+        return bmp
+    }
+
+    suspend fun renderTodayAsync(context: Context, data: TodayCardData): Bitmap =
+        withContext(Dispatchers.Default) { renderToday(context, data) }
 
     // ---------------------------------------------------------------------
     //  THẺ CHÚC MỪNG SINH NHẬT

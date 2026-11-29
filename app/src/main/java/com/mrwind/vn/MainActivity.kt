@@ -3567,6 +3567,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("widget", "ghim", "ra màn hình chính")
     ),
     FeatureSearchTarget(
+        "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "top_bento_editorial",
+        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "việc cần làm", "sinh nhật sắp tới")
+    ),
+    FeatureSearchTarget(
         "Lịch tháng", MainTab.MONTH_GRID, null, "month_calendar_section",
         listOf("lịch", "lịch tháng", "lịch âm", "tờ lịch", "xé lịch", "rằm", "mùng 1", "ngày giỗ", "ngày lễ", "hoàng đạo", "xem ngày")
     ),
@@ -4327,6 +4331,7 @@ private fun TodayInfoRow(
 }
 
 private enum class ExpandableSection {
+    TODAY_INFO,
     APP_APPEARANCE_AUDIO,
     CLOCK_THEME_BG,
     ACCENT_COLOR,
@@ -8240,61 +8245,53 @@ fun ThoiTietAmLichApp() {
                                         }
                                     }
 
-                                    Surface(
-                                        shape = RoundedCornerShape(24.dp),
-                                        color = palette.cardBg,
-                                        contentColor = palette.textPrimary,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                                    CollapsibleSectionCard(
+                                        title = "Hôm nay cần biết",
+                                        badgeText = lunarInsight.auspiciousStatus,
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        bounceEnabled = cardBounceEnabled,
+                                        expanded = expandedSection == ExpandableSection.TODAY_INFO,
+                                        onToggle = { toggleSection(ExpandableSection.TODAY_INFO) }
                                     ) {
-                                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    "HÔM NAY CẦN BIẾT",
-                                                    fontSize = 11.sp,
-                                                    letterSpacing = 0.8.sp,
-                                                    color = palette.textSecondary,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                IconButton(
-                                                    onClick = { shareTodayCard() },
-                                                    enabled = !isSharingCard,
-                                                    modifier = Modifier.size(32.dp)
-                                                ) {
-                                                    Icon(
-                                                        Icons.Default.Share,
-                                                        contentDescription = "Chia sẻ thẻ",
-                                                        tint = accentCompose,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                }
-                                            }
-                                            TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
-                                                selectedMainTab = MainTab.CALENDAR
-                                            }
+                                        TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
+                                            selectedMainTab = MainTab.CALENDAR
+                                        }
+                                        SectionHairline(palette)
+                                        TodayInfoRow("☯️", "Ngày tốt xấu", todayCardData.dayLine, palette, accentCompose) {
+                                            selectedMainTab = MainTab.CALENDAR
+                                        }
+                                        SectionHairline(palette)
+                                        TodayInfoRow("✅", "Việc cần làm", todayCardData.todoLine, palette, accentCompose) {
+                                            selectedMainTab = MainTab.REMINDERS
+                                        }
+                                        todayCardData.birthdayLine?.let { line ->
                                             SectionHairline(palette)
-                                            TodayInfoRow("☯️", "Ngày tốt xấu", todayCardData.dayLine, palette, accentCompose) {
-                                                selectedMainTab = MainTab.CALENDAR
-                                            }
-                                            SectionHairline(palette)
-                                            TodayInfoRow("✅", "Việc cần làm", todayCardData.todoLine, palette, accentCompose) {
+                                            TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
                                                 selectedMainTab = MainTab.REMINDERS
                                             }
-                                            todayCardData.birthdayLine?.let { line ->
-                                                SectionHairline(palette)
-                                                TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
-                                                    selectedMainTab = MainTab.REMINDERS
-                                                }
-                                            }
-                                            todayCardData.tipLine?.let { line ->
-                                                SectionHairline(palette)
-                                                TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
-                                            }
+                                        }
+                                        todayCardData.tipLine?.let { line ->
+                                            SectionHairline(palette)
+                                            TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
+                                        }
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        OutlinedButton(
+                                            onClick = { shareTodayCard() },
+                                            enabled = !isSharingCard,
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(46.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Share,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Chia sẻ thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                 }
