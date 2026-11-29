@@ -116,6 +116,7 @@ import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -6504,6 +6505,7 @@ fun ThoiTietAmLichApp() {
     var shareCardSpec by remember { mutableStateOf<ShareCardSpec?>(null) }
     var shareCardBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var isSavingShareCard by remember { mutableStateOf(false) }
+    var isSharingCard by remember { mutableStateOf(false) }
     var shareCardPhoto by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var shareCardPhotoOriginal by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var cropSourceBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -7198,6 +7200,16 @@ fun ThoiTietAmLichApp() {
         pendingQuickToolAction = null
     }
 
+    fun shareCardImage(bmp: android.graphics.Bitmap?, prefix: String) {
+        if (bmp == null || isSharingCard) return
+        scope.launch {
+            isSharingCard = true
+            val ok = CardSharer.share(context, bmp, prefix)
+            isSharingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun doSaveShareCard(bmp: android.graphics.Bitmap) {
         if (isSavingShareCard) return
         scope.launch {
@@ -7286,6 +7298,34 @@ fun ThoiTietAmLichApp() {
             xamStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
             renderAndSaveXam()
+        }
+    }
+
+    fun renderAndShareXam() {
+        val r = xamResult ?: return
+        if (isSharingCard) return
+        scope.launch {
+            isSharingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderXamAsync(
+                    context = context,
+                    number = r.number,
+                    gradeName = XAM_GRADE_NAMES[r.grade],
+                    gradeColor = XAM_GRADE_COLORS[r.grade].toArgb(),
+                    line1 = r.line1,
+                    line2 = r.line2,
+                    overview = r.overview,
+                    readings = r.readings,
+                    advice = r.advice,
+                    direction = r.direction,
+                    luckyColor = r.color
+                )
+                CardSharer.share(context, bmp, "XamDauNam")
+            } catch (e: Exception) {
+                false
+            }
+            isSharingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -10923,6 +10963,22 @@ fun ThoiTietAmLichApp() {
                                     .heightIn(max = maxH)
                                     .padding(20.dp)
                             ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    IconButton(
+                                        onClick = { renderAndShareXam() },
+                                        enabled = !isSavingXam && !isSharingCard,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Share,
+                                            contentDescription = "Chia sẻ",
+                                            tint = palette.popupTextSecondary
+                                        )
+                                    }
+                                }
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
@@ -12540,15 +12596,29 @@ fun ThoiTietAmLichApp() {
                                     color = palette.popupTextPrimary,
                                     fontWeight = FontWeight.Bold
                                 )
-                                IconButton(
-                                    onClick = { showShareCardPopup = false },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Đóng",
-                                        tint = palette.popupTextSecondary
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { shareCardImage(shareCardBitmap, "TheThoiTiet") },
+                                        enabled = shareCardBitmap != null && !isSavingShareCard && !isSharingCard,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Share,
+                                            contentDescription = "Chia sẻ",
+                                            tint = palette.popupTextSecondary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    IconButton(
+                                        onClick = { showShareCardPopup = false },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Đóng",
+                                            tint = palette.popupTextSecondary
+                                        )
+                                    }
                                 }
                             }
 
@@ -14130,12 +14200,30 @@ fun ThoiTietAmLichApp() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.padding(18.dp)
                         ) {
-                            Text(
-                                text = "🎁 Thẻ chúc mừng sinh nhật",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.popupTextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "🎁 Thẻ chúc mừng sinh nhật",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.popupTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { shareCardImage(bdayCardBitmap, "SinhNhat") },
+                                    enabled = bdayCardBitmap != null && !isSavingBdayCard && !isSharingCard,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Share,
+                                        contentDescription = "Chia sẻ",
+                                        tint = palette.popupTextSecondary
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
                             val cardBmp = bdayCardBitmap
                             Box(
@@ -14224,7 +14312,7 @@ fun ThoiTietAmLichApp() {
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Lưu ảnh xong, mở Zalo/Messenger và chọn ảnh trong thư viện để gửi.",
+                                text = "Hoặc bấm biểu tượng chia sẻ ở trên để gửi thẳng qua Zalo/Messenger, không cần lưu ảnh.",
                                 fontSize = 12.sp,
                                 color = palette.popupTextSecondary,
                                 textAlign = TextAlign.Center
