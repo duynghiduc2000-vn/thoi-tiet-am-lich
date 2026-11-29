@@ -49,6 +49,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -195,6 +196,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -6204,6 +6206,7 @@ fun ThoiTietAmLichApp() {
     // Rút xăm đầu năm (cùng mùa với lì xì). Stage: 0 = đóng, 1 = chờ lắc, 2 = đang xóc ống xăm, 3 = kết quả
     var xamStage by remember { mutableIntStateOf(0) }
     var xamResult by remember { mutableStateOf<XamResult?>(null) }
+    var isSavingXam by remember { mutableStateOf(false) }
     fun startXamShake() {
         if (xamStage == 1) xamStage = 2
     }
@@ -7091,6 +7094,60 @@ fun ThoiTietAmLichApp() {
             storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
             doSaveShareCard(bmp)
+        }
+    }
+
+    // ----- Tải ảnh kết quả rút xăm về thư viện ảnh -----
+    fun renderAndSaveXam() {
+        val r = xamResult ?: return
+        if (isSavingXam) return
+        scope.launch {
+            isSavingXam = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderXamAsync(
+                    context = context,
+                    number = r.number,
+                    gradeName = XAM_GRADE_NAMES[r.grade],
+                    gradeColor = XAM_GRADE_COLORS[r.grade].toArgb(),
+                    line1 = r.line1,
+                    line2 = r.line2,
+                    overview = r.overview,
+                    readings = r.readings,
+                    advice = r.advice,
+                    direction = r.direction,
+                    luckyColor = r.color
+                )
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "XamDauNam")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingXam = false
+            Toast.makeText(
+                context,
+                if (ok) "Đã lưu ảnh xăm vào thư viện ảnh" else "Không lưu được ảnh xăm, vui lòng thử lại",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val xamStoragePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            renderAndSaveXam()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải ảnh xăm về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun saveXamCard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            xamStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveXam()
         }
     }
 
@@ -10659,6 +10716,24 @@ fun ThoiTietAmLichApp() {
                                 }
 
                                 Spacer(modifier = Modifier.height(14.dp))
+
+                                OutlinedButton(
+                                    onClick = { saveXamCard() },
+                                    enabled = !isSavingXam,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.5.dp, xamGold),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                ) {
+                                    Text(
+                                        text = if (isSavingXam) "Đang lưu ảnh..." else "📥 Tải ảnh xăm",
+                                        color = if (palette.isDark) Color(0xFFFFB74D) else xamGold,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
 
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),

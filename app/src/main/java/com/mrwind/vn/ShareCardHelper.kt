@@ -719,10 +719,10 @@ object ShareCardHelper {
     }
 
     /** Lưu ảnh vào Pictures/ThoiTietAmLich. Trả về true nếu thành công. */
-    fun saveToGallery(context: Context, bitmap: Bitmap): Boolean {
+    fun saveToGallery(context: Context, bitmap: Bitmap, filePrefix: String = "TheThoiTiet"): Boolean {
         return try {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val fileName = "TheThoiTiet_$stamp.png"
+            val fileName = "${filePrefix}_$stamp.png"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val resolver = context.contentResolver
                 val values = ContentValues().apply {
@@ -776,6 +776,193 @@ object ShareCardHelper {
         render(context, weather, solarLabel, lunarLabel, spec, photo)
     }
 
-    suspend fun saveToGalleryAsync(context: Context, bitmap: Bitmap): Boolean =
-        withContext(Dispatchers.IO) { saveToGallery(context, bitmap) }
+    suspend fun saveToGalleryAsync(
+        context: Context,
+        bitmap: Bitmap,
+        filePrefix: String = "TheThoiTiet"
+    ): Boolean = withContext(Dispatchers.IO) { saveToGallery(context, bitmap, filePrefix) }
+
+    // ---------------------------------------------------------------------
+    //  THẺ ẢNH KẾT QUẢ RÚT XĂM
+    // ---------------------------------------------------------------------
+
+    // Các tông đỏ Tết (đủ đậm để chữ trắng dễ đọc), mỗi lần vẽ chọn ngẫu nhiên một tông
+    private val XAM_THEMES = listOf(
+        Theme(0xFF7A1414.toInt(), 0xFFB5381F.toInt(), 0xFFFFD27A.toInt()), // đỏ gạch
+        Theme(0xFF8B0000.toInt(), 0xFFC62828.toInt(), 0xFFFFE08A.toInt()), // đỏ tươi
+        Theme(0xFF5C0A0A.toInt(), 0xFFA4161A.toInt(), 0xFFFFC857.toInt()), // đỏ rượu vang
+        Theme(0xFF9B1B30.toInt(), 0xFFC8102E.toInt(), 0xFFFFE29A.toInt()), // đỏ cờ
+        Theme(0xFF6A040F.toInt(), 0xFFB71C1C.toInt(), 0xFFFFBA08.toInt()), // đỏ thẫm - vàng kim
+        Theme(0xFF7F1D1D.toInt(), 0xFFC0392B.toInt(), 0xFFFFD6A5.toInt()), // đỏ san hô đậm
+        Theme(0xFF8E2412.toInt(), 0xFFD9541E.toInt(), 0xFFFFE8A0.toInt()), // đỏ cam
+        Theme(0xFF640D14.toInt(), 0xFFA8323E.toInt(), 0xFFFFD9A0.toInt())  // đỏ mận
+    )
+    private val XAM_GOLD = 0xFFFFE29A.toInt()
+
+    private class XamBlock(val height: Float, val gapAfter: Float, val draw: (Canvas, Float) -> Unit)
+
+    private fun xamLayout(
+        text: String,
+        size: Float,
+        width: Int,
+        bold: Boolean = false,
+        italic: Boolean = false,
+        alpha: Int = 255,
+        color: Int = Color.WHITE,
+        align: Layout.Alignment = Layout.Alignment.ALIGN_CENTER
+    ): StaticLayout {
+        val tp = paint(size, bold, alpha).apply {
+            textAlign = Paint.Align.LEFT
+            this.color = color
+            this.alpha = alpha
+            if (italic) {
+                typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD_ITALIC else Typeface.ITALIC)
+            }
+        }
+        return StaticLayout.Builder
+            .obtain(text, 0, text.length, tp, width)
+            .setAlignment(align)
+            .setLineSpacing(0f, 1.1f)
+            .build()
+    }
+
+    private fun drawLayoutAt(canvas: Canvas, layout: StaticLayout, x: Float, y: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
+    /** Dựng các khối nội dung với hệ số co [s]; trả về danh sách khối. */
+    private fun buildXamBlocks(
+        s: Float,
+        number: Int,
+        gradeName: String,
+        gradeColor: Int,
+        line1: String,
+        line2: String,
+        overview: String,
+        readings: List<Pair<String, String>>,
+        advice: String,
+        direction: String,
+        luckyColor: String,
+        glow: Int
+    ): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("🎋", 84f * s, contentW), 6f * s)
+        centered(xamLayout("Xăm số $number", 78f * s, contentW, bold = true, color = XAM_GOLD), 14f * s)
+
+        // Nhãn mức xăm dạng viên thuốc
+        val pillLayout = xamLayout(gradeName, 34f * s, contentW, bold = true)
+        val pillTextW = (0 until pillLayout.lineCount).maxOf { pillLayout.getLineWidth(it) }
+        val pillW = pillTextW + 80f * s
+        val pillH = 64f * s
+        blocks += XamBlock(pillH, 30f * s) { c, y ->
+            val r = RectF((W - pillW) / 2f, y, (W + pillW) / 2f, y + pillH)
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, fillPaint(gradeColor, 150))
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, strokePaint(Color.WHITE, 210, 3f))
+            drawLayoutAt(c, pillLayout, (W - pillTextW) / 2f - 0f, y + (pillH - pillLayout.height) / 2f)
+        }
+
+        centered(xamLayout("$line1\n$line2", 44f * s, contentW, bold = true, italic = true), 26f * s)
+        centered(xamLayout(overview, 31f * s, contentW, alpha = 235), 26f * s)
+
+        // Khung luận giải theo lĩnh vực
+        val pad = 30f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = readings.map { (label, text) ->
+            xamLayout(label, 28f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 30f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 14f * s
+        val cardH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardH, 26f * s) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 44f * s, 44f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 44f * s, 44f * s, strokePaint(Color.WHITE, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+
+        centered(xamLayout("Lời khuyên: $advice", 32f * s, contentW, bold = true, color = XAM_GOLD), 14f * s)
+        centered(xamLayout("Hướng tốt: $direction  •  Màu hợp: $luckyColor", 28f * s, contentW, alpha = 220), 8f * s)
+        centered(xamLayout("Xăm vui đầu năm, chỉ mang tính giải trí", 24f * s, contentW, alpha = 170), 0f)
+        return blocks
+    }
+
+    /** Vẽ thẻ ảnh kết quả rút xăm (1080x1350). Nên gọi ở luồng nền. */
+    fun renderXam(
+        context: Context,
+        number: Int,
+        gradeName: String,
+        gradeColor: Int,
+        line1: String,
+        line2: String,
+        overview: String,
+        readings: List<Pair<String, String>>,
+        advice: String,
+        direction: String,
+        luckyColor: String,
+        seed: Int = Random.nextInt()
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = XAM_THEMES[rnd.nextInt(XAM_THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(0, 2, 4, 12).random(rnd), rnd, theme)
+
+        val areaTop = 70f
+        val areaH = 1200f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildXamBlocks(s, number, gradeName, gradeColor, line1, line2, overview, readings, advice, direction, luckyColor, theme.glow)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawCentered(canvas, appName, 1305f, paint(30f, alpha = 170))
+        return bmp
+    }
+
+    suspend fun renderXamAsync(
+        context: Context,
+        number: Int,
+        gradeName: String,
+        gradeColor: Int,
+        line1: String,
+        line2: String,
+        overview: String,
+        readings: List<Pair<String, String>>,
+        advice: String,
+        direction: String,
+        luckyColor: String
+    ): Bitmap = withContext(Dispatchers.Default) {
+        renderXam(context, number, gradeName, gradeColor, line1, line2, overview, readings, advice, direction, luckyColor)
+    }
 }
