@@ -949,6 +949,81 @@ private fun TopBarLiXiButton(
 }
 
 @Composable
+private fun TopBarXamButton(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    isActive: Boolean,
+    onClick: () -> Unit,
+    tooltipText: String = "Rút xăm đầu năm",
+    modifier: Modifier = Modifier
+) {
+    val tilt: Float
+    val scale: Float
+    if (isActive) {
+        val transition = rememberInfiniteTransition(label = "top_xam_anim")
+        tilt = transition.animateFloat(
+            initialValue = -12f,
+            targetValue = 12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "xam_btn_tilt"
+        ).value
+        scale = transition.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.10f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "xam_btn_scale"
+        ).value
+    } else {
+        tilt = 0f
+        scale = 1f
+    }
+
+    CircleActionTooltipWrapper(
+        tooltipText = tooltipText,
+        palette = palette,
+        accentColor = accentColor,
+        onClick = onClick,
+        modifier = modifier.size(35.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = palette.cardBg,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(12.dp))
+                .border(
+                    width = 1.dp,
+                    color = Color(0xFFF9A825).copy(alpha = 0.60f),
+                    shape = RoundedCornerShape(12.dp)
+                )
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Text(
+                    text = "🎋",
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        rotationZ = tilt
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun TopBarFoodChoiceButton(
     palette: AdaptivePalette,
     accentColor: Color,
@@ -1131,7 +1206,23 @@ private const val LIXI_LAST_DAY = 3
 /** Ngưỡng lực lắc (đơn vị g; 1g = đứng yên). Thấp hơn = nhạy hơn. */
 private const val LIXI_SHAKE_THRESHOLD_G = 2.4f
 
-private val LIXI_AMOUNTS = listOf(5_000, 10_000, 20_000, 30_000, 50_000, 100_000)
+private val LIXI_AMOUNTS = listOf(5_000, 10_000, 20_000, 30_000, 40_000, 50_000, 100_000, 200_000)
+
+/**
+ * Trọng số (tổng = 100 => cũng là % xác suất) tương ứng từng mốc ở LIXI_AMOUNTS.
+ * Mốc càng nhỏ càng dễ ra (5.000đ nhiều nhất); 50.000đ / 100.000đ / 200.000đ hiếm.
+ * Muốn chỉnh tỉ lệ chỉ cần sửa dãy số này (giữ nguyên số phần tử).
+ */
+private val LIXI_WEIGHTS = listOf(32, 24, 16, 11, 8, 5, 3, 1)
+
+private fun pickLiXiAmount(): Int {
+    var r = Random.nextInt(LIXI_WEIGHTS.sum())
+    for (i in LIXI_AMOUNTS.indices) {
+        r -= LIXI_WEIGHTS[i]
+        if (r < 0) return LIXI_AMOUNTS[i]
+    }
+    return LIXI_AMOUNTS.first()
+}
 
 private val LIXI_WISHES = listOf(
     "Chúc mừng năm mới, vạn sự như ý, an khang thịnh vượng!",
@@ -1157,8 +1248,10 @@ private val LIXI_WISHES = listOf(
 )
 
 private fun liXiLuckyNote(amount: Int): String = when {
+    amount >= 200_000 -> "Siêu đại lộc! Cả năm hên không đếm xuể!"
     amount >= 100_000 -> "Đại lộc! Bạn là con cưng của may mắn!"
     amount >= 50_000 -> "Trúng lớn rồi, hên quá!"
+    amount >= 40_000 -> "Lộc vào như nước, hên ghê!"
     amount >= 30_000 -> "Lộc lớn dần rồi nhé!"
     amount >= 20_000 -> "Tài lộc đang gõ cửa!"
     amount >= 10_000 -> "Lộc đầu năm đã đến!"
@@ -1169,6 +1262,474 @@ private fun formatLiXiAmount(amount: Int): String =
     amount.toString().reversed().chunked(3).joinToString(".").reversed() + "đ"
 
 private data class LiXiResult(val amount: Int, val wish: String)
+
+// ===================== RÚT XĂM ĐẦU NĂM (mùng 1..3 Tết, cùng điều kiện với lì xì) =====================
+
+private val XAM_GRADE_NAMES = listOf("Đại cát", "Thượng cát", "Trung cát", "Tiểu cát", "Bình", "Cần thận trọng")
+private val XAM_GRADE_COLORS = listOf(
+    Color(0xFFF9A825), Color(0xFF43A047), Color(0xFF26A69A),
+    Color(0xFF42A5F5), Color(0xFF90A4AE), Color(0xFFEF6C00)
+)
+private val XAM_DOMAINS = listOf("Công danh", "Tài lộc", "Tình duyên", "Sức khỏe")
+private val XAM_DIRECTIONS = listOf("Đông", "Tây", "Nam", "Bắc", "Đông Bắc", "Đông Nam", "Tây Bắc", "Tây Nam")
+private val XAM_LUCKY_COLORS = listOf("Đỏ", "Vàng", "Xanh lá", "Xanh dương", "Hồng", "Trắng", "Tím", "Cam")
+
+private data class XamVerse(val grade: Int, val line1: String, val line2: String)
+
+private data class XamResult(
+    val number: Int,
+    val grade: Int,
+    val line1: String,
+    val line2: String,
+    val overview: String,
+    val readings: List<Pair<String, String>>,
+    val advice: String,
+    val direction: String,
+    val color: String
+)
+
+/**
+ * 100 quẻ xăm (mỗi quẻ một câu thơ lục bát riêng) chia theo 6 mức: 8 Đại cát, 16 Thượng cát, 24 Trung cát,
+ * 24 Tiểu cát, 18 Bình, 10 Cần thận trọng. Mỗi chuỗi là "câu 6 | câu 8".
+ */
+private val XAM_VERSES_BY_GRADE: List<List<String>> = listOf(
+    // 0 - Đại cát
+    listOf(
+        "Xuân sang hoa nở đầy sân|Lộc vàng gõ cửa, quý nhân đến cùng",
+        "Rồng bay phượng múa đón xuân|Công thành danh toại, muôn phần hanh thông",
+        "Mai vàng rực rỡ trước hiên|Trăm điều như ý, ngàn duyên đủ đầy",
+        "Gió xuân thổi đến nhà ta|Vàng son đầy cửa, thuận hòa trong ngoài",
+        "Dê vàng đón Tết vào nhà|Phúc lành theo bước, đậm đà niềm vui",
+        "Trời quang mây tạnh sáng ngời|Vạn sự tốt lành, người người mến thương",
+        "Nước xuôi thuyền chạy thuận dòng|Bến vàng đã đến, thỏa lòng ước mơ",
+        "Đầu năm gặp vận hanh thông|Cầu gì được nấy, thong dong cả mùa"
+    ),
+    // 1 - Thượng cát
+    listOf(
+        "Gió xuân đưa lối bình an|Làm ăn thuận lợi, muôn ngàn niềm vui",
+        "Tết về rộn rã khắp nơi|Cười vang tiếng pháo, đón lời chúc xuân",
+        "Trước sân đào thắm nở hoa|Quý nhân nâng đỡ, nhà ta thêm vui",
+        "Đường xa có bạn đồng hành|Gian nan rồi sẽ thành danh thôi mà",
+        "Mây tan trời rạng sớm mai|Bao điều may mắn lâu dài đón chờ",
+        "Lúa xuân xanh mướt đồng quê|Mùa màng bội thu nặng nề niềm vui",
+        "Hoa đào chúm chím đầu cành|Duyên lành đang đến nên thành đôi ta",
+        "Mưa xuân lất phất nhẹ nhàng|Gieo bao hạt giống sẽ càng nở hoa",
+        "Tiếng cười vang khắp xóm làng|Công việc suôn sẻ vững vàng bước đi",
+        "Bánh chưng xanh biếc thơm lừng|Sum vầy một mái vui mừng khôn nguôi",
+        "Cả nhà quây quần ấm no|Năm mới bình yên chẳng lo chẳng sầu",
+        "Quán xuân đông khách ra vào|Buôn bán thuận lợi ngày nào cũng vui",
+        "Học hành chăm chỉ ngày đêm|Thi cử đỗ đạt êm đềm lối đi",
+        "Một lòng tin tưởng vào mình|Mọi điều rồi sẽ hiển vinh một ngày",
+        "Bạn bè bốn phương tìm về|Cùng nhau chung sức thỏa thuê ước nguyện",
+        "Khách xa đến chốn quê nhà|Mang theo may mắn vào ra thuận hòa"
+    ),
+    // 2 - Trung cát
+    listOf(
+        "Việc nhỏ làm kỹ mới thành|Ân cần từng bước việc lành sẽ nên",
+        "Đừng vội đừng nóng trong lòng|Chậm mà chắc chắn thong dong đến nơi",
+        "Kiên trì từng bước mỗi ngày|Quả ngọt rồi sẽ trao tay đúng mùa",
+        "Gặp người giúp sức giữa đường|Biết ơn đáp nghĩa tình thương vẹn bền",
+        "Tiền tài đến chậm mà bền|Giữ gìn từng đồng vững nền mai sau",
+        "Hôm nay mây phủ xa xa|Mai sau nắng đẹp nở hoa khắp vùng",
+        "Lời hay ý đẹp nói ra|Lòng người cởi mở nhà nhà đón chào",
+        "Biết đủ thì lòng thảnh thơi|Nhìn xa trông rộng gặp thời vẫn vui",
+        "Bạn cũ gặp lại đầu năm|Chuyện xưa nhắc lại tình thâm vẹn tròn",
+        "Đi xa nhớ gửi lời nhà|Về quê đón Tết mẹ cha vui vầy",
+        "Thương người rồi sẽ được thương|Gieo nhân hiền hậu mở đường phúc ban",
+        "Thời gian là bạn tri âm|Cứ chăm gieo hạt rồi tâm an lành",
+        "Giữ lời hứa với bạn bè|Uy tín gây dựng đường về rộng thênh",
+        "Ăn xong chén mứt ngọt lành|Lòng thêm hy vọng mong thành điều xưa",
+        "Xin chớ so đo hơn thua|Nhường nhau một bước nắng mưa cũng hòa",
+        "Chợ xuân đông đúc vui sao|Mua may bán đắt lời cao đầy tay",
+        "Sức khỏe là của quý đầu|Ăn ngon ngủ kỹ ưu sầu nhẹ tênh",
+        "Chân thành trao một nụ cười|Nhận về thiện cảm rạng ngời chốn xa",
+        "Một lời nhắn nhủ mẹ cha|Bình tâm đón Tết thuận hòa trong nhà",
+        "Đường lên phía trước còn dài|Nhưng nhờ ý chí tương lai sáng ngời",
+        "Nắng chiều rọi xuống mái hiên|Bình yên một chốn bao phiền muộn tan",
+        "Trà thơm một chén sớm mai|Lòng nhẹ như gió ngày dài thảnh thơi",
+        "Trăng rằm tỏa sáng đêm xuân|Lòng người đoàn tụ muôn phần an vui",
+        "Hoa mai vàng thắm bên thềm|Gặp điều may mắn ấm êm lòng người"
+    ),
+    // 3 - Tiểu cát
+    listOf(
+        "Việc tuy nhỏ nhưng có duyên|Biết tiến biết lùi bình yên đủ đầy",
+        "Tiền tài tuy ít mà đều|Dành dụm chắt chiu thêm nhiều niềm vui",
+        "Có chút may mắn trong tay|Giữ cho cẩn thận ngày ngày bình an",
+        "Chuyến đi nho nhỏ đầu xuân|Mang về kỷ niệm muôn phần thú vui",
+        "Cầu duyên chưa vội đến nơi|Cứ yêu thương mãi rồi người đến thôi",
+        "Việc học còn nhiều gian nan|Siêng năng chăm chỉ hân hoan sẽ về",
+        "Sức khỏe cần nghỉ ngơi thêm|Bớt thức bớt nghĩ êm đềm lòng ta",
+        "Gặp người xa lạ trên đường|Cười chào thân thiện vấn vương nhẹ nhàng",
+        "Hôm nay chưa tỏ lòng nhau|Đợi thêm ít bữa trước sau cũng thành",
+        "Lộc nhỏ cũng đáng nâng niu|Chắt chiu từng chút ít nhiều cũng vui",
+        "Công việc đang chờ thời cơ|Kiên nhẫn thêm chút ước mơ sẽ gần",
+        "Gió nhẹ lay động cành mai|Tin vui nho nhỏ ghé ngay cửa nhà",
+        "Bạn bè góp chút tấm lòng|Việc không quá khó thong dong hoàn thành",
+        "Đừng ngại bước chân đầu tiên|Đường xa thành gần bình yên dần dần",
+        "Một cành lộc nhỏ đầu xuân|Hái về may mắn muôn phần đủ đầy",
+        "Biết cười trước cả gian nan|Rồi ra cũng sẽ bình an mà thôi",
+        "Hợp tác cùng bạn thân quen|Chia nhau lợi ích bình yên cả hai",
+        "Chiều xuân nắng nhạt chân trời|Hoàng hôn rồi cũng rạng ngời ngày sau",
+        "Chút phiền muộn thoáng qua thôi|Mở lòng đón gió tìm nơi an lành",
+        "Quanh mình có người tử tế|Cứ tin điều thiện đừng e ngại gì",
+        "Bước chân nhẹ giữa phố đông|Gặp may bất chợt mở lòng đón xuân",
+        "Chăm chút cho cả gia đình|Mái nhà ấm áp thanh bình dài lâu",
+        "Nụ cười tươi chốn sớm mai|Mang theo may mắn đủ đầy cả năm",
+        "Chén trà đầu năm thơm nồng|Chuyện vui chuyện thật ấm lòng người xa"
+    ),
+    // 4 - Bình
+    listOf(
+        "Mọi sự cứ để tự nhiên|Không quá thuận lợi cũng yên ổn lòng",
+        "Năm mới chớ vội hơn thua|Trước sau rồi cũng đến mùa gặt vui",
+        "Ngày thường như những ngày thường|Bình bình đạm đạm tình thương vẫn đầy",
+        "Đứng trước ngã rẽ cuộc đời|Nghe lòng mình nói rạng ngời hướng đi",
+        "Của tiền chỉ đủ vừa lòng|Lòng đủ thì thấy mênh mông cả trời",
+        "Công việc ổn định như xưa|Cứ làm cho tốt đợi chưa tới giờ",
+        "Chuyện tình chưa rõ đầu đuôi|Thong thả mà đợi tuổi đời còn xuân",
+        "Sức khỏe vẫn giữ như thường|Đi bộ mỗi sáng hướng dương mỉm cười",
+        "Bạn bè chẳng gặp cũng thương|Một lời thăm hỏi dặm đường cũng gần",
+        "Mưa nắng thất thường đầu năm|Cứ yên tâm bước âm thầm gặp may",
+        "Bước qua cửa ngõ đầu xuân|Không đòi hỏi nhiều muôn phần nhẹ nhàng",
+        "Mọi điều tùy duyên mà thôi|Gặp thì mừng đón mất thời chẳng than",
+        "Bình thường là phúc lớn rồi|Nhà yên cửa ấm ngồi cười bên nhau",
+        "Đi qua một năm dài lâu|Thêm điều trải nghiệm thêm màu tương lai",
+        "Con đường phía trước mờ sương|Cứ đi rồi sẽ thấy đường dần ra",
+        "Đừng so mình với người ta|Mỗi người một nẻo một nhà một duyên",
+        "Nghỉ ngơi cũng là tiến lên|Dưỡng sức đầu năm bền bền về sau",
+        "Hôm nay yên ả bình thường|Mai kia sẽ có chuyện thương chuyện vui"
+    ),
+    // 5 - Cần thận trọng
+    listOf(
+        "Chớ vội tin lời đường mật|Kiểm tra kỹ lưỡng mới thật yên lòng",
+        "Tiền bạc chớ nên tiêu hoang|Giữ ví giữ túi vững vàng đầu năm",
+        "Đi xa nhớ giữ gìn thân|Chậm chân một chút muôn phần bình an",
+        "Lời ra nhớ giữ nhẹ nhàng|Nhún nhường một chút sẽ càng bình an",
+        "Chớ tham việc lớn quá tay|Lượng sức mà làm thấy ngay lối về",
+        "Sức khỏe cần giữ cho mình|Ăn uống điều độ an bình mới lâu",
+        "Giận dữ làm hỏng việc lành|Hít sâu một hơi nhẹ tênh lòng mình",
+        "Việc chưa chắc chớ ký tên|Đọc kỹ điều khoản bình yên về sau",
+        "Đêm khuya chớ thức quá lâu|Ngủ ngon dậy sớm ưu sầu cũng tan",
+        "Cẩn thận lửa đỏ trong nhà|Bếp xuân nhớ tắt hiền hòa thêm vui"
+    )
+)
+
+/** Bộ 100 quẻ, xáo trộn theo hạt giống cố định => "Xăm số N" luôn ứng với cùng một câu thơ. */
+private val XAM_DECK: List<XamVerse> by lazy {
+    XAM_VERSES_BY_GRADE
+        .flatMapIndexed { grade, list ->
+            list.map { s ->
+                val parts = s.split("|")
+                XamVerse(grade, parts[0].trim(), parts[1].trim())
+            }
+        }
+        .shuffled(Random(2027))
+}
+
+/** Lời luận chung theo mức xăm: [mức][câu]. */
+private val XAM_OVERVIEWS: List<List<String>> = listOf(
+    listOf(
+        "Quẻ đại cát: vận khí đầu năm rất vượng, làm gì cũng có quý nhân phù trợ.",
+        "Trời thuận, đất hòa, người giúp: năm mới mở ra nhiều cơ hội hiếm có.",
+        "Phúc đức dày, lộc xuân đến sớm, đây là quẻ nên mạnh dạn hành động.",
+        "Một quẻ rạng rỡ: điều ấp ủ lâu nay có cơ hội thành sự thật.",
+        "Vận xuân hanh thông, tâm sáng việc thành, cả năm nhiều tin vui."
+    ),
+    listOf(
+        "Quẻ thượng cát: vận tốt, đi đâu cũng gặp thuận lợi, chỉ cần bền lòng.",
+        "Gió xuân thuận chiều, việc làm có kết quả nếu bạn kiên trì.",
+        "Năm mới nhiều điềm lành, cẩn trọng thêm chút nữa là trọn vẹn.",
+        "Phúc lộc đang đến gần, người quanh bạn là điểm tựa vững.",
+        "Đây là quẻ đẹp, đủ đầy và nhiều hy vọng, nên tin vào bước đi của mình."
+    ),
+    listOf(
+        "Quẻ trung cát: vận khí khá tốt, kết quả đến từ sự bền bỉ của bạn.",
+        "Không quá rực rỡ nhưng vững vàng, càng đi càng thấy thuận.",
+        "Có thuận có nghịch, nhưng nghịch chỉ nhẹ và đều qua được.",
+        "Vận xuân đang lên dần, nên tích lũy và chuẩn bị.",
+        "Quẻ cho thấy năm nay thành quả đến từ sự chăm chỉ và tử tế."
+    ),
+    listOf(
+        "Quẻ tiểu cát: lộc nhỏ nhưng chắc, hợp với người biết đủ và biết chờ.",
+        "Vận khí nhẹ nhàng, may mắn đến từng chút một.",
+        "Chưa phải năm bứt phá, nhưng là năm bình yên để gây dựng.",
+        "Có điều tốt xen kẽ vài điều cần cân nhắc, nhìn chung vẫn thuận.",
+        "Quẻ nhắc bạn trân trọng những niềm vui nhỏ ngay trước mắt."
+    ),
+    listOf(
+        "Quẻ bình: không tốt không xấu, kết quả tùy vào cách bạn chọn.",
+        "Vận khí trung tính, nên giữ tâm bình thản và quan sát.",
+        "Năm nay hợp với việc chậm lại, nhìn rõ trước khi bước.",
+        "Mọi việc ở mức bình thường, hãy tạo nên điều đặc biệt bằng chính nỗ lực.",
+        "Quẻ nhắc rằng bình thường cũng là một phúc lớn."
+    ),
+    listOf(
+        "Quẻ nhắc nhở: không phải điềm xấu, mà là lời khuyên nên thận trọng hơn.",
+        "Vận khí có chút thử thách, nhưng cẩn thận thì mọi việc đều yên.",
+        "Quẻ này giống tiếng chuông báo: chậm lại, kiểm tra kỹ rồi hãy đi tiếp.",
+        "Có đôi điều chưa thuận, bình tĩnh và chuẩn bị sẽ biến khó thành dễ.",
+        "Hãy xem đây là lời nhắc để chăm lo bản thân và người thân chu đáo hơn."
+    )
+)
+
+/** Lời bàn theo lĩnh vực: [mức][lĩnh vực theo XAM_DOMAINS][câu]. */
+private val XAM_READINGS: List<List<List<String>>> = listOf(
+    // 0 - Đại cát
+    listOf(
+        listOf(
+            "Có cơ hội thăng tiến hoặc được ghi nhận xứng đáng.",
+            "Dự định mới dễ thành, nên chủ động nắm bắt thời cơ.",
+            "Quý nhân xuất hiện đúng lúc, giúp bạn tiến nhanh.",
+            "Thi cử, phỏng vấn, đàm phán đều có kết quả tốt.",
+            "Công việc thuận buồm xuôi gió, danh tiếng được lan xa."
+        ),
+        listOf(
+            "Tài lộc dồi dào, có nguồn thu bất ngờ.",
+            "Đầu tư vừa sức dễ sinh lời, nhưng vẫn nên giữ kỷ luật.",
+            "Làm ăn buôn bán phát đạt, khách quen khách mới đều đông.",
+            "Lộc đến từ nhiều hướng, tiền vào đều như nước.",
+            "Có thể nhận thưởng hoặc món quà đáng giá trong năm."
+        ),
+        listOf(
+            "Duyên lành đang gõ cửa, người độc thân dễ gặp ý trung nhân.",
+            "Tình cảm đang có thêm gắn kết, gia đình êm ấm vui vầy.",
+            "Hôn nhân hạnh phúc, có tin vui về con cái hoặc cưới hỏi.",
+            "Người ấy hiểu và thương bạn nhiều hơn bạn nghĩ.",
+            "Mối quan hệ cũ có thể nối lại theo hướng tốt đẹp."
+        ),
+        listOf(
+            "Sức khỏe tốt, tinh thần phấn chấn cả năm.",
+            "Thể lực dồi dào, rất hợp bắt đầu thói quen vận động mới.",
+            "Bệnh cũ thuyên giảm, tâm trạng thanh thản.",
+            "Ăn ngon ngủ yên, cơ thể đầy năng lượng.",
+            "Nhớ giữ nhịp sống điều độ để phúc khí bền lâu."
+        )
+    ),
+    // 1 - Thượng cát
+    listOf(
+        listOf(
+            "Công việc ổn định, có cơ hội học thêm hoặc đổi vị trí tốt hơn.",
+            "Nỗ lực của bạn dần được cấp trên và đồng nghiệp công nhận.",
+            "Dự án đang làm sẽ về đích suôn sẻ.",
+            "Thích hợp để mở rộng mối quan hệ và học hỏi.",
+            "Gặp chút trở ngại nhỏ nhưng nhanh chóng qua đi."
+        ),
+        listOf(
+            "Thu nhập tăng đều, chi tiêu nên có kế hoạch.",
+            "Buôn bán thuận lợi, lãi vừa phải nhưng chắc chắn.",
+            "Có cơ hội hợp tác mang lại lợi ích lâu dài.",
+            "Tiền bạc dư dả hơn năm trước, đừng quên để dành.",
+            "Khoản chi lớn nên cân nhắc kỹ, nhưng nhìn chung vẫn tốt."
+        ),
+        listOf(
+            "Tình cảm êm đềm, hai bên thêm hiểu nhau.",
+            "Người đang tìm hiểu có thể tiến thêm một bước.",
+            "Gia đình hòa thuận, con cháu sum vầy.",
+            "Một cuộc gặp gỡ đầu năm có thể thành duyên.",
+            "Biết lắng nghe sẽ giữ được hạnh phúc lâu dài."
+        ),
+        listOf(
+            "Sức khỏe ổn định, nên duy trì vận động nhẹ mỗi ngày.",
+            "Tinh thần tốt, ngủ nghỉ đúng giờ sẽ càng khỏe.",
+            "Ăn uống cân bằng giúp bạn giữ phong độ cả năm.",
+            "Cơ thể dẻo dai, chỉ cần tránh thức khuya kéo dài.",
+            "Nên khám sức khỏe định kỳ để yên tâm hơn."
+        )
+    ),
+    // 2 - Trung cát
+    listOf(
+        listOf(
+            "Công việc tiến triển chậm mà chắc, đừng nóng vội.",
+            "Cần thêm chút kiên nhẫn, kết quả sẽ không phụ bạn.",
+            "Hợp tác với đồng nghiệp sẽ hiệu quả hơn làm một mình.",
+            "Có cơ hội nhỏ, hãy nắm bắt thay vì chờ cơ hội lớn.",
+            "Nên hoàn thiện việc dang dở trước khi bắt đầu việc mới."
+        ),
+        listOf(
+            "Tài lộc ở mức khá, tiết kiệm đều sẽ có dư.",
+            "Thu nhập đều đặn, hạn chế chi tiêu theo cảm hứng.",
+            "Có thể có khoản thu nhỏ bất ngờ, nên giữ lại một phần.",
+            "Chớ vay mượn quá sức, giữ tài chính gọn gàng.",
+            "Làm ăn ổn định, chăm khách quen sẽ có lợi."
+        ),
+        listOf(
+            "Tình cảm bình ổn, một chút quan tâm sẽ làm mọi thứ ngọt hơn.",
+            "Hãy nói ra điều trong lòng, đừng để người kia phải đoán.",
+            "Người độc thân nên mở lòng với các buổi gặp gỡ bạn bè.",
+            "Gia đình có thể bàn một việc chung, nên bình tĩnh trao đổi.",
+            "Nhường nhịn đúng lúc sẽ giữ hạnh phúc lâu dài."
+        ),
+        listOf(
+            "Sức khỏe khá, chú ý giữ ấm và ăn uống điều độ.",
+            "Hãy dành thời gian nghỉ ngơi sau những ngày vui Tết.",
+            "Có thể hơi mệt nếu thức khuya, nên ngủ đủ giấc.",
+            "Uống đủ nước, vận động nhẹ để giữ tinh thần thoải mái.",
+            "Tránh ăn uống quá đà trong những ngày Tết."
+        )
+    ),
+    // 3 - Tiểu cát
+    listOf(
+        listOf(
+            "Công việc ổn, chưa có đột phá nhưng không có sóng gió.",
+            "Nên củng cố nền tảng và kỹ năng trước khi tiến xa.",
+            "Nên nghe góp ý của người đi trước.",
+            "Việc nhỏ làm tốt sẽ mở ra việc lớn.",
+            "Thay đổi lớn nên chờ thêm thời điểm thích hợp."
+        ),
+        listOf(
+            "Tài lộc vừa đủ, tích cóp đều tay sẽ có của để dành.",
+            "Hạn chế đầu tư mạo hiểm, ưu tiên an toàn.",
+            "Chi tiêu có kế hoạch, lộc nhỏ thành lộc lớn.",
+            "Có thể nhận được món quà nhỏ ý nghĩa.",
+            "Làm thêm việc phụ nhẹ nhàng sẽ có thêm thu nhập."
+        ),
+        listOf(
+            "Tình cảm không ồn ào nhưng bền, hợp với sự quan tâm giản dị.",
+            "Nên dành thời gian chất lượng bên người thân.",
+            "Duyên đến chậm, đừng ép buộc, hãy chờ đúng người.",
+            "Một lời xin lỗi đúng lúc có thể hóa giải hiểu lầm.",
+            "Bạn bè có thể là người mang đến duyên lành."
+        ),
+        listOf(
+            "Sức khỏe bình thường, chú ý giấc ngủ và ăn uống.",
+            "Nên đi bộ nhẹ nhàng mỗi ngày để tinh thần nhẹ nhõm.",
+            "Tránh lo nghĩ quá nhiều, hãy nghỉ ngơi hợp lý.",
+            "Giữ ấm khi thời tiết đổi, tránh cảm vặt.",
+            "Nên bổ sung rau xanh, trái cây sau những bữa ăn Tết."
+        )
+    ),
+    // 4 - Bình
+    listOf(
+        listOf(
+            "Công việc giữ nhịp ổn định, chưa nên thay đổi lớn.",
+            "Nên tích lũy kinh nghiệm hơn là mong thăng tiến nhanh.",
+            "Cần cẩn thận với giấy tờ, thời hạn và cam kết.",
+            "Có thể phải làm việc kiên nhẫn hơn dự tính.",
+            "Hãy hoàn thành tốt phần việc của mình, kết quả sẽ đến."
+        ),
+        listOf(
+            "Tài chính ổn, chi tiêu nên có kế hoạch rõ ràng.",
+            "Không nên chạy theo lời hứa lãi cao nhanh chóng.",
+            "Thu nhập đều, tránh vay mượn không cần thiết.",
+            "Giữ quỹ dự phòng sẽ giúp bạn yên tâm.",
+            "Cân đối thu chi mỗi tháng là cách tốt nhất."
+        ),
+        listOf(
+            "Tình cảm bình lặng, cần thêm chút bất ngờ nhỏ.",
+            "Đừng để công việc lấn át thời gian bên người thương.",
+            "Người độc thân cứ sống vui, duyên sẽ đến vào lúc thích hợp.",
+            "Hiểu lầm nhỏ có thể xảy ra, hãy giao tiếp rõ ràng.",
+            "Gia đình cần một buổi trò chuyện chân thành."
+        ),
+        listOf(
+            "Sức khỏe ở mức trung bình, hãy giữ nếp sinh hoạt đều.",
+            "Chú ý chế độ ăn và giấc ngủ, đừng để mệt kéo dài.",
+            "Nên thư giãn bằng sở thích lành mạnh.",
+            "Tập thể dục nhẹ giúp tinh thần ổn định.",
+            "Hạn chế đồ uống có cồn và thức khuya."
+        )
+    ),
+    // 5 - Cần thận trọng
+    listOf(
+        listOf(
+            "Tránh quyết định vội vàng, nên hỏi ý kiến người đáng tin.",
+            "Kiểm tra kỹ hợp đồng, giấy tờ, kế hoạch trước khi tiến hành.",
+            "Hạn chế xung đột nơi công sở, giữ thái độ hòa nhã.",
+            "Cần kiên nhẫn, kết quả đến muộn nhưng sẽ đến.",
+            "Nên học hỏi thêm trước khi nhận trách nhiệm mới."
+        ),
+        listOf(
+            "Hạn chế chi tiêu lớn, tránh cho vay hoặc đứng ra bảo lãnh.",
+            "Không nên đầu tư theo phong trào, hãy tìm hiểu kỹ.",
+            "Giữ chặt ví tiền và thông tin cá nhân khi đi đông người.",
+            "Nên chuẩn bị quỹ dự phòng cho những việc bất ngờ.",
+            "Chi tiêu tiết kiệm đầu năm sẽ giúp cả năm vững vàng."
+        ),
+        listOf(
+            "Dễ phát sinh hiểu lầm, nên nói chuyện nhẹ nhàng, rõ ràng.",
+            "Đừng nóng giận, một lời dịu dàng giá trị hơn ngàn lý lẽ.",
+            "Cần dành thời gian lắng nghe người thân nhiều hơn.",
+            "Người độc thân chưa nên vội vàng, hãy tìm hiểu kỹ.",
+            "Tha thứ cho nhau là cách giữ gìn hạnh phúc."
+        ),
+        listOf(
+            "Cần chú ý sức khỏe, đừng thức khuya hay ăn uống quá độ.",
+            "Nên đi khám nếu cảm thấy mệt kéo dài.",
+            "Cẩn thận khi di chuyển đường xa, nhớ tuân thủ giao thông.",
+            "Giữ ấm cơ thể và nghỉ ngơi đủ giấc.",
+            "Giảm căng thẳng bằng cách trò chuyện hoặc đi dạo."
+        )
+    )
+)
+
+/** Lời khuyên đầu năm theo mức xăm: [mức][câu]. */
+private val XAM_ADVICE: List<List<String>> = listOf(
+    listOf(
+        "Mạnh dạn bắt đầu điều bạn đã cân nhắc từ lâu.",
+        "Giữ khiêm tốn khi gặp thuận lợi, phúc sẽ đi xa.",
+        "Chia sẻ niềm vui với người thân, lộc sẽ nhân đôi.",
+        "Làm một việc thiện nhỏ đầu năm để giữ phúc lâu dài.",
+        "Viết ra ba mục tiêu cho năm nay và bắt tay làm ngay.",
+        "Cảm ơn những người đã giúp bạn, quý nhân sẽ còn đến."
+    ),
+    listOf(
+        "Kiên trì với kế hoạch hiện tại, đừng đổi ý quá sớm.",
+        "Dành thời gian cho gia đình trong những ngày Tết.",
+        "Học một kỹ năng mới, cơ hội sẽ đến cùng kỹ năng đó.",
+        "Nói lời cảm ơn nhiều hơn, người xung quanh sẽ giúp bạn nhiều hơn.",
+        "Giữ lời hứa nhỏ, uy tín sẽ thành lộc lớn.",
+        "Đón năm mới bằng một nụ cười và một lời chúc chân thành."
+    ),
+    listOf(
+        "Lập kế hoạch nhỏ cho từng tháng và làm từng bước.",
+        "Đừng so sánh với người khác, hãy so với chính mình hôm qua.",
+        "Giữ thói quen tốt, đó là lộc dài hạn.",
+        "Dọn dẹp góc làm việc và góc nhà để đón thêm may mắn.",
+        "Gọi điện hỏi thăm một người bạn lâu ngày chưa gặp.",
+        "Bình tĩnh trước việc bất ngờ, mọi chuyện sẽ ổn."
+    ),
+    listOf(
+        "Biết đủ là chìa khóa của bình an.",
+        "Làm một việc nhỏ mỗi ngày, cuối năm sẽ thấy khác biệt.",
+        "Đừng ngại hỏi nhờ giúp đỡ khi cần.",
+        "Giữ nụ cười, vận may sẽ tìm đến.",
+        "Sắp xếp lại lịch trình để có thời gian cho bản thân.",
+        "Tránh tranh cãi vô ích, giữ năng lượng cho việc quan trọng."
+    ),
+    listOf(
+        "Chậm một nhịp để nhìn rõ hơn, chẳng thiệt gì.",
+        "Giữ lòng bình thản, việc đến sẽ có cách giải quyết.",
+        "Làm điều bạn có thể kiểm soát và buông điều không thể.",
+        "Dành thời gian cho một sở thích bạn bỏ quên lâu rồi.",
+        "Cẩn thận trong lời nói, tránh làm tổn thương người khác.",
+        "Mỗi tối viết ra một điều biết ơn."
+    ),
+    listOf(
+        "Chậm lại, kiểm tra kỹ, việc gì cũng bớt sai sót.",
+        "Giữ bình tĩnh khi gặp chuyện, đừng quyết định lúc đang giận.",
+        "Bảo vệ sức khỏe trước, mọi thứ khác sẽ đến sau.",
+        "Nói lời tử tế và làm việc thiện nhỏ để hóa giải điều không vui.",
+        "Dành thời gian cho gia đình, bình an là lộc lớn nhất.",
+        "Chuẩn bị sớm, đừng để mọi việc dồn vào phút cuối."
+    )
+)
+
+/** Rút một quẻ ngẫu nhiên: số + thơ cố định, phần luận giải chọn ngẫu nhiên theo mức xăm. */
+private fun drawXam(): XamResult {
+    val idx = Random.nextInt(XAM_DECK.size)
+    val verse = XAM_DECK[idx]
+    val g = verse.grade
+    return XamResult(
+        number = idx + 1,
+        grade = g,
+        line1 = verse.line1,
+        line2 = verse.line2,
+        overview = XAM_OVERVIEWS[g].random(),
+        readings = XAM_DOMAINS.mapIndexed { d, label -> label to XAM_READINGS[g][d].random() },
+        advice = XAM_ADVICE[g].random(),
+        direction = XAM_DIRECTIONS.random(),
+        color = XAM_LUCKY_COLORS.random()
+    )
+}
 
 /** Hôm nay (giờ Việt Nam) có phải mùng 1..3 tháng Giêng Âm lịch (không nhuận) không. */
 private fun isLiXiSeasonNow(): Boolean {
@@ -2900,6 +3461,7 @@ private enum class QuickToolAction(val inMenu: Boolean, val emoji: String? = nul
     OPTIMIZE(true),
     SHARE_CARD(true),
     LIXI(true, "🧧"),
+    XAM(true, "🎋"),
     MOOD(false, "😊"),
     GREETING(false, "🌤️")
 }
@@ -3036,6 +3598,11 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         "Lắc lì xì", MainTab.WEATHER, null, "",
         listOf("lì xì", "li xi", "lắc", "tết", "mừng tuổi", "tiền lì xì", "phong bao", "bao đỏ", "lộc", "mùng 1"),
         QuickToolAction.LIXI
+    ),
+    FeatureSearchTarget(
+        "Rút xăm đầu năm", MainTab.WEATHER, null, "",
+        listOf("xăm", "rút xăm", "xin xăm", "xin quẻ", "quẻ", "lắc xăm", "bói", "vận may", "tết", "mùng 1", "đầu năm", "xam"),
+        QuickToolAction.XAM
     )
 )
 
@@ -3058,8 +3625,8 @@ private fun searchFeatures(query: String, includeLiXi: Boolean = false): List<Fe
     val tokens = q.split(" ").filter { it.isNotBlank() }
     val scored = ArrayList<Pair<Int, FeatureSearchTarget>>()
     for (t in FEATURE_SEARCH_TARGETS) {
-        // Lắc lì xì chỉ tìm được trong mùng 1..3 Tết
-        if (t.action == QuickToolAction.LIXI && !includeLiXi) continue
+        // Lắc lì xì và rút xăm chỉ tìm được trong mùng 1..3 Tết
+        if ((t.action == QuickToolAction.LIXI || t.action == QuickToolAction.XAM) && !includeLiXi) continue
         val label = normalizeForSearch(t.label)
         val keywords = t.keywords.map { normalizeForSearch(it) }
         val haystack = (listOf(label) + keywords).joinToString(" | ")
@@ -5634,6 +6201,13 @@ fun ThoiTietAmLichApp() {
         if (liXiStage == 1) liXiStage = 2
     }
 
+    // Rút xăm đầu năm (cùng mùa với lì xì). Stage: 0 = đóng, 1 = chờ lắc, 2 = đang xóc ống xăm, 3 = kết quả
+    var xamStage by remember { mutableIntStateOf(0) }
+    var xamResult by remember { mutableStateOf<XamResult?>(null) }
+    fun startXamShake() {
+        if (xamStage == 1) xamStage = 2
+    }
+
     var dailyMoodState by remember { mutableStateOf(DailyMoodHelper.loadOrResetToday(context)) }
     var showMoodPickerPopup by remember { mutableStateOf(false) }
     var moodConfirmedPopup by remember { mutableStateOf<DailyMoodType?>(null) }
@@ -6017,14 +6591,22 @@ fun ThoiTietAmLichApp() {
         if (liXiStage != 2) return@LaunchedEffect
         delay((1500L..2500L).random())
         liXiResult = LiXiResult(
-            amount = LIXI_AMOUNTS[Random.nextInt(LIXI_AMOUNTS.size)],
+            amount = pickLiXiAmount(),
             wish = LIXI_WISHES[Random.nextInt(LIXI_WISHES.size)]
         )
         liXiStage = 3
     }
 
-    // Cảm biến gia tốc: chỉ bật khi pop-up lì xì đang chờ lắc và app đang mở
-    val liXiListening = liXiStage == 1 && isAppResumed
+    // Rút xăm: sau 1.5 - 2.5 giây xóc ống xăm, rút ngẫu nhiên một quẻ
+    LaunchedEffect(xamStage) {
+        if (xamStage != 2) return@LaunchedEffect
+        delay((1500L..2500L).random())
+        xamResult = drawXam()
+        xamStage = 3
+    }
+
+    // Cảm biến gia tốc: chỉ bật khi pop-up lì xì hoặc rút xăm đang chờ lắc và app đang mở
+    val liXiListening = (liXiStage == 1 || xamStage == 1) && isAppResumed
     DisposableEffect(liXiListening) {
         if (!liXiListening) return@DisposableEffect onDispose { }
         val sm = appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -6042,6 +6624,7 @@ fun ThoiTietAmLichApp() {
                     if (now - lastShakeMs > 1200L) {
                         lastShakeMs = now
                         startLiXiShake()
+                        startXamShake()
                     }
                 }
             }
@@ -6154,6 +6737,7 @@ fun ThoiTietAmLichApp() {
         isTossingCoin,
         coinOutcomePopup,
         liXiStage,
+        xamStage,
         showMoodPickerPopup,
         moodConfirmedPopup,
         moodJournalScreen,
@@ -6194,6 +6778,7 @@ fun ThoiTietAmLichApp() {
             isTossingCoin ||
             coinOutcomePopup != null ||
             liXiStage != 0 ||
+            xamStage != 0 ||
             showMoodPickerPopup ||
             moodConfirmedPopup != null ||
             moodJournalScreen != 0 ||
@@ -6463,7 +7048,10 @@ fun ThoiTietAmLichApp() {
                 showGreetingPopup = true
             }
             QuickToolAction.LIXI -> {
-                if (liXiSeason && liXiStage == 0) liXiStage = 1
+                if (liXiSeason && liXiStage == 0 && xamStage == 0) liXiStage = 1
+            }
+            QuickToolAction.XAM -> {
+                if (liXiSeason && xamStage == 0 && liXiStage == 0) xamStage = 1
             }
         }
         pendingQuickToolAction = null
@@ -6869,7 +7457,21 @@ fun ThoiTietAmLichApp() {
                                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
-                                                            Spacer(modifier = Modifier.size(38.dp))
+                                                            if (liXiSeason) {
+                                                                TopBarXamButton(
+                                                                    palette = palette,
+                                                                    accentColor = accentCompose,
+                                                                    isActive = canAnimateVisuals,
+                                                                    tooltipText = "Rút xăm đầu năm",
+                                                                    onClick = {
+                                                                        showQuickToolsMenu = false
+                                                                        if (xamStage == 0 && liXiStage == 0) xamStage = 1
+                                                                    },
+                                                                    modifier = Modifier.size(38.dp)
+                                                                )
+                                                            } else {
+                                                                Spacer(modifier = Modifier.size(38.dp))
+                                                            }
                                                             Spacer(modifier = Modifier.size(38.dp))
                                                             Spacer(modifier = Modifier.size(38.dp))
                                                         }
@@ -9664,7 +10266,7 @@ fun ThoiTietAmLichApp() {
                             Spacer(modifier = Modifier.height(6.dp))
 
                             Text(
-                                text = "Lì xì vui, không phải tiền thật",
+                                text = "Tiền tươi, thóc thật!",
                                 fontSize = 11.sp,
                                 color = palette.popupTextSecondary,
                                 textAlign = TextAlign.Center
@@ -9796,6 +10398,300 @@ fun ThoiTietAmLichApp() {
                                             .height(48.dp)
                                     ) {
                                         Text(text = "Lắc tiếp", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up rút xăm: chờ lắc / đang xóc ống xăm
+                AnimatedPopupOverlay(
+                    visible = xamStage == 1 || xamStage == 2,
+                    onDismiss = {},
+                    dismissOnBackdropClick = false
+                ) {
+                    val shaking = xamStage == 2
+                    val xamTransition = rememberInfiniteTransition(label = "xam_popup_anim")
+                    val swingSlow by xamTransition.animateFloat(
+                        initialValue = -6f,
+                        targetValue = 6f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "xam_swing_slow"
+                    )
+                    val swingFast by xamTransition.animateFloat(
+                        initialValue = -18f,
+                        targetValue = 18f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 110, easing = LinearEasing),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "xam_swing_fast"
+                    )
+                    val xamGold = Color(0xFFC77700)
+
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(24.dp)
+                        ) {
+                            Text(
+                                text = if (shaking) "Đang xóc ống xăm..." else "Rút xăm đầu năm",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = xamGold,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(22.dp))
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(120.dp)
+                                    .graphicsLayer {
+                                        rotationZ = if (shaking) swingFast else swingSlow
+                                        translationX = if (shaking) swingFast * 0.6f.dp.toPx() else 0f
+                                    }
+                                    .clip(CircleShape)
+                                    .background(xamGold.copy(alpha = 0.14f))
+                                    .border(2.5.dp, xamGold, CircleShape)
+                            ) {
+                                Text(
+                                    text = "🎋",
+                                    fontSize = 70.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(18.dp))
+
+                            Text(
+                                text = if (shaking) {
+                                    "Chờ một chút, quẻ xăm sắp rơi ra rồi!"
+                                } else {
+                                    "Lắc điện thoại hoặc bấm nút bên dưới để rút một quẻ xăm đầu năm"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Text(
+                                text = "Xăm vui đầu năm, chỉ mang tính giải trí",
+                                fontSize = 11.sp,
+                                color = palette.popupTextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(18.dp))
+
+                            Button(
+                                onClick = { startXamShake() },
+                                enabled = !shaking,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = xamGold,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                Text(text = "Rút xăm", fontWeight = FontWeight.Bold)
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            OutlinedButton(
+                                onClick = { xamStage = 0 },
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                            ) {
+                                Text(
+                                    text = "Đóng",
+                                    color = palette.popupTextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up kết quả rút xăm: số xăm + thơ + luận giải
+                AnimatedPopupOverlay(
+                    visible = xamStage == 3,
+                    onDismiss = {},
+                    dismissOnBackdropClick = false
+                ) {
+                    val result = xamResult
+                    val xamGold = Color(0xFFC77700)
+                    LiquidGlassPopupSurface(palette = palette) {
+                        if (result != null) {
+                            val gradeColor = XAM_GRADE_COLORS[result.grade]
+                            val maxH = (LocalConfiguration.current.screenHeightDp * 0.8f).dp
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .heightIn(max = maxH)
+                                    .padding(20.dp)
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    Text(text = "🎋", fontSize = 40.sp, maxLines = 1, softWrap = false)
+
+                                    Text(
+                                        text = "Xăm số ${result.number}",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = if (palette.isDark) Color(0xFFFFB74D) else xamGold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        textAlign = TextAlign.Center
+                                    )
+
+                                    Spacer(modifier = Modifier.height(6.dp))
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(gradeColor.copy(alpha = 0.18f))
+                                            .border(1.dp, gradeColor, RoundedCornerShape(50))
+                                            .padding(horizontal = 14.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = XAM_GRADE_NAMES[result.grade],
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.popupTextPrimary
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    Text(
+                                        text = result.line1,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.popupTextPrimary,
+                                        fontStyle = FontStyle.Italic,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = result.line2,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.popupTextPrimary,
+                                        fontStyle = FontStyle.Italic,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    Text(
+                                        text = result.overview,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = palette.popupTextPrimary,
+                                        textAlign = TextAlign.Center
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalAlignment = Alignment.Start,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        result.readings.forEach { (label, text) ->
+                                            Column {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (palette.isDark) Color(0xFFFFB74D) else xamGold
+                                                )
+                                                Text(
+                                                    text = text,
+                                                    fontSize = 13.sp,
+                                                    color = palette.popupTextPrimary
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    Text(
+                                        text = "Lời khuyên: ${result.advice}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = accentCompose,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    Text(
+                                        text = "Hướng tốt: ${result.direction}  •  Màu hợp: ${result.color}",
+                                        fontSize = 12.sp,
+                                        color = palette.popupTextSecondary,
+                                        textAlign = TextAlign.Center
+                                    )
+
+                                    Spacer(modifier = Modifier.height(4.dp))
+
+                                    Text(
+                                        text = "Xăm vui đầu năm, chỉ mang tính giải trí",
+                                        fontSize = 11.sp,
+                                        color = palette.popupTextSecondary,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { xamStage = 0 },
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Text(
+                                            text = "Đóng",
+                                            color = palette.popupTextPrimary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            xamStage = 1
+                                            startXamShake()
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = xamGold,
+                                            contentColor = Color.White
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Text(text = "Rút lại", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
