@@ -8172,13 +8172,18 @@ fun ThoiTietAmLichApp() {
     val solarToday = remember { LunarCalendar.formatVietnameseSolarDate() }
 
     // ----- Thẻ ảnh chia sẻ nhanh -----
-    fun regenerateShareCard(keepBackground: Boolean = false) {
+    fun regenerateShareCard(keepBackground: Boolean = false, keepGreeting: Boolean = false) {
         scope.launch {
+            val previousSpec = shareCardSpec
             // keepBackground = true: chỉ đổi câu chúc, giữ nguyên nền (màu + hiệu ứng)
+            // keepGreeting = true: chỉ đổi nền, giữ nguyên câu chúc hiện tại (random hoặc tự nhập)
             var spec = if (keepBackground) {
-                ShareCardHelper.refreshGreeting(weather, shareCardSpec)
+                ShareCardHelper.refreshGreeting(weather, previousSpec)
             } else {
-                ShareCardHelper.randomSpec(weather, shareCardSpec)
+                ShareCardHelper.randomSpec(weather, previousSpec)
+            }
+            if (keepGreeting && !keepBackground && previousSpec != null) {
+                spec = spec.copy(greeting = previousSpec.greeting)
             }
             shareCardCustomGreeting?.let { spec = spec.copy(greeting = it) }
             val bmp = ShareCardHelper.renderAsync(context, weather, solarToday, lunarTodaySummary, spec, shareCardPhoto)
@@ -14199,7 +14204,7 @@ fun ThoiTietAmLichApp() {
                                     onClick = {
                                             shareCardPhoto = null
                                             shareCardPhotoOriginal = null
-                                            regenerateShareCard()
+                                            regenerateShareCard(keepGreeting = true)
                                         },
                                     enabled = !isSavingShareCard,
                                     shape = RoundedCornerShape(16.dp),
@@ -14235,7 +14240,7 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 OutlinedButton(
-                                    onClick = { regenerateShareCard(keepBackground = shareCardPhoto != null) },
+                                    onClick = { regenerateShareCard(keepBackground = shareCardPhoto != null, keepGreeting = shareCardPhoto == null) },
                                     enabled = cardBmp != null && !isSavingShareCard &&
                                         !(shareCardPhoto != null && shareCardCustomGreeting != null),
                                     shape = RoundedCornerShape(16.dp),
@@ -14409,7 +14414,7 @@ fun ThoiTietAmLichApp() {
                                                 val t = (cy - visH / 2f).toInt().coerceIn(0, cropSrc.height - h)
                                                 shareCardPhoto = android.graphics.Bitmap.createBitmap(cropSrc, l, t, w, h)
                                                 cropSourceBitmap = null
-                                                regenerateShareCard()
+                                                regenerateShareCard(keepGreeting = true)
                                             }
                                         },
                                         shape = RoundedCornerShape(16.dp),
