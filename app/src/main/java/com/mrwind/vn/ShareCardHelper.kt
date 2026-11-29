@@ -30,6 +30,8 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.MetricAffectingSpan
+import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import kotlinx.coroutines.Dispatchers
@@ -1040,6 +1042,11 @@ object ShareCardHelper {
             )
             return DiaryBgResult(bmp, dark)
         }
+        if (spec.kind == 3) {
+            // Không nền: thẻ tải về dùng nền tối trơn (gradient đầu tiên, không hoạ tiết)
+            drawBackgroundGradient(canvas, THEMES[0], Random(1))
+            return DiaryBgResult(bmp, true)
+        }
         val rnd = Random(spec.seed)
         return if (spec.kind == 1) {
             val theme = DIARY_LIGHT_THEMES[spec.themeIndex.coerceIn(0, DIARY_LIGHT_THEMES.size - 1)]
@@ -1067,19 +1074,24 @@ object ShareCardHelper {
             if (shadow) setShadowLayer(8f, 0f, 2f, 0x80000000.toInt())
         }
 
-    private fun buildDiarySpannable(text: String, runs: List<DiaryRun>): SpannableStringBuilder {
+    private fun buildDiarySpannable(context: Context, text: String, runs: List<DiaryRun>): SpannableStringBuilder {
         val sb = SpannableStringBuilder(text)
         for (r in runs) {
             val s = r.start.coerceIn(0, text.length)
             val e = r.end.coerceIn(s, text.length)
             if (e <= s) continue
             val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            // Font tải lên phải được gắn trước để đậm / nghiêng áp lên đúng font đó
+            if (r.font.isNotEmpty()) {
+                DiaryFonts.typeface(context, r.font)?.let { sb.setSpan(DiaryTypefaceSpan(it), s, e, flags) }
+            }
             if (r.bold && r.italic) sb.setSpan(StyleSpan(Typeface.BOLD_ITALIC), s, e, flags)
             else if (r.bold) sb.setSpan(StyleSpan(Typeface.BOLD), s, e, flags)
             else if (r.italic) sb.setSpan(StyleSpan(Typeface.ITALIC), s, e, flags)
             if (r.underline) sb.setSpan(UnderlineSpan(), s, e, flags)
             if (r.fg != 0) sb.setSpan(ForegroundColorSpan(r.fg), s, e, flags)
             if (r.bg != 0) sb.setSpan(BackgroundColorSpan(r.bg), s, e, flags)
+            if (r.sz != 0) sb.setSpan(RelativeSizeSpan(DiaryTextSize.scale(r.sz)), s, e, flags)
         }
         return sb
     }
@@ -1112,7 +1124,7 @@ object ShareCardHelper {
         val pad = 44f
         val textWidth = (panel.width() - pad * 2).toInt()
         val maxH = (panel.height() - pad * 2).toInt()
-        val spannable = buildDiarySpannable(text, runs)
+        val spannable = buildDiarySpannable(context, text, runs)
         var size = 54f
         var layout: StaticLayout
         while (true) {
@@ -1916,5 +1928,16 @@ object ShareCardHelper {
         seed: Int
     ): Bitmap = withContext(Dispatchers.Default) {
         renderBirthday(context, name, wish, dateLabel, seed)
+    }
+}
+
+/** Áp một Typeface tùy ý (font người dùng tải lên) lên đoạn chữ của thẻ nhật kí. */
+private class DiaryTypefaceSpan(private val tf: Typeface) : MetricAffectingSpan() {
+    override fun updateDrawState(p: TextPaint) {
+        p.typeface = tf
+    }
+
+    override fun updateMeasureState(p: TextPaint) {
+        p.typeface = tf
     }
 }

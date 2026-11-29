@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
@@ -15,6 +16,24 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+
+/** Cỡ chữ gốc của ô nhập (sp). */
+const val BASE_FONT_SP = 17f
+
+/** Cỡ chữ theo bậc (-1..3) -> hệ số phóng so với cỡ chữ gốc. */
+object DiaryTextSize {
+    const val MIN = -1
+    const val MAX = 3
+    fun scale(level: Int): Float = when (level) {
+        -1 -> 0.8f
+        1 -> 1.25f
+        2 -> 1.5f
+        3 -> 1.85f
+        else -> 1f
+    }
+}
 
 /** Kiểu của một ký tự. fg / bg = 0 nghĩa là mặc định. */
 data class CharStyle(
@@ -22,7 +41,9 @@ data class CharStyle(
     val italic: Boolean = false,
     val underline: Boolean = false,
     val fg: Int = 0,
-    val bg: Int = 0
+    val bg: Int = 0,
+    val sz: Int = 0,
+    val font: String = ""
 )
 
 /**
@@ -41,6 +62,9 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     var version by mutableIntStateOf(0)
         private set
 
+    /** Tìm FontFamily theo mã font (do giao diện gán). Trả null = dùng font mặc định. */
+    var fontResolver: (String) -> FontFamily? = { null }
+
     /** Kiểu áp dụng cho chữ sắp gõ. */
     var typing by mutableStateOf(CharStyle())
         private set
@@ -58,7 +82,7 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
             val s = r.start.coerceIn(0, initialText.length)
             val e = r.end.coerceIn(s, initialText.length)
             for (i in s until e) {
-                styles[i] = CharStyle(r.bold, r.italic, r.underline, r.fg, r.bg)
+                styles[i] = CharStyle(r.bold, r.italic, r.underline, r.fg, r.bg, r.sz, r.font)
             }
         }
     }
@@ -187,6 +211,59 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         if (hasSelection()) updateRange { it.copy(bg = color) } else { typing = typing.copy(bg = color); version++ }
     }
 
+    fun setFont(id: String) {
+        if (hasSelection()) updateRange { it.copy(font = id) } else { typing = typing.copy(font = id); version++ }
+    }
+
+    /** Mã font đang áp dụng ("" = mặc định). */
+    fun currentFont(): String {
+        if (hasSelection()) {
+            val a = tfv.selection.min.coerceIn(0, styles.size)
+            if (a < styles.size) return styles[a].font
+        }
+        return typing.font
+    }
+
+    /** Gỡ font [id] khỏi toàn bộ chữ (khi font bị xóa): chữ đó về font mặc định. */
+    fun clearFont(id: String) {
+        var changed = false
+        for (i in styles.indices) {
+            if (styles[i].font == id) {
+                styles[i] = styles[i].copy(font = "")
+                changed = true
+            }
+        }
+        if (typing.font == id) typing = typing.copy(font = "")
+        if (changed) dirty = true
+        version++
+    }
+
+    /** Vẽ lại (ví dụ sau khi danh sách font thay đổi). */
+    fun refreshStyles() {
+        version++
+    }
+
+    fun setSize(level: Int) {
+        val l = level.coerceIn(DiaryTextSize.MIN, DiaryTextSize.MAX)
+        if (hasSelection()) updateRange { it.copy(sz = l) } else { typing = typing.copy(sz = l); version++ }
+    }
+
+    /** Bậc cỡ chữ đang áp dụng (theo vùng bôi đen hoặc chữ sắp gõ). */
+    fun currentSize(): Int {
+        if (hasSelection()) {
+            val a = tfv.selection.min.coerceIn(0, styles.size)
+            if (a < styles.size) return styles[a].sz
+        }
+        return typing.sz
+    }
+
+    /** Có đoạn chữ nào đổi cỡ không (để ô nhập bỏ chiều cao dòng cố định). */
+    val hasSized: Boolean
+        get() {
+            val v = version // đọc để giao diện cập nhật khi kiểu đổi
+            return v >= 0 && (styles.any { it.sz != 0 } || typing.sz != 0)
+        }
+
     /** Màu chữ / màu nền đang áp dụng (để hiện chấm màu trên thanh công cụ). */
     fun currentFg(): Int {
         if (hasSelection()) {
@@ -223,7 +300,9 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
                             fontStyle = if (st.italic) FontStyle.Italic else null,
                             textDecoration = if (st.underline) TextDecoration.Underline else null,
                             color = if (st.fg != 0) Color(st.fg) else Color.Unspecified,
-                            background = if (st.bg != 0) Color(st.bg) else Color.Unspecified
+                            background = if (st.bg != 0) Color(st.bg) else Color.Unspecified,
+                            fontFamily = if (st.font.isNotEmpty()) fontResolver(st.font) else null,
+                            fontSize = if (st.sz != 0) (BASE_FONT_SP * DiaryTextSize.scale(st.sz)).sp else TextUnit.Unspecified
                         ),
                         i,
                         j
@@ -242,7 +321,7 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
             val st = styles[i]
             var j = i + 1
             while (j < styles.size && styles[j] == st) j++
-            if (st != none) out.add(DiaryRun(i, j, st.bold, st.italic, st.underline, st.fg, st.bg))
+            if (st != none) out.add(DiaryRun(i, j, st.bold, st.italic, st.underline, st.fg, st.bg, st.sz, st.font))
             i = j
         }
         return out

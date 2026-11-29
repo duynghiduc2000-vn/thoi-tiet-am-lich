@@ -10,6 +10,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -32,6 +35,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -60,6 +66,10 @@ import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
@@ -80,6 +90,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -109,6 +121,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.random.Random
 
 private val DiaryToolbarBg = Color(0xF21B1C22)
@@ -125,9 +139,25 @@ private fun DiaryToolButton(
     palette: AdaptivePalette,
     accent: Color,
     filled: Boolean = false,
+    effect: Int = 0,
     onClick: () -> Unit
 ) {
     var showLabel by remember { mutableStateOf(false) }
+    // Hiệu ứng chỉ chạy khi bấm; xong là trở về trạng thái tĩnh (scale = 1, progress = 0)
+    val pressScope = rememberCoroutineScope()
+    val pressScale = remember { Animatable(1f) }
+    val pressProgress = remember { Animatable(0f) }
+    fun playPressEffect() {
+        pressScope.launch {
+            pressScale.snapTo(0.82f)
+            pressScale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
+        }
+        pressScope.launch {
+            pressProgress.snapTo(0f)
+            pressProgress.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+            pressProgress.snapTo(0f)
+        }
+    }
     LaunchedEffect(showLabel) {
         if (showLabel) {
             delay(1500)
@@ -139,18 +169,51 @@ private fun DiaryToolButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .graphicsLayer {
+                scaleX = pressScale.value
+                scaleY = pressScale.value
+            }
             .size(52.dp)
             .clip(shape)
             .background(if (filled) accent else palette.cardBg)
             .background(if (filled) Color.Transparent else accent.copy(alpha = 0.10f))
+            .drawBehind {
+                val p = pressProgress.value
+                if (p > 0f) {
+                    // Vòng sáng lan ra từ tâm nút rồi tan dần
+                    drawCircle(
+                        color = (if (filled) Color.White else accent).copy(alpha = (1f - p) * 0.40f),
+                        radius = size.maxDimension * 0.75f * p,
+                        center = Offset(size.width / 2f, size.height / 2f)
+                    )
+                }
+            }
             .border(1.dp, if (filled) accent else palette.border, shape)
-            .combinedClickable(onClick = onClick, onLongClick = { showLabel = true })
+            .combinedClickable(
+                onClick = {
+                    playPressEffect()
+                    onClick()
+                },
+                onLongClick = { showLabel = true }
+            )
     ) {
         Icon(
             icon,
             contentDescription = label,
             tint = if (filled) palette.onAccentText else palette.textPrimary,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    val p = pressProgress.value
+                    val wave = sin(p * PI.toFloat())
+                    when (effect) {
+                        1 -> rotationZ = 360f * p                       // xúc xắc: xoay 1 vòng
+                        2 -> { scaleX = 1f + 0.3f * wave; scaleY = 1f + 0.3f * wave } // ảnh: phóng nhẹ
+                        3 -> translationY = 7.dp.toPx() * wave          // tải về: nhún xuống
+                        4 -> { scaleX = 1f + 0.25f * wave; scaleY = 1f + 0.25f * wave; rotationZ = -12f * wave } // lưu
+                        else -> translationX = -7.dp.toPx() * wave     // trở về: trượt sang trái
+                    }
+                }
         )
         if (showLabel) {
             Popup(
@@ -215,15 +278,18 @@ private fun DiaryFormatToolbar(
     val underline = buf.isActive { it.underline }
     val fg = buf.currentFg()
     val bg = buf.currentBg()
+    val size = buf.currentSize()
+    val font = buf.currentFont()
     val capsule = RoundedCornerShape(50)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(capsule)
             .background(DiaryToolbarBg)
             .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         DiaryFormatButton(active = bold, accent = accent, onClick = {
@@ -240,6 +306,20 @@ private fun DiaryFormatToolbar(
             buf.toggle({ it.underline }, { c, v -> c.copy(underline = v) })
         }) {
             Icon(Icons.Default.FormatUnderlined, contentDescription = "Gạch chân", tint = if (underline) accent else Color.White, modifier = Modifier.size(24.dp))
+        }
+        DiaryFormatButton(active = pickerMode == 4, accent = accent, onClick = {
+            onPickerMode(if (pickerMode == 4) 0 else 4)
+        }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.TextFields, contentDescription = "Đổi font chữ", tint = if (font.isNotEmpty()) accent else Color.White, modifier = Modifier.size(22.dp))
+                Box(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (font.isNotEmpty()) accent else Color.White.copy(alpha = 0.35f))
+                )
+            }
         }
         DiaryFormatButton(active = pickerMode == 1, accent = accent, onClick = {
             onPickerMode(if (pickerMode == 1) 0 else 1)
@@ -269,8 +349,155 @@ private fun DiaryFormatToolbar(
                 )
             }
         }
+        DiaryFormatButton(active = pickerMode == 3, accent = accent, onClick = {
+            onPickerMode(if (pickerMode == 3) 0 else 3)
+        }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.FormatSize, contentDescription = "Cỡ chữ", tint = if (size != 0) accent else Color.White, modifier = Modifier.size(22.dp))
+                Box(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (size != 0) accent else Color.White.copy(alpha = 0.35f))
+                )
+            }
+        }
         DiaryFormatButton(active = false, accent = accent, onClick = onClose) {
             Icon(Icons.Default.Close, contentDescription = "Đóng thanh định dạng", tint = accent, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/** Thẻ chọn font: font mặc định, các font đã tải lên (tối đa 5) và nút tải font mới. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DiaryFontPanel(
+    buf: RichBuffer,
+    fonts: List<DiaryFontInfo>,
+    accent: Color,
+    onUpload: () -> Unit,
+    onLongPressFont: (DiaryFontInfo) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(22.dp)
+    val current = buf.currentFont()
+
+    @Composable
+    fun FontRow(label: String, family: FontFamily?, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (selected) accent.copy(alpha = 0.28f) else Color.Transparent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 12.dp, vertical = 11.dp)
+        ) {
+            Text(
+                label,
+                fontSize = 16.sp,
+                fontFamily = family,
+                color = if (selected) accent else Color.White,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            if (selected) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier
+            .widthIn(min = 230.dp, max = 300.dp)
+            .heightIn(max = 340.dp)
+            .clip(shape)
+            .background(DiaryToolbarBg)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .verticalScroll(rememberScrollState())
+            .padding(8.dp)
+    ) {
+        FontRow("Font mặc định", null, current.isEmpty()) { buf.setFont("") }
+        fonts.forEach { f ->
+            FontRow(f.name, DiaryFonts.family(context, f.id), current == f.id, onLongClick = { onLongPressFont(f) }) { buf.setFont(f.id) }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.12f))
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onUpload)
+                .padding(horizontal = 12.dp, vertical = 11.dp)
+        ) {
+            Icon(Icons.Default.UploadFile, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Tải lên font của bạn",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "${fonts.size}/${DiaryFonts.MAX_FONTS}",
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.55f)
+            )
+        }
+        if (fonts.isNotEmpty()) {
+            Text(
+                "Ấn giữ tên font để xóa",
+                fontSize = 11.sp,
+                color = Color.White.copy(alpha = 0.45f),
+                modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 4.dp)
+            )
+        }
+    }
+}
+
+/** Bảng chọn cỡ chữ: nhỏ / mặc định / lớn / rất lớn / cực lớn. */
+@Composable
+private fun DiarySizeRow(buf: RichBuffer, accent: Color, modifier: Modifier = Modifier) {
+    val capsule = RoundedCornerShape(50)
+    val current = buf.currentSize()
+    val levels = listOf(-1 to 13, 0 to 16, 1 to 20, 2 to 24, 3 to 28)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(capsule)
+            .background(DiaryToolbarBg)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        levels.forEach { (level, previewSp) ->
+            val selected = level == current
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) accent.copy(alpha = 0.32f) else Color.Transparent)
+                    .clickable { buf.setSize(level) }
+            ) {
+                Text(
+                    "A",
+                    fontSize = previewSp.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) accent else Color.White
+                )
+            }
         }
     }
 }
@@ -476,13 +703,20 @@ private fun DiaryEditorScreen(
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val buf = s.buffer
+    buf.fontResolver = { id -> DiaryFonts.family(context, id) }
     var toolbarOpen by remember { mutableStateOf(false) }
     var pickerMode by remember { mutableIntStateOf(0) }
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     // Vẽ nền xem trước mỗi khi đổi nền / ảnh (nền trong khung = nền của thẻ tải về)
-    LaunchedEffect(s.bg, s.photo) {
+    LaunchedEffect(s.bg, s.photo, palette.isDark) {
+        if (s.bg.kind == 3) {
+            // Không nền: dùng nền cơ bản của app, chữ theo sáng/tối của app
+            s.bgPreview = null
+            s.bgIsDark = palette.isDark
+            return@LaunchedEffect
+        }
         val (small, dark) = withContext(Dispatchers.Default) {
             val res = ShareCardHelper.renderDiaryBackground(s.bg, s.photo)
             val sm = Bitmap.createScaledBitmap(res.bitmap, 540, 675, true)
@@ -512,7 +746,7 @@ private fun DiaryEditorScreen(
         if (s.dirty) s.showUnsaved = true else closeEditor()
     }
 
-    fun doSave(thenClose: Boolean) {
+    fun doSave(thenClose: Boolean, askContinue: Boolean = false) {
         if (buf.text.isBlank()) {
             toast("Hãy viết nội dung trước khi lưu nhật kí")
             return
@@ -523,8 +757,13 @@ private fun DiaryEditorScreen(
             val ok = state.save(s)
             s.busy = false
             if (ok) {
-                toast("Đã lưu nhật kí ✓")
-                if (thenClose) closeEditor()
+                if (askContinue) {
+                    focusManager.clearFocus()
+                    s.showSavedAsk = true
+                } else {
+                    toast("Đã lưu nhật kí ✓")
+                    if (thenClose) closeEditor()
+                }
             } else {
                 toast("Không lưu được nhật kí, hãy thử lại")
             }
@@ -593,9 +832,58 @@ private fun DiaryEditorScreen(
         }
     }
 
+    // ----- Font tải lên -----
+    var showFontFull by remember { mutableStateOf(false) }
+    var evictOnImport by remember { mutableStateOf(false) }
+    var fontToDelete by remember { mutableStateOf<DiaryFontInfo?>(null) }
+
+    LaunchedEffect(Unit) {
+        state.fonts = withContext(Dispatchers.IO) { DiaryFonts.list(context) }
+    }
+
+    val fontPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val evict = evictOnImport
+        evictOnImport = false
+        if (uri != null) {
+            scope.launch {
+                when (val res = DiaryFonts.import(context, uri, evict)) {
+                    is FontImportResult.Ok -> {
+                        state.fonts = DiaryFonts.list(context)
+                        buf.setFont(res.info.id)
+                        toast(
+                            if (res.hasVietnamese) "Đã thêm font ${res.info.name} ✓"
+                            else "Đã thêm font ${res.info.name}, nhưng font này có thể thiếu dấu tiếng Việt"
+                        )
+                    }
+                    FontImportResult.Full -> showFontFull = true
+                    FontImportResult.TooBig -> toast("Font quá lớn (tối đa 10 MB)")
+                    FontImportResult.Invalid -> toast("File này không phải font hợp lệ (.ttf / .otf)")
+                    FontImportResult.Failed -> toast("Không tải được font, hãy thử lại")
+                }
+                // Font cũ nhất có thể vừa bị xóa: cập nhật danh sách và vẽ lại chữ
+                state.fonts = DiaryFonts.list(context)
+                buf.refreshStyles()
+            }
+        }
+    }
+
+    fun startFontUpload() {
+        if (state.fonts.size >= DiaryFonts.MAX_FONTS) showFontFull = true
+        else fontPicker.launch(arrayOf("*/*"))
+    }
+
     // Nút Back của hệ thống: giống nút Trở về (đóng bảng màu trước nếu đang mở)
     BackHandler(enabled = true) {
-        if (s.cropSource != null) s.cropSource = null
+        if (fontToDelete != null) {
+            fontToDelete = null
+        } else if (showFontFull) {
+            showFontFull = false
+        } else if (s.showSavedAsk) {
+            s.showSavedAsk = false
+            closeEditor()
+        } else if (s.cropSource != null) s.cropSource = null
         else if (s.showUnsaved) s.showUnsaved = false
         else if (pickerMode != 0) pickerMode = 0
         else requestClose()
@@ -626,15 +914,15 @@ private fun DiaryEditorScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 DiaryToolButton(Icons.Default.ArrowBack, "Trở về", palette, accent) { requestClose() }
-                DiaryToolButton(Icons.Default.Casino, "Nền ngẫu nhiên", palette, accent) {
+                DiaryToolButton(Icons.Default.Casino, "Nền ngẫu nhiên", palette, accent, effect = 1) {
                     s.bg = ShareCardHelper.randomDiaryBg()
                     s.bgDirty = true
                 }
-                DiaryToolButton(Icons.Default.AddPhotoAlternate, "Ảnh nền của bạn", palette, accent) {
+                DiaryToolButton(Icons.Default.AddPhotoAlternate, "Ảnh nền của bạn", palette, accent, effect = 2) {
                     photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
-                DiaryToolButton(Icons.Default.Download, "Tải thẻ nhật kí", palette, accent) { downloadCard() }
-                DiaryToolButton(Icons.Default.Save, "Lưu nhật kí", palette, accent, filled = true) { doSave(false) }
+                DiaryToolButton(Icons.Default.Download, "Tải thẻ nhật kí", palette, accent, effect = 3) { downloadCard() }
+                DiaryToolButton(Icons.Default.Save, "Lưu nhật kí", palette, accent, filled = true, effect = 4) { doSave(false, askContinue = true) }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -686,7 +974,13 @@ private fun DiaryEditorScreen(
                     BasicTextField(
                         value = buf.tfv,
                         onValueChange = { buf.onValueChange(it) },
-                        textStyle = TextStyle(color = ink, fontSize = 17.sp, lineHeight = 25.sp, fontFamily = FontFamily.SansSerif),
+                        textStyle = TextStyle(
+                            color = ink,
+                            fontSize = BASE_FONT_SP.sp,
+                            // Có chữ đổi cỡ thì để dòng tự co giãn, tránh bị cắt/đè dòng
+                            lineHeight = if (buf.hasSized) androidx.compose.ui.unit.TextUnit.Unspecified else 25.sp,
+                            fontFamily = FontFamily.SansSerif
+                        ),
                         cursorBrush = SolidColor(ink),
                         visualTransformation = visual,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -731,7 +1025,9 @@ private fun DiaryEditorScreen(
                         .align(Alignment.BottomCenter)
                         .padding(start = 10.dp, end = 10.dp, bottom = 66.dp)
                 ) {
-                    DiarySwatchRow(mode = if (pickerMode == 0) 1 else pickerMode, buf = buf)
+                    if (pickerMode == 4) DiaryFontPanel(buf = buf, fonts = state.fonts, accent = accent, onUpload = { startFontUpload() }, onLongPressFont = { fontToDelete = it })
+                    else if (pickerMode == 3) DiarySizeRow(buf = buf, accent = accent)
+                    else DiarySwatchRow(mode = if (pickerMode == 0) 1 else pickerMode, buf = buf)
                 }
 
                 // Thanh định dạng: B / I / U / màu chữ / nền chữ / X
@@ -829,6 +1125,157 @@ private fun DiaryEditorScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
                             modifier = Modifier.weight(1f).height(48.dp)
                         ) { Text("Lưu ngay", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    }
+                }
+            }
+        }
+
+        // Xác nhận xóa font (ấn giữ tên font)
+        run {
+            val target = fontToDelete
+            var lastTarget by remember { mutableStateOf<DiaryFontInfo?>(null) }
+            if (target != null) lastTarget = target
+            val shown = target ?: lastTarget
+            AnimatedPopupOverlay(
+                visible = target != null,
+                onDismiss = { fontToDelete = null },
+                dismissOnBackdropClick = false
+            ) {
+                LiquidGlassPopupSurface(palette = palette) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            "Xóa font?",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.popupTextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Font \"${shown?.name ?: ""}\" sẽ bị xóa khỏi máy. Chữ đang dùng font này sẽ trở về font mặc định.",
+                            fontSize = 14.sp,
+                            color = palette.popupTextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { fontToDelete = null },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) { Text("Không", fontWeight = FontWeight.Bold, maxLines = 1) }
+                            Button(
+                                onClick = {
+                                    val f = fontToDelete
+                                    fontToDelete = null
+                                    if (f != null) {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { DiaryFonts.remove(context, f.id) }
+                                            buf.clearFont(f.id)
+                                            state.fonts = DiaryFonts.list(context)
+                                            toast("Đã xóa font ${f.name}")
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935), contentColor = Color.White),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) { Text("Xóa", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Quá 5 font: hỏi có xóa font cũ nhất không
+        AnimatedPopupOverlay(
+            visible = showFontFull,
+            onDismiss = { showFontFull = false },
+            dismissOnBackdropClick = false
+        ) {
+            LiquidGlassPopupSurface(palette = palette) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Đã vượt quá ${DiaryFonts.MAX_FONTS} font",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.popupTextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Sẽ xóa font cũ nhất. Đồng ý chứ?",
+                        fontSize = 14.sp,
+                        color = palette.popupTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { showFontFull = false },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Không", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        Button(
+                            onClick = {
+                                showFontFull = false
+                                // Font cũ nhất chỉ bị xóa sau khi font mới được chọn và hợp lệ
+                                evictOnImport = true
+                                fontPicker.launch(arrayOf("*/*"))
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Đồng ý", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    }
+                }
+            }
+        }
+
+        // Sau khi lưu: hỏi có muốn nhập tiếp không
+        AnimatedPopupOverlay(
+            visible = s.showSavedAsk,
+            onDismiss = { },
+            dismissOnBackdropClick = false
+        ) {
+            LiquidGlassPopupSurface(palette = palette) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Nhật kí đã được lưu",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.popupTextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Bạn muốn nhập tiếp?",
+                        fontSize = 14.sp,
+                        color = palette.popupTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                s.showSavedAsk = false
+                                closeEditor()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Không", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        Button(
+                            onClick = {
+                                s.showSavedAsk = false
+                                try {
+                                    focusRequester.requestFocus()
+                                } catch (_: Exception) {
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("OK", fontWeight = FontWeight.Bold, maxLines = 1) }
                     }
                 }
             }

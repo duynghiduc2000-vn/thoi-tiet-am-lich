@@ -33,12 +33,16 @@ data class DiaryRun(
     val italic: Boolean,
     val underline: Boolean,
     val fg: Int,
-    val bg: Int
+    val bg: Int,
+    /** Cỡ chữ theo bậc: -1 nhỏ, 0 mặc định, 1 lớn, 2 rất lớn, 3 cực lớn. */
+    val sz: Int = 0,
+    /** Mã font người dùng tải lên ("" = font mặc định của máy). */
+    val font: String = ""
 )
 
 /**
  * Nền của trang nhật kí.
- * [kind]: 0 = nền tối ngẫu nhiên, 1 = nền sáng ngẫu nhiên, 2 = ảnh của người dùng.
+ * [kind]: 0 = nền tối ngẫu nhiên, 1 = nền sáng ngẫu nhiên, 2 = ảnh của người dùng, 3 = không nền (nền cơ bản của app).
  */
 data class DiaryBgSpec(
     val kind: Int = 0,
@@ -180,6 +184,8 @@ object DiaryStore {
                     .put("u", r.underline)
                     .put("fg", r.fg)
                     .put("bg", r.bg)
+                    .put("sz", r.sz)
+                    .put("f", r.font)
             )
         }
         o.put("runs", runs)
@@ -213,7 +219,9 @@ object DiaryStore {
                         DiaryRun(
                             s, e,
                             r.optBoolean("b"), r.optBoolean("i"), r.optBoolean("u"),
-                            r.optInt("fg", 0), r.optInt("bg", 0)
+                            r.optInt("fg", 0), r.optInt("bg", 0),
+                            r.optInt("sz", 0).coerceIn(-1, 3),
+                            r.optString("f", "").takeIf { DiaryFonts.isValidId(it) } ?: ""
                         )
                     )
                 }
@@ -222,7 +230,7 @@ object DiaryStore {
         val b = o.optJSONObject("bg")
         val bg = if (b != null) {
             DiaryBgSpec(
-                kind = b.optInt("k", 0).coerceIn(0, 2),
+                kind = b.optInt("k", 0).coerceIn(0, 3),
                 seed = b.optInt("seed", 1),
                 themeIndex = b.optInt("t", 0).coerceAtLeast(0),
                 styleIndex = b.optInt("st", 0).coerceAtLeast(0)
@@ -495,7 +503,7 @@ object DiaryStore {
         if (created <= 0L) created = System.currentTimeMillis()
         if (updated <= 0L) updated = created
         val safeBg = bg.copy(
-            kind = bg.kind.coerceIn(0, 2),
+            kind = bg.kind.coerceIn(0, 3),
             themeIndex = bg.themeIndex.coerceAtLeast(0),
             styleIndex = bg.styleIndex.coerceAtLeast(0)
         )
@@ -510,6 +518,8 @@ object DiaryStore {
         var u = false
         var fg = 0
         var bg = 0
+        var sz = 0
+        var font = ""
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
@@ -520,11 +530,13 @@ object DiaryStore {
                 "u" -> u = r.nextBoolean()
                 "fg" -> fg = r.nextInt()
                 "bg" -> bg = r.nextInt()
+                "sz" -> sz = r.nextInt().coerceIn(-1, 3)
+                "f" -> font = if (r.peek() == android.util.JsonToken.STRING) r.nextString().takeIf { DiaryFonts.isValidId(it) } ?: "" else { r.skipValue(); "" }
                 else -> r.skipValue()
             }
         }
         r.endObject()
-        return DiaryRun(s, e, b, i, u, fg, bg)
+        return DiaryRun(s, e, b, i, u, fg, bg, sz, font)
     }
 
     private fun parseBg(r: JsonReader): DiaryBgSpec {

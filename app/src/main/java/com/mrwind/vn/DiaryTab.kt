@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -126,6 +127,7 @@ class DiaryEditorSession(
     var bgIsDark by mutableStateOf(true)
     var cropSource by mutableStateOf<Bitmap?>(null)
     var showUnsaved by mutableStateOf(false)
+    var showSavedAsk by mutableStateOf(false)
     var busy by mutableStateOf(false)
 
     val dirty: Boolean get() = buffer.dirty || bgDirty
@@ -139,9 +141,19 @@ class DiaryUiState(private val appContext: Context) {
 
     var pinEnabled by mutableStateOf(DiaryStore.hasPin(appContext))
     var biometricOn by mutableStateOf(DiaryStore.biometricEnabled(appContext))
-    var unlocked by mutableStateOf(false)
+    // Trạng thái mở khóa giữ suốt phiên chạy của app (sống theo tiến trình): chỉ mất khi tắt hẳn app
+    private var unlockedState by mutableStateOf(sessionUnlocked)
+    var unlocked: Boolean
+        get() = unlockedState
+        set(v) {
+            unlockedState = v
+            sessionUnlocked = v
+        }
     var pinFlow by mutableStateOf(DiaryPinFlow.NONE)
     var forgotConfirm by mutableStateOf(false)
+
+    /** Font người dùng đã tải lên (tối đa 5). */
+    var fonts by mutableStateOf<List<DiaryFontInfo>>(emptyList())
 
     var searchOpen by mutableStateOf(false)
     var searchQuery by mutableStateOf("")
@@ -161,8 +173,15 @@ class DiaryUiState(private val appContext: Context) {
 
     val isOpen: Boolean get() = !pinEnabled || unlocked
 
+    companion object {
+        /** Biến cấp tiến trình: mất khi app bị tắt hẳn, còn khi đổi tab / xoay màn hình / ra rồi vào lại app. */
+        @Volatile
+        private var sessionUnlocked = false
+    }
+
     suspend fun load() {
         entries = DiaryStore.loadAll(appContext)
+        fonts = DiaryFonts.list(appContext)
         loaded = true
     }
 
@@ -175,13 +194,13 @@ class DiaryUiState(private val appContext: Context) {
         searchQuery = ""
     }
 
+    /** Rời tab Nhật kí: chỉ đóng ô tìm kiếm, KHÔNG khóa lại (đã mở khóa thì giữ đến khi tắt hẳn app). */
     fun onLeaveTab() {
         searchOpen = false
         searchQuery = ""
-        lock()
     }
 
-    /** Rời app quá 2 phút rồi quay lại thì khóa lại (trừ khi đang viết dở). */
+    /** App nằm nền quá 2 phút rồi quay lại thì khóa lại (trừ khi đang viết dở). Đổi tab thì không khóa. */
     fun onAppResumedChanged(resumed: Boolean) {
         if (!resumed) {
             leftAt = System.currentTimeMillis()
@@ -219,7 +238,7 @@ class DiaryUiState(private val appContext: Context) {
             createdAt = 0L,
             initialText = "",
             initialRuns = emptyList(),
-            initialBg = ShareCardHelper.randomDiaryBg(),
+            initialBg = DiaryBgSpec(kind = 3),
             initialPhoto = null
         )
     }
@@ -494,7 +513,7 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
 }
 
 /**
- * Thẻ nhật kí. Chạm để mở; ấn giữ rồi kéo sang trái để hiện nút xóa.
+ * Thẻ nhật kí. Chạm để mở; vuốt sang trái (không cần ấn giữ) để hiện nút xóa.
  */
 @Composable
 private fun DiaryEntryCard(
@@ -558,14 +577,15 @@ private fun DiaryEntryCard(
                 .background(palette.liquidGlassBrush)
                 .border(1.dp, palette.liquidGlassBorder, shape)
                 .pointerInput(revealPx) {
-                    detectDragGesturesAfterLongPress(
+                    // Vuốt ngang là kéo được ngay (không cần ấn giữ)
+                    detectHorizontalDragGestures(
                         onDragStart = { },
                         onDragEnd = { settle() },
                         onDragCancel = { settle() },
-                        onDrag = { change, dragAmount ->
+                        onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             scope.launch {
-                                offset.snapTo((offset.value + dragAmount.x).coerceIn(-revealPx, 0f))
+                                offset.snapTo((offset.value + dragAmount).coerceIn(-revealPx, 0f))
                             }
                         }
                     )
