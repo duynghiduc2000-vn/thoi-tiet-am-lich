@@ -6367,6 +6367,7 @@ private fun TuViCanChiSection(
                         label = "Ngày sinh",
                         accentColor = accentColor,
                         palette = palette,
+                        marqueeLabel = true,
                         modifier = Modifier.weight(1f)
                     )
                     ModernTextField(
@@ -6378,6 +6379,7 @@ private fun TuViCanChiSection(
                         label = "Tháng sinh",
                         accentColor = accentColor,
                         palette = palette,
+                        marqueeLabel = true,
                         modifier = Modifier.weight(1f)
                     )
                     ModernTextField(
@@ -6389,7 +6391,8 @@ private fun TuViCanChiSection(
                         label = "Năm sinh",
                         accentColor = accentColor,
                         palette = palette,
-                        modifier = Modifier.weight(1.35f)
+                        marqueeLabel = true,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
@@ -15990,6 +15993,7 @@ private fun FlatSwitchRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ModernTextField(
     value: String,
@@ -15997,12 +16001,33 @@ private fun ModernTextField(
     label: String,
     accentColor: Color,
     palette: AdaptivePalette,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** true: nhãn luôn 1 dòng, nếu dài hơn ô thì tự chạy chữ (giúp các ô cạnh nhau luôn cao bằng nhau). */
+    marqueeLabel: Boolean = false
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, color = palette.textSecondary) },
+        label = {
+            if (marqueeLabel) {
+                Text(
+                    label,
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier
+                        .clipToBounds()
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            repeatDelayMillis = 1200,
+                            velocity = 24.dp
+                        )
+                )
+            } else {
+                Text(label, color = palette.textSecondary)
+            }
+        },
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
