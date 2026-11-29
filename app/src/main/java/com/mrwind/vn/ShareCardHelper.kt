@@ -965,4 +965,141 @@ object ShareCardHelper {
     ): Bitmap = withContext(Dispatchers.Default) {
         renderXam(context, number, gradeName, gradeColor, line1, line2, overview, readings, advice, direction, luckyColor)
     }
+
+    // ---------------------------------------------------------------------
+    //  THẺ CHÚC MỪNG SINH NHẬT
+    // ---------------------------------------------------------------------
+
+    private val BDAY_THEMES = listOf(
+        Theme(0xFFB24592.toInt(), 0xFFF15F79.toInt(), 0xFFFFD1DC.toInt()), // hồng cánh sen
+        Theme(0xFF8E2DE2.toInt(), 0xFF4A00E0.toInt(), 0xFFE0C3FC.toInt()), // tím điện
+        Theme(0xFFCC5333.toInt(), 0xFFE8913A.toInt(), 0xFFFFE29A.toInt()), // cam nắng ấm
+        Theme(0xFF642B73.toInt(), 0xFFC6426E.toInt(), 0xFFFFC0D9.toInt()), // mận hồng
+        Theme(0xFF0A2342.toInt(), 0xFF2CA58D.toInt(), 0xFFB8F2E6.toInt()), // đêm - bạc hà
+        Theme(0xFF3D348B.toInt(), 0xFF7678ED.toInt(), 0xFFD6D3FF.toInt()), // tím phiên
+        Theme(0xFF8A2387.toInt(), 0xFFE94057.toInt(), 0xFFFFD0A6.toInt()), // tím - đỏ rực
+        Theme(0xFF1E3C72.toInt(), 0xFF2A5298.toInt(), 0xFF7FB3FF.toInt())  // xanh biển đêm
+    )
+
+    private val BIRTHDAY_WISHES = listOf(
+        "Chúc mừng sinh nhật! Chúc bạn tuổi mới thật nhiều sức khỏe, bình an và niềm vui ngập tràn.",
+        "Sinh nhật vui vẻ nhé! Mong mọi điều tốt đẹp nhất sẽ đến với bạn trong năm mới này.",
+        "Thêm một tuổi mới, thêm thật nhiều hạnh phúc, thành công và những điều bạn mong ước!",
+        "Chúc bạn luôn mạnh khỏe, rạng rỡ và được bao quanh bởi những người yêu thương.",
+        "Chúc mừng ngày đặc biệt của bạn! Hy vọng hôm nay thật ấm áp và tràn ngập tiếng cười.",
+        "Tuổi mới bình an, công việc thuận lợi, gia đình êm ấm và mọi dự định đều thành hiện thực nhé!",
+        "Cảm ơn bạn đã xuất hiện trong cuộc sống của mình. Chúc bạn sinh nhật thật trọn vẹn!",
+        "Chúc bạn một năm mới nhiều may mắn, luôn tươi trẻ và giữ mãi nụ cười trên môi.",
+        "Sinh nhật là dịp để yêu thương bản thân hơn. Chúc bạn có một ngày thật đáng nhớ!",
+        "Gửi bạn ngàn lời chúc tốt đẹp nhất: sức khỏe dồi dào, tài lộc đầy nhà, vạn sự như ý!"
+    )
+
+    /** Chọn ngẫu nhiên một lời chúc sinh nhật, tránh trùng với lời vừa dùng. */
+    fun randomBirthdayWish(previous: String? = null): String {
+        val pool = BIRTHDAY_WISHES.filter { it != previous }
+        return pool.random()
+    }
+
+    private fun buildBirthdayBlocks(
+        s: Float,
+        name: String,
+        wish: String,
+        dateLabel: String,
+        glow: Int
+    ): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("🎂", 150f * s, contentW), 10f * s)
+        centered(xamLayout("CHÚC MỪNG SINH NHẬT", 48f * s, contentW, bold = true, color = XAM_GOLD), 18f * s)
+        centered(xamLayout(name, 104f * s, contentW, bold = true), 20f * s)
+
+        val pillLayout = xamLayout(dateLabel, 34f * s, contentW, bold = true)
+        val pillTextW = (0 until pillLayout.lineCount).maxOf { pillLayout.getLineWidth(it) }
+        val pillW = pillTextW + 80f * s
+        val pillH = 64f * s
+        blocks += XamBlock(pillH, 40f * s) { c, y ->
+            val r = RectF((W - pillW) / 2f, y, (W + pillW) / 2f, y + pillH)
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, fillPaint(Color.WHITE, 45))
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, strokePaint(Color.WHITE, 210, 3f))
+            drawLayoutAt(c, pillLayout, (W - pillTextW) / 2f, y + (pillH - pillLayout.height) / 2f)
+        }
+
+        val pad = 40f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val wishLayout = xamLayout(wish, 42f * s, innerW, italic = true, alpha = 245)
+        val cardH = pad * 2 + wishLayout.height
+        blocks += XamBlock(cardH, 36f * s) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 48f * s, 48f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 48f * s, 48f * s, strokePaint(glow, 150, 3f))
+            drawLayoutAt(c, wishLayout, left + pad, y + pad)
+        }
+
+        centered(xamLayout("🎉  🎈  🎁  🎈  🎉", 56f * s, contentW), 0f)
+        return blocks
+    }
+
+    /** Vẽ thẻ chúc mừng sinh nhật (1080x1350). Nên gọi ở luồng nền. */
+    fun renderBirthday(
+        context: Context,
+        name: String,
+        wish: String,
+        dateLabel: String,
+        seed: Int = Random.nextInt()
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = BDAY_THEMES[rnd.nextInt(BDAY_THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(0, 2, 4, 11, 12).random(rnd), rnd, theme)
+
+        // Hoa giấy lấp lánh
+        val confetti = fillPaint(Color.WHITE, 190)
+        repeat(26) {
+            sparkle(canvas, rnd.nextFloat() * W, rnd.nextFloat() * H * 0.92f, 8f + rnd.nextFloat() * 18f, confetti)
+        }
+
+        val safeName = name.trim().take(40)
+        val areaTop = 70f
+        val areaH = 1180f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildBirthdayBlocks(s, safeName, wish, dateLabel, theme.glow)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.4f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawCentered(canvas, appName, 1305f, paint(30f, alpha = 170))
+        return bmp
+    }
+
+    suspend fun renderBirthdayAsync(
+        context: Context,
+        name: String,
+        wish: String,
+        dateLabel: String,
+        seed: Int
+    ): Bitmap = withContext(Dispatchers.Default) {
+        renderBirthday(context, name, wish, dateLabel, seed)
+    }
 }

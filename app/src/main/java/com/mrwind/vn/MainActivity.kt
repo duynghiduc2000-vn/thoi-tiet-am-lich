@@ -135,6 +135,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -6306,6 +6307,10 @@ fun ThoiTietAmLichApp() {
     var showCheckInPopup by remember { mutableStateOf(false) }
     var showResetStreakConfirm by remember { mutableStateOf(false) }
     var checkInReloadSignal by remember { mutableIntStateOf(0) }
+    // Nhắc điểm danh mỗi ngày (mặc định 20:00)
+    var reminderEnabled by remember { mutableStateOf(CheckInReminder.isEnabled(context)) }
+    var reminderHour by remember { mutableIntStateOf(CheckInReminder.hour(context)) }
+    var reminderMinute by remember { mutableIntStateOf(CheckInReminder.minute(context)) }
     var badgeUnlockQueue by remember { mutableStateOf<List<BadgeDef>>(emptyList()) }
     fun recordBadgeProgress(track: BadgeTrack, announceCheckIn: Boolean = false) {
         val result = BadgeHelper.record(appContext, track)
@@ -6617,6 +6622,13 @@ fun ThoiTietAmLichApp() {
     val todayBirthdays = remember(birthdays) { BirthdayHelper.getTodayBirthdays(context) }
     val showAdminBirthdayToday = remember { BirthdayHelper.isAdminBirthdayToday() }
     var showBirthdayPopup by remember { mutableStateOf(false) }
+    // Thẻ chúc mừng sinh nhật (tạo để lưu rồi gửi)
+    var bdayCardName by remember { mutableStateOf<String?>(null) }
+    var bdayCardDate by remember { mutableStateOf("") }
+    var bdayCardWish by remember { mutableStateOf("") }
+    var bdayCardSeed by remember { mutableIntStateOf(0) }
+    var bdayCardBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var isSavingBdayCard by remember { mutableStateOf(false) }
     var showMonthDetail by remember { mutableStateOf(false) }
     var monthDetailDate by remember { mutableStateOf(McDate.today()) }
     var showAddManualEvent by remember { mutableStateOf(false) }
@@ -6807,6 +6819,7 @@ fun ThoiTietAmLichApp() {
                     applyBgMusicState()
                     TodoHelper.ensureChannel(context)
                     recordBadgeProgress(BadgeTrack.CHECKIN, announceCheckIn = true)
+                    if (BadgeHelper.isEarlyNow()) recordBadgeProgress(BadgeTrack.EARLY)
                     dailyMoodState = DailyMoodHelper.loadOrResetToday(context)
                     liXiSeason = isLiXiSeasonNow()
                     refreshTodosAndCheckDueTasks()
@@ -7269,6 +7282,112 @@ fun ThoiTietAmLichApp() {
         } else {
             renderAndSaveXam()
         }
+    }
+
+    // ----- Thẻ chúc mừng sinh nhật -----
+    LaunchedEffect(bdayCardName, bdayCardWish, bdayCardSeed) {
+        val name = bdayCardName
+        if (name == null) {
+            bdayCardBitmap = null
+        } else {
+            bdayCardBitmap = try {
+                ShareCardHelper.renderBirthdayAsync(context, name, bdayCardWish, bdayCardDate, bdayCardSeed)
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    fun openBirthdayCard(name: String, dateLabel: String) {
+        bdayCardDate = dateLabel
+        bdayCardWish = ShareCardHelper.randomBirthdayWish()
+        bdayCardSeed = Random.nextInt()
+        bdayCardName = name
+    }
+
+    fun renderAndSaveBdayCard() {
+        val bmp = bdayCardBitmap ?: return
+        if (isSavingBdayCard) return
+        scope.launch {
+            isSavingBdayCard = true
+            val ok = try {
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "SinhNhat")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingBdayCard = false
+            Toast.makeText(
+                context,
+                if (ok) "Đã lưu thẻ vào thư viện ảnh, mở Zalo/Messenger để gửi nhé!" else "Không lưu được thẻ, vui lòng thử lại",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val bdayStoragePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            renderAndSaveBdayCard()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun saveBdayCard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            bdayStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveBdayCard()
+        }
+    }
+
+    // ----- Nhắc điểm danh -----
+    LaunchedEffect(Unit) { CheckInReminder.ensureScheduled(appContext) }
+
+    fun applyReminderEnabled(enabled: Boolean) {
+        reminderEnabled = enabled
+        CheckInReminder.setEnabled(appContext, enabled)
+    }
+
+    val reminderPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            applyReminderEnabled(true)
+        } else {
+            Toast.makeText(context, "Cần cấp quyền thông báo để nhận nhắc điểm danh", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun onReminderToggle(checked: Boolean) {
+        if (!checked) {
+            applyReminderEnabled(false)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            reminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            applyReminderEnabled(true)
+        }
+    }
+
+    fun pickReminderTime() {
+        android.app.TimePickerDialog(
+            context,
+            { _, h, m ->
+                reminderHour = h
+                reminderMinute = m
+                CheckInReminder.setTime(appContext, h, m)
+            },
+            reminderHour,
+            reminderMinute,
+            true
+        ).show()
     }
 
     val sharePhotoPickerLauncher = rememberLauncherForActivityResult(
@@ -8171,6 +8290,71 @@ fun ThoiTietAmLichApp() {
                                                         } catch (_: Exception) {
                                                         }
                                                     }
+                                                )
+                                            }
+
+                                            SectionHairline(palette)
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp)
+                                            ) {
+                                                Text(
+                                                    "Nhắc điểm danh mỗi ngày",
+                                                    fontSize = 13.5.sp,
+                                                    color = palette.textPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Switch(
+                                                    checked = reminderEnabled,
+                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
+                                                    onCheckedChange = { checked -> onReminderToggle(checked) }
+                                                )
+                                            }
+
+                                            if (reminderEnabled) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(44.dp)
+                                                ) {
+                                                    Text(
+                                                        "Giờ nhắc",
+                                                        fontSize = 13.sp,
+                                                        color = palette.textPrimary,
+                                                        fontWeight = FontWeight.Medium,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(50))
+                                                            .background(accentCompose.copy(alpha = 0.18f))
+                                                            .border(1.dp, accentCompose.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                                            .clickable { pickReminderTime() }
+                                                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Text(
+                                                            "⏰ " + CheckInReminder.timeLabel(reminderHour, reminderMinute),
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = accentCompose
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    "Chỉ nhắc khi hôm đó bạn chưa mở app. Giờ nhắc có thể trễ vài phút khi máy ở chế độ tiết kiệm pin.",
+                                                    fontSize = 12.sp,
+                                                    color = palette.textSecondary
                                                 )
                                             }
                                         }
@@ -12813,7 +12997,7 @@ fun ThoiTietAmLichApp() {
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Tính năng này sẽ reset toàn bộ chuỗi điểm danh, chuỗi cảm xúc và chuỗi món ăn của bạn. Bạn chắc chắn chứ?",
+                                text = "Tính năng này sẽ reset toàn bộ chuỗi điểm danh, chuỗi cảm xúc, chuỗi món ăn và chuỗi dậy sớm của bạn. Bạn chắc chắn chứ?",
                                 fontSize = 14.sp,
                                 color = palette.popupTextPrimary,
                                 textAlign = TextAlign.Center
@@ -13850,14 +14034,39 @@ fun ThoiTietAmLichApp() {
                                                     "🎉 ${person.name}",
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = palette.popupTextPrimary,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
                                                 )
+                                                Spacer(modifier = Modifier.width(8.dp))
                                                 Text(
                                                     "${person.day.toString().padStart(2, '0')}/${person.month.toString().padStart(2, '0')}",
                                                     style = MaterialTheme.typography.labelLarge,
                                                     color = accentCompose,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(accentCompose.copy(alpha = 0.18f))
+                                                        .border(1.dp, accentCompose.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                                        .clickable {
+                                                            openBirthdayCard(
+                                                                person.name,
+                                                                "${person.day.toString().padStart(2, '0')}/${person.month.toString().padStart(2, '0')}"
+                                                            )
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                                ) {
+                                                    Text(
+                                                        "🎁 Thẻ chúc",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = accentCompose
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -13890,6 +14099,95 @@ fun ThoiTietAmLichApp() {
                                     "Tuyệt vời, đã nhớ!",
                                     fontWeight = FontWeight.Bold
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up thẻ chúc mừng sinh nhật: xem trước, đổi lời chúc / nền, lưu ảnh
+                AnimatedPopupOverlay(
+                    visible = bdayCardName != null,
+                    onDismiss = { bdayCardName = null },
+                    dismissOnBackdropClick = true
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(18.dp)
+                        ) {
+                            Text(
+                                text = "🎁 Thẻ chúc mừng sinh nhật",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            val cardBmp = bdayCardBitmap
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(4f / 5f)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(palette.popupBoxBg)
+                            ) {
+                                if (cardBmp != null) {
+                                    val cardImage = remember(cardBmp) { cardBmp.asImageBitmap() }
+                                    Image(
+                                        bitmap = cardImage,
+                                        contentDescription = "Thẻ chúc mừng sinh nhật",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text("Đang tạo thẻ...", color = palette.popupTextSecondary)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        bdayCardWish = ShareCardHelper.randomBirthdayWish(bdayCardWish)
+                                        bdayCardSeed = Random.nextInt()
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Text("🎲 Đổi lời chúc", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = { saveBdayCard() },
+                                    enabled = cardBmp != null && !isSavingBdayCard,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accentCompose,
+                                        contentColor = palette.onAccentText
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                ) {
+                                    Text(
+                                        if (isSavingBdayCard) "Đang lưu..." else "📥 Lưu ảnh",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Lưu ảnh xong, mở Zalo/Messenger và chọn ảnh trong thư viện để gửi.",
+                                fontSize = 12.sp,
+                                color = palette.popupTextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(onClick = { bdayCardName = null }) {
+                                Text("Đóng", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

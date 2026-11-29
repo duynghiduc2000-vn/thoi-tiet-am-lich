@@ -94,6 +94,7 @@ enum class BadgeTrack(val key: String, val title: String, val emoji: String) {
     CHECKIN("checkin", "Điểm danh", "📅"),
     MOOD("mood", "Cảm xúc", "😊"),
     FOOD("food", "Ăn uống", "🍽️"),
+    EARLY("early", "Dậy sớm", "🌅"),
     CARE("care", "Quan tâm người khác", "🎂")
 }
 
@@ -119,6 +120,7 @@ data class BadgeDef(
             BadgeTrack.CHECKIN -> "Mở ứng dụng điểm danh liên tục $milestoneLabel."
             BadgeTrack.MOOD -> "Ghi lại cảm xúc liên tục $milestoneLabel."
             BadgeTrack.FOOD -> "Chọn gợi ý món ăn liên tục $milestoneLabel."
+            BadgeTrack.EARLY -> "Mở ứng dụng trong khung ${BadgeHelper.EARLY_START_HOUR}h–${BadgeHelper.EARLY_END_HOUR}h sáng liên tục $milestoneLabel."
             BadgeTrack.CARE -> "Lưu ngày sinh nhật của $days người và giữ nguyên, không xóa."
         }
 }
@@ -137,6 +139,9 @@ object BadgeCatalog {
     private val MOOD_GLYPHS = listOf("🙂", "😄", "🥰", "🤩", "👑")
     private val FOOD_NAMES = listOf("Ăn chơi", "Sành ăn", "Food reviewer", "Thánh ăn", "Bậc thầy ăn uống")
     private val FOOD_GLYPHS = listOf("🍜", "🍱", "🍽️", "😋", "🏆")
+    private val EARLY_DAYS = listOf(3, 7, 14, 30, 50)
+    private val EARLY_NAMES = listOf("Dậy sớm tập sự", "Chim sớm", "Ong thợ chăm chỉ", "Bình minh của tôi", "Bậc thầy bình minh")
+    private val EARLY_GLYPHS = listOf("🐣", "🐦", "🐝", "🌅", "🌞")
     private val CARE_COUNTS = listOf(1, 3, 5, 7, 10)
     private val CARE_NAMES = listOf("Người ghi nhớ", "Người chu đáo", "Trái tim ấm áp", "Người kết nối", "Bậc thầy quan tâm")
     private val CARE_GLYPHS = listOf("🎂", "🎁", "💝", "🤝", "💖")
@@ -146,6 +151,7 @@ object BadgeCatalog {
         CHECKIN_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.CHECKIN, d, i, CHECKIN_NAMES[i], "")) }
         STREAK_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.MOOD, d, i, MOOD_NAMES[i], MOOD_GLYPHS[i])) }
         STREAK_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.FOOD, d, i, FOOD_NAMES[i], FOOD_GLYPHS[i])) }
+        EARLY_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.EARLY, d, i, EARLY_NAMES[i], EARLY_GLYPHS[i])) }
         CARE_COUNTS.forEachIndexed { i, n -> list.add(BadgeDef(BadgeTrack.CARE, n, i, CARE_NAMES[i], CARE_GLYPHS[i])) }
         list
     }
@@ -202,6 +208,9 @@ object BadgeHelper {
     private const val TZ_ID = "Asia/Ho_Chi_Minh"
     const val MAX_CHECKIN_DAYS = 800
     const val MAKEUP_PER_MONTH = 3
+    /** Khung giờ "dậy sớm": từ 4h00 đến trước 6h00 sáng (giờ Việt Nam). */
+    const val EARLY_START_HOUR = 4
+    const val EARLY_END_HOUR = 6
     private const val MAX_MAKEUPS = 200
     private const val MAX_COUNT = 100_000
     private val DATE_REGEX = Regex("\\d{4}-\\d{2}-\\d{2}")
@@ -215,6 +224,12 @@ object BadgeHelper {
     fun todayKey(): String {
         val c = Calendar.getInstance(tz())
         return formatKey(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+    }
+
+    /** Bây giờ có nằm trong khung giờ dậy sớm không. */
+    fun isEarlyNow(): Boolean {
+        val h = Calendar.getInstance(tz()).get(Calendar.HOUR_OF_DAY)
+        return h >= EARLY_START_HOUR && h < EARLY_END_HOUR
     }
 
     fun parseKey(key: String): Triple<Int, Int, Int>? {
