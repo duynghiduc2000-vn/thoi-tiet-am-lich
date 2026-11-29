@@ -5604,6 +5604,15 @@ private val ACCENT_OPTIONS = listOf(
     AccentOption("Hồng phấn", 0xFFF48FB1.toInt()),
     AccentOption("Tím oải hương", 0xFFBA68C8.toInt()),
     AccentOption("Tím hoa cà", 0xFF9575CD.toInt()),
+    AccentOption("Đỏ cherry", 0xFFFF1744.toInt()),
+    AccentOption("Be cát", 0xFFD7B98E.toInt()),
+    AccentOption("Xanh lục bảo", 0xFF26C281.toInt()),
+    AccentOption("Vàng kim", 0xFFD4AF37.toInt()),
+    AccentOption("Cam cháy", 0xFFF57C00.toInt()),
+    AccentOption("Hồng fuchsia", 0xFFE040FB.toInt()),
+    AccentOption("Nâu cà phê", 0xFFA1887F.toInt()),
+    AccentOption("Xám xanh", 0xFF90A4AE.toInt()),
+    AccentOption("Xám lông chuột", 0xFF9E9E9E.toInt()),
     AccentOption("Trắng ngà", 0xFFF5F5F5.toInt())
 )
 
