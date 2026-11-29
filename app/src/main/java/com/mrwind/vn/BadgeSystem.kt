@@ -91,12 +91,12 @@ import kotlin.math.sin
 //  - Dữ liệu lưu trong SharedPreferences "badge_prefs", có xuất / nhập qua BackupHelper.
 // =====================================================================================
 
-enum class BadgeTrack(val key: String, val title: String, val emoji: String) {
-    CHECKIN("checkin", "Điểm danh", "📅"),
-    MOOD("mood", "Cảm xúc", "😊"),
-    FOOD("food", "Ăn uống", "🍽️"),
-    EARLY("early", "Dậy sớm", "🌅"),
-    CARE("care", "Quan tâm người khác", "🎂")
+enum class BadgeTrack(val key: String, val title: String, val emoji: String, val howTo: String) {
+    CHECKIN("checkin", "Điểm danh", "📅", "Điểm danh hằng ngày để nhận huy hiệu khi đạt mốc"),
+    MOOD("mood", "Cảm xúc", "😊", "Ghi lại cảm xúc hằng ngày để nhận huy hiệu khi đạt mốc"),
+    FOOD("food", "Ăn uống", "🍽️", "Sử dụng tính năng gợi ý món ăn hằng ngày để nhận huy hiệu"),
+    EARLY("early", "Dậy sớm", "🌅", "Mở ứng dụng trong khoảng 4h - 6h hằng ngày để nhận huy hiệu"),
+    CARE("care", "Quan tâm người khác", "🎂", "Thêm nhắc ngày sinh nhật đạt mốc để nhận huy hiệu")
 }
 
 private val BADGE_TIER_NAMES = listOf("Đồng", "Bạc", "Vàng", "Đỏ", "Siêu cấp", "Huyền thoại")
@@ -1484,6 +1484,14 @@ private fun BadgeCollectionScreen(
                 color = accent
             )
         }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = track.howTo,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            color = palette.popupTextSecondary,
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(modifier = Modifier.height(8.dp))
         list.chunked(4).forEach { rowItems ->
             Row(
