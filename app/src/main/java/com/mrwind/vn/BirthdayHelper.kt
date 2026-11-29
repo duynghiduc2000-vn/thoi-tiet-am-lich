@@ -768,8 +768,8 @@ object BirthdayHelper {
         }
     }
 
-    // Gọi trực tiếp AppPrefs. Trước đây dùng "reflection" (getMethod/invoke với null) nên luôn lỗi
-    // ngầm vì AppPrefs là object Kotlin => khóa chống lặp không bao giờ được lưu/đọc => thông báo lặp mãi.
+    // Gọi trực tiếp AppPrefs. Bản cũ gọi vòng qua reflection nên luôn lỗi ngầm
+    // (AppPrefs là object Kotlin) => khóa chống lặp không được lưu/đọc => thông báo lặp mãi.
     private fun isHolidayReminderEnabled(context: Context): Boolean =
         AppPrefs.isHolidayReminderEnabled(context)
 
@@ -871,6 +871,16 @@ object BirthdayHelper {
         return dateKeyForCalendar(vietnamCalendarAtOffset(0))
     }
 
+    /**
+     * Khóa "đã xử lý hôm nay" cho sinh nhật người dùng = ngày + danh sách ID người có sinh nhật hôm nay.
+     * Nhờ vậy thêm một sinh nhật MỚI rơi vào hôm nay vẫn được nhắc (pop-up + thông báo),
+     * còn mở app nhiều lần thì không bị lặp.
+     */
+    fun birthdayDayToken(context: Context): String {
+        val ids = getTodayBirthdays(context).map { it.id }.sorted().joinToString(",")
+        return "${todayDateKey()}|$ids"
+    }
+
     fun isAdminBirthdayToday(): Boolean {
         val cal = vietnamCalendarAtOffset(0)
         val day = cal.get(Calendar.DAY_OF_MONTH)
@@ -888,7 +898,7 @@ object BirthdayHelper {
     fun shouldShowAppPopupToday(context: Context): Boolean {
         // Sinh nhật người dùng: chỉ hiện khi hôm nay chưa bấm "đã nhớ" (trước đây thiếu kiểm tra này)
         val hasUserBirthdaysToday = getTodayBirthdays(context).isNotEmpty() &&
-            AppPrefs.getLastPopupDate(context) != todayDateKey()
+            AppPrefs.getLastPopupDate(context) != birthdayDayToken(context)
         val hasAdminPopupToday = isAdminBirthdayToday() &&
             AppPrefs.getLastAdminPopupDate(context) != todayDateKey()
         val activeHolidays = getActiveHolidaysForToday(context)
@@ -900,11 +910,20 @@ object BirthdayHelper {
         return hasUserBirthdaysToday || hasAdminPopupToday || hasHolidayPopupToday || hasRamMung1PopupToday
     }
 
+    /** Chỉ xét pop-up sinh nhật (người dùng + admin): còn sinh nhật hôm nay mà chưa xác nhận. */
+    fun shouldShowBirthdayPopupToday(context: Context): Boolean {
+        val hasUser = getTodayBirthdays(context).isNotEmpty() &&
+            AppPrefs.getLastPopupDate(context) != birthdayDayToken(context)
+        val hasAdmin = isAdminBirthdayToday() &&
+            AppPrefs.getLastAdminPopupDate(context) != todayDateKey()
+        return hasUser || hasAdmin
+    }
+
     /** Chỉ đánh dấu pop-up sinh nhật (người dùng + admin) đã được xác nhận hôm nay. */
     fun markBirthdayPopupShownToday(context: Context) {
         val key = todayDateKey()
         if (getTodayBirthdays(context).isNotEmpty()) {
-            AppPrefs.setLastPopupDate(context, key)
+            AppPrefs.setLastPopupDate(context, birthdayDayToken(context))
         }
         if (isAdminBirthdayToday()) {
             AppPrefs.setLastAdminPopupDate(context, key)
@@ -922,7 +941,7 @@ object BirthdayHelper {
     fun markAppPopupShownToday(context: Context) {
         val key = todayDateKey()
         if (getTodayBirthdays(context).isNotEmpty()) {
-            AppPrefs.setLastPopupDate(context, key)
+            AppPrefs.setLastPopupDate(context, birthdayDayToken(context))
         }
         if (isAdminBirthdayToday()) {
             AppPrefs.setLastAdminPopupDate(context, key)
@@ -989,7 +1008,7 @@ object BirthdayHelper {
         val isAdminToday = isAdminBirthdayToday()
         if (todayBirthdays.isEmpty() && !isAdminToday) return
 
-        val key = todayDateKey()
+        val key = birthdayDayToken(context) + if (isAdminToday) "|admin" else ""
         if (AppPrefs.getLastNotifyDate(context) == key) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

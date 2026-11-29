@@ -4297,14 +4297,19 @@ private fun MainBottomTabBar(
  * ("Tuyệt vời, đã nhớ!" / "Đã rõ!") ở một pop-up nhắc trong hôm nay. Bấm X thì không ghi.
  * [kind]: "birthday", "holiday", "rammung1".
  */
+// Sinh nhật: dấu xác nhận gồm cả danh sách người có sinh nhật hôm nay, để thêm người MỚI vẫn hiện pop-up.
+private fun popupAckStamp(context: Context, kind: String): String =
+    if (kind == "birthday") BirthdayHelper.birthdayDayToken(context)
+    else BirthdayHelper.todayDateKey().toString()
+
 private fun isPopupAckedToday(context: Context, kind: String): Boolean =
     context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
-        .getString("popup_ack_day_$kind", null) == BirthdayHelper.todayDateKey().toString()
+        .getString("popup_ack_day_$kind", null) == popupAckStamp(context, kind)
 
 private fun ackPopupToday(context: Context, kind: String) {
     context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
         .edit()
-        .putString("popup_ack_day_$kind", BirthdayHelper.todayDateKey().toString())
+        .putString("popup_ack_day_$kind", popupAckStamp(context, kind))
         .apply()
 }
 
@@ -6960,6 +6965,11 @@ fun ThoiTietAmLichApp() {
                     liXiSeason = isLiXiSeasonNow()
                     refreshTodosAndCheckDueTasks()
                     BirthdayHelper.runDailyBackgroundReminders(context)
+                    if (BirthdayHelper.shouldShowBirthdayPopupToday(context) &&
+                        !isPopupAckedToday(context, "birthday")
+                    ) {
+                        showBirthdayPopup = true
+                    }
                 }
                 Lifecycle.Event.ON_PAUSE,
                 Lifecycle.Event.ON_STOP -> {
@@ -10164,6 +10174,13 @@ fun ThoiTietAmLichApp() {
                                                     bdayNameInput = ""
                                                     bdayError = null
                                                     BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
+                                                    // Vừa thêm sinh nhật rơi vào hôm nay: hiện pop-up ngay
+                                                    if (BirthdayHelper.getTodayBirthdays(context).any {
+                                                            it.name == nameTrim && it.day == d && it.month == m
+                                                        }
+                                                    ) {
+                                                        showBirthdayPopup = true
+                                                    }
                                                 },
                                                 shape = RoundedCornerShape(16.dp),
                                                 modifier = Modifier
