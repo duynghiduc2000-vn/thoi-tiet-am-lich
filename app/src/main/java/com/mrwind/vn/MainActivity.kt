@@ -182,6 +182,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -239,6 +240,7 @@ import java.util.TimeZone
 import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -5230,6 +5232,353 @@ private fun openExternalUrlSafely(context: Context, url: String) {
     }
 }
 
+private enum class WeatherFxKind { CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, SNOW, THUNDER }
+
+private fun weatherFxKind(code: Int): WeatherFxKind = when (code) {
+    0 -> WeatherFxKind.CLEAR
+    1, 2 -> WeatherFxKind.PARTLY
+    3 -> WeatherFxKind.CLOUDY
+    45, 48 -> WeatherFxKind.FOG
+    51, 53, 55, 56, 57 -> WeatherFxKind.DRIZZLE
+    61, 63, 65, 66, 67, 80, 81, 82 -> WeatherFxKind.RAIN
+    71, 73, 75, 77, 85, 86 -> WeatherFxKind.SNOW
+    95, 96, 99 -> WeatherFxKind.THUNDER
+    else -> WeatherFxKind.PARTLY
+}
+
+// Số ngẫu nhiên "cố định" theo (i, salt) -> vị trí hạt không nhảy giữa các khung hình
+private fun fxRand(i: Int, salt: Int): Float {
+    var x = i * 374761393 + salt * 668265263
+    x = (x xor (x ushr 13)) * 1274126177.toInt()
+    x = x xor (x ushr 16)
+    return (x and 0xFFFF) / 65535f
+}
+
+private fun fxFract(v: Float): Float = v - floor(v)
+
+private const val FX_TWO_PI = (2.0 * PI).toFloat()
+
+// (dx, dy, bán kính) của các cụm mây, đơn vị tương đối
+private val FX_CLOUD_PUFFS = arrayOf(
+    floatArrayOf(-0.95f, 0.18f, 0.55f),
+    floatArrayOf(-0.45f, -0.14f, 0.78f),
+    floatArrayOf(0.22f, -0.22f, 0.88f),
+    floatArrayOf(0.90f, 0.10f, 0.62f),
+    floatArrayOf(0.05f, 0.20f, 0.92f)
+)
+
+private fun DrawScope.fxSoftCloud(cx: Float, cy: Float, s: Float, color: Color) {
+    val unit = 36.dp.toPx() * s
+    for (p in FX_CLOUD_PUFFS) {
+        val c = Offset(cx + p[0] * unit, cy + p[1] * unit)
+        val r = p[2] * unit
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to color,
+                0.55f to color.copy(alpha = color.alpha * 0.8f),
+                1f to color.copy(alpha = 0f),
+                center = c,
+                radius = r
+            ),
+            radius = r,
+            center = c
+        )
+    }
+}
+
+private fun DrawScope.fxClouds(t: Float, count: Int, isDark: Boolean, stormy: Boolean, yRange: Float) {
+    val w = size.width
+    val h = size.height
+    val margin = 210.dp.toPx()
+    val color = when {
+        stormy && isDark -> Color(0xFFB0BEC5).copy(alpha = 0.13f)
+        stormy -> Color(0xFF455A64).copy(alpha = 0.20f)
+        isDark -> Color.White.copy(alpha = 0.10f)
+        else -> Color(0xFF78909C).copy(alpha = 0.16f)
+    }
+    for (i in 0 until count) {
+        val lap = 1 + (i % 2) // số vòng trôi qua màn hình trong 60s
+        val x = fxFract(fxRand(i, 1) + t * lap) * (w + margin * 2f) - margin
+        val y = h * (0.03f + yRange * fxRand(i, 2))
+        val s = 0.75f + fxRand(i, 3) * 0.85f
+        fxSoftCloud(x, y, s, color)
+    }
+}
+
+private fun DrawScope.fxSun(t: Float, isDark: Boolean, partly: Boolean) {
+    val w = size.width
+    val base = minOf(w * 0.30f, size.height * 0.9f)
+    val c = Offset(w * 0.82f, base * 0.28f)
+    val pulse = 1f + 0.06f * sin(FX_TWO_PI * t * 12f)
+    val amber = if (isDark) Color(0xFFFFCA28) else Color(0xFFFFB300)
+    val glowA = (if (isDark) 0.20f else 0.30f) * (if (partly) 0.8f else 1f)
+    val glowR = base * 1.5f * pulse
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to amber.copy(alpha = glowA),
+            0.4f to amber.copy(alpha = glowA * 0.45f),
+            1f to amber.copy(alpha = 0f),
+            center = c,
+            radius = glowR
+        ),
+        radius = glowR,
+        center = c
+    )
+    val coreR = base * 0.30f
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to Color(0xFFFFF59D).copy(alpha = 0.85f),
+            0.8f to Color(0xFFFFCA28).copy(alpha = 0.55f),
+            1f to amber.copy(alpha = 0f),
+            center = c,
+            radius = coreR
+        ),
+        radius = coreR,
+        center = c
+    )
+    val rayCount = 14
+    val rayColor = amber.copy(alpha = if (isDark) 0.16f else 0.24f)
+    val strokeW = 2.4.dp.toPx()
+    for (i in 0 until rayCount) {
+        val ang = (i.toFloat() / rayCount + t * 12f / rayCount) * FX_TWO_PI
+        val r1 = base * 0.42f
+        val r2 = base * (if (i % 2 == 0) 0.95f else 0.72f) * pulse
+        drawLine(
+            color = rayColor,
+            start = Offset(c.x + cos(ang) * r1, c.y + sin(ang) * r1),
+            end = Offset(c.x + cos(ang) * r2, c.y + sin(ang) * r2),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+private fun DrawScope.fxDustMotes(t: Float, accent: Color, isDark: Boolean) {
+    val w = size.width
+    val h = size.height
+    for (i in 0 until 16) {
+        val lap = 1 + (i % 2)
+        val fx = fxFract(fxRand(i, 1) + t * lap)
+        val x = fx * w
+        val y = fxRand(i, 2) * h * 0.85f + sin(FX_TWO_PI * (t * (4 + i % 4) + fxRand(i, 3))) * 10.dp.toPx()
+        val edge = sin(PI.toFloat() * fx)
+        val r = (1.4f + fxRand(i, 4) * 1.8f).dp.toPx()
+        drawCircle(
+            color = accent.copy(alpha = (if (isDark) 0.22f else 0.26f) * edge),
+            radius = r,
+            center = Offset(x, y)
+        )
+    }
+}
+
+private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
+    val w = size.width
+    val r = minOf(w * 0.075f, size.height * 0.3f)
+    val c = Offset(w * 0.80f, r * 2.2f)
+    val glowR = r * 3.6f * (1f + 0.04f * sin(FX_TWO_PI * t * 12f))
+    val tint = if (isDark) Color(0xFFFFF3C4) else Color(0xFFFFD54F)
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to tint.copy(alpha = if (isDark) 0.22f else 0.26f),
+            0.45f to tint.copy(alpha = if (isDark) 0.08f else 0.10f),
+            1f to tint.copy(alpha = 0f),
+            center = c,
+            radius = glowR
+        ),
+        radius = glowR,
+        center = c
+    )
+    val moon = buildCrescentMoonPath(
+        outerCenter = c,
+        outerRadius = r,
+        innerCenter = Offset(c.x + r * 0.48f, c.y - r * 0.18f),
+        innerRadius = r * 0.86f
+    )
+    drawPath(path = moon, color = tint.copy(alpha = if (isDark) 0.88f else 0.80f))
+}
+
+private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: Boolean) {
+    val w = size.width
+    val h = size.height
+    val color = if (isDark) Color.White else Color(0xFF3949AB)
+    for (i in 0 until count) {
+        val x = fxRand(i, 1) * w
+        val y = fxRand(i, 2) * h * 0.55f
+        val n = 10 + (i % 3) * 10
+        val tw = 0.5f + 0.5f * sin(FX_TWO_PI * (t * n + fxRand(i, 3)))
+        val a = (if (isDark) 0.75f else 0.40f) * (0.3f + 0.7f * tw)
+        val r = (0.7f + fxRand(i, 4) * 1.1f).dp.toPx()
+        drawCircle(color = color.copy(alpha = a), radius = r, center = Offset(x, y))
+        if (i % 6 == 0) {
+            val arm = r * 3.4f
+            val sw = 0.8.dp.toPx()
+            drawLine(color.copy(alpha = a * 0.6f), Offset(x - arm, y), Offset(x + arm, y), sw, StrokeCap.Round)
+            drawLine(color.copy(alpha = a * 0.6f), Offset(x, y - arm), Offset(x, y + arm), sw, StrokeCap.Round)
+        }
+    }
+    if (shooting) {
+        val f = fxFract(t * 3f)
+        if (f < 0.07f) {
+            val idx = floor(t * 3f).toInt()
+            val u = f / 0.07f
+            val x0 = w * (0.10f + 0.55f * fxRand(idx, 7))
+            val y0 = h * (0.02f + 0.12f * fxRand(idx, 8))
+            val dx = w * 0.30f
+            val dy = dx * 0.5f
+            val hx = x0 + dx * u
+            val hy = y0 + dy * u
+            val fade = sin(PI.toFloat() * u)
+            val tdx = dx * 0.35f
+            val tdy = dy * 0.35f
+            for (k in 0 until 6) {
+                drawLine(
+                    color = color.copy(alpha = fade * 0.7f * (1f - k / 6f)),
+                    start = Offset(hx - tdx * k / 6f, hy - tdy * k / 6f),
+                    end = Offset(hx - tdx * (k + 1) / 6f, hy - tdy * (k + 1) / 6f),
+                    strokeWidth = 1.6.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.fxRain(t: Float, isDark: Boolean, count: Int, heavy: Boolean, storm: Boolean) {
+    val w = size.width
+    val h = size.height
+    val base = if (isDark) Color(0xFFB3E5FC) else Color(0xFF0277BD)
+    val slant = if (storm) 0.34f else 0.18f
+    for (i in 0 until count) {
+        val layer = i % 3 // 0 xa, 1 giữa, 2 gần
+        val len = (when (layer) { 0 -> 9f; 1 -> 15f; else -> 22f } + fxRand(i, 5) * 4f).dp.toPx()
+        val speedN = when (layer) { 0 -> 55; 1 -> 75; else -> 100 }
+        val y = fxFract(fxRand(i, 1) + t * speedN) * (h + len * 2f) - len
+        val x0 = fxRand(i, 2) * (w + h * slant)
+        val x = x0 - y * slant
+        val a = (0.10f + 0.07f * layer) * (if (heavy) 1.25f else 1f)
+        drawLine(
+            color = base.copy(alpha = a),
+            start = Offset(x, y),
+            end = Offset(x - slant * len, y + len),
+            strokeWidth = (0.8f + 0.5f * layer).dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
+    drawRect(
+        brush = Brush.verticalGradient(
+            0.70f to Color.Transparent,
+            1.0f to base.copy(alpha = 0.10f)
+        )
+    )
+}
+
+private fun DrawScope.fxSnow(t: Float, isDark: Boolean, count: Int) {
+    val w = size.width
+    val h = size.height
+    val color = if (isDark) Color.White else Color(0xFF64B5F6)
+    for (i in 0 until count) {
+        val layer = i % 3
+        val r = (when (layer) { 0 -> 1.3f; 1 -> 2.2f; else -> 3.6f } + fxRand(i, 5) * 0.8f).dp.toPx()
+        val fallN = when (layer) { 0 -> 6; 1 -> 9; else -> 12 }
+        val swayN = 4 + layer
+        val y = fxFract(fxRand(i, 1) + t * fallN) * (h + r * 4f) - r * 2f
+        val x = fxRand(i, 2) * w + sin(FX_TWO_PI * (t * swayN + fxRand(i, 3))) * (10 + 10 * layer).dp.toPx()
+        val a = (if (isDark) 0.35f else 0.30f) + 0.18f * layer
+        val c = Offset(x, y)
+        if (layer == 2) {
+            val soft = r * 2.2f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to color.copy(alpha = a),
+                    1f to color.copy(alpha = 0f),
+                    center = c,
+                    radius = soft
+                ),
+                radius = soft,
+                center = c
+            )
+        } else {
+            drawCircle(color = color.copy(alpha = a), radius = r, center = c)
+        }
+    }
+    drawRect(
+        brush = Brush.verticalGradient(
+            0.80f to Color.Transparent,
+            1.0f to color.copy(alpha = if (isDark) 0.07f else 0.14f)
+        )
+    )
+}
+
+private fun DrawScope.fxFog(t: Float, isDark: Boolean) {
+    val w = size.width
+    val h = size.height
+    drawRect(color = if (isDark) Color.White.copy(alpha = 0.05f) else Color(0xFFB0BEC5).copy(alpha = 0.12f))
+    val color = if (isDark) Color(0xFFCFD8DC).copy(alpha = 0.10f) else Color(0xFF90A4AE).copy(alpha = 0.20f)
+    for (b in 0 until 5) {
+        val n = 2 + b % 2
+        val shift = sin(FX_TWO_PI * (t * n + fxRand(b, 1))) * w * 0.12f
+        val cy = h * (0.12f + b * 0.19f)
+        val r = (46f + 18f * fxRand(b, 2)).dp.toPx()
+        for (p in -1..6) {
+            val c = Offset(p * w / 5f + shift, cy)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to color,
+                    1f to color.copy(alpha = 0f),
+                    center = c,
+                    radius = r
+                ),
+                radius = r,
+                center = c
+            )
+        }
+    }
+}
+
+private fun DrawScope.fxLightning(t: Float, isDark: Boolean) {
+    val w = size.width
+    val h = size.height
+    val f = fxFract(t * 8f)
+    val idx = floor(t * 8f).toInt()
+    val env = when {
+        f < 0.015f -> f / 0.015f
+        f < 0.07f -> 1f - (f - 0.015f) / 0.055f
+        f in 0.10f..0.14f -> 0.55f * (1f - (f - 0.10f) / 0.04f)
+        else -> 0f
+    }
+    if (env <= 0.01f) return
+    drawRect(color = Color.White.copy(alpha = (if (isDark) 0.14f else 0.20f) * env))
+    if (f >= 0.14f) return
+
+    val steps = 8
+    val segH = h * 0.5f / steps
+    var x = w * (0.18f + 0.64f * fxRand(idx, 11))
+    var y = 0f
+    val bolt = Path().apply { moveTo(x, y) }
+    val fork = Path()
+    for (k in 0 until steps) {
+        x += (fxRand(idx, 20 + k) - 0.5f) * w * 0.12f
+        y += segH
+        bolt.lineTo(x, y)
+        if (k == 3) {
+            fork.moveTo(x, y)
+            var fx = x
+            var fy = y
+            for (j in 0 until 3) {
+                fx += (0.25f + fxRand(idx, 40 + j) * 0.2f) * w * 0.08f * (if (fxRand(idx, 50) > 0.5f) 1f else -1f)
+                fy += segH * 0.8f
+                fork.lineTo(fx, fy)
+            }
+        }
+    }
+    val glow = Color(0xFFE1BEE7).copy(alpha = 0.22f * env)
+    val core = Color.White.copy(alpha = 0.85f * env)
+    drawPath(bolt, glow, style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(fork, glow, style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(bolt, core, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(fork, core, style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
 @Composable
 private fun TopWeatherCanvasEffect(
     weatherCode: Int,
@@ -5239,6 +5588,7 @@ private fun TopWeatherCanvasEffect(
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false
 ) {
+    // Một vòng lặp 60s; mọi phần tử dùng t * (số nguyên) nên lặp liền mạch, không giật
     val progress: Float
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "top_weather_canvas")
@@ -5246,7 +5596,7 @@ private fun TopWeatherCanvasEffect(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 10_000, easing = LinearEasing),
+                animation = tween(durationMillis = 60_000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "weather_progress"
@@ -5255,159 +5605,56 @@ private fun TopWeatherCanvasEffect(
         progress = 0.25f
     }
 
-    val isThunder = weatherCode in listOf(95, 96, 99)
-    val isRain = weatherCode in listOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82) || isThunder
-    val isFog = weatherCode in listOf(45, 48)
-    val isCloudy = weatherCode in listOf(1, 2, 3)
+    val kind = remember(weatherCode) { weatherFxKind(weatherCode) }
+    val heavy = remember(weatherCode) { weatherCode in intArrayOf(65, 67, 82, 75, 86, 99) }
+    val isDay = remember { isDaytimeWindow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    val countScale = if (fullScreen) 1f else 0.6f
 
     Box(modifier = if (fullScreen) modifier else modifier.clip(RoundedCornerShape(28.dp))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
+            val t = progress
 
-            val sparkleCount = if (fullScreen) 22 else 14
-            val sparkleColor = if (isDark) {
-                accentColor.copy(alpha = 0.20f)
-            } else {
-                accentColor.copy(alpha = 0.24f)
-            }
-            for (i in 0 until sparkleCount) {
-                val baseX = ((i * 97) % 100) / 100f
-                val baseY = ((i * 61 + 13) % 85) / 100f
-                val x = (((baseX + progress * (0.18f + (i % 4) * 0.05f)) % 1.15f) - 0.07f) * w
-                val wave = sin((progress * 2.0 * PI + i * 0.8)).toFloat()
-                val y = (baseY * h + wave * 8.dp.toPx()).coerceIn(6.dp.toPx(), h - 12.dp.toPx())
-                val radius = (2.dp.toPx() + (i % 3) * 1.1.dp.toPx()) * (0.75f + 0.35f * wave)
-                drawCircle(
-                    color = sparkleColor,
-                    radius = radius.coerceAtLeast(1.5.dp.toPx()),
-                    center = Offset(x, y)
-                )
+            // 1) Bầu trời: mặt trời / mặt trăng + sao
+            when (kind) {
+                WeatherFxKind.CLEAR, WeatherFxKind.PARTLY -> {
+                    if (isDay) {
+                        fxSun(t, isDark, partly = kind == WeatherFxKind.PARTLY)
+                        fxDustMotes(t, accentColor, isDark)
+                    } else {
+                        fxStars(t, isDark, (if (kind == WeatherFxKind.CLEAR) 40 else 24), shooting = kind == WeatherFxKind.CLEAR)
+                        fxMoon(t, isDark)
+                    }
+                }
+                else -> Unit
             }
 
-            if (isCloudy || isRain || isFog || weatherCode !in listOf(0)) {
-                val cloudColor = if (isDark) {
-                    Color.White.copy(alpha = if (isRain) 0.11f else 0.09f)
-                } else {
-                    Color(0xFF78909C).copy(alpha = if (isRain) 0.18f else 0.15f)
+            // 2) Mây theo từng loại thời tiết
+            when (kind) {
+                WeatherFxKind.PARTLY -> fxClouds(t, 3, isDark, stormy = false, yRange = 0.22f)
+                WeatherFxKind.CLOUDY -> fxClouds(t, 6, isDark, stormy = false, yRange = 0.35f)
+                WeatherFxKind.DRIZZLE, WeatherFxKind.RAIN -> {
+                    drawRect(Color(0xFF263238).copy(alpha = if (isDark) 0.08f else 0.05f))
+                    fxClouds(t, 6, isDark, stormy = true, yRange = 0.30f)
                 }
-                val cloudRows = listOf(
-                    Triple(0.05f, 0.14f, 0.72f),
-                    Triple(0.55f, 0.26f, 0.90f),
-                    Triple(0.18f, 0.46f, 0.85f),
-                    Triple(0.72f, 0.58f, 0.68f),
-                    Triple(0.40f, 0.74f, 0.95f)
-                )
-                cloudRows.forEachIndexed { idx, (startX, yFrac, scale) ->
-                    val speed = 0.22f + idx * 0.05f
-                    val cx = (((startX + progress * speed) % 1.35f) - 0.18f) * w
-                    val cy = yFrac * h
-                    val cw = 78.dp.toPx() * scale
-                    val ch = 18.dp.toPx() * scale
-                    drawRoundRect(
-                        color = cloudColor,
-                        topLeft = Offset(cx, cy),
-                        size = Size(cw, ch),
-                        cornerRadius = CornerRadius(ch / 2f, ch / 2f)
-                    )
-                    drawCircle(
-                        color = cloudColor,
-                        radius = ch * 0.68f,
-                        center = Offset(cx + cw * 0.28f, cy)
-                    )
-                    drawCircle(
-                        color = cloudColor,
-                        radius = ch * 0.52f,
-                        center = Offset(cx + cw * 0.60f, cy + ch * 0.08f)
-                    )
+                WeatherFxKind.THUNDER -> {
+                    drawRect(Color(0xFF1A237E).copy(alpha = if (isDark) 0.12f else 0.08f))
+                    fxClouds(t, 7, isDark, stormy = true, yRange = 0.30f)
                 }
+                WeatherFxKind.SNOW -> fxClouds(t, 4, isDark, stormy = false, yRange = 0.22f)
+                else -> Unit
             }
 
-            if (weatherCode in listOf(0, 1, 2)) {
-                val sunRayColor = Color(0xFFFFCA28).copy(alpha = if (isDark) 0.11f else 0.15f)
-                for (i in 0 until 6) {
-                    val shiftX = (((0.12f + i * 0.16f + progress * 0.12f) % 1.1f) - 0.05f) * w
-                    val topY = (0.04f + (i % 3) * 0.12f) * h
-                    drawLine(
-                        color = sunRayColor,
-                        start = Offset(shiftX, topY),
-                        end = Offset(shiftX - 18.dp.toPx(), topY + 26.dp.toPx()),
-                        strokeWidth = 2.2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
+            // 3) Hiện tượng chính
+            when (kind) {
+                WeatherFxKind.FOG -> fxFog(t, isDark)
+                WeatherFxKind.DRIZZLE -> fxRain(t, isDark, (30 * countScale).toInt(), heavy = false, storm = false)
+                WeatherFxKind.RAIN -> fxRain(t, isDark, ((if (heavy) 90 else 60) * countScale).toInt(), heavy = heavy, storm = false)
+                WeatherFxKind.THUNDER -> {
+                    fxRain(t, isDark, (90 * countScale).toInt(), heavy = true, storm = true)
+                    fxLightning(t, isDark)
                 }
-            }
-
-            if (isFog) {
-                val fogColor = if (isDark) {
-                    Color.White.copy(alpha = 0.09f)
-                } else {
-                    Color.White.copy(alpha = 0.36f)
-                }
-                for (i in 0 until 6) {
-                    val xShift = (((i * 0.22f + progress * (0.2f + i * 0.03f)) % 1.3f) - 0.15f) * w
-                    val yPos = h * (0.12f + i * 0.14f)
-                    drawRoundRect(
-                        color = fogColor,
-                        topLeft = Offset(xShift, yPos),
-                        size = Size(w * 0.45f, 10.dp.toPx()),
-                        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
-                    )
-                }
-            }
-
-            if (isRain) {
-                val dropColor = if (isDark) {
-                    Color(0xFF81D4FA).copy(alpha = 0.24f)
-                } else {
-                    Color(0xFF0288D1).copy(alpha = 0.25f)
-                }
-                val rainCycle = (progress * 4f) % 1f
-                val dropCount = if (fullScreen) 36 else 22
-                val dropLen = 15.dp.toPx()
-                for (i in 0 until dropCount) {
-                    val lane = ((i + 0.4f) / dropCount) * w
-                    val yOffset = ((i * 59) % 280).toFloat()
-                    val y = (yOffset + rainCycle * (h + 90f)) % (h + 50f) - 25f
-                    val x = lane - rainCycle * 24.dp.toPx()
-                    drawLine(
-                        color = dropColor,
-                        start = Offset(x, y),
-                        end = Offset(x - 5.dp.toPx(), y + dropLen),
-                        strokeWidth = 1.8.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-
-            if (isThunder) {
-                val flashWave = sin(progress * 6.0 * PI).toFloat()
-                if (flashWave > 0.82f) {
-                    val boltColor = Color(0xFFE1BEE7).copy(alpha = if (isDark) 0.26f else 0.22f)
-                    val bx = w * 0.72f
-                    val by = h * 0.18f
-                    drawLine(
-                        color = boltColor,
-                        start = Offset(bx, by),
-                        end = Offset(bx - 10.dp.toPx(), by + 18.dp.toPx()),
-                        strokeWidth = 2.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = boltColor,
-                        start = Offset(bx - 10.dp.toPx(), by + 18.dp.toPx()),
-                        end = Offset(bx + 2.dp.toPx(), by + 18.dp.toPx()),
-                        strokeWidth = 2.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = boltColor,
-                        start = Offset(bx + 2.dp.toPx(), by + 18.dp.toPx()),
-                        end = Offset(bx - 12.dp.toPx(), by + 38.dp.toPx()),
-                        strokeWidth = 2.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
+                WeatherFxKind.SNOW -> fxSnow(t, isDark, ((if (heavy) 80 else 50) * countScale).toInt())
+                else -> Unit
             }
 
             if (!fullScreen) {
