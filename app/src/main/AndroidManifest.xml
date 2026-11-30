@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Mở khóa nhật kí bằng vân tay -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Tự cập nhật: mở trình cài đặt APK bản mới tải từ GitHub -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Chỉ cần trên Android 9 trở xuống để tải thẻ ảnh về thư viện -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -83,6 +85,17 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_file_paths" />
+        </provider>
+
+        <!-- FileProvider riêng cho APK cập nhật -->
+        <provider
+            android:name=".UpdateFileProvider"
+            android:authorities="${applicationId}.updateprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_file_paths" />
         </provider>
 
     </application>
