@@ -14,6 +14,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.State
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.Canvas
@@ -79,11 +84,8 @@ import kotlin.math.sin
 
 private enum class TarotPhase { IDLE, SHUFFLING, DEALING, WAIT_FLIP, FLIPPING, REVEALED }
 
-private val TAROT_DECK_W = 92.dp
-private val TAROT_DECK_H = 156.dp
 private val TAROT_CARD_W = 132.dp
 private val TAROT_CARD_H = 224.dp
-private val TAROT_SLOT_TOP = 172.dp
 
 private fun tarotSuitLabel(card: TarotCard): String =
     if (card.isMajor) "Ẩn chính" else "Ẩn phụ • Bộ ${card.name.substringAfterLast(' ')}"
@@ -268,7 +270,7 @@ internal fun TarotSection(
                     Text("🔮 Rút bài hôm nay", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
                 TarotPhase.SHUFFLING -> TarotStatus("Đang xáo bài…", palette)
-                TarotPhase.DEALING -> TarotStatus("Một lá bài đang rơi ra…", palette)
+                TarotPhase.DEALING -> TarotStatus("Một lá bài đang bật ra…", palette)
                 TarotPhase.WAIT_FLIP -> TarotStatus("👆 Chạm vào lá bài để lật", palette, accentColor)
                 TarotPhase.FLIPPING -> TarotStatus("✨", palette)
                 TarotPhase.REVEALED -> Unit
@@ -421,7 +423,10 @@ private fun TarotReadingRow(label: String, text: String, accent: Color, palette:
     }
 }
 
-/** Sân khấu: chồng bài ở trên (xáo kiểu riffle), lá bài rơi xuống ô bên dưới, chạm để lật quanh trục dọc. */
+/**
+ * Sân khấu: ban đầu chỉ có chồng bài (nhấp nhô nhẹ). Bấm rút -> chồng bài xáo kiểu riffle,
+ * một lá rơi ra, chồng bài mờ dần rồi biến mất, chỉ còn lá bài để chạm lật quanh trục dọc.
+ */
 @Composable
 private fun TarotStage(
     phase: TarotPhase,
@@ -441,85 +446,76 @@ private fun TarotStage(
     val interaction = remember { MutableInteractionSource() }
     val gold = Color(0xFFFFE29A)
 
+    // Hoạt ảnh nhấp nhô của chồng bài: chỉ chạy khi đang chờ rút (không tốn pin ở các trạng thái khác)
+    val idle: State<Float> = if (phase == TarotPhase.IDLE) {
+        rememberInfiniteTransition(label = "tarot_idle").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
+            label = "tarot_idle_t"
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(TAROT_SLOT_TOP + TAROT_CARD_H + 8.dp)
+            .height(TAROT_CARD_H + 48.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF1B1740), Color(0xFF0E0B26))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1B1740), Color(0xFF0E0B26)))),
+        contentAlignment = Alignment.Center
     ) {
-        // Ô đặt lá bài (chỉ hiện trước khi lá bài rơi xuống)
-        if (phase == TarotPhase.IDLE || phase == TarotPhase.SHUFFLING) {
-            Box(
+        // Chồng bài (biến mất khi lá bài đã rơi ra)
+        if (phase.ordinal <= TarotPhase.DEALING.ordinal) {
+            Canvas(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = TAROT_SLOT_TOP)
-                    .size(TAROT_CARD_W, TAROT_CARD_H)
-                    .drawBehind {
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = 0.28f),
-                            cornerRadius = CornerRadius(14.dp.toPx()),
-                            style = Stroke(
-                                width = 2.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
-                            )
-                        )
-                    },
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = if (phase == TarotPhase.DEALING) (1f - dealT.value * 2.5f).coerceIn(0f, 1f) else 1f
+                    }
             ) {
-                Text("Lá bài của bạn", color = Color.White.copy(alpha = 0.45f), fontSize = 12.sp)
-            }
-        }
-
-        // Chồng bài
-        Canvas(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(TAROT_DECK_H + 12.dp)
-        ) {
-            val t = shuffleT.value
-            val dw = TAROT_DECK_W.toPx()
-            val dh = TAROT_DECK_H.toPx()
-            val count = if (phase.ordinal >= TarotPhase.DEALING.ordinal) 6 else 7
-            val env = if (phase == TarotPhase.SHUFFLING) sin(PI.toFloat() * t) else 0f
-            val amp = size.width * 0.26f
-            val step = 1.4.dp.toPx()
-            drawIntoCanvas { c ->
-                val nc = c.nativeCanvas
-                for (i in 0 until count) {
-                    val dir = if (i % 2 == 0) 1f else -1f
-                    val wob = abs(sin(2f * PI.toFloat() * (t * 2.5f + i * 0.13f)))
-                    val dx = dir * env * amp * wob
-                    val rot = dir * env * 9f * wob
-                    val lift = -i * step - env * 5.dp.toPx() * ((i * 3) % 4)
-                    nc.save()
-                    nc.translate(size.width / 2f + dx, dh / 2f + 8.dp.toPx() + lift)
-                    nc.rotate(rot)
-                    deckRect.set(-dw / 2f, -dh / 2f, dw / 2f, dh / 2f)
-                    painter.drawBack(nc, deckRect)
-                    nc.restore()
+                val t = shuffleT.value
+                val sw = sin(2f * PI.toFloat() * idle.value)
+                val dw = TAROT_CARD_W.toPx()
+                val dh = TAROT_CARD_H.toPx()
+                val count = 7
+                val env = if (phase == TarotPhase.SHUFFLING) sin(PI.toFloat() * t) else 0f
+                val amp = size.width * 0.28f
+                val step = 1.6.dp.toPx()
+                drawIntoCanvas { c ->
+                    val nc = c.nativeCanvas
+                    for (i in 0 until count) {
+                        val dir = if (i % 2 == 0) 1f else -1f
+                        val wob = abs(sin(2f * PI.toFloat() * (t * 2.5f + i * 0.13f)))
+                        val dx = dir * env * amp * wob
+                        val rot = dir * env * 9f * wob + (i - 3) * 1.1f * sw
+                        val lift = -i * step - env * 6.dp.toPx() * ((i * 3) % 4) + sw * 3.dp.toPx()
+                        nc.save()
+                        nc.translate(size.width / 2f + dx, size.height / 2f + lift)
+                        nc.rotate(rot)
+                        deckRect.set(-dw / 2f, -dh / 2f, dw / 2f, dh / 2f)
+                        painter.drawBack(nc, deckRect)
+                        nc.restore()
+                    }
                 }
             }
         }
 
-        // Lá bài rơi ra từ chồng bài, chạm để lật
+        // Lá bài: bật ra từ đỉnh chồng bài, rơi xuống có nảy; chạm để lật
         if (phase.ordinal >= TarotPhase.DEALING.ordinal) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = TAROT_SLOT_TOP)
                     .size(TAROT_CARD_W, TAROT_CARD_H)
                     .graphicsLayer {
                         val d = dealT.value
                         val f = flipT.value
                         val fall = 1f - d
-                        translationY = -fall * (TAROT_SLOT_TOP + TAROT_CARD_H / 2 - TAROT_DECK_H / 2).toPx()
-                        val lift = 1f + 0.08f * sin(PI.toFloat() * f)
-                        scaleX = (0.7f + 0.3f * d) * lift
-                        scaleY = (0.7f + 0.3f * d) * lift
-                        rotationZ = -fall * 14f
-                        alpha = (d * 6f).coerceIn(0f, 1f)
+                        translationY = -fall * 46.dp.toPx()
+                        val lift = (1f + 0.12f * fall) * (1f + 0.08f * sin(PI.toFloat() * f))
+                        scaleX = lift
+                        scaleY = lift
+                        rotationZ = -fall * 10f
                         rotationY = 180f * f
                         cameraDistance = 14f * density
                     }
@@ -551,12 +547,7 @@ private fun TarotStage(
 
         // Tia lấp lánh quanh lá bài: chỉ tồn tại trong lúc lật
         if (glintActive) {
-            Canvas(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = TAROT_SLOT_TOP - 40.dp)
-                    .size(TAROT_CARD_W + 80.dp, TAROT_CARD_H + 80.dp)
-            ) {
+            Canvas(Modifier.size(TAROT_CARD_W + 80.dp, TAROT_CARD_H + 40.dp)) {
                 val t = glintT.value * 0.24f
                 fxGlints(t, gold, 22, yFrac = 1f, maxArmDp = 10f, salt = 700)
                 fxGlints(t, Color.White, 12, yFrac = 1f, maxArmDp = 7f, salt = 800)
