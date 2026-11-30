@@ -62,6 +62,10 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FormatAlignCenter
+import androidx.compose.material.icons.filled.FormatAlignJustify
+import androidx.compose.material.icons.filled.FormatAlignLeft
+import androidx.compose.material.icons.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatColorText
@@ -122,6 +126,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -392,14 +397,25 @@ private fun DiaryToolItemView(
 }
 
 // =====================================================================
-//  THANH ĐỊNH DẠNG CHỮ (nút T): B / I / U / màu chữ / nền chữ / X
+//  THANH ĐỊNH DẠNG CHỮ (nút T): B / I / U / căn lề / font / màu chữ / nền chữ / cỡ chữ / X
 // =====================================================================
 
+/** Kích thước chung của mọi biểu tượng trên thanh định dạng: ô biểu tượng + dải nhỏ ở đáy nút. */
+private val DiaryGlyphBox = 24.dp
+private val DiaryBarWidth = 18.dp
+private val DiaryBarHeight = 3.dp
+private val DiaryBarBottomPad = 6.dp
+
+/**
+ * Một nút của thanh định dạng. Biểu tượng luôn nằm chính giữa nút (cùng một ô 24dp) nên tất cả
+ * các nút thẳng hàng với nhau. [bar] != null thì vẽ thêm dải màu ở đáy nút (cùng kích thước ở mọi nút).
+ */
 @Composable
 private fun DiaryFormatButton(
     active: Boolean,
     accent: Color,
     onClick: () -> Unit,
+    bar: Color? = null,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -410,40 +426,54 @@ private fun DiaryFormatButton(
             .background(if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
             .clickable(onClick = onClick)
     ) {
-        content()
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(DiaryGlyphBox)) {
+            content()
+        }
+        if (bar != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = DiaryBarBottomPad)
+                    .width(DiaryBarWidth)
+                    .height(DiaryBarHeight)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(bar)
+            )
+        }
     }
 }
 
 /**
- * Biểu tượng màu chữ / màu nền chữ kèm dải màu đang chọn.
- * Biểu tượng gốc của Material tự có sẵn một dải ở đáy (hiện màu trắng), nên cắt bỏ phần đó đi
- * và chỉ vẽ một dải màu duy nhất, đậm và rõ. [color] = 0 nghĩa là màu mặc định.
+ * Biểu tượng màu chữ / màu nền chữ. Biểu tượng gốc của Material tự có sẵn một dải ở đáy
+ * (hiện màu trắng) nên cắt bỏ phần đó đi; dải màu đang chọn do [DiaryFormatButton] vẽ (cùng cỡ với
+ * dải của nút font / cỡ chữ). [dy] dịch phần chữ xuống để tâm của nó trùng với tâm các biểu tượng khác.
  */
 @Composable
-private fun DiaryColorGlyph(icon: ImageVector, description: String, color: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            contentAlignment = Alignment.TopCenter,
-            modifier = Modifier
-                .size(width = 22.dp, height = 17.dp)
-                .clipToBounds()
-        ) {
-            Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.requiredSize(22.dp))
-        }
-        Spacer(Modifier.height(2.dp))
-        Box(
-            modifier = Modifier
-                .width(24.dp)
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(if (color != 0) Color(color).copy(alpha = 1f) else Color.White.copy(alpha = 0.35f))
-                .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (color != 0) 0.85f else 0.0f),
-                    RoundedCornerShape(3.dp)
-                )
+private fun DiaryColorGlyph(icon: ImageVector, description: String, dy: Dp) {
+    Box(
+        modifier = Modifier
+            .offset(y = dy)
+            .size(width = DiaryGlyphBox, height = 18.dp)
+            .clipToBounds()
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = Color.White,
+            modifier = Modifier.requiredSize(DiaryGlyphBox)
         )
     }
+}
+
+/** Dải màu dưới nút màu chữ / màu nền: màu đang chọn, hoặc xám nhạt khi để mặc định. */
+private fun diaryBarColor(color: Int): Color =
+    if (color != 0) Color(color).copy(alpha = 1f) else Color.White.copy(alpha = 0.35f)
+
+private fun diaryAlignIcon(a: Int): ImageVector = when (a) {
+    1 -> Icons.Default.FormatAlignCenter
+    2 -> Icons.Default.FormatAlignRight
+    3 -> Icons.Default.FormatAlignJustify
+    else -> Icons.Default.FormatAlignLeft
 }
 
 @Composable
@@ -462,7 +492,9 @@ private fun DiaryFormatToolbar(
     val bg = buf.currentBg()
     val size = buf.currentSize()
     val font = buf.currentFont()
+    val align = buf.currentAlign()
     val capsule = RoundedCornerShape(50)
+    val dim = Color.White.copy(alpha = 0.35f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -477,70 +509,102 @@ private fun DiaryFormatToolbar(
         DiaryFormatButton(active = bold, accent = accent, onClick = {
             buf.toggle({ it.bold }, { c, v -> c.copy(bold = v) })
         }) {
-            Icon(Icons.Default.FormatBold, contentDescription = "In đậm", tint = if (bold) accent else Color.White, modifier = Modifier.size(24.dp))
+            Icon(Icons.Default.FormatBold, contentDescription = "In đậm", tint = if (bold) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
         }
         DiaryFormatButton(active = italic, accent = accent, onClick = {
             buf.toggle({ it.italic }, { c, v -> c.copy(italic = v) })
         }) {
-            Icon(Icons.Default.FormatItalic, contentDescription = "In nghiêng", tint = if (italic) accent else Color.White, modifier = Modifier.size(24.dp))
+            Icon(Icons.Default.FormatItalic, contentDescription = "In nghiêng", tint = if (italic) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
         }
         DiaryFormatButton(active = underline, accent = accent, onClick = {
             buf.toggle({ it.underline }, { c, v -> c.copy(underline = v) })
         }) {
-            Icon(Icons.Default.FormatUnderlined, contentDescription = "Gạch chân", tint = if (underline) accent else Color.White, modifier = Modifier.size(24.dp))
+            Icon(Icons.Default.FormatUnderlined, contentDescription = "Gạch chân", tint = if (underline) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
         }
-        DiaryFormatButton(active = pickerMode == 4, accent = accent, onClick = {
-            onPickerMode(if (pickerMode == 4) 0 else 4)
+        // Căn lề: biểu tượng đổi theo căn lề hiện tại
+        DiaryFormatButton(active = pickerMode == 5, accent = accent, onClick = {
+            onPickerMode(if (pickerMode == 5) 0 else 5)
         }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(22.dp)) {
-                    Text(
-                        "f",
-                        color = if (font.isNotEmpty()) accent else Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .width(18.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (font.isNotEmpty()) accent else Color.White.copy(alpha = 0.35f))
-                )
-            }
+            Icon(diaryAlignIcon(align), contentDescription = "Căn lề", tint = if (pickerMode == 5) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
         }
-        DiaryFormatButton(active = pickerMode == 1, accent = accent, onClick = {
-            onPickerMode(if (pickerMode == 1) 0 else 1)
-        }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                DiaryColorGlyph(Icons.Default.FormatColorText, "Màu chữ", fg)
-            }
+        DiaryFormatButton(
+            active = pickerMode == 4, accent = accent,
+            bar = if (font.isNotEmpty()) accent else dim,
+            onClick = { onPickerMode(if (pickerMode == 4) 0 else 4) }
+        ) {
+            Text(
+                "f",
+                color = if (font.isNotEmpty()) accent else Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Serif
+            )
         }
-        DiaryFormatButton(active = pickerMode == 2, accent = accent, onClick = {
-            onPickerMode(if (pickerMode == 2) 0 else 2)
-        }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                DiaryColorGlyph(Icons.Default.FormatColorFill, "Màu nền chữ", bg)
-            }
+        DiaryFormatButton(
+            active = pickerMode == 1, accent = accent,
+            bar = diaryBarColor(fg),
+            onClick = { onPickerMode(if (pickerMode == 1) 0 else 1) }
+        ) {
+            DiaryColorGlyph(Icons.Default.FormatColorText, "Màu chữ", dy = 1.dp)
         }
-        DiaryFormatButton(active = pickerMode == 3, accent = accent, onClick = {
-            onPickerMode(if (pickerMode == 3) 0 else 3)
-        }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.FormatSize, contentDescription = "Cỡ chữ", tint = if (size != 0) accent else Color.White, modifier = Modifier.size(22.dp))
-                Box(
-                    modifier = Modifier
-                        .width(18.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (size != 0) accent else Color.White.copy(alpha = 0.35f))
-                )
-            }
+        DiaryFormatButton(
+            active = pickerMode == 2, accent = accent,
+            bar = diaryBarColor(bg),
+            onClick = { onPickerMode(if (pickerMode == 2) 0 else 2) }
+        ) {
+            DiaryColorGlyph(Icons.Default.FormatColorFill, "Màu nền chữ", dy = 3.dp)
+        }
+        DiaryFormatButton(
+            active = pickerMode == 3, accent = accent,
+            bar = if (size != 0) accent else dim,
+            onClick = { onPickerMode(if (pickerMode == 3) 0 else 3) }
+        ) {
+            Icon(Icons.Default.FormatSize, contentDescription = "Cỡ chữ", tint = if (size != 0) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
         }
         DiaryFormatButton(active = false, accent = accent, onClick = onClose) {
-            Icon(Icons.Default.Close, contentDescription = "Đóng thanh định dạng", tint = accent, modifier = Modifier.size(24.dp))
+            Icon(Icons.Default.Close, contentDescription = "Đóng thanh định dạng", tint = accent, modifier = Modifier.size(DiaryGlyphBox))
+        }
+    }
+}
+
+/** Thẻ nhỏ chọn căn lề: trái / giữa / phải / đều hai lề (xếp ngang). */
+@Composable
+private fun DiaryAlignPanel(
+    buf: RichBuffer,
+    accent: Color,
+    onPicked: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val current = buf.currentAlign()
+    val options = listOf(
+        0 to "Căn trái",
+        1 to "Căn giữa",
+        2 to "Căn phải",
+        3 to "Căn đều hai lề"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .clip(shape)
+            .background(DiaryToolbarBg)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        options.forEach { (code, label) ->
+            val selected = code == current
+            DiaryFormatButton(active = selected, accent = accent, onClick = {
+                buf.setAlign(code)
+                onPicked()
+            }) {
+                Icon(
+                    diaryAlignIcon(code),
+                    contentDescription = label,
+                    tint = if (selected) accent else Color.White,
+                    modifier = Modifier.size(DiaryGlyphBox)
+                )
+            }
         }
     }
 }
@@ -1217,12 +1281,13 @@ private fun DiaryEditorScreen(
                         .align(Alignment.BottomCenter)
                         .padding(start = 10.dp, end = 10.dp, bottom = 66.dp)
                 ) {
-                    if (pickerMode == 4) DiaryFontPanel(buf = buf, fonts = state.fonts, accent = accent, onUpload = { startFontUpload() }, onLongPressFont = { fontToDelete = it })
+                    if (pickerMode == 5) DiaryAlignPanel(buf = buf, accent = accent, onPicked = { pickerMode = 0 })
+                    else if (pickerMode == 4) DiaryFontPanel(buf = buf, fonts = state.fonts, accent = accent, onUpload = { startFontUpload() }, onLongPressFont = { fontToDelete = it })
                     else if (pickerMode == 3) DiarySizeRow(buf = buf, accent = accent)
                     else DiarySwatchRow(mode = if (pickerMode == 0) 1 else pickerMode, buf = buf)
                 }
 
-                // Thanh định dạng: B / I / U / màu chữ / nền chữ / X
+                // Thanh định dạng: B / I / U / căn lề / font / màu chữ / nền chữ / cỡ chữ / X
                 androidx.compose.animation.AnimatedVisibility(
                     visible = toolbarOpen,
                     enter = fadeIn(tween(150)) + expandHorizontally(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.End),

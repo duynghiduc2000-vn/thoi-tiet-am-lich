@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -15,6 +16,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -43,8 +45,18 @@ data class CharStyle(
     val fg: Int = 0,
     val bg: Int = 0,
     val sz: Int = 0,
-    val font: String = ""
+    val font: String = "",
+    /** Căn lề của đoạn chứa ký tự: 0 trái, 1 giữa, 2 phải, 3 đều hai lề. */
+    val align: Int = 0
 )
+
+/** Mã căn lề (0..3) -> TextAlign của Compose. */
+fun diaryTextAlign(a: Int): TextAlign = when (a) {
+    1 -> TextAlign.Center
+    2 -> TextAlign.Right
+    3 -> TextAlign.Justify
+    else -> TextAlign.Left
+}
 
 /**
  * Bộ đệm chữ có định dạng cho ô nhập nhật kí.
@@ -82,9 +94,11 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
             val s = r.start.coerceIn(0, initialText.length)
             val e = r.end.coerceIn(s, initialText.length)
             for (i in s until e) {
-                styles[i] = CharStyle(r.bold, r.italic, r.underline, r.fg, r.bg, r.sz, r.font)
+                styles[i] = CharStyle(r.bold, r.italic, r.underline, r.fg, r.bg, r.sz, r.font, r.align)
             }
         }
+        // Con trỏ đang ở cuối bài: lấy căn lề của đoạn cuối làm căn lề cho chữ sắp gõ
+        typing = typing.copy(align = alignAt(initialText, initialText.length))
     }
 
     val text: String get() = tfv.text
@@ -115,13 +129,16 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
             val safeComp = if (comp != null && comp.end <= nt.length) comp else null
             tfv = TextFieldValue(nt, sel, safeComp)
             if (nt.length < old.length) typing = styleBefore(sel.start)
+            if (sel.collapsed) typing = typing.copy(align = alignAt(nt, sel.start))
             version++
         } else {
             val selChanged = sel != tfv.selection
             val comp = nv.composition
             val safeComp = if (comp != null && comp.end <= nt.length) comp else null
             tfv = TextFieldValue(nt, sel, safeComp)
-            if (selChanged && sel.collapsed) typing = styleBefore(sel.start)
+            if (selChanged && sel.collapsed) {
+                typing = styleBefore(sel.start).copy(align = alignAt(nt, sel.start))
+            }
         }
     }
 
@@ -281,6 +298,54 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         return typing.bg
     }
 
+    // ------------------------- Căn lề (theo đoạn) -------------------------
+    // Một đoạn = các ký tự giữa hai dấu xuống dòng. Căn lề của đoạn = căn lề của ký tự đầu đoạn.
+
+    private fun paragraphStart(text: String, pos: Int): Int {
+        var i = pos.coerceIn(0, text.length)
+        while (i > 0 && text[i - 1] != '\n') i--
+        return i
+    }
+
+    /** Cuối đoạn chứa [pos] (đã gồm dấu xuống dòng của đoạn đó). */
+    private fun paragraphEnd(text: String, pos: Int): Int {
+        var i = pos.coerceIn(0, text.length)
+        while (i < text.length && text[i] != '\n') i++
+        return if (i < text.length) i + 1 else i
+    }
+
+    private fun alignAt(text: String, pos: Int): Int {
+        if (styles.size != text.length) return typing.align
+        val ls = paragraphStart(text, pos)
+        if (ls < text.length) return styles[ls].align
+        // Đoạn trống ở cuối bài (vừa bấm Enter): kế thừa căn lề của đoạn trước
+        return if (ls > 0) styles[ls - 1].align else typing.align
+    }
+
+    /** Đặt căn lề cho các đoạn đang chứa con trỏ / vùng bôi đen, và cho chữ sắp gõ. */
+    fun setAlign(a: Int) {
+        val v = a.coerceIn(0, 3)
+        val t = tfv.text
+        if (styles.size == t.length) {
+            val sel = tfv.selection
+            val first = paragraphStart(t, sel.min)
+            val lastPos = if (sel.collapsed) sel.min else sel.max - 1
+            val last = paragraphEnd(t, lastPos)
+            for (i in first until minOf(last, styles.size)) styles[i] = styles[i].copy(align = v)
+        }
+        typing = typing.copy(align = v)
+        dirty = true
+        version++
+    }
+
+    /** Căn lề đang áp dụng (0 trái, 1 giữa, 2 phải, 3 đều hai lề). */
+    fun currentAlign(): Int {
+        val v = version // đọc để giao diện cập nhật khi kiểu đổi
+        val t = tfv.text
+        if (v < 0 || styles.size != t.length) return typing.align
+        return if (hasSelection()) alignAt(t, tfv.selection.min) else typing.align
+    }
+
     // ------------------------- Hiển thị / lưu trữ -------------------------
 
     fun annotated(text: String): AnnotatedString {
@@ -310,6 +375,15 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
                 }
                 i = j
             }
+            // Căn lề theo đoạn (phạm vi đoạn gồm cả dấu xuống dòng ở cuối)
+            var ps = 0
+            while (ps < text.length) {
+                val nl = text.indexOf('\n', ps)
+                val pe = if (nl < 0) text.length else nl + 1
+                val a = styles[ps].align
+                if (a != 0) addStyle(ParagraphStyle(textAlign = diaryTextAlign(a)), ps, pe)
+                ps = pe
+            }
         }.toAnnotatedString()
     }
 
@@ -321,7 +395,7 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
             val st = styles[i]
             var j = i + 1
             while (j < styles.size && styles[j] == st) j++
-            if (st != none) out.add(DiaryRun(i, j, st.bold, st.italic, st.underline, st.fg, st.bg, st.sz, st.font))
+            if (st != none) out.add(DiaryRun(i, j, st.bold, st.italic, st.underline, st.fg, st.bg, st.sz, st.font, st.align))
             i = j
         }
         return out

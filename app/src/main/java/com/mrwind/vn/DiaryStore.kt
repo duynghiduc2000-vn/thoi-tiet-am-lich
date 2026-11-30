@@ -37,7 +37,9 @@ data class DiaryRun(
     /** Cỡ chữ theo bậc: -1 nhỏ, 0 mặc định, 1 lớn, 2 rất lớn, 3 cực lớn. */
     val sz: Int = 0,
     /** Mã font người dùng tải lên ("" = font mặc định của máy). */
-    val font: String = ""
+    val font: String = "",
+    /** Căn lề của đoạn: 0 trái, 1 giữa, 2 phải, 3 đều hai lề. */
+    val align: Int = 0
 )
 
 /**
@@ -195,6 +197,7 @@ object DiaryStore {
                     .put("bg", r.bg)
                     .put("sz", r.sz)
                     .put("f", r.font)
+                    .apply { if (r.align != 0) put("a", r.align) }
             )
         }
         o.put("runs", runs)
@@ -230,7 +233,8 @@ object DiaryStore {
                             r.optBoolean("b"), r.optBoolean("i"), r.optBoolean("u"),
                             r.optInt("fg", 0), r.optInt("bg", 0),
                             r.optInt("sz", 0).coerceIn(-1, 3),
-                            r.optString("f", "").takeIf { DiaryFonts.isValidId(it) } ?: ""
+                            r.optString("f", "").takeIf { DiaryFonts.isValidId(it) } ?: "",
+                            r.optInt("a", 0).coerceIn(0, 3)
                         )
                     )
                 }
@@ -539,6 +543,7 @@ object DiaryStore {
         var bg = 0
         var sz = 0
         var font = ""
+        var align = 0
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
@@ -551,11 +556,12 @@ object DiaryStore {
                 "bg" -> bg = r.nextInt()
                 "sz" -> sz = r.nextInt().coerceIn(-1, 3)
                 "f" -> font = if (r.peek() == android.util.JsonToken.STRING) r.nextString().takeIf { DiaryFonts.isValidId(it) } ?: "" else { r.skipValue(); "" }
+                "a" -> align = r.nextInt().coerceIn(0, 3)
                 else -> r.skipValue()
             }
         }
         r.endObject()
-        return DiaryRun(s, e, b, i, u, fg, bg, sz, font)
+        return DiaryRun(s, e, b, i, u, fg, bg, sz, font, align)
     }
 
     private fun parseBg(r: JsonReader): DiaryBgSpec {
