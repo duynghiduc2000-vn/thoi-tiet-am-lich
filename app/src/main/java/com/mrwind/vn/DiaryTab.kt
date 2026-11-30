@@ -18,6 +18,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -362,6 +363,7 @@ private fun DiaryGlassButton(
 // =====================================================================
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -390,12 +392,37 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
             .fillMaxWidth()
             .padding(top = 2.dp, bottom = 8.dp)
     ) {
-        Text(
-            "Nhật kí",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = palette.textPrimary
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "Nhật kí",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.textPrimary
+            )
+            // Gợi ý thao tác: chữ nhỏ, mảnh. Không đủ chỗ thì chữ tự chạy ngang (không cắt bằng dấu ...)
+            if (state.isOpen) {
+                Text(
+                    "Ấn giữ thẻ để đổi tên tiêu đề, kéo thẻ sang trái để xóa",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Light,
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 6.dp)
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            initialDelayMillis = 1500,
+                            velocity = 28.dp
+                        )
+                )
+            }
+        }
 
         if (!state.isOpen) {
             DiaryLockScreen(state, palette, accent)

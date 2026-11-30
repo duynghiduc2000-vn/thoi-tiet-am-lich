@@ -107,6 +107,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -1336,6 +1337,28 @@ private fun DiaryEditorScreen(
         label = "diaryTextBottomReserve"
     )
 
+    // Tự cuộn để con trỏ luôn nằm trong vùng nhìn thấy (phía trên thanh tab / bảng chọn): chạy khi bấm vào khung,
+    // khi bàn phím mở làm khung co lại, khi gõ chữ hoặc đổi vị trí con trỏ.
+    var fieldFocused by remember { mutableStateOf(false) }
+    val caret = buf.tfv.selection.end
+    LaunchedEffect(fieldFocused, caret, textLayout, viewportHpx, reserveTarget) {
+        val layout = textLayout ?: return@LaunchedEffect
+        if (!fieldFocused || viewportHpx <= 0) return@LaunchedEffect
+        val len = layout.layoutInput.text.length
+        val rect = layout.getCursorRect(caret.coerceIn(0, len))
+        val margin = with(density) { 12.dp.toPx() }
+        val reservePx = with(density) { reserveTarget.toPx() }
+        val visibleH = (viewportHpx - reservePx).coerceAtLeast(with(density) { 48.dp.toPx() })
+        val top = textScroll.value.toFloat()
+        val bottom = top + visibleH
+        when {
+            rect.bottom + margin > bottom ->
+                textScroll.animateScrollTo((rect.bottom + margin - visibleH).roundToInt().coerceAtLeast(0))
+            rect.top - margin < top ->
+                textScroll.animateScrollTo((rect.top - margin).roundToInt().coerceAtLeast(0))
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1435,7 +1458,7 @@ private fun DiaryEditorScreen(
                                 }
                             }
                         }
-                        .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = textBottomReserve)
+                        .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp)
                 ) {
                     val viewportDp = with(density) { viewportHpx.toDp() }
                     Box(
@@ -1446,6 +1469,8 @@ private fun DiaryEditorScreen(
                                 viewportHpx = it.height
                             }
                             .verticalScroll(textScroll)
+                            // Khoảng chừa nằm trong nội dung cuộn: cuối bài cuộn lên được trên thanh tab nổi, còn chữ vẫn chạy phía sau thanh
+                            .padding(bottom = textBottomReserve)
                     ) {
                     BasicTextField(
                         value = buf.tfv,
@@ -1463,8 +1488,9 @@ private fun DiaryEditorScreen(
                         onTextLayout = { textLayout = it },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = viewportDp)
-                            .focusRequester(focusRequester),
+                            .heightIn(min = (viewportDp - textBottomReserve).coerceAtLeast(0.dp))
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { fieldFocused = it.isFocused },
                         decorationBox = { inner ->
                             // propagateMinConstraints: ép vùng chữ luôn rộng bằng cả khung nhập. Nếu không,
                             // chữ chỉ rộng vừa nội dung nên căn giữa / căn phải bị lệch so với khung.
