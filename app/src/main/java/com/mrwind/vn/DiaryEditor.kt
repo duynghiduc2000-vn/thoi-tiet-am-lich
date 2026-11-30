@@ -96,6 +96,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -1242,14 +1247,25 @@ private fun DiaryEditorScreen(
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier
                             .fillMaxSize()
-                            .focusRequester(focusRequester),
+                            .focusRequester(focusRequester)
+                            // Bấm phím xóa khi bài đã rỗng: đưa con trỏ về lề trái
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown && (ev.key == Key.Backspace || ev.key == Key.Delete)) {
+                                    buf.onDeleteKey()
+                                }
+                                false
+                            },
                         decorationBox = { inner ->
-                            Box(modifier = Modifier.fillMaxSize()) {
+                            // propagateMinConstraints: ép vùng chữ luôn rộng bằng cả khung nhập. Nếu không,
+                            // chữ chỉ rộng vừa nội dung nên căn giữa / căn phải bị lệch so với khung.
+                            Box(modifier = Modifier.fillMaxSize(), propagateMinConstraints = true) {
                                 if (buf.text.isEmpty()) {
                                     Text(
                                         "Hôm nay của bạn thế nào…",
                                         color = ink.copy(alpha = 0.5f),
-                                        fontSize = 17.sp
+                                        fontSize = 17.sp,
+                                        textAlign = diaryTextAlign(buf.currentAlign()),
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                                 inner()

@@ -1097,6 +1097,47 @@ object ShareCardHelper {
     }
 
     /**
+     * Dàn chữ nhật kí theo từng đoạn (đoạn = các dòng ngăn cách bởi xuống dòng) để mỗi đoạn có căn lề
+     * riêng: trái / giữa / phải / đều hai lề. Căn lề của đoạn = căn lề của ký tự đầu đoạn.
+     */
+    private fun buildDiaryLayouts(
+        spannable: SpannableStringBuilder,
+        runs: List<DiaryRun>,
+        paint: TextPaint,
+        width: Int
+    ): List<StaticLayout> {
+        fun alignAt(pos: Int): Int {
+            for (r in runs) if (pos >= r.start && pos < r.end) return r.align
+            return 0
+        }
+        val out = ArrayList<StaticLayout>()
+        var ps = 0
+        while (true) {
+            val nl = spannable.indexOf('\n', ps)
+            val pe = if (nl < 0) spannable.length else nl
+            val a = alignAt(ps)
+            val part = spannable.subSequence(ps, pe)
+            val builder = StaticLayout.Builder
+                .obtain(part, 0, part.length, paint, width)
+                .setAlignment(
+                    when (a) {
+                        1 -> Layout.Alignment.ALIGN_CENTER
+                        2 -> Layout.Alignment.ALIGN_OPPOSITE
+                        else -> Layout.Alignment.ALIGN_NORMAL
+                    }
+                )
+                .setLineSpacing(0f, 1.15f)
+            if (a == 3 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+            }
+            out.add(builder.build())
+            if (nl < 0) break
+            ps = nl + 1
+        }
+        return out
+    }
+
+    /**
      * Thẻ nhật kí: nền (ngẫu nhiên hoặc ảnh người dùng) + ngày + nội dung (giữ nguyên định dạng
      * đậm / nghiêng / gạch chân / màu chữ / màu nền chữ). Nên gọi ở luồng nền.
      */
@@ -1126,7 +1167,8 @@ object ShareCardHelper {
         val maxH = (panel.height() - pad * 2).toInt()
         val spannable = buildDiarySpannable(context, text, runs)
         var size = 54f
-        var layout: StaticLayout
+        var layouts: List<StaticLayout>
+        var totalH: Int
         while (true) {
             val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = ink
@@ -1134,16 +1176,16 @@ object ShareCardHelper {
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 if (dark) setShadowLayer(6f, 0f, 2f, 0x66000000)
             }
-            layout = StaticLayout.Builder
-                .obtain(spannable, 0, spannable.length, tp, textWidth)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(0f, 1.15f)
-                .build()
-            if (layout.height <= maxH || size <= 26f) break
+            layouts = buildDiaryLayouts(spannable, runs, tp, textWidth)
+            totalH = layouts.sumOf { it.height }
+            if (totalH <= maxH || size <= 26f) break
             size -= 2f
         }
-        val top = panel.top + pad + (maxH - layout.height).coerceAtLeast(0) / 2f
-        drawLayoutAt(canvas, layout, panel.left + pad, top)
+        var y = panel.top + pad + (maxH - totalH).coerceAtLeast(0) / 2f
+        for (l in layouts) {
+            drawLayoutAt(canvas, l, panel.left + pad, y)
+            y += l.height
+        }
 
         val appName = try {
             context.getString(R.string.app_name)
