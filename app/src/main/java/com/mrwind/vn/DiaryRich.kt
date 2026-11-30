@@ -24,6 +24,12 @@ import androidx.compose.ui.unit.sp
 /** Ký tự rộng 0 (zero-width space): dùng làm ký tự giữ chỗ để con trỏ hiện đúng căn lề. */
 private const val ZW = '\u200B'
 
+/**
+ * Ký tự đánh dấu chỗ của ảnh chèn trong bài (U+FFFC). Ảnh nằm trên một dòng riêng: [ký tự này] đứng một mình
+ * giữa hai dấu xuống dòng. Mỗi bài tối đa 1 ảnh.
+ */
+const val DIARY_IMG_CHAR = '\uFFFC'
+
 /** Cỡ chữ gốc của ô nhập (sp). */
 const val BASE_FONT_SP = 17f
 
@@ -98,6 +104,90 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
      */
     private var sentinelOn = false
 
+    // ------------------------- Hoàn tác / làm lại (undo / redo) -------------------------
+
+    /** Ảnh chụp toàn bộ trạng thái ô nhập tại một thời điểm (chữ, vùng chọn, kiểu từng ký tự...). */
+    private class Snap(
+        val text: String,
+        val sel: TextRange,
+        val styles: List<CharStyle>,
+        val tailAlign: Int,
+        val sentinelOn: Boolean,
+        val typing: CharStyle
+    )
+
+    private val undoStack = ArrayList<Snap>()
+    private val redoStack = ArrayList<Snap>()
+
+    /** Loại thao tác gần nhất để gộp nhiều ký tự gõ liền nhau thành 1 bước: 0 = không gộp, 1 = gõ, 2 = xóa. */
+    private var lastEditKind = 0
+    private var lastEditAt = 0L
+    private var groupStartAt = 0L
+
+    /** Số bước có thể hoàn tác / làm lại (là state để giao diện tự cập nhật nút). */
+    var undoCount by mutableIntStateOf(0)
+        private set
+    var redoCount by mutableIntStateOf(0)
+        private set
+
+    val canUndo: Boolean get() = undoCount > 0
+    val canRedo: Boolean get() = redoCount > 0
+
+    private fun snapshot() = Snap(tfv.text, tfv.selection, ArrayList(styles), tailAlign, sentinelOn, typing)
+
+    private fun syncUndoCounts() {
+        undoCount = undoStack.size
+        redoCount = redoStack.size
+    }
+
+    private fun pushUndo(before: Snap) {
+        undoStack.add(before)
+        if (undoStack.size > 200) undoStack.removeAt(0)
+        redoStack.clear()
+        syncUndoCounts()
+    }
+
+    /** Ghi lại một lần đổi định dạng (đậm / màu / căn lề...) để hoàn tác được; không gộp với lúc gõ chữ. */
+    private fun recordFormat() {
+        pushUndo(snapshot())
+        lastEditKind = 0
+    }
+
+    private fun restore(s: Snap) {
+        styles.clear()
+        styles.addAll(s.styles)
+        sentinelOn = s.sentinelOn
+        tailAlign = s.tailAlign
+        typing = s.typing
+        tfv = TextFieldValue(s.text, s.sel)
+        hitLimit = false
+        dirty = true
+        lastEditKind = 0
+        version++
+    }
+
+    /** Hoàn tác bước gần nhất. */
+    fun undo() {
+        val s = undoStack.removeLastOrNull() ?: return
+        redoStack.add(snapshot())
+        restore(s)
+        syncUndoCounts()
+    }
+
+    /** Làm lại bước vừa hoàn tác. */
+    fun redo() {
+        val s = redoStack.removeLastOrNull() ?: return
+        undoStack.add(snapshot())
+        restore(s)
+        syncUndoCounts()
+    }
+
+    /**
+     * Chiều cao (sp) của dòng chứa ảnh; 0 = không có ảnh để vẽ. Giao diện gán trước khi vẽ: dòng này được kéo cao
+     * bằng ảnh để chừa chỗ, ảnh thật được vẽ đè lên đúng vị trí đó.
+     */
+    var imageLineSp: Float = 0f
+
     /** Đã có thay đổi chưa lưu. */
     var dirty by mutableStateOf(false)
 
@@ -128,6 +218,27 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     }
 
     fun onValueChange(nv: TextFieldValue) {
+        // Chụp trạng thái trước khi sửa chữ để có thể hoàn tác (đổi vùng chọn / con trỏ thì không tính)
+        val before = if (nv.text != tfv.text) snapshot() else null
+        onValueChangeInternal(nv)
+        isolateImage()
+        if (before != null && tfv.text != before.text) {
+            val delta = tfv.text.length - before.text.length
+            val kind = if (delta >= 0) 1 else 2
+            val small = kotlin.math.abs(delta) <= 1
+            val now = System.currentTimeMillis()
+            // Gõ / xóa từng ký tự liền nhau (cách nhau < 1 giây, tối đa ~4 giây) gộp thành 1 bước; dán / xóa cả cụm là bước riêng
+            val merge = small && kind == lastEditKind && now - lastEditAt < 1000L && now - groupStartAt < 4000L
+            if (!merge) {
+                pushUndo(before)
+                groupStartAt = now
+            }
+            lastEditKind = if (small) kind else 0
+            lastEditAt = now
+        }
+    }
+
+    private fun onValueChangeInternal(nv: TextFieldValue) {
         var old = tfv.text
         var nt = nv.text
         var sel = nv.selection
@@ -282,7 +393,8 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     private fun hasSelection(): Boolean = !tfv.selection.collapsed
 
     private fun updateRange(transform: (CharStyle) -> CharStyle) {
-        val a = tfv.selection.min.coerceIn(0, styles.size)
+        recordFormat()
+        val a =tfv.selection.min.coerceIn(0, styles.size)
         val b = tfv.selection.max.coerceIn(0, styles.size)
         for (i in a until b) styles[i] = transform(styles[i])
         dirty = true
@@ -420,6 +532,7 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     fun setAlign(a: Int) {
         val v = a.coerceIn(0, 3)
         val t = tfv.text
+        recordFormat()
         if (sentinelOn) {
             // Chỉ có ký tự giữ chỗ: đổi sang giữa / phải thì giữ, sang trái / đều thì bỏ ký tự giữ chỗ
             if (v == 1 || v == 2) {
@@ -473,6 +586,103 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         return if (hasSelection()) alignAt(t, tfv.selection.min) else typing.align
     }
 
+    // ------------------------- Ảnh chèn trong bài (tối đa 1) -------------------------
+
+    /** Bài đang có ảnh chèn (ký tự [DIARY_IMG_CHAR] còn trong chữ). */
+    val hasImage: Boolean get() = tfv.text.indexOf(DIARY_IMG_CHAR) >= 0
+
+    /** Vị trí ký tự ảnh trong chữ (-1 = không có). */
+    val imageIndex: Int get() = tfv.text.indexOf(DIARY_IMG_CHAR)
+
+    /** Đoạn chữ cần cắt để bỏ ảnh: ký tự ảnh + dấu xuống dòng đi kèm (để không thừa dòng trống). */
+    private fun imageCut(t: String): Pair<Int, Int>? {
+        val i = t.indexOf(DIARY_IMG_CHAR)
+        if (i < 0) return null
+        return when {
+            i + 1 < t.length && t[i + 1] == '\n' -> i to i + 2
+            i > 0 && t[i - 1] == '\n' -> i - 1 to i + 1
+            else -> i to i + 1
+        }
+    }
+
+    /**
+     * Chèn ảnh tại con trỏ (thay vùng đang bôi đen nếu có): ảnh luôn nằm trên dòng riêng, con trỏ nhảy xuống dòng sau ảnh.
+     * Trả về false nếu đã có ảnh hoặc chèn vào sẽ vượt giới hạn ký tự.
+     */
+    fun insertImageAtCursor(): Boolean {
+        if (hasImage) return false
+        val t = if (sentinelOn) "" else tfv.text
+        val sel = if (sentinelOn) TextRange(0) else tfv.selection
+        val start = sel.min.coerceIn(0, t.length)
+        val end = sel.max.coerceIn(start, t.length)
+        val head = t.substring(0, start)
+        val tail = t.substring(end)
+        val nlBefore = head.isNotEmpty() && !head.endsWith('\n')
+        val nlAfter = tail.isEmpty() || tail[0] != '\n'
+        val ins = (if (nlBefore) "\n" else "") + DIARY_IMG_CHAR + (if (nlAfter) "\n" else "")
+        val nt = head + ins + tail
+        if (nt.length > DiaryStore.MAX_CHARS) return false
+        val afterIns = start + ins.length
+        onValueChange(TextFieldValue(nt, TextRange(afterIns)))
+        // Chèn ngay trước một dấu xuống dòng có sẵn: đưa con trỏ qua dấu đó, xuống hẳn dòng sau ảnh
+        val cursor = if (nlAfter) afterIns else afterIns + 1
+        if (cursor != afterIns && cursor <= tfv.text.length) {
+            tfv = TextFieldValue(tfv.text, TextRange(cursor))
+        }
+        typing = styleBefore(cursor).copy(align = alignAt(tfv.text, cursor))
+        return true
+    }
+
+    /** Gỡ ảnh khỏi bài (hoàn tác được). */
+    fun removeImage() {
+        val t = tfv.text
+        val c = imageCut(t) ?: return
+        onValueChange(TextFieldValue(t.removeRange(c.first, c.second), TextRange(c.first)))
+    }
+
+    /** Giữ ảnh luôn đứng riêng một dòng: nếu người dùng gõ chữ dính vào ảnh thì tự tách dòng. */
+    private fun isolateImage() {
+        if (sentinelOn) return
+        val t = tfv.text
+        val i = t.indexOf(DIARY_IMG_CHAR)
+        if (i < 0 || styles.size != t.length) return
+        val needAfter = i + 1 < t.length && t[i + 1] != '\n'
+        val needBefore = i > 0 && t[i - 1] != '\n'
+        if (!needAfter && !needBefore) return
+        val sb = StringBuilder(t)
+        var a = tfv.selection.start
+        var b = tfv.selection.end
+        if (needAfter) {
+            sb.insert(i + 1, '\n')
+            styles.add(i + 1, CharStyle())
+            if (a >= i + 1) a++
+            if (b >= i + 1) b++
+        }
+        if (needBefore) {
+            sb.insert(i, '\n')
+            styles.add(i, CharStyle())
+            if (a > i) a++
+            if (b > i) b++
+        }
+        tfv = TextFieldValue(sb.toString(), TextRange(a, b))
+        version++
+    }
+
+    /** Chữ để tạo thẻ / chia sẻ: bỏ ảnh chèn (và dòng trống thừa do ảnh để lại). */
+    fun plainText(): String {
+        if (sentinelOn) return ""
+        val t = tfv.text
+        val c = imageCut(t) ?: return t
+        return t.removeRange(c.first, c.second)
+    }
+
+    /** Định dạng của [plainText] (đã dịch vị trí cho khớp sau khi bỏ ảnh). */
+    fun plainRuns(): List<DiaryRun> {
+        if (sentinelOn) return emptyList()
+        val c = imageCut(tfv.text) ?: return runsOf(styles)
+        return runsOf(styles.filterIndexed { idx, _ -> idx < c.first || idx >= c.second })
+    }
+
     // ------------------------- Hiển thị / lưu trữ -------------------------
 
     private fun hasAnyAlign(): Boolean = tailAlign != 0 || styles.any { it.align != 0 }
@@ -485,8 +695,10 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     fun annotated(text: String, paraMode: Boolean = false): AnnotatedString {
         if (styles.size != text.length) return AnnotatedString(text)
         val none = CharStyle()
+        val imgIdx = if (imageLineSp > 0f) text.indexOf(DIARY_IMG_CHAR) else -1
         return AnnotatedString.Builder().apply {
-            append(if (paraMode) text.replace('\n', ZW) else text)
+            // Ký tự ảnh không vẽ ra (ảnh thật được vẽ đè lên dòng này); thay bằng ký tự rộng 0 cùng độ dài
+            append((if (paraMode) text.replace('\n', ZW) else text).replace(DIARY_IMG_CHAR, ZW))
             var i = 0
             while (i < styles.size) {
                 val st = styles[i]
@@ -515,21 +727,33 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
                 val nl = text.indexOf('\n', ps)
                 val pe = if (nl < 0) text.length else nl + 1
                 val a = styles[ps].align
-                if (paraMode || a != 0) addStyle(ParagraphStyle(textAlign = diaryTextAlign(a)), ps, pe)
+                val imgPara = imgIdx in ps until pe
+                if (paraMode || a != 0 || imgPara) {
+                    addStyle(
+                        ParagraphStyle(
+                            textAlign = diaryTextAlign(a),
+                            // Dòng chứa ảnh được kéo cao bằng ảnh để chừa chỗ
+                            lineHeight = if (imgPara) imageLineSp.sp else TextUnit.Unspecified
+                        ),
+                        ps,
+                        pe
+                    )
+                }
                 ps = pe
             }
         }.toAnnotatedString()
     }
 
-    fun toRuns(): List<DiaryRun> {
-        if (sentinelOn) return emptyList()
+    fun toRuns(): List<DiaryRun> = if (sentinelOn) emptyList() else runsOf(styles)
+
+    private fun runsOf(list: List<CharStyle>): List<DiaryRun> {
         val out = ArrayList<DiaryRun>()
         val none = CharStyle()
         var i = 0
-        while (i < styles.size) {
-            val st = styles[i]
+        while (i < list.size) {
+            val st = list[i]
             var j = i + 1
-            while (j < styles.size && styles[j] == st) j++
+            while (j < list.size && list[j] == st) j++
             if (st != none) out.add(DiaryRun(i, j, st.bold, st.italic, st.underline, st.fg, st.bg, st.sz, st.font, st.align))
             i = j
         }
@@ -542,7 +766,8 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
      */
     fun visualTransformation(): VisualTransformation = VisualTransformation { original ->
         val t = original.text
-        val paraMode = t.isNotEmpty() && styles.size == t.length && hasAnyAlign()
+        val paraMode = t.isNotEmpty() && styles.size == t.length &&
+            (hasAnyAlign() || (imageLineSp > 0f && t.indexOf(DIARY_IMG_CHAR) >= 0))
         val base = annotated(t, paraMode)
         if (!(paraMode && t.endsWith('\n'))) {
             TransformedText(base, OffsetMapping.Identity)

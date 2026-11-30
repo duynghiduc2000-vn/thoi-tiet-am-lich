@@ -3,6 +3,7 @@ package com.mrwind.vn
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.util.Base64
 import android.util.JsonReader
@@ -75,7 +76,7 @@ class DiarySearchHit(
     val titleHlEnd: Int = -1
 )
 
-class DiaryParsedEntry(val entry: DiaryEntry, val photoBytes: ByteArray?)
+class DiaryParsedEntry(val entry: DiaryEntry, val photoBytes: ByteArray?, val inlineBytes: ByteArray? = null)
 
 object DiaryStore {
     /** Độ dài tối đa của tiêu đề nhật kí do người dùng đặt. */
@@ -163,6 +164,72 @@ object DiaryStore {
 
     private fun entryFile(context: Context, id: String) = File(dir(context), "$id.json")
     fun photoFile(context: Context, id: String) = File(dir(context), "$id.jpg")
+
+    /** Ảnh chèn trong bài (khác ảnh nền): mỗi bài tối đa 1 ảnh. */
+    fun inlineFile(context: Context, id: String) = File(dir(context), "${id}_in.jpg")
+
+    /** Chữ hiện ở thẻ trong danh sách: bỏ ký tự ảnh, thay bằng nhãn [Ảnh]. */
+    fun previewText(text: String): String {
+        if (text.indexOf(DIARY_IMG_CHAR) < 0) return text.replace('\n', ' ')
+        val rest = text.replace(DIARY_IMG_CHAR.toString(), "").replace('\n', ' ').trim()
+        return if (rest.isEmpty()) "[Ảnh]" else "[Ảnh] $rest"
+    }
+
+    /** Đọc ảnh người dùng chọn: giảm cỡ (cạnh dài tối đa [maxSide]px) và xoay đúng chiều theo EXIF. */
+    suspend fun loadInlineFromUri(context: Context, uri: Uri, maxSide: Int = 1280): Bitmap? =
+        withContext(Dispatchers.IO) {
+            try {
+                val resolver = context.contentResolver
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                var bmp = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                    ?: return@withContext null
+                val orientation = try {
+                    resolver.openInputStream(uri)?.use {
+                        android.media.ExifInterface(it).getAttributeInt(
+                            android.media.ExifInterface.TAG_ORIENTATION,
+                            android.media.ExifInterface.ORIENTATION_NORMAL
+                        )
+                    } ?: android.media.ExifInterface.ORIENTATION_NORMAL
+                } catch (_: Exception) {
+                    android.media.ExifInterface.ORIENTATION_NORMAL
+                }
+                val degrees = when (orientation) {
+                    android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+                val longest = maxOf(bmp.width, bmp.height)
+                val scale = if (longest > maxSide) maxSide.toFloat() / longest else 1f
+                if (degrees != 0f || scale < 1f) {
+                    val m = Matrix()
+                    if (scale < 1f) m.postScale(scale, scale)
+                    if (degrees != 0f) m.postRotate(degrees)
+                    val out = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                    if (out !== bmp) bmp.recycle()
+                    bmp = out
+                }
+                bmp
+            } catch (_: Exception) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
+
+    suspend fun loadInline(context: Context, id: String): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            val f = inlineFile(context, id)
+            if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private fun writeAtomic(file: File, bytes: ByteArray) {
         val tmp = File(file.parentFile, file.name + ".tmp")
@@ -271,8 +338,17 @@ object DiaryStore {
         out.sortedWith(compareBy<DiaryEntry>({ it.date }, { it.createdAt }))
     }
 
-    /** Lưu 1 bài. [photo] chỉ cần truyền khi nền là ảnh và ảnh mới được chọn/cắt. */
-    suspend fun save(context: Context, entry: DiaryEntry, photo: Bitmap?): Boolean =
+    /**
+     * Lưu 1 bài. [photo] chỉ cần truyền khi nền là ảnh và ảnh mới được chọn/cắt.
+     * Ảnh chèn trong bài: [inlineKeep] = true thì giữ nguyên file cũ; false thì ghi [inlineBitmap] (hoặc xóa file nếu null).
+     */
+    suspend fun save(
+        context: Context,
+        entry: DiaryEntry,
+        photo: Bitmap?,
+        inlineBitmap: Bitmap? = null,
+        inlineKeep: Boolean = true
+    ): Boolean =
         withContext(Dispatchers.IO) {
             try {
                 if (entry.bg.kind == 2) {
@@ -283,6 +359,15 @@ object DiaryStore {
                     }
                 } else {
                     photoFile(context, entry.id).delete()
+                }
+                if (!inlineKeep) {
+                    if (inlineBitmap != null) {
+                        val bos = ByteArrayOutputStream()
+                        inlineBitmap.compress(Bitmap.CompressFormat.JPEG, 85, bos)
+                        writeAtomic(inlineFile(context, entry.id), bos.toByteArray())
+                    } else {
+                        inlineFile(context, entry.id).delete()
+                    }
                 }
                 writeAtomic(entryFile(context, entry.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
                 true
@@ -304,6 +389,7 @@ object DiaryStore {
         if (!ID_REGEX.matches(id)) return@withContext
         entryFile(context, id).delete()
         photoFile(context, id).delete()
+        inlineFile(context, id).delete()
     }
 
     suspend fun deleteAll(context: Context) = withContext(Dispatchers.IO) {
@@ -324,20 +410,22 @@ object DiaryStore {
             compareByDescending<DiaryEntry> { it.date }.thenByDescending { it.createdAt }
         )
         for (e in ordered) {
-            val idx = e.text.indexOf(q, ignoreCase = true)
+            // Bỏ ký tự ảnh chèn để không tìm / hiện nhầm
+            val txt = e.text.replace(DIARY_IMG_CHAR.toString(), "")
+            val idx = txt.indexOf(q, ignoreCase = true)
             val tIdx = if (e.title.isEmpty()) -1 else e.title.indexOf(q, ignoreCase = true)
             if (idx < 0 && tIdx < 0) continue
             val tEnd = if (tIdx >= 0) tIdx + q.length else -1
             if (idx < 0) {
                 // Chỉ khớp tiêu đề: hiện phần đầu nội dung, không tô sáng trong nội dung
-                val head = e.text.take(120).replace('\n', ' ') + if (e.text.length > 120) "…" else ""
+                val head = txt.take(120).replace('\n', ' ') + if (txt.length > 120) "…" else ""
                 hits.add(DiarySearchHit(e, head, 0, 0, tIdx, tEnd))
             } else {
                 val from = (idx - 40).coerceAtLeast(0)
-                val to = (idx + q.length + 80).coerceAtMost(e.text.length)
+                val to = (idx + q.length + 80).coerceAtMost(txt.length)
                 val pre = if (from > 0) "…" else ""
-                val post = if (to < e.text.length) "…" else ""
-                val snip = pre + e.text.substring(from, to).replace('\n', ' ') + post
+                val post = if (to < txt.length) "…" else ""
+                val snip = pre + txt.substring(from, to).replace('\n', ' ') + post
                 val hs = pre.length + (idx - from)
                 hits.add(DiarySearchHit(e, snip, hs, (hs + q.length).coerceAtMost(snip.length), tIdx, tEnd))
             }
@@ -413,6 +501,10 @@ object DiaryStore {
                                 o.put("photoB64", Base64.encodeToString(pf.readBytes(), Base64.NO_WRAP))
                             }
                         }
+                        val inf = inlineFile(context, e.id)
+                        if (inf.exists() && inf.length() < 2_000_000L) {
+                            o.put("inlineB64", Base64.encodeToString(inf.readBytes(), Base64.NO_WRAP))
+                        }
                         if (!first) w.write(",")
                         first = false
                         w.write(o.toString())
@@ -485,6 +577,7 @@ object DiaryStore {
         var bg = DiaryBgSpec()
         var title = ""
         var photo: ByteArray? = null
+        var inline: ByteArray? = null
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
@@ -502,6 +595,16 @@ object DiaryStore {
                     r.endArray()
                 }
                 "bg" -> bg = parseBg(r)
+                "inlineB64" -> {
+                    val s = r.nextString()
+                    if (s.length < 3_000_000) {
+                        inline = try {
+                            Base64.decode(s, Base64.NO_WRAP)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
                 "photoB64" -> {
                     val s = r.nextString()
                     if (s.length < 3_000_000) {
@@ -530,7 +633,7 @@ object DiaryStore {
             themeIndex = bg.themeIndex.coerceAtLeast(0),
             styleIndex = bg.styleIndex.coerceAtLeast(0)
         )
-        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg, title), photo)
+        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg, title), photo, inline)
     }
 
     private fun parseRun(r: JsonReader): DiaryRun {
@@ -620,6 +723,20 @@ object DiaryStore {
                     }
                 } else {
                     photoFile(context, e.id).delete()
+                }
+                // Ảnh chèn trong bài
+                val inBytes = p.inlineBytes
+                if (entry.text.indexOf(DIARY_IMG_CHAR) >= 0 && inBytes != null) {
+                    val okIn = try {
+                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(inBytes, 0, inBytes.size, opts)
+                        opts.outWidth > 0 && opts.outHeight > 0
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (okIn) writeAtomic(inlineFile(context, e.id), inBytes)
+                } else if (entry.text.indexOf(DIARY_IMG_CHAR) < 0) {
+                    inlineFile(context, e.id).delete()
                 }
                 writeAtomic(entryFile(context, e.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
                 count++

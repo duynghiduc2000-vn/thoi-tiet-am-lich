@@ -116,12 +116,17 @@ class DiaryEditorSession(
     initialText: String,
     initialRuns: List<DiaryRun>,
     initialBg: DiaryBgSpec,
-    initialPhoto: Bitmap?
+    initialPhoto: Bitmap?,
+    initialInline: Bitmap? = null
 ) {
     val buffer = RichBuffer(initialText, initialRuns)
     var bg by mutableStateOf(initialBg)
     var photo by mutableStateOf(initialPhoto)
     var photoChanged by mutableStateOf(false)
+
+    /** Ảnh chèn trong bài (tối đa 1) và cờ ảnh mới chưa ghi ra file. */
+    var inlinePhoto by mutableStateOf(initialInline)
+    var inlineChanged by mutableStateOf(false)
     var bgDirty by mutableStateOf(false)
     var savedId by mutableStateOf(entryId)
     var savedCreatedAt by mutableStateOf(createdAt)
@@ -252,7 +257,8 @@ class DiaryUiState(private val appContext: Context) {
     suspend fun openEntry(e: DiaryEntry) {
         val photo = if (e.bg.kind == 2) DiaryStore.loadPhoto(appContext, e.id) else null
         val bg = if (e.bg.kind == 2 && photo == null) DiaryBgSpec(0, e.bg.seed, 0, 0) else e.bg
-        editor = DiaryEditorSession(e.id, e.date, e.createdAt, e.text, e.runs, bg, photo)
+        val inline = if (e.text.indexOf(DIARY_IMG_CHAR) >= 0) DiaryStore.loadInline(appContext, e.id) else null
+        editor = DiaryEditorSession(e.id, e.date, e.createdAt, e.text, e.runs, bg, photo, inline)
     }
 
     suspend fun save(session: DiaryEditorSession): Boolean {
@@ -264,8 +270,12 @@ class DiaryUiState(private val appContext: Context) {
         val keepTitle = entries.firstOrNull { it.id == id }?.title ?: ""
         val entry = DiaryEntry(id, session.date, created, now, text, session.buffer.toRuns(), session.bg, keepTitle)
         val photoToWrite = if (session.bg.kind == 2 && session.photoChanged) session.photo else null
-        val ok = DiaryStore.save(appContext, entry, photoToWrite)
+        val hasImg = text.indexOf(DIARY_IMG_CHAR) >= 0
+        val inlineKeep = hasImg && !session.inlineChanged
+        val inlineBmp = if (hasImg && session.inlineChanged) session.inlinePhoto else null
+        val ok = DiaryStore.save(appContext, entry, photoToWrite, inlineBmp, inlineKeep)
         if (ok) {
+            session.inlineChanged = false
             session.savedId = id
             session.savedCreatedAt = created
             session.buffer.dirty = false
@@ -648,7 +658,7 @@ private fun DiaryEntryCard(
                 )
             }
             Text(
-                entry.text.replace('\n', ' '),
+                DiaryStore.previewText(entry.text),
                 fontSize = 12.5.sp,
                 lineHeight = 17.sp,
                 color = palette.textPrimary,
