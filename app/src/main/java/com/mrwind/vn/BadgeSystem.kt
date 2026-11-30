@@ -89,6 +89,10 @@ import kotlin.math.sin
 //    Đạt huy hiệu điểm danh 30 / 50 / 100 ngày / 1 năm -> tăng lên 5 / 7 / 10 / 15 lượt mỗi tháng.
 //  - Nhóm "Chuyên gia tướng số" tính theo TỔNG SỐ NGÀY đã mở Tử vi / Can chi hằng ngày (không cần liên tiếp).
 //  - Huy hiệu đã đạt được giữ vĩnh viễn (kể cả khi chuỗi bị đứt), chỉ mất khi bấm nút Reset chuỗi.
+//  - Nhóm "Chuyên gia Nhật kí" tính theo TỔNG SỐ NGÀY đã viết nhật kí (không cần liên tiếp).
+//  - Nhóm "Thần số may mắn" tính theo CHUỖI NGÀY LIÊN TỤC bấm xem số may mắn (đứt chuỗi là về 0).
+//  - NỐI CHUỖI: các nhóm tính chuỗi (Cảm xúc, Ăn uống, Dậy sớm, Thần số may mắn) mỗi tháng có 3 lượt nối chuỗi
+//    cho từng nhóm (quên đúng 1 ngày). Mỗi mốc huy hiệu của nhóm đạt được -> +1 lượt mỗi tháng cho nhóm đó.
 //  - Dữ liệu lưu trong SharedPreferences "badge_prefs", có xuất / nhập qua BackupHelper.
 // =====================================================================================
 
@@ -98,10 +102,15 @@ enum class BadgeTrack(val key: String, val title: String, val emoji: String, val
     FOOD("food", "Ăn uống", "🍽️", "Sử dụng tính năng gợi ý món ăn hằng ngày để nhận huy hiệu khi đạt mốc!"),
     EARLY("early", "Dậy sớm", "🌅", "Mở ứng dụng trong khoảng 4h - 6h hằng ngày để nhận huy hiệu khi đạt mốc!"),
     CARE("care", "Quan tâm người khác", "🎂", "Thêm nhắc ngày sinh nhật và nhận huy hiệu khi đạt mốc!"),
-    TUVI("tuvi", "Chuyên gia tướng số", "🔮", "Mở tính năng Tử vi / Can chi hằng ngày để nhận huy hiệu khi đạt mốc (không cần liên tiếp)!");
+    TUVI("tuvi", "Chuyên gia tướng số", "🔮", "Mở tính năng Tử vi / Can chi hằng ngày để nhận huy hiệu khi đạt mốc (không cần liên tiếp)!"),
+    DIARY("diary", "Chuyên gia Nhật kí", "📓", "Hãy chăm viết nhật kí để nhận huy hiệu khi đạt mốc nhé!"),
+    LUCKY("lucky", "Thần số may mắn", "🍀", "Ấn vào mục số may mắn hằng ngày để nhận huy hiệu khi đạt mốc nhé!");
 
     /** Nhóm tính theo TỔNG SỐ NGÀY đã dùng (đứt ngày vẫn được), không phải chuỗi liên tiếp. */
-    val cumulative: Boolean get() = this == TUVI
+    val cumulative: Boolean get() = this == TUVI || this == DIARY
+
+    /** Nhóm tính chuỗi liên tiếp và được dùng lượt "Nối chuỗi" (Điểm danh có mục Điểm danh bù riêng). */
+    val repairable: Boolean get() = this == MOOD || this == FOOD || this == EARLY || this == LUCKY
 }
 
 private val BADGE_TIER_NAMES = listOf("Đồng", "Bạc", "Vàng", "Đỏ", "Siêu cấp", "Huyền thoại")
@@ -129,6 +138,8 @@ data class BadgeDef(
             BadgeTrack.EARLY -> "Mở ứng dụng trong khung ${BadgeHelper.EARLY_START_HOUR}h–${BadgeHelper.EARLY_END_HOUR}h sáng liên tục $milestoneLabel."
             BadgeTrack.CARE -> "Lưu ngày sinh nhật của $days người và giữ nguyên, không xóa."
             BadgeTrack.TUVI -> "Mở Tử vi / Can chi hằng ngày tổng cộng $milestoneLabel (không cần liên tiếp)."
+            BadgeTrack.DIARY -> "Viết nhật kí tổng cộng $milestoneLabel (không cần liên tiếp)."
+            BadgeTrack.LUCKY -> "Bấm xem số may mắn hằng ngày liên tục $milestoneLabel."
         }
 }
 
@@ -156,6 +167,15 @@ object BadgeCatalog {
     private val TUVI_DAYS = listOf(3, 7, 30, 60, 100)
     private val TUVI_NAMES = listOf("Xem cho vui", "Tạm tạm", "Tin tưởng", "Chuyên gia tướng số", "Bậc thầy tử vi")
     private val TUVI_GLYPHS = listOf("🔮", "🃏", "☯️", "🧿", "🌌")
+    // Chuyên gia Nhật kí: 6 mốc = 6 hạng (Đồng -> Huyền thoại). Mốc 1 năm là hạng Huyền thoại (lấp lánh, rực rỡ nhất).
+    private val DIARY_DAYS = listOf(3, 7, 30, 60, 100, 365)
+    private val DIARY_NAMES = listOf("Viết chơi", "Tập tành", "Thói quen", "Siêng năng", "Chuyên gia nhật kí", "Bậc thầy nhật kí")
+    private val DIARY_GLYPHS = listOf("✏️", "📝", "📖", "✒️", "📚", "🌟")
+    // Thần số may mắn: 5 mốc, bỏ hạng Đỏ để mốc 100 ngày nhảy thẳng lên hạng Huyền thoại (lấp lánh nhất).
+    private val LUCKY_DAYS = listOf(7, 15, 30, 50, 100)
+    private val LUCKY_TIERS = listOf(0, 1, 2, 4, 5)
+    private val LUCKY_NAMES = listOf("Bấm chơi", "Tạm được", "Tin tưởng", "Chuyên gia số học", "Thần số may mắn")
+    private val LUCKY_GLYPHS = listOf("🎲", "🍀", "🙏", "🔢", "🌠")
 
     val all: List<BadgeDef> by lazy {
         val list = ArrayList<BadgeDef>()
@@ -165,6 +185,8 @@ object BadgeCatalog {
         EARLY_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.EARLY, d, i, EARLY_NAMES[i], EARLY_GLYPHS[i])) }
         CARE_COUNTS.forEachIndexed { i, n -> list.add(BadgeDef(BadgeTrack.CARE, n, i, CARE_NAMES[i], CARE_GLYPHS[i])) }
         TUVI_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.TUVI, d, i, TUVI_NAMES[i], TUVI_GLYPHS[i])) }
+        DIARY_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.DIARY, d, i, DIARY_NAMES[i], DIARY_GLYPHS[i])) }
+        LUCKY_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.LUCKY, d, LUCKY_TIERS[i], LUCKY_NAMES[i], LUCKY_GLYPHS[i])) }
         list
     }
 
@@ -176,7 +198,13 @@ data class BadgeTrackState(
     val last: String = "",
     val streak: Int = 0,
     val best: Int = 0,
-    val total: Int = 0
+    val total: Int = 0,
+    /**
+     * Chỉ dùng cho Nối chuỗi: nếu chuỗi bị đứt do quên ĐÚNG 1 ngày rồi người dùng đã ghi hôm nay (chuỗi bắt đầu lại từ 1),
+     * lưu lại ngày cuối của chuỗi cũ ([gapLast]) và độ dài chuỗi cũ ([gapStreak]) để còn nối lại được.
+     */
+    val gapLast: String = "",
+    val gapStreak: Int = 0
 )
 
 data class BadgeState(
@@ -186,7 +214,9 @@ data class BadgeState(
     /** Các ngày đã điểm danh (yyyy-MM-dd), tăng dần */
     val checkInDays: List<String> = emptyList(),
     /** Các ngày đã dùng lượt điểm danh bù (yyyy-MM-dd của ngày bấm bù) */
-    val makeups: List<String> = emptyList()
+    val makeups: List<String> = emptyList(),
+    /** Nối chuỗi: key nhóm -> các ngày đã dùng lượt nối chuỗi (yyyy-MM-dd của ngày bấm nối). */
+    val repairs: Map<String, List<String>> = emptyMap()
 ) {
     fun track(t: BadgeTrack): BadgeTrackState = tracks[t] ?: BadgeTrackState()
 
@@ -216,6 +246,36 @@ data class BadgeState(
             makeupsLeft(today) > 0
     }
 
+    /** Tổng số lượt nối chuỗi mỗi tháng của nhóm [t]: 3 lượt mặc định, mỗi huy hiệu của nhóm đã đạt +1. */
+    fun repairQuota(t: BadgeTrack): Int =
+        BadgeHelper.REPAIR_BASE + BadgeCatalog.forTrack(t).count { unlocked.containsKey(it.id) }
+
+    /** Số lượt nối chuỗi còn lại trong tháng của [today] cho nhóm [t]. */
+    fun repairsLeft(t: BadgeTrack, today: String): Int {
+        val month = today.take(7)
+        val used = repairs[t.key].orEmpty().count { it.startsWith(month) }
+        return (repairQuota(t) - used).coerceAtLeast(0)
+    }
+
+    /**
+     * Độ dài chuỗi sau khi nối, hoặc null nếu chưa nối được. Chỉ nối được khi quên ĐÚNG 1 ngày (hôm qua),
+     * trước đó đang có chuỗi và còn lượt trong tháng:
+     *  - Hôm nay chưa ghi: chuỗi cũ + hôm qua.
+     *  - Hôm nay đã ghi (chuỗi vừa bắt đầu lại từ 1 sau đúng 1 ngày nghỉ): chuỗi cũ + hôm qua + hôm nay.
+     */
+    fun repairedStreakIfUsed(t: BadgeTrack, today: String): Int? {
+        if (!t.repairable || repairsLeft(t, today) <= 0) return null
+        val s = track(t)
+        val dayBefore = BadgeHelper.shiftDay(today, -2)
+        return when {
+            s.last == dayBefore && s.streak > 0 -> s.streak + 1
+            s.last == today && s.gapLast == dayBefore && s.gapStreak > 0 -> s.gapStreak + 2
+            else -> null
+        }
+    }
+
+    fun canRepair(t: BadgeTrack, today: String): Boolean = repairedStreakIfUsed(t, today) != null
+
     /** Chuỗi hiện tại: chỉ còn hiệu lực nếu lần cuối là hôm nay hoặc hôm qua. */
     fun currentStreak(t: BadgeTrack, today: String): Int {
         val s = track(t)
@@ -236,6 +296,8 @@ object BadgeHelper {
     const val MAKEUP_BASE = 3
     /** Mốc huy hiệu điểm danh (số ngày) -> số lượt bù mỗi tháng tương ứng. */
     val MAKEUP_TIERS = listOf(30 to 5, 50 to 7, 100 to 10, 365 to 15)
+    /** Số lượt nối chuỗi mỗi tháng mặc định cho từng nhóm (mỗi huy hiệu đạt được của nhóm +1). */
+    const val REPAIR_BASE = 3
     /** Khung giờ "dậy sớm": từ 4h00 đến trước 6h00 sáng (giờ Việt Nam). */
     const val EARLY_START_HOUR = 4
     const val EARLY_END_HOUR = 6
@@ -311,13 +373,17 @@ object BadgeHelper {
         if (cur.last >= today) return RecordResult(false, if (track.cumulative) cur.total else cur.streak, emptyList())
 
         val newStreak = if (cur.last == shiftDay(today, -1)) cur.streak + 1 else 1
-        // Nhóm cộng dồn (Tử vi): tính theo tổng số ngày đã dùng, đứt ngày vẫn không mất tiến độ
+        // Nhóm cộng dồn (Tử vi, Nhật kí): tính theo tổng số ngày đã dùng, đứt ngày vẫn không mất tiến độ
         val progressCount = if (track.cumulative) cur.total + 1 else newStreak
+        // Quên đúng 1 ngày: nhớ lại chuỗi cũ để còn Nối chuỗi được trong ngày hôm nay
+        val gapOne = track.repairable && cur.streak > 0 && cur.last.isNotEmpty() && cur.last == shiftDay(today, -2)
         val newTrack = BadgeTrackState(
             last = today,
             streak = newStreak,
             best = max(cur.best, newStreak),
-            total = cur.total + 1
+            total = cur.total + 1,
+            gapLast = if (gapOne) cur.last else "",
+            gapStreak = if (gapOne) cur.streak else 0
         )
         val unlocked = state.unlocked.toMutableMap()
         val newly = ArrayList<BadgeDef>()
@@ -332,7 +398,7 @@ object BadgeHelper {
         } else {
             state.checkInDays
         }
-        save(context, BadgeState(state.tracks + (track to newTrack), unlocked, days, state.makeups))
+        save(context, state.copy(tracks = state.tracks + (track to newTrack), unlocked = unlocked, checkInDays = days))
         return RecordResult(true, progressCount, newly)
     }
 
@@ -372,28 +438,66 @@ object BadgeHelper {
         }
         save(
             context,
-            BadgeState(
-                state.tracks + (BadgeTrack.CHECKIN to newTrack),
-                unlocked,
-                days,
-                (state.makeups + today).takeLast(MAX_MAKEUPS)
+            state.copy(
+                tracks = state.tracks + (BadgeTrack.CHECKIN to newTrack),
+                unlocked = unlocked,
+                checkInDays = days,
+                makeups = (state.makeups + today).takeLast(MAX_MAKEUPS)
             )
         )
         return newly
     }
 
     /**
-     * Reset chuỗi điểm danh, cảm xúc, ăn uống, dậy sớm và số ngày xem tử vi: về 0, huy hiệu của các nhóm này
-     * (kể cả Chuyên gia tướng số) bị xóa, lịch điểm danh xóa sạch.
-     * Giữ lại: huy hiệu "Quan tâm người khác" (tính theo sinh nhật đang lưu) và lịch sử dùng lượt điểm danh bù
-     * (để không thể reset nhằm lấy thêm lượt).
+     * Nối chuỗi cho nhóm [track] (Cảm xúc, Ăn uống, Dậy sớm, Thần số may mắn) khi quên đúng 1 ngày.
+     * Trả về null nếu chưa đủ điều kiện, ngược lại trả về các huy hiệu vừa đạt được (có thể rỗng).
+     */
+    @Synchronized
+    fun repairStreak(context: Context, track: BadgeTrack): List<BadgeDef>? {
+        val today = todayKey()
+        val state = load(context)
+        val newStreak = state.repairedStreakIfUsed(track, today) ?: return null
+        val cur = state.track(track)
+        val newTrack = BadgeTrackState(
+            last = if (cur.last == today) today else shiftDay(today, -1),
+            streak = newStreak,
+            best = max(cur.best, newStreak),
+            total = cur.total + 1,
+            gapLast = "",
+            gapStreak = 0
+        )
+        val unlocked = state.unlocked.toMutableMap()
+        val newly = ArrayList<BadgeDef>()
+        for (b in BadgeCatalog.forTrack(track)) {
+            if (newStreak >= b.days && !unlocked.containsKey(b.id)) {
+                unlocked[b.id] = today
+                newly.add(b)
+            }
+        }
+        val used = (state.repairs[track.key].orEmpty() + today).takeLast(MAX_MAKEUPS)
+        save(
+            context,
+            state.copy(
+                tracks = state.tracks + (track to newTrack),
+                unlocked = unlocked,
+                repairs = state.repairs + (track.key to used)
+            )
+        )
+        return newly
+    }
+
+    /**
+     * Reset chuỗi điểm danh, cảm xúc, ăn uống, dậy sớm, số may mắn và số ngày xem tử vi / viết nhật kí: về 0,
+     * huy hiệu của các nhóm này (kể cả Chuyên gia tướng số, Chuyên gia Nhật kí, Thần số may mắn) bị xóa, lịch điểm danh xóa sạch.
+     * Giữ lại: huy hiệu "Quan tâm người khác" (tính theo sinh nhật đang lưu) và lịch sử dùng lượt điểm danh bù /
+     * nối chuỗi (để không thể reset nhằm lấy thêm lượt).
      */
     @Synchronized
     fun resetStreaks(context: Context) {
         val state = load(context)
         val unlocked = state.unlocked.filterKeys { BadgeCatalog.byId(it)?.track == BadgeTrack.CARE }
         val tracks = state.tracks.filterKeys { it == BadgeTrack.CARE }
-        save(context, BadgeState(tracks, unlocked, emptyList(), state.makeups))
+        save(context, state.copy(tracks = tracks, unlocked = unlocked, checkInDays = emptyList()))
     }
 
     /**
@@ -419,7 +523,7 @@ object BadgeHelper {
                 changed = true
             }
         }
-        if (changed) save(context, BadgeState(state.tracks, unlocked, state.checkInDays, state.makeups))
+        if (changed) save(context, state.copy(unlocked = unlocked))
         return newly
     }
 
@@ -453,6 +557,7 @@ object BadgeHelper {
             tracks.put(
                 t.key,
                 JSONObject().put("last", s.last).put("streak", s.streak).put("best", s.best).put("total", s.total)
+                    .put("gapLast", s.gapLast).put("gapStreak", s.gapStreak)
             )
         }
         val unlocked = JSONObject()
@@ -461,7 +566,14 @@ object BadgeHelper {
         state.checkInDays.forEach { days.put(it) }
         val makeups = JSONArray()
         state.makeups.forEach { makeups.put(it) }
+        val repairs = JSONObject()
+        state.repairs.forEach { (k, list) ->
+            val arr = JSONArray()
+            list.forEach { arr.put(it) }
+            repairs.put(k, arr)
+        }
         return JSONObject().put("tracks", tracks).put("unlocked", unlocked).put("days", days).put("makeups", makeups)
+            .put("repairs", repairs)
     }
 
     private fun intIn(o: JSONObject, key: String): Int {
@@ -484,7 +596,13 @@ object BadgeHelper {
                 val streak = intIn(s, "streak")
                 val best = max(intIn(s, "best"), streak)
                 val total = max(intIn(s, "total"), streak)
-                tracks[t] = BadgeTrackState(last = last, streak = streak, best = best, total = total)
+                val gapLastRaw = if (s.isNull("gapLast")) "" else s.optString("gapLast", "")
+                val gapLast = if (gapLastRaw.isNotEmpty() && isValidKey(gapLastRaw)) gapLastRaw else ""
+                val gapStreak = if (gapLast.isEmpty()) 0 else intIn(s, "gapStreak")
+                tracks[t] = BadgeTrackState(
+                    last = last, streak = streak, best = best, total = total,
+                    gapLast = gapLast, gapStreak = gapStreak
+                )
             }
         }
 
@@ -515,7 +633,21 @@ object BadgeHelper {
                 if (isValidKey(k)) makeups.add(k)
             }
         }
-        return BadgeState(tracks, unlocked, cleanDays, makeups.sorted().takeLast(MAX_MAKEUPS))
+
+        val repairs = LinkedHashMap<String, List<String>>()
+        o.optJSONObject("repairs")?.let { rObj ->
+            for (t in BadgeTrack.entries) {
+                if (!t.repairable) continue
+                val arr = rObj.optJSONArray(t.key) ?: continue
+                val list = ArrayList<String>()
+                for (i in 0 until arr.length()) {
+                    val k = arr.optString(i, "")
+                    if (isValidKey(k)) list.add(k)
+                }
+                if (list.isNotEmpty()) repairs[t.key] = list.sorted().takeLast(MAX_MAKEUPS)
+            }
+        }
+        return BadgeState(tracks, unlocked, cleanDays, makeups.sorted().takeLast(MAX_MAKEUPS), repairs)
     }
 }
 
@@ -999,7 +1131,7 @@ internal fun CheckInPopupContent(
     val context = LocalContext.current
     val today = remember { BadgeHelper.todayKey() }
     var state by remember { mutableStateOf(BadgeHelper.load(context)) }
-    // 0 = lịch điểm danh, 1 = sưu tập huy hiệu, 2 = chi tiết 1 huy hiệu
+    // 0 = lịch điểm danh, 1 = sưu tập huy hiệu, 2 = chi tiết 1 huy hiệu, 3 = nối chuỗi
     var screen by remember { mutableIntStateOf(0) }
     var detailId by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
@@ -1019,6 +1151,7 @@ internal fun CheckInPopupContent(
     val detail = detailId?.let { BadgeCatalog.byId(it) }
     val showDetail = screen == 2 && detail != null
     val showCollection = !showDetail && screen == 1
+    val showRepair = screen == 3
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1031,6 +1164,7 @@ internal fun CheckInPopupContent(
             title = when {
                 showDetail -> "Chi tiết huy hiệu"
                 showCollection -> "Sưu tập huy hiệu"
+                showRepair -> "Nối chuỗi"
                 else -> "Điểm danh"
             },
             subtitle = if (showCollection) {
@@ -1038,8 +1172,8 @@ internal fun CheckInPopupContent(
             } else {
                 null
             },
-            showBack = showDetail || showCollection,
-            showReset = !showDetail && !showCollection,
+            showBack = showDetail || showCollection || showRepair,
+            showReset = !showDetail && !showCollection && !showRepair,
             palette = palette,
             accent = accent,
             onBack = { screen = if (showDetail) 1 else 0 },
@@ -1064,6 +1198,22 @@ internal fun CheckInPopupContent(
                     careCount = careCount, animate = animate,
                     onOpenDetail = { detailId = it; screen = 2 }
                 )
+                showRepair -> RepairScreen(
+                    palette = palette, accent = accent, state = state, today = today,
+                    onRepair = { track ->
+                        val newly = BadgeHelper.repairStreak(context, track)
+                        state = BadgeHelper.load(context)
+                        if (newly != null) {
+                            val streak = state.currentStreak(track, today)
+                            Toast.makeText(
+                                context,
+                                "🔗 Đã nối chuỗi ${track.title} • chuỗi hiện tại $streak ngày",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            if (newly.isNotEmpty()) onBadgesUnlocked(newly)
+                        }
+                    }
+                )
                 else -> CheckInCalendarScreen(
                     palette = palette, accent = accent, state = state, today = today, animate = animate,
                     onMakeUp = {
@@ -1080,6 +1230,7 @@ internal fun CheckInPopupContent(
                         }
                     },
                     onOpenBadges = { screen = 1 },
+                    onOpenRepair = { screen = 3 },
                     onClose = onClose
                 )
             }
@@ -1291,6 +1442,7 @@ private fun CheckInCalendarScreen(
     animate: Boolean,
     onMakeUp: () -> Unit,
     onOpenBadges: () -> Unit,
+    onOpenRepair: () -> Unit,
     onClose: () -> Unit
 ) {
     val todayParts = BadgeHelper.parseKey(today) ?: Triple(2026, 1, 1)
@@ -1453,6 +1605,39 @@ private fun CheckInCalendarScreen(
         Text("›", fontSize = 22.sp, color = palette.popupTextSecondary)
     }
 
+    Spacer(modifier = Modifier.height(10.dp))
+    val repairableNow = BadgeTrack.entries.count { state.canRepair(it, today) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.popupBoxBg)
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onOpenRepair)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Text("🔗", fontSize = 20.sp)
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = "Nối chuỗi",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.popupTextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        if (repairableNow > 0) {
+            Text(
+                text = "$repairableNow có thể nối",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("›", fontSize = 22.sp, color = palette.popupTextSecondary)
+    }
+
     Spacer(modifier = Modifier.height(12.dp))
     OutlinedButton(
         onClick = onClose,
@@ -1463,6 +1648,94 @@ private fun CheckInCalendarScreen(
             .height(46.dp)
     ) {
         Text("Đóng", fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun RepairScreen(
+    palette: AdaptivePalette,
+    accent: Color,
+    state: BadgeState,
+    today: String,
+    onRepair: (BadgeTrack) -> Unit
+) {
+    Text(
+        text = "Lỡ quên đúng 1 ngày? Dùng lượt Nối chuỗi để giữ chuỗi huy hiệu. " +
+            "Mỗi huy hiệu có ${BadgeHelper.REPAIR_BASE} lượt mỗi tháng, mỗi mốc đạt được của huy hiệu đó cộng thêm 1 lượt. " +
+            "(Huy hiệu Điểm danh dùng mục Điểm danh bù riêng.)",
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        color = palette.popupTextSecondary,
+        textAlign = TextAlign.Center
+    )
+    BadgeTrack.entries.filter { it.repairable }.forEach { track ->
+        val streak = state.currentStreak(track, today)
+        val left = state.repairsLeft(track, today)
+        val quota = state.repairQuota(track)
+        val newStreak = state.repairedStreakIfUsed(track, today)
+        Spacer(modifier = Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.popupBoxBg)
+                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                .padding(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${track.emoji} ${track.title}",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.popupTextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Còn $left/$quota lượt",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Chuỗi hiện tại: $streak ngày",
+                fontSize = 12.sp,
+                color = palette.popupTextSecondary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (newStreak != null) {
+                Button(
+                    onClick = { onRepair(track) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = palette.onAccentText
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
+                ) {
+                    Text(
+                        text = "🔗 Nối chuỗi • chuỗi sẽ thành $newStreak ngày",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                Text(
+                    text = if (left <= 0) {
+                        "Đã hết lượt tháng này. Đạt thêm mốc huy hiệu để có thêm lượt."
+                    } else {
+                        "Chưa cần nối: chỉ nối được khi bạn quên đúng 1 ngày (hôm qua) và trước đó đang có chuỗi."
+                    },
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    color = palette.popupTextSecondary
+                )
+            }
+        }
     }
 }
 
@@ -1652,9 +1925,11 @@ private fun BadgeDetailScreen(
             text = if (isCare) {
                 "Còn ${(badge.days - current).coerceAtLeast(0)} người nữa. Hãy lưu sinh nhật ở mục Nhắc ngày sinh nhật."
             } else if (badge.track.cumulative) {
-                "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. Chỉ cần mở Tử vi / Can chi mỗi ngày, bỏ lỡ ngày nào cũng không sao."
+                val tip = if (badge.track == BadgeTrack.DIARY) "Chỉ cần viết nhật kí mỗi ngày" else "Chỉ cần mở Tử vi / Can chi mỗi ngày"
+                "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. $tip, bỏ lỡ ngày nào cũng không sao."
             } else {
-                "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. Nếu bỏ lỡ 1 ngày, chuỗi sẽ tính lại từ đầu."
+                val repairTip = if (badge.track.repairable) " Quên đúng 1 ngày thì có thể dùng lượt Nối chuỗi." else ""
+                "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. Nếu bỏ lỡ 1 ngày, chuỗi sẽ tính lại từ đầu.$repairTip"
             },
             fontSize = 12.sp,
             color = palette.popupTextSecondary,

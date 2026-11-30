@@ -167,6 +167,9 @@ class DiaryUiState(private val appContext: Context) {
     var renameTarget by mutableStateOf<DiaryEntry?>(null)
     var closeSwipeTick by mutableIntStateOf(0)
 
+    /** MainActivity gán để xếp hàng pop-up chúc mừng khi viết nhật kí đạt mốc huy hiệu mới. */
+    var onBadgesUnlocked: ((List<BadgeDef>) -> Unit)? = null
+
     /** Đã tự bật hộp thoại vân tay trong lần khóa này chưa. */
     var autoPrompted = false
 
@@ -270,6 +273,12 @@ class DiaryUiState(private val appContext: Context) {
             session.photoChanged = false
             entries = (entries.filter { it.id != id } + entry)
                 .sortedWith(compareBy<DiaryEntry>({ it.date }, { it.createdAt }))
+            // Huy hiệu Chuyên gia Nhật kí: mỗi ngày (giờ Việt Nam) có viết nhật kí chỉ tính 1 lần
+            try {
+                val r = BadgeHelper.record(appContext, BadgeTrack.DIARY)
+                if (r.unlocked.isNotEmpty()) onBadgesUnlocked?.invoke(r.unlocked)
+            } catch (_: Exception) {
+            }
         }
         return ok
     }

@@ -245,7 +245,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-private const val APP_VERSION_NAME = "31.12-HPBD"
 private const val FEEDBACK_EMAIL = "duynghiduc12@gmail.com"
 private const val DEFAULT_BG_MUSIC_VOLUME = 0.15f
 private const val CONTACT_FACEBOOK_URL = "https://www.facebook.com/share/1JGhc8m62i/"
@@ -5083,7 +5082,6 @@ private fun BottomDownloadCircleButton(
     }
 }
 
-private const val APP_RELEASES_URL = "https://github.com/duynghiduc2000-vn/thoi-tiet-am-lich/releases"
 
 private val GREETINGS_MORNING = listOf(
     "Chúc bạn một buổi sáng tràn đầy năng lượng và niềm vui!",
@@ -6859,10 +6857,12 @@ private fun sendFeedbackViaMail(
     locationName: String,
     isDark: Boolean
 ) {
-    val subject = "[Thời tiết & Âm lịch] ${category.label} (v$APP_VERSION_NAME)"
+    // Phiên bản đọc thẳng từ versionName trong build.gradle (không cần sửa ở nơi khác)
+    val appVersion = UpdateHelper.installedVersionName(context).ifBlank { "?" }
+    val subject = "[Thời tiết & Âm lịch] ${category.label} (v$appVersion)"
     val body = buildString {
         appendLine("Loại phản hồi: ${category.label}")
-        appendLine("Phiên bản app: $APP_VERSION_NAME")
+        appendLine("Phiên bản app: $appVersion")
         appendLine("Địa điểm hiện tại: $locationName")
         appendLine("Chế độ nền: ${if (isDark) "Tối" else "Sáng"}")
         appendLine("Thiết bị: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
@@ -7660,6 +7660,67 @@ fun ThoiTietAmLichApp() {
 
     // ----- Nhật kí -----
     val diaryState = rememberDiaryUiState()
+    // Viết nhật kí đạt mốc -> xếp hàng pop-up nhận huy hiệu
+    LaunchedEffect(diaryState) {
+        diaryState.onBadgesUnlocked = { list -> badgeUnlockQueue = badgeUnlockQueue + list }
+    }
+    // Mở mục Số may mắn (đã quay hoặc xem lại số hôm nay) -> ghi nhận chuỗi Thần số may mắn
+    LaunchedEffect(luckyResultPopup) {
+        if (luckyResultPopup != null) recordBadgeProgress(BadgeTrack.LUCKY)
+    }
+
+    // ----- Tự động cập nhật từ GitHub Releases -----
+    // updateInfo != null -> pop-up hiện. stage: 0 = hỏi, 1 = đang tải, 2 = đã tải xong, 3 = lỗi
+    var updateInfo by remember { mutableStateOf<UpdateHelper.UpdateInfo?>(null) }
+    var updateStage by remember { mutableIntStateOf(0) }
+    var updateProgress by remember { mutableFloatStateOf(0f) }
+    var updateFile by remember { mutableStateOf<java.io.File?>(null) }
+    var updateNeedPermission by remember { mutableStateOf(false) }
+    var updateJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val updateScope = rememberCoroutineScope()
+    // Kiểm tra cập nhật thủ công (nút Tải xuống): 0 = đang kiểm tra, 1 = đã mới nhất, 2 = lỗi
+    var manualCheckStage by remember { mutableIntStateOf(0) }
+    var manualCheckTick by remember { mutableIntStateOf(0) }
+
+    fun attemptInstallUpdate() {
+        val f = updateFile ?: return
+        if (!UpdateHelper.canInstall(appContext)) {
+            updateNeedPermission = true
+            UpdateHelper.openInstallPermissionSettings(appContext)
+            return
+        }
+        updateNeedPermission = false
+        if (!UpdateHelper.installApk(appContext, f)) {
+            Toast.makeText(appContext, "Không mở được trình cài đặt", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startUpdateDownload() {
+        val info = updateInfo ?: return
+        updateStage = 1
+        updateProgress = 0f
+        updateJob = updateScope.launch {
+            val f = UpdateHelper.download(appContext, info) { updateProgress = it }
+            if (f == null) {
+                updateStage = 3
+            } else {
+                updateFile = f
+                updateStage = 2
+                attemptInstallUpdate()
+            }
+        }
+    }
+
+    // Mỗi ngày lần đầu mở app: kiểm tra bản mới (chỉ tính là đã kiểm tra khi hỏi GitHub thành công)
+    LaunchedEffect(Unit) {
+        if (!UpdateHelper.shouldCheckToday(appContext)) return@LaunchedEffect
+        delay(3000L)
+        val info = (UpdateHelper.checkLatest(appContext) as? UpdateHelper.UpdateCheck.Available)?.info
+        if (info != null) {
+            updateStage = 0
+            updateInfo = info
+        }
+    }
     LaunchedEffect(contentTab) {
         // Rời tab Nhật kí thì khóa lại (nếu đã đặt mã PIN) và đóng ô tìm kiếm
         if (contentTab != MainTab.JOURNAL) diaryState.onLeaveTab()
@@ -7823,12 +7884,24 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    // Pop-up tải phiên bản mới: tự tắt sau 2 - 4 giây rồi mở trang tải về
-    LaunchedEffect(showDownloadPopup) {
+    // Nút Tải xuống = kiểm tra cập nhật thủ công: có bản mới thì mở pop-up cập nhật, không thì báo đã mới nhất
+    LaunchedEffect(showDownloadPopup, manualCheckTick) {
         if (!showDownloadPopup) return@LaunchedEffect
-        delay((2000L..4000L).random())
-        showDownloadPopup = false
-        openExternalUrlSafely(context, APP_RELEASES_URL)
+        manualCheckStage = 0
+        val startMs = System.currentTimeMillis()
+        val result = UpdateHelper.checkLatest(appContext)
+        val wait = 1500L - (System.currentTimeMillis() - startMs)
+        if (wait > 0L) delay(wait) // để hiệu ứng "đang kiểm tra" kịp hiện
+        when (result) {
+            is UpdateHelper.UpdateCheck.Available -> {
+                showDownloadPopup = false
+                updateStage = 0
+                updateProgress = 0f
+                updateInfo = result.info
+            }
+            UpdateHelper.UpdateCheck.UpToDate -> manualCheckStage = 1
+            UpdateHelper.UpdateCheck.Failed -> manualCheckStage = 2
+        }
     }
 
     LaunchedEffect(isTossingCoin) {
@@ -8005,6 +8078,7 @@ fun ThoiTietAmLichApp() {
         showGoodBadDisclaimerPopup,
         showContactPopup,
         showDownloadPopup,
+        updateInfo,
         showGreetingPopup,
         isTossingCoin,
         coinOutcomePopup,
@@ -8050,6 +8124,7 @@ fun ThoiTietAmLichApp() {
             showContactPopup ||
             showDonateQrPopup ||
             showDownloadPopup ||
+            updateInfo != null ||
             showGreetingPopup ||
             isTossingCoin ||
             coinOutcomePopup != null ||
@@ -11943,7 +12018,7 @@ fun ThoiTietAmLichApp() {
                                     palette = palette,
                                     accentColor = accentCompose,
                                     isActive = canAnimateVisuals,
-                                    tooltipText = "Tải xuống",
+                                    tooltipText = "Kiểm tra cập nhật",
                                     onClick = { showDownloadPopup = true }
                                 )
                                 BottomContactCircleButton(
@@ -12060,7 +12135,39 @@ fun ThoiTietAmLichApp() {
                     )
                 }
 
-                // Pop-up tải xuống phiên bản mới (tự tắt sau 2 - 4 giây rồi mở trang tải về)
+                // Pop-up cập nhật tự động: có bản mới -> hỏi -> tải về -> mở trình cài đặt
+                val lastUpdateInfoHolder = remember { arrayOfNulls<UpdateHelper.UpdateInfo>(1) }
+                if (updateInfo != null) lastUpdateInfoHolder[0] = updateInfo
+                AnimatedPopupOverlay(
+                    visible = updateInfo != null,
+                    onDismiss = {},
+                    dismissOnBackdropClick = false
+                ) {
+                    val shownUpdate = updateInfo ?: lastUpdateInfoHolder[0]
+                    LiquidGlassPopupSurface(palette = palette) {
+                        if (shownUpdate != null) {
+                            UpdatePopupContent(
+                                palette = palette,
+                                accent = accentCompose,
+                                info = shownUpdate,
+                                localVersion = UpdateHelper.installedVersionName(appContext),
+                                stage = updateStage,
+                                progress = updateProgress,
+                                needPermission = updateNeedPermission,
+                                onConfirm = { startUpdateDownload() },
+                                onLater = { updateInfo = null },
+                                onCancelDownload = {
+                                    updateJob?.cancel()
+                                    updateJob = null
+                                    updateInfo = null
+                                },
+                                onInstall = { attemptInstallUpdate() }
+                            )
+                        }
+                    }
+                }
+
+                // Pop-up kiểm tra cập nhật thủ công (nút Tải xuống): đang kiểm tra / đã mới nhất / lỗi
                 AnimatedPopupOverlay(
                     visible = showDownloadPopup,
                     onDismiss = {},
@@ -12101,7 +12208,7 @@ fun ThoiTietAmLichApp() {
                             modifier = Modifier.padding(24.dp)
                         ) {
                             Text(
-                                text = "Tải xuống phiên bản mới",
+                                text = "Kiểm tra cập nhật",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = accentCompose,
                                 fontWeight = FontWeight.ExtraBold,
@@ -12120,7 +12227,7 @@ fun ThoiTietAmLichApp() {
                                         .graphicsLayer {
                                             scaleX = ringScale
                                             scaleY = ringScale
-                                            alpha = ringAlpha
+                                            alpha = if (manualCheckStage == 0) ringAlpha else 0.12f
                                         }
                                         .clip(CircleShape)
                                         .background(accentCompose.copy(alpha = 0.30f))
@@ -12133,28 +12240,73 @@ fun ThoiTietAmLichApp() {
                                         .background(accentCompose.copy(alpha = 0.16f))
                                         .border(2.dp, accentCompose.copy(alpha = 0.65f), CircleShape)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = null,
-                                        tint = accentCompose,
-                                        modifier = Modifier
-                                            .size(54.dp)
-                                            .graphicsLayer {
-                                                translationY = arrowBob.dp.toPx()
-                                            }
-                                    )
+                                    if (manualCheckStage == 0) {
+                                        Icon(
+                                            imageVector = Icons.Default.Download,
+                                            contentDescription = null,
+                                            tint = accentCompose,
+                                            modifier = Modifier
+                                                .size(54.dp)
+                                                .graphicsLayer {
+                                                    translationY = arrowBob.dp.toPx()
+                                                }
+                                        )
+                                    } else {
+                                        Text(
+                                            text = if (manualCheckStage == 1) "✅" else "⚠️",
+                                            fontSize = 44.sp
+                                        )
+                                    }
                                 }
                             }
 
                             Spacer(modifier = Modifier.height(18.dp))
 
                             Text(
-                                text = "Đang dẫn đến trang tải về...",
+                                text = when (manualCheckStage) {
+                                    0 -> "Đang kiểm tra cập nhật..."
+                                    1 -> "Bạn đang dùng phiên bản mới nhất (${UpdateHelper.installedVersionName(appContext)}). " +
+                                        "Hiện chưa có bản cập nhật mới."
+                                    else -> "Không kiểm tra được cập nhật. Hãy kiểm tra kết nối mạng rồi thử lại."
+                                },
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = palette.popupTextSecondary,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center
                             )
+                            if (manualCheckStage != 0) {
+                                Spacer(modifier = Modifier.height(18.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (manualCheckStage == 2) {
+                                        OutlinedButton(
+                                            onClick = { manualCheckTick++ },
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                        ) {
+                                            Text("Thử lại", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { showDownloadPopup = false },
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accentCompose,
+                                            contentColor = palette.onAccentText
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Text(
+                                            text = if (manualCheckStage == 2) "Đóng" else "Ok",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -14683,7 +14835,7 @@ fun ThoiTietAmLichApp() {
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Khi đồng ý, toàn bộ chuỗi sẽ về 0, huy hiệu đã đạt (kể cả Chuyên gia tướng số) sẽ biến mất và bạn phải điểm danh lại từ đầu " +
+                                text = "Khi đồng ý, toàn bộ chuỗi sẽ về 0, huy hiệu đã đạt (kể cả Chuyên gia tướng số, Chuyên gia Nhật kí và Thần số may mắn) sẽ biến mất và bạn phải điểm danh lại từ đầu " +
                                     "(huy hiệu Quan tâm người khác không bị ảnh hưởng).",
                                 fontSize = 12.5.sp,
                                 color = palette.popupTextSecondary,

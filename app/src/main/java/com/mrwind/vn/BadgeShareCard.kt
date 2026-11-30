@@ -327,6 +327,8 @@ object BadgeShareCard {
         )
         val streakLine = if (badge.track == BadgeTrack.CARE) {
             "🎂 Đã lưu sinh nhật của ${badge.days} người thân quen"
+        } else if (badge.track == BadgeTrack.DIARY) {
+            "📓 Đã viết nhật kí tổng cộng ${badge.milestoneLabel}"
         } else if (badge.track.cumulative) {
             "🔮 Đã xem tử vi tổng cộng ${badge.days} ngày"
         } else if (currentStreak > 0) {
