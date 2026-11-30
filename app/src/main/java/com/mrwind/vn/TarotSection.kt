@@ -325,7 +325,9 @@ internal fun TarotSection(
                             .fillMaxWidth()
                             .height(48.dp)
                     ) {
-                        Text("🔮 Rút bài hôm nay", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        TarotBackIcon(Modifier.size(19.dp, 32.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("Rút bài hôm nay", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                     }
                     if (canShake) TarotStatus("📳 Hoặc lắc điện thoại để rút bài", palette)
                 }
@@ -382,7 +384,7 @@ internal fun TarotSection(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        "Chỉ mang tính giải trí.",
+                        "Chỉ mang tính giải trí. Tarot dựa trên lá bài bạn rút, không liên quan đến ngày sinh hay thẻ Tử vi.",
                         color = palette.textSecondary.copy(alpha = 0.75f),
                         fontSize = 11.sp
                     )
@@ -460,6 +462,17 @@ internal fun TarotSection(
                 }
             }
         }
+    }
+}
+
+/** Biểu tượng tính năng Tarot: mặt sau lá bài thu nhỏ (cùng hình với chồng bài). */
+@Composable
+private fun TarotBackIcon(modifier: Modifier = Modifier) {
+    val painter = remember { TarotArtPainter() }
+    val rect = remember { RectF() }
+    Canvas(modifier) {
+        rect.set(0f, 0f, size.width, size.height)
+        drawIntoCanvas { painter.drawBack(it.nativeCanvas, rect) }
     }
 }
 

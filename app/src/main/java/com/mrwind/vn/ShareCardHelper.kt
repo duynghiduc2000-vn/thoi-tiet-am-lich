@@ -2005,7 +2005,20 @@ object ShareCardHelper {
             blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
         }
 
-        centered(xamLayout("🔮 TAROT HÔM NAY", 50f * s, contentW, bold = true, color = XAM_GOLD), 4f * s)
+        // Tiêu đề: biểu tượng là mặt sau lá bài (vẽ bằng Canvas) + chữ
+        val titleLayout = xamLayout(
+            "TAROT HÔM NAY", 50f * s, contentW, bold = true, color = XAM_GOLD, align = Layout.Alignment.ALIGN_NORMAL
+        )
+        val titleTextW = (0 until titleLayout.lineCount).maxOf { titleLayout.getLineWidth(it) }
+        val iconH = 68f * s
+        val iconW = iconH * 0.59f
+        val iconGap = 18f * s
+        val titleH = maxOf(titleLayout.height.toFloat(), iconH)
+        blocks += XamBlock(titleH, 4f * s) { c, y ->
+            val startX = (W - (iconW + iconGap + titleTextW)) / 2f
+            painter.drawBack(c, RectF(startX, y + (titleH - iconH) / 2f, startX + iconW, y + (titleH + iconH) / 2f))
+            drawLayoutAt(c, titleLayout, startX + iconW + iconGap, y + (titleH - titleLayout.height) / 2f)
+        }
         centered(xamLayout(d.dateLabel, 30f * s, contentW, alpha = 225), 12f * s)
 
         // Lá bài vẽ bằng Canvas (cùng bộ vẽ với màn hình app)
