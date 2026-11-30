@@ -7702,6 +7702,8 @@ fun ThoiTietAmLichApp() {
         )
     }
     var isAppResumed by remember { mutableStateOf(false) }
+    // Đang ở màn hình viết nhật kí: nhạc nền tạm dừng, thoát ra trang chọn thẻ thì phát tiếp
+    var isDiaryEditing by remember { mutableStateOf(false) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
 
     fun releaseBgMusicPlayer() {
@@ -7753,7 +7755,7 @@ fun ThoiTietAmLichApp() {
         val mp = getOrCreateBgMusicPlayer() ?: return
         try {
             mp.setVolume(clampedVol, clampedVol)
-            if (isAppResumed) {
+            if (isAppResumed && !isDiaryEditing) {
                 if (!mp.isPlaying) {
                     mp.start()
                 }
@@ -7990,6 +7992,8 @@ fun ThoiTietAmLichApp() {
         if (contentTab != MainTab.JOURNAL) diaryState.onLeaveTab()
     }
     LaunchedEffect(isAppResumed) { diaryState.onAppResumedChanged(isAppResumed) }
+    // Mở / đóng màn hình viết nhật kí -> tạm dừng / phát lại nhạc nền (nếu đang bật)
+    LaunchedEffect(diaryState.editor != null) { isDiaryEditing = diaryState.editor != null }
     val focusManager = LocalFocusManager.current
     var showFeatureSearch by remember { mutableStateOf(false) }
     var featureSearchQuery by remember { mutableStateOf("") }
@@ -8327,7 +8331,7 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    LaunchedEffect(bgMusicEnabled, bgMusicVolume, isAppResumed) {
+    LaunchedEffect(bgMusicEnabled, bgMusicVolume, isAppResumed, isDiaryEditing) {
         applyBgMusicState()
     }
 
