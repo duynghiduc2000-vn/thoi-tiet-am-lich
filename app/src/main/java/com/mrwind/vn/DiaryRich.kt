@@ -16,6 +16,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
@@ -733,7 +734,13 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
                         ParagraphStyle(
                             textAlign = diaryTextAlign(a),
                             // Dòng chứa ảnh được kéo cao bằng ảnh để chừa chỗ
-                            lineHeight = if (imgPara) imageLineSp.sp else TextUnit.Unspecified
+                            lineHeight = if (imgPara) imageLineSp.sp else TextUnit.Unspecified,
+                            // Mặc định Compose cắt phần dư của dòng đầu/cuối (Trim.Both) nên dòng ảnh bị co thành 1 hàng mỏng.
+                            // Trim.None giữ nguyên toàn bộ chiều cao đã kéo để chừa đủ chỗ cho ảnh.
+                            lineHeightStyle = if (imgPara) LineHeightStyle(
+                                LineHeightStyle.Alignment.Center,
+                                LineHeightStyle.Trim.None
+                            ) else null
                         ),
                         ps,
                         pe

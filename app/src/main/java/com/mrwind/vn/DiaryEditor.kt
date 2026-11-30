@@ -1303,10 +1303,9 @@ private fun DiaryEditorScreen(
     run {
         val bmp = s.inlinePhoto
         val lineGap = with(LocalDensity.current) { 16.dp.toPx() }
-        val maxH = with(LocalDensity.current) { 240.dp.toPx() }
-        val minH = with(LocalDensity.current) { 80.dp.toPx() }
-        val imgH = if (bmp != null && viewportWpx > 0 && bmp.width > 0) {
-            (viewportWpx * bmp.height / bmp.width.toFloat()).coerceIn(minH, maxH)
+        // Ảnh rộng hết khung, cao theo đúng tỉ lệ gốc (không giới hạn chiều cao); ảnh dài thì cuộn khung xuống để xem tiếp
+        val imgH = if (bmp != null && viewportWpx > 0 && bmp.width > 0 && bmp.height > 0) {
+            viewportWpx * bmp.height / bmp.width.toFloat()
         } else 0f
         buf.imageLineSp = if (imgH > 0f && buf.hasImage) with(LocalDensity.current) { (imgH + lineGap).toSp().value } else 0f
     }
@@ -1497,17 +1496,24 @@ private fun DiaryEditorScreen(
                         val hPx = (layout.getLineBottom(line) - top).roundToInt() - 2 * gap
                         if (hPx > 0) {
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .offset { IntOffset(0, top.roundToInt() + gap) }
                                     .fillMaxWidth()
                                     .height(with(density) { hPx.toDp() })
-                                    .clip(RoundedCornerShape(16.dp))
                             ) {
+                              // Khung ảnh theo đúng tỉ lệ ảnh gốc: không cắt, không méo
+                              Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .aspectRatio(imgBmp.width / imgBmp.height.toFloat(), matchHeightConstraintsFirst = true)
+                                    .clip(RoundedCornerShape(16.dp))
+                              ) {
                                 val img = remember(imgBmp) { imgBmp.asImageBitmap() }
                                 Image(
                                     bitmap = img,
                                     contentDescription = "Ảnh trong nhật kí",
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.FillBounds,
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 Box(
@@ -1522,6 +1528,7 @@ private fun DiaryEditorScreen(
                                 ) {
                                     Icon(Icons.Default.Close, contentDescription = "Xóa ảnh", tint = Color.White, modifier = Modifier.size(16.dp))
                                 }
+                              }
                             }
                         }
                     }
