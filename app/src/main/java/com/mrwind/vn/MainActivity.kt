@@ -7287,9 +7287,9 @@ private fun WidgetPreviewBox(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(bgBrush)
-            .border(1.dp, borderColor, RoundedCornerShape(24.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(28.dp))
             .padding(14.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -7330,20 +7330,20 @@ private fun WidgetPreviewBox(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(chipBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         forecastEmojiForCode(weather.weatherCode),
-                        fontSize = 19.sp,
+                        fontSize = 22.sp,
                         maxLines = 1
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         weather.currentTemp,
-                        fontSize = 21.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = accentColor,
                         maxLines = 1
@@ -7411,14 +7411,15 @@ private fun WidgetPreviewBox(
                 ) {
                     Text(
                         weather.description,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
                         color = secondaryText,
                         textAlign = TextAlign.End,
                         maxLines = 1
                     )
                     Text(
                         "💧 ${weather.humidity} • 💨 ${weather.windSpeed}",
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         color = secondaryText,
                         textAlign = TextAlign.End,
                         maxLines = 1
@@ -7443,30 +7444,31 @@ private fun WidgetPreviewBox(
                 if (showSevenDayForecast) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.weight(1f, fill = false)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         sevenDayChips.take(7).forEach { chip ->
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                                 modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(7.dp))
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(chipBg)
-                                    .border(1.dp, borderColor, RoundedCornerShape(7.dp))
+                                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
                                     .padding(1.dp)
                             ) {
                                 Text(
                                     chip.dayLabel,
-                                    fontSize = 7.sp,
+                                    fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = secondaryText,
                                     maxLines = 1
                                 )
                                 Text(
                                     chip.icon,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 15.sp,
                                     maxLines = 1
                                 )
                             }

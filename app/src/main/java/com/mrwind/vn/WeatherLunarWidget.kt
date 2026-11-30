@@ -146,8 +146,8 @@ class WeatherLunarWidget : AppWidgetProvider() {
             }
         }
 
-        private fun weatherEmojiForCode(code: Int): String = when (code) {
-            0 -> "☀️"
+        private fun weatherEmojiForCode(code: Int, isDay: Boolean = true): String = when (code) {
+            0 -> if (isDay) "☀️" else "🌙"
             1, 2 -> "⛅"
             3 -> "☁️"
             45, 48 -> "🌫️"
@@ -216,15 +216,19 @@ class WeatherLunarWidget : AppWidgetProvider() {
             }
         }
 
-        private fun weatherEffectDrawableForCode(code: Int): Int = when (code) {
-            0 -> R.drawable.fx_weather_clear
-            1, 2 -> R.drawable.fx_weather_partly_cloudy
-            3 -> R.drawable.fx_weather_cloudy
-            45, 48 -> R.drawable.fx_weather_fog
-            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> R.drawable.fx_weather_rain
-            71, 73, 75, 77, 85, 86 -> R.drawable.fx_weather_snow
-            95, 96, 99 -> R.drawable.fx_weather_storm
-            else -> R.drawable.fx_weather_partly_cloudy
+        // Cùng khung giờ với app (isDaytimeWindow trong MainActivity): 6h–17h59 là ban ngày
+        private fun isDaytimeHour(hourOfDay: Int): Boolean = hourOfDay in 6..17
+
+        private fun weatherEffectDrawableForCode(code: Int, isDay: Boolean): Int = when (code) {
+            0 -> if (isDay) R.drawable.fx_weather_clear else R.drawable.fx_weather_clear_night
+            1, 2 -> if (isDay) R.drawable.fx_weather_partly_cloudy else R.drawable.fx_weather_partly_cloudy_night
+            3 -> if (isDay) R.drawable.fx_weather_cloudy else R.drawable.fx_weather_cloudy_night
+            45, 48 -> if (isDay) R.drawable.fx_weather_fog else R.drawable.fx_weather_fog_night
+            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 ->
+                if (isDay) R.drawable.fx_weather_rain else R.drawable.fx_weather_rain_night
+            71, 73, 75, 77, 85, 86 -> if (isDay) R.drawable.fx_weather_snow else R.drawable.fx_weather_snow_night
+            95, 96, 99 -> if (isDay) R.drawable.fx_weather_storm else R.drawable.fx_weather_storm_night
+            else -> if (isDay) R.drawable.fx_weather_partly_cloudy else R.drawable.fx_weather_partly_cloudy_night
         }
 
         fun updateSingleWidget(
@@ -234,6 +238,7 @@ class WeatherLunarWidget : AppWidgetProvider() {
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_weather_lunar)
             val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+            val isDay = isDaytimeHour(cal.get(Calendar.HOUR_OF_DAY))
             val lunar = LunarCalendar.todayLunar()
             val weather = AppPrefs.getWeather(context)
             val accentColor = AppPrefs.getAccentColor(context)
@@ -264,7 +269,7 @@ class WeatherLunarWidget : AppWidgetProvider() {
                 R.id.iv_weather_effect,
                 if (showWeatherEffect) View.VISIBLE else View.GONE
             )
-            views.setImageViewResource(R.id.iv_weather_effect, weatherEffectDrawableForCode(weather.weatherCode))
+            views.setImageViewResource(R.id.iv_weather_effect, weatherEffectDrawableForCode(weather.weatherCode, isDay))
 
             val isLightGlass = (bgMode == 1)
             val primaryTextColor = if (isLightGlass) Color.parseColor("#111827") else Color.WHITE
@@ -341,7 +346,7 @@ class WeatherLunarWidget : AppWidgetProvider() {
 
             views.setViewVisibility(R.id.btn_refresh_weather, View.VISIBLE)
             views.setViewVisibility(R.id.right_column, View.VISIBLE)
-            views.setTextViewText(R.id.tv_weather_emoji, weatherEmojiForCode(weather.weatherCode))
+            views.setTextViewText(R.id.tv_weather_emoji, weatherEmojiForCode(weather.weatherCode, isDay))
             views.setTextViewText(R.id.tv_current_temp, weather.currentTemp)
             views.setTextColor(R.id.tv_current_temp, accentColor)
 
