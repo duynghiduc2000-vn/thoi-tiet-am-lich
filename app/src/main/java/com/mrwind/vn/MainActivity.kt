@@ -3527,7 +3527,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "lunar_and_age_row_section",
         "good_bad_day_section",
         "lunar_useful_info_section",
-        "tuvi_canchi_section"
+        "tuvi_canchi_section",
+        "tarot_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3601,6 +3602,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Tử vi / Can chi hằng ngày", MainTab.CALENDAR, ExpandableSection.TUVI_CANCHI, "tuvi_canchi_section",
         listOf("tử vi", "tu vi", "can chi", "hằng ngày", "tuổi", "mệnh", "ngũ hành", "con giáp", "giờ hợp tuổi", "xem tuổi", "xóa ngày sinh", "giới tính", "sao chiếu mệnh")
+    ),
+    FeatureSearchTarget(
+        "Tarot hôm nay", MainTab.CALENDAR, ExpandableSection.TAROT, "tarot_section",
+        listOf("tarot", "bói bài", "rút bài", "lá bài", "xem bài", "bài tarot", "tình cảm", "tiền tài", "công việc", "ẩn chính", "ẩn phụ", "xáo bài")
     ),
     FeatureSearchTarget(
         "Việc cần làm hôm nay", MainTab.REMINDERS, ExpandableSection.TODO, "todo_section",
@@ -4406,6 +4411,7 @@ private enum class ExpandableSection {
     LUNAR_LOOKUP,
     LUNAR_USEFUL_INFO,
     TUVI_CANCHI,
+    TAROT,
     AGE_CALC,
     GOOD_BAD_DAY,
     BIRTHDAY,
@@ -5249,7 +5255,7 @@ private fun weatherFxKind(code: Int): WeatherFxKind = when (code) {
 }
 
 // Số ngẫu nhiên "cố định" theo (i, salt) -> vị trí hạt không nhảy giữa các khung hình
-private fun fxRand(i: Int, salt: Int): Float {
+internal fun fxRand(i: Int, salt: Int): Float {
     var x = i * 374761393 + salt * 668265263
     x = (x xor (x ushr 13)) * 1274126177.toInt()
     x = x xor (x ushr 16)
@@ -5454,7 +5460,7 @@ private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: B
 
 // Lấp lánh kiểu "ánh chớp": mỗi tia chỉ hiện ~22% chu kỳ rồi tắt hẳn (không vẽ gì) -> rất nhẹ.
 // Chỉ dùng drawLine/drawCircle màu đặc, không tạo Brush/Path mới mỗi khung hình.
-private fun DrawScope.fxGlints(
+internal fun DrawScope.fxGlints(
     t: Float,
     color: Color,
     count: Int,
@@ -11537,6 +11543,15 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
+                        item(key = "tarot_section") {
+                            TarotSection(
+                                expanded = expandedSection == ExpandableSection.TAROT,
+                                onToggle = { toggleSection(ExpandableSection.TAROT) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled
+                            )
+                        }
                         }
 
                         if (contentTab == MainTab.REMINDERS) {
@@ -16759,7 +16774,7 @@ private fun CompactDualCard(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CollapsibleSectionCard(
+internal fun CollapsibleSectionCard(
     title: String,
     badgeText: String? = null,
     accentColor: Color,

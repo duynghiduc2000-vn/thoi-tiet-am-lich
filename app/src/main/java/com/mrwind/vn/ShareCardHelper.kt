@@ -85,6 +85,19 @@ data class TuViCardData(
     val rows: List<Pair<String, String>>
 )
 
+/** Nội dung thẻ ảnh "Tarot hôm nay" (một lá, lời giải chung cho tình cảm / tiền tài / công việc). */
+data class TarotShareData(
+    val dateLabel: String,
+    val cardId: Int,
+    val reversed: Boolean,
+    val cardName: String,
+    val orientation: String,
+    val keyword: String,
+    val overview: String,
+    val rows: List<Pair<String, String>>,
+    val advice: String
+)
+
 /**
  * Tạo thẻ ảnh chia sẻ (thời tiết + ngày âm + câu chúc) bằng Canvas, không cần thư viện ngoài.
  * Kích thước 1080x1350 (tỉ lệ 4:5) - hiển thị đẹp trên Zalo / Messenger.
@@ -1971,6 +1984,124 @@ object ShareCardHelper {
     ): Bitmap = withContext(Dispatchers.Default) {
         renderBirthday(context, name, wish, dateLabel, seed)
     }
+
+    // ---------------------------------------------------------------------
+    //  THẺ ẢNH TAROT HÔM NAY
+    // ---------------------------------------------------------------------
+
+    private val TAROT_THEMES = listOf(
+        Theme(0xFF1B1340.toInt(), 0xFF4A2C8A.toInt(), 0xFFE0C3FC.toInt()), // tím huyền bí
+        Theme(0xFF0F0C29.toInt(), 0xFF302B63.toInt(), 0xFF8E9EFF.toInt()), // chàm nửa đêm
+        Theme(0xFF2B0F4A.toInt(), 0xFF7B2D8E.toInt(), 0xFFFFC3E8.toInt()), // tím - hồng
+        Theme(0xFF0B1F3A.toInt(), 0xFF2A4D8F.toInt(), 0xFFBFD7FF.toInt())  // xanh đêm
+    )
+
+    private fun buildTarotBlocks(s: Float, d: TarotShareData, glow: Int, painter: TarotArtPainter): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("🔮 TAROT HÔM NAY", 50f * s, contentW, bold = true, color = XAM_GOLD), 4f * s)
+        centered(xamLayout(d.dateLabel, 30f * s, contentW, alpha = 225), 12f * s)
+
+        // Lá bài vẽ bằng Canvas (cùng bộ vẽ với màn hình app)
+        val card = TarotDeck.card(d.cardId)
+        val cardH = 390f * s
+        val cardW = cardH * 0.59f
+        blocks += XamBlock(cardH, 16f * s) { c, y ->
+            val cx = W / 2f
+            val cy = y + cardH / 2f
+            val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(cx, cy, cardH * 0.7f, withAlpha(glow, 110), withAlpha(glow, 0), Shader.TileMode.CLAMP)
+            }
+            c.drawCircle(cx, cy, cardH * 0.7f, halo)
+            painter.drawFace(c, RectF(cx - cardW / 2f, y, cx + cardW / 2f, y + cardH), card, d.reversed, TarotArtTheme.DARK)
+        }
+
+        // Nhãn tên lá + xuôi/ngược
+        val pillLayout = xamLayout("${d.cardName} • Lá ${d.orientation.lowercase()}", 34f * s, contentW, bold = true)
+        val pillTextW = (0 until pillLayout.lineCount).maxOf { pillLayout.getLineWidth(it) }
+        val pillW = pillTextW + 80f * s
+        val pillH = 60f * s
+        val pillColor = if (d.reversed) 0xFFC0392B.toInt() else 0xFF2E9E5B.toInt()
+        blocks += XamBlock(pillH, 12f * s) { c, y ->
+            val r = RectF((W - pillW) / 2f, y, (W + pillW) / 2f, y + pillH)
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, fillPaint(pillColor, 150))
+            c.drawRoundRect(r, pillH / 2f, pillH / 2f, strokePaint(Color.WHITE, 210, 3f))
+            drawLayoutAt(c, pillLayout, left, y + (pillH - pillLayout.height) / 2f)
+        }
+
+        centered(xamLayout(d.keyword, 28f * s, contentW, bold = true, color = glow), 8f * s)
+        centered(xamLayout(d.overview, 29f * s, contentW, italic = true, alpha = 240), 14f * s)
+
+        val pad = 26f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = d.rows.map { (label, text) ->
+            xamLayout(label, 26f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 27f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 10f * s
+        val cardBoxH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardBoxH, 12f * s) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardBoxH)
+            c.drawRoundRect(r, 40f * s, 40f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 40f * s, 40f * s, strokePaint(Color.WHITE, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+
+        centered(xamLayout("✨ ${d.advice}", 30f * s, contentW, bold = true, color = XAM_GOLD), 8f * s)
+        centered(xamLayout("Tarot chỉ mang tính giải trí", 23f * s, contentW, alpha = 170), 0f)
+        return blocks
+    }
+
+    /** Vẽ thẻ ảnh Tarot hôm nay (1080x1350). Mã QR thu nhỏ (0.75) vì thẻ nhiều nội dung. Nên gọi ở luồng nền. */
+    fun renderTarot(context: Context, data: TarotShareData, seed: Int = Random.nextInt()): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = TAROT_THEMES[rnd.nextInt(TAROT_THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(2, 8, 12).random(rnd), rnd, theme)
+
+        val painter = TarotArtPainter()
+        val areaTop = 50f
+        val areaH = 1110f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildTarotBlocks(s, data, theme.glow, painter)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawFooter(canvas, appName, qrScale = 0.75f)
+        return bmp
+    }
+
+    suspend fun renderTarotAsync(context: Context, data: TarotShareData): Bitmap =
+        withContext(Dispatchers.Default) { renderTarot(context, data) }
+
 }
 
 /** Áp một Typeface tùy ý (font người dùng tải lên) lên đoạn chữ của thẻ nhật kí. */

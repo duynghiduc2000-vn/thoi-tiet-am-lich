@@ -32,6 +32,11 @@ object BackupHelper {
     private const val GBD_PREFS = "good_bad_day_history_prefs"
     private const val GBD_KEY = "entries"
 
+    // Lịch sử rút bài Tarot (TarotData.kt: TarotStore)
+    private const val TAROT_PREFS = "tarot_prefs"
+    private const val TAROT_KEY = "history"
+    private const val MAX_TAROT = 60
+
     // Ngày sinh + giới tính của thẻ Tử vi / Can chi (MainActivity: TuViCanChiStore)
     private const val TUVI_PREFS = "tuvi_canchi_prefs"
     private const val TUVI_DAY = "birth_day"
@@ -109,9 +114,11 @@ object BackupHelper {
         val badges: Int = 0,
         val hasBadges: Boolean = false,
         /** Có ngày sinh xem Tử vi / Can chi trong file (chỉ có nghĩa khi file có mục này). */
-        val hasTuVi: Boolean = false
+        val hasTuVi: Boolean = false,
+        /** Số lần rút bài Tarot trong file (0 nếu file cũ không có mục này). */
+        val tarotHistory: Int = 0
     ) {
-        val historyTotal: Int get() = lunarHistory + ageHistory + goodBadHistory
+        val historyTotal: Int get() = lunarHistory + ageHistory + goodBadHistory + tarotHistory
     }
 
     /** Ngày sinh + giới tính dùng cho thẻ Tử vi / Can chi. */
@@ -141,7 +148,9 @@ object BackupHelper {
         /** false = file sao lưu cũ không có mục này -> giữ nguyên ngày sinh Tử vi hiện có trên máy. */
         internal val tuViProvided: Boolean = false,
         /** Khi [tuViProvided] = true: null nghĩa là file không có ngày sinh (xóa ngày sinh trên máy). */
-        internal val tuVi: TuViData? = null
+        internal val tuVi: TuViData? = null,
+        /** null = file sao lưu cũ không có mục này -> giữ nguyên lịch sử Tarot hiện có trên máy. */
+        internal val tarotHistory: JSONArray? = null
     )
 
     fun suggestedFileName(): String {
@@ -257,6 +266,7 @@ object BackupHelper {
         }
         history.put("age", ageHistory)
         history.put("goodBadDay", readGoodBadDayRaw(context))
+        history.put("tarot", readTarotRaw(context))
         root.put("history", history)
 
         // Ghi chú theo ngày Âm lịch
@@ -292,6 +302,15 @@ object BackupHelper {
         } catch (_: Exception) {
         }
         return o
+    }
+
+    private fun readTarotRaw(context: Context): JSONArray {
+        return try {
+            val raw = context.getSharedPreferences(TAROT_PREFS, Context.MODE_PRIVATE).getString(TAROT_KEY, null)
+            if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
     }
 
     private fun readGoodBadDayRaw(context: Context): JSONArray {
@@ -514,6 +533,31 @@ object BackupHelper {
             }
         }
 
+        // ----- Lịch sử Tarot -----
+        var tarot: JSONArray? = null
+        if (historyJson.has("tarot")) {
+            val out = JSONArray()
+            val seenDays = HashSet<Int>()
+            historyJson.optJSONArray("tarot")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    if (out.length() >= MAX_TAROT) break
+                    val o = arr.optJSONObject(i) ?: continue
+                    val day = intIn(o, "d", 19000101, 22001231) ?: continue
+                    if ((day / 100) % 100 !in 1..12 || day % 100 !in 1..31) continue
+                    val c = intIn(o, "c", 0, 77) ?: continue
+                    if (!seenDays.add(day)) continue
+                    out.put(
+                        JSONObject()
+                            .put("d", day)
+                            .put("c", c)
+                            .put("r", o.optBoolean("r", false))
+                            .put("t", longOr(o, "t"))
+                    )
+                }
+            }
+            tarot = out
+        }
+
         // ----- Ghi chú -----
         val notes = LinkedHashMap<String, String>()
         root.optJSONObject("notes")?.let { obj ->
@@ -554,7 +598,8 @@ object BackupHelper {
             manualEvents = manualEvents?.size ?: 0,
             badges = badges?.unlocked?.size ?: 0,
             hasBadges = badges != null,
-            hasTuVi = tuVi != null
+            hasTuVi = tuVi != null,
+            tarotHistory = tarot?.length() ?: 0
         )
         return ParsedBackup(
             exportedAt = root.optLong("exportedAt", 0L),
@@ -570,7 +615,8 @@ object BackupHelper {
             manualEvents = manualEvents,
             badges = badges,
             tuViProvided = tuViProvided,
-            tuVi = tuVi
+            tuVi = tuVi,
+            tarotHistory = tarot
         )
     }
 
@@ -673,6 +719,12 @@ object BackupHelper {
             .edit()
             .putString(GBD_KEY, data.goodBadHistory.toString())
             .commit()
+        data.tarotHistory?.let {
+            context.getSharedPreferences(TAROT_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(TAROT_KEY, it.toString())
+                .commit()
+        }
 
         // Đảm bảo các thao tác apply() ở trên đã được ghi xuống đĩa
         prefs.edit().commit()
