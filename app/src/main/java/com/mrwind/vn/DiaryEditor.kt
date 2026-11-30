@@ -96,11 +96,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -1247,14 +1242,7 @@ private fun DiaryEditorScreen(
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier
                             .fillMaxSize()
-                            .focusRequester(focusRequester)
-                            // Bấm phím xóa khi bài đã rỗng: đưa con trỏ về lề trái
-                            .onPreviewKeyEvent { ev ->
-                                if (ev.type == KeyEventType.KeyDown && (ev.key == Key.Backspace || ev.key == Key.Delete)) {
-                                    buf.onDeleteKey()
-                                }
-                                false
-                            },
+                            .focusRequester(focusRequester),
                         decorationBox = { inner ->
                             // propagateMinConstraints: ép vùng chữ luôn rộng bằng cả khung nhập. Nếu không,
                             // chữ chỉ rộng vừa nội dung nên căn giữa / căn phải bị lệch so với khung.

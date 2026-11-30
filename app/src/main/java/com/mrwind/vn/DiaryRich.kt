@@ -21,6 +21,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
+/** Ký tự rộng 0 (zero-width space): dùng làm ký tự giữ chỗ để con trỏ hiện đúng căn lề. */
+private const val ZW = '\u200B'
+
 /** Cỡ chữ gốc của ô nhập (sp). */
 const val BASE_FONT_SP = 17f
 
@@ -88,6 +91,13 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     var tailAlign by mutableIntStateOf(0)
         private set
 
+    /**
+     * Bài đã xóa hết chữ nhưng đang giữ căn lề giữa / phải: văn bản thật lúc này chỉ có đúng một
+     * ký tự giữ chỗ [ZW] để con trỏ đứng đúng căn lề. Bấm xóa thêm lần nữa sẽ xóa ký tự này và về lề trái.
+     * Với bên ngoài ([text], [toRuns]) bài vẫn được coi là rỗng.
+     */
+    private var sentinelOn = false
+
     /** Đã có thay đổi chưa lưu. */
     var dirty by mutableStateOf(false)
 
@@ -109,7 +119,7 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         typing = typing.copy(align = alignAt(initialText, initialText.length))
     }
 
-    val text: String get() = tfv.text
+    val text: String get() = if (sentinelOn) "" else tfv.text
 
     private fun styleBefore(pos: Int): CharStyle {
         if (styles.isEmpty()) return CharStyle()
@@ -118,10 +128,41 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     }
 
     fun onValueChange(nv: TextFieldValue) {
-        val old = tfv.text
+        var old = tfv.text
         var nt = nv.text
         var sel = nv.selection
+        var comp = nv.composition
         hitLimit = false
+
+        // Đang chỉ còn ký tự giữ chỗ (đã xóa hết chữ nhưng giữ căn lề)
+        if (sentinelOn) {
+            if (nt != old) {
+                val idx = nt.indexOf(ZW)
+                if (idx >= 0 && nt.length > 1) {
+                    // Người dùng gõ chữ: bỏ ký tự giữ chỗ, chữ mới nhận căn lề đang giữ
+                    nt = nt.removeRange(idx, idx + 1)
+                    val cut = idx
+                    fun adj(i: Int) = if (i > cut) i - 1 else i
+                    sel = TextRange(adj(sel.start), adj(sel.end))
+                    comp = comp?.let { TextRange(adj(it.start), adj(it.end)) }
+                }
+                styles.clear()
+                old = ""
+                sentinelOn = false
+                tfv = TextFieldValue("", TextRange(0))
+                if (nt.isEmpty()) {
+                    // Xóa luôn ký tự giữ chỗ: con trỏ về lề trái
+                    tailAlign = 0
+                    typing = typing.copy(align = 0)
+                    dirty = true
+                    version++
+                    return
+                }
+            } else if (sel.collapsed && sel.start == 0) {
+                sel = TextRange(1) // luôn giữ con trỏ sau ký tự giữ chỗ
+            }
+        }
+
         if (nt.length > DiaryStore.MAX_CHARS) {
             var cut = DiaryStore.MAX_CHARS
             // Không cắt giữa một cặp ký tự đại diện (emoji)
@@ -131,22 +172,34 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
             hitLimit = true
         }
         if (nt != old) {
+            val wasDeletion = nt.length < old.length
             // Căn lề của đoạn bị xóa (tính trước khi sửa danh sách kiểu)
             var common = 0
             val maxCommon = minOf(old.length, nt.length)
             while (common < maxCommon && old[common] == nt[common]) common++
-            val deletedAlign = if (nt.length < old.length) alignAt(old, common) else 0
+            val deletedAlign = if (wasDeletion) alignAt(old, common) else 0
+            // Xóa hết chữ đang căn giữa / phải: giữ lại một ký tự giữ chỗ để con trỏ không nhảy về lề trái
+            val makeSentinel = wasDeletion && nt.isEmpty() && (deletedAlign == 1 || deletedAlign == 2)
+            if (makeSentinel) {
+                nt = ZW.toString()
+                sel = TextRange(1)
+                comp = null
+            }
             applyEdit(old, nt, sel.start)
+            if (makeSentinel) {
+                styles[0] = CharStyle(align = deletedAlign)
+                sentinelOn = true
+                tailAlign = deletedAlign
+            }
             dirty = true
-            val comp = nv.composition
             val safeComp = if (comp != null && comp.end <= nt.length) comp else null
             tfv = TextFieldValue(nt, sel, safeComp)
-            if (nt.length < old.length) typing = styleBefore(sel.start)
+            if (wasDeletion) typing = styleBefore(sel.start)
             if (sel.collapsed) {
                 // Con trỏ ở đoạn trống cuối bài: đoạn đó giữ căn lề của đoạn vừa gõ / vừa xóa
-                if ((nt.isEmpty() || nt.endsWith('\n')) && sel.start == nt.length) {
+                if (!makeSentinel && (nt.isEmpty() || nt.endsWith('\n')) && sel.start == nt.length) {
                     tailAlign = when {
-                        nt.length < old.length -> deletedAlign
+                        wasDeletion -> deletedAlign
                         nt.isNotEmpty() -> styles[nt.length - 1].align
                         else -> 0
                     }
@@ -156,7 +209,6 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
             version++
         } else {
             val selChanged = sel != tfv.selection
-            val comp = nv.composition
             val safeComp = if (comp != null && comp.end <= nt.length) comp else null
             tfv = TextFieldValue(nt, sel, safeComp)
             if (selChanged && sel.collapsed) {
@@ -349,6 +401,33 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     fun setAlign(a: Int) {
         val v = a.coerceIn(0, 3)
         val t = tfv.text
+        if (sentinelOn) {
+            // Chỉ có ký tự giữ chỗ: đổi sang giữa / phải thì giữ, sang trái / đều thì bỏ ký tự giữ chỗ
+            if (v == 1 || v == 2) {
+                styles[0] = styles[0].copy(align = v)
+            } else {
+                styles.clear()
+                sentinelOn = false
+                tfv = TextFieldValue("", TextRange(0))
+            }
+            tailAlign = v
+            typing = typing.copy(align = v)
+            dirty = true
+            version++
+            return
+        }
+        if (t.isEmpty() && (v == 1 || v == 2)) {
+            // Bài rỗng mà chọn căn giữa / phải: đặt ký tự giữ chỗ để con trỏ nhảy đúng chỗ ngay
+            styles.clear()
+            styles.add(CharStyle(align = v))
+            sentinelOn = true
+            tfv = TextFieldValue(ZW.toString(), TextRange(1))
+            tailAlign = v
+            typing = typing.copy(align = v)
+            dirty = true
+            version++
+            return
+        }
         if (styles.size == t.length) {
             val sel = tfv.selection
             val first = paragraphStart(t, sel.min)
@@ -367,18 +446,6 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         version++
     }
 
-    /**
-     * Gọi khi bấm phím xóa. Bài đang rỗng mà vẫn còn căn lề giữ lại (sau khi xóa hết chữ):
-     * lần xóa này mới đưa con trỏ về lề trái.
-     */
-    fun onDeleteKey() {
-        if (tfv.text.isEmpty() && (tailAlign != 0 || typing.align != 0)) {
-            tailAlign = 0
-            typing = typing.copy(align = 0)
-            version++
-        }
-    }
-
     /** Căn lề đang áp dụng (0 trái, 1 giữa, 2 phải, 3 đều hai lề). */
     fun currentAlign(): Int {
         val v = version // đọc để giao diện cập nhật khi kiểu đổi
@@ -389,11 +456,18 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
 
     // ------------------------- Hiển thị / lưu trữ -------------------------
 
-    fun annotated(text: String): AnnotatedString {
+    private fun hasAnyAlign(): Boolean = tailAlign != 0 || styles.any { it.align != 0 }
+
+    /**
+     * [paraMode] = true: mỗi đoạn là một đoạn riêng của Compose (có ParagraphStyle riêng) và dấu xuống
+     * dòng được vẽ thành ký tự rộng 0. Nếu để nguyên dấu xuống dòng thì mỗi đoạn bị thừa một dòng trống
+     * (vừa có ngắt đoạn, vừa có ngắt dòng). Độ dài văn bản không đổi nên vị trí con trỏ giữ nguyên.
+     */
+    fun annotated(text: String, paraMode: Boolean = false): AnnotatedString {
         if (styles.size != text.length) return AnnotatedString(text)
         val none = CharStyle()
         return AnnotatedString.Builder().apply {
-            append(text)
+            append(if (paraMode) text.replace('\n', ZW) else text)
             var i = 0
             while (i < styles.size) {
                 val st = styles[i]
@@ -422,13 +496,14 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
                 val nl = text.indexOf('\n', ps)
                 val pe = if (nl < 0) text.length else nl + 1
                 val a = styles[ps].align
-                if (a != 0) addStyle(ParagraphStyle(textAlign = diaryTextAlign(a)), ps, pe)
+                if (paraMode || a != 0) addStyle(ParagraphStyle(textAlign = diaryTextAlign(a)), ps, pe)
                 ps = pe
             }
         }.toAnnotatedString()
     }
 
     fun toRuns(): List<DiaryRun> {
+        if (sentinelOn) return emptyList()
         val out = ArrayList<DiaryRun>()
         val none = CharStyle()
         var i = 0
@@ -442,21 +517,23 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         return out
     }
 
-    /** Bộ biến đổi hiển thị: vẽ chữ với các kiểu đã chọn (không đổi độ dài nên ánh xạ vị trí là đồng nhất). */
+    /**
+     * Bộ biến đổi hiển thị: vẽ chữ với các kiểu đã chọn. Vị trí con trỏ giữ nguyên (độ dài không đổi);
+     * riêng đoạn trống cuối bài được thêm một ký tự rộng 0 ở phần hiển thị.
+     */
     fun visualTransformation(): VisualTransformation = VisualTransformation { original ->
         val t = original.text
-        val base = annotated(t)
-        val align = tailAlign
-        val padTail = (t.isEmpty() || t.endsWith('\n')) && (align == 1 || align == 2)
-        if (!padTail) {
+        val paraMode = t.isNotEmpty() && styles.size == t.length && hasAnyAlign()
+        val base = annotated(t, paraMode)
+        if (!(paraMode && t.endsWith('\n'))) {
             TransformedText(base, OffsetMapping.Identity)
         } else {
-            // Đoạn trống cuối bài: thêm một ký tự rộng 0 để đoạn có chỗ gắn căn lề, con trỏ nhờ đó
-            // hiện ở giữa / sát phải thay vì dính lề trái. Không thuộc văn bản thật (ánh xạ vị trí giữ nguyên).
+            // Đoạn trống cuối bài (vừa bấm Enter): chưa có ký tự nào để gắn căn lề, nên thêm một ký tự
+            // rộng 0 vào phần hiển thị. Con trỏ nhờ đó hiện đúng căn lề; không thuộc văn bản thật.
             val len = t.length
             val b = AnnotatedString.Builder(base)
-            b.append("\u200B")
-            b.addStyle(ParagraphStyle(textAlign = diaryTextAlign(align)), len, len + 1)
+            b.append(ZW.toString())
+            b.addStyle(ParagraphStyle(textAlign = diaryTextAlign(tailAlign)), len, len + 1)
             if (typing.sz != 0) {
                 b.addStyle(SpanStyle(fontSize = (BASE_FONT_SP * DiaryTextSize.scale(typing.sz)).sp), len, len + 1)
             }
