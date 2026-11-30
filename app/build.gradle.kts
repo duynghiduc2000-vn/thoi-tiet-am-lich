@@ -21,8 +21,8 @@ android {
         applicationId = "com.mrwind.vn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "31.12-HPBD"
+        versionCode = 10
+        versionName = "10"
         resValue("string", "app_name", "Thời tiết và Âm lịch")
     }
 
