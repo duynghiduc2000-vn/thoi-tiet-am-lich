@@ -7444,7 +7444,7 @@ private fun WidgetPreviewBox(
                 if (showSevenDayForecast) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         sevenDayChips.take(7).forEach { chip ->
@@ -7453,22 +7453,22 @@ private fun WidgetPreviewBox(
                                 verticalArrangement = Arrangement.Center,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .height(26.dp)
+                                    .clip(RoundedCornerShape(9.dp))
                                     .background(chipBg)
-                                    .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                                    .border(1.dp, borderColor, RoundedCornerShape(9.dp))
                                     .padding(1.dp)
                             ) {
                                 Text(
                                     chip.dayLabel,
-                                    fontSize = 8.sp,
+                                    fontSize = 7.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = secondaryText,
                                     maxLines = 1
                                 )
                                 Text(
                                     chip.icon,
-                                    fontSize = 15.sp,
+                                    fontSize = 12.sp,
                                     maxLines = 1
                                 )
                             }
