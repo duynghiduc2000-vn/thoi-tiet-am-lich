@@ -198,11 +198,13 @@ object AppPrefs {
     fun getLunarScale(context: Context): Int = prefs(context).getInt("scale_lunar", 10)
     fun setLunarScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_lunar", v.coerceIn(1, 20)).apply()
 
-    fun getSolarScale(context: Context): Int = prefs(context).getInt("scale_solar", 10)
-    fun setSolarScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_solar", v.coerceIn(1, 20)).apply()
+    // Dương lịch & Chữ ký: tối đa 10 (giá trị cũ > 10 đã lưu sẽ tự bị cắt về 10 khi đọc)
+    const val SOLAR_SIG_SCALE_MAX = 10
+    fun getSolarScale(context: Context): Int = prefs(context).getInt("scale_solar", 10).coerceIn(1, SOLAR_SIG_SCALE_MAX)
+    fun setSolarScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_solar", v.coerceIn(1, SOLAR_SIG_SCALE_MAX)).apply()
 
-    fun getSigScale(context: Context): Int = prefs(context).getInt("scale_sig", 10)
-    fun setSigScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_sig", v.coerceIn(1, 20)).apply()
+    fun getSigScale(context: Context): Int = prefs(context).getInt("scale_sig", 10).coerceIn(1, SOLAR_SIG_SCALE_MAX)
+    fun setSigScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_sig", v.coerceIn(1, SOLAR_SIG_SCALE_MAX)).apply()
 
     // Quy đổi mức 1..20 sang cỡ chữ sp thực tế trên Widget
     fun clockSp(scale: Int, showSeconds: Boolean = false): Float {

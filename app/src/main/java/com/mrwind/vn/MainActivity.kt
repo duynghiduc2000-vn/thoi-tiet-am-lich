@@ -164,6 +164,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -7270,8 +7272,8 @@ private fun WidgetPreviewBox(
 
     val clockSp = (26 + (clockScale - 10) * 0.8f).coerceIn(18f, 36f).sp
     val lunarSp = (11.5f + (lunarScale - 10) * 0.35f).coerceIn(9.5f, 16f).sp
-    val solarSp = (13f + (solarScale - 10) * 0.35f).coerceIn(10.5f, 17.5f).sp
-    val sigSp = (11f + (sigScale - 10) * 0.3f).coerceIn(9.5f, 15f).sp
+    val solarSp = (13f + (solarScale.coerceIn(1, SOLAR_SIG_SCALE_MAX) - 10) * 0.35f).coerceIn(10.5f, 17.5f).sp
+    val sigSp = (11f + (sigScale.coerceIn(1, SOLAR_SIG_SCALE_MAX) - 10) * 0.3f).coerceIn(9.5f, 15f).sp
 
     val effectBadge = remember(weather.weatherCode) {
         when (weather.weatherCode) {
@@ -7778,8 +7780,18 @@ fun ThoiTietAmLichApp() {
 
     var clockScale by remember { mutableIntStateOf(AppPrefs.getClockScale(context)) }
     var lunarScale by remember { mutableIntStateOf(AppPrefs.getLunarScale(context)) }
-    var solarScale by remember { mutableIntStateOf(AppPrefs.getSolarScale(context)) }
-    var sigScale by remember { mutableIntStateOf(AppPrefs.getSigScale(context)) }
+    var solarScale by remember {
+        val saved = AppPrefs.getSolarScale(context)
+        val capped = saved.coerceIn(1, SOLAR_SIG_SCALE_MAX)
+        if (capped != saved) AppPrefs.setSolarScale(context, capped)
+        mutableIntStateOf(capped)
+    }
+    var sigScale by remember {
+        val saved = AppPrefs.getSigScale(context)
+        val capped = saved.coerceIn(1, SOLAR_SIG_SCALE_MAX)
+        if (capped != saved) AppPrefs.setSigScale(context, capped)
+        mutableIntStateOf(capped)
+    }
 
     var autoLocation by remember { mutableStateOf(AppPrefs.isAutoLocation(context)) }
     var weather by remember { mutableStateOf(AppPrefs.getWeather(context)) }
@@ -10478,7 +10490,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.FONT_SCALE) }
                             ) {
                                 Text(
-                                    "Điều chỉnh mức cỡ chữ từ 1 đến 20 cho từng thành phần trên Widget.",
+                                    "Điều chỉnh mức cỡ chữ cho từng thành phần trên Widget (Đồng hồ, Lịch âm: 1–20; Dương lịch, Chữ ký: 1–10).",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -10494,7 +10506,6 @@ fun ThoiTietAmLichApp() {
                                         WeatherLunarWidget.updateAllWidgets(context)
                                     }
                                 )
-                                SectionHairline(palette, topPadding = 4.dp)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 ScaleSliderRow(
                                     label = "Lịch âm",
@@ -10507,11 +10518,11 @@ fun ThoiTietAmLichApp() {
                                         WeatherLunarWidget.updateAllWidgets(context)
                                     }
                                 )
-                                SectionHairline(palette, topPadding = 4.dp)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 ScaleSliderRow(
                                     label = "Dương lịch",
                                     value = solarScale,
+                                    maxValue = SOLAR_SIG_SCALE_MAX,
                                     accentColor = accentCompose,
                                     palette = palette,
                                     onValueChange = { v ->
@@ -10520,11 +10531,11 @@ fun ThoiTietAmLichApp() {
                                         WeatherLunarWidget.updateAllWidgets(context)
                                     }
                                 )
-                                SectionHairline(palette, topPadding = 4.dp)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 ScaleSliderRow(
                                     label = "Chữ ký",
                                     value = sigScale,
+                                    maxValue = SOLAR_SIG_SCALE_MAX,
                                     accentColor = accentCompose,
                                     palette = palette,
                                     onValueChange = { v ->
@@ -16797,49 +16808,215 @@ private fun ModernTextField(
     )
 }
 
+// Giới hạn cỡ chữ tối đa của Dương lịch và Chữ ký trên Widget (Đồng hồ, Lịch âm vẫn tối đa 20)
+private const val SOLAR_SIG_SCALE_MAX = 10
+
 @Composable
 private fun ScaleSliderRow(
     label: String,
     value: Int,
     accentColor: Color,
     palette: AdaptivePalette,
+    maxValue: Int = 20,
+    minValue: Int = 1,
     onValueChange: (Int) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                label,
-                color = palette.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.5.sp
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentValue by rememberUpdatedState(value)
+    val safeMax = maxValue.coerceAtLeast(minValue + 1)
+    val stepCount = safeMax - minValue
+    val clamped = value.coerceIn(minValue, safeMax)
+    val targetRatio = (clamped - minValue).toFloat() / stepCount.toFloat()
+    val ratio by animateFloatAsState(
+        targetValue = targetRatio,
+        animationSpec = tween(durationMillis = 90),
+        label = "scaleSliderRatio"
+    )
+
+    val glassFill = remember(palette.isDark, accentColor) {
+        if (palette.isDark) {
+            Brush.linearGradient(
+                listOf(
+                    Color(0xFF283244).copy(alpha = 0.72f),
+                    Color(0xFF171C26).copy(alpha = 0.62f),
+                    accentColor.copy(alpha = 0.18f),
+                    Color(0xFF11151D).copy(alpha = 0.75f)
+                )
             )
-            Text(
-                "$value/20",
-                color = accentColor,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.5.sp
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.92f),
+                    accentColor.copy(alpha = 0.14f),
+                    Color(0xFFEFF4FA).copy(alpha = 0.82f)
+                )
             )
         }
-        Slider(
-            value = value.coerceIn(1, 20).toFloat(),
-            onValueChange = { floatVal ->
-                val intVal = floatVal.roundToInt().coerceIn(1, 20)
-                if (intVal != value) {
-                    onValueChange(intVal)
-                }
-            },
-            valueRange = 1f..20f,
-            steps = 18,
-            colors = SliderDefaults.colors(
-                thumbColor = accentColor,
-                activeTrackColor = accentColor,
-                inactiveTrackColor = palette.subtleBg
+    }
+
+    val glassBorder = remember(palette.isDark, accentColor) {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.95f),
+                accentColor.copy(alpha = 0.48f),
+                Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.65f)
             )
         )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(glassFill)
+            .border(1.2.dp, glassBorder, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 12.5.sp,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = accentColor.copy(alpha = 0.18f),
+                    modifier = Modifier.border(
+                        width = 0.8.dp,
+                        color = accentColor.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(999.dp)
+                    )
+                ) {
+                    Text(
+                        text = "$clamped/$safeMax",
+                        fontSize = 11.5.sp,
+                        color = accentColor,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val thumbSize = 20.dp
+            val trackHeight = 6.dp
+            val tickColorOff = if (palette.isDark) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.30f)
+            val tickColorOn = Color.White.copy(alpha = 0.70f)
+
+            BoxWithConstraints(
+                contentAlignment = Alignment.CenterStart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .pointerInput(minValue, safeMax) {
+                        // Chạm: nhảy tới nấc gần nhất
+                        detectTapGestures { offset ->
+                            val thumbPx = with(density) { thumbSize.toPx() }
+                            val usable = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
+                            val r = ((offset.x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
+                            val step = minValue + (r * stepCount).roundToInt()
+                            if (step != currentValue) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                currentOnValueChange(step)
+                            }
+                        }
+                    }
+                    .pointerInput(minValue, safeMax) {
+                        // Kéo: luôn "bắt" vào từng nấc, không trượt tự do
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            val thumbPx = with(density) { thumbSize.toPx() }
+                            val usable = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
+                            val r = ((change.position.x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
+                            val step = minValue + (r * stepCount).roundToInt()
+                            if (step != currentValue) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                currentOnValueChange(step)
+                            }
+                        }
+                    }
+            ) {
+                val maxWidthPx = with(density) { maxWidth.toPx() }
+                val thumbPx = with(density) { thumbSize.toPx() }
+                val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
+                val thumbOffsetPx = (ratio * usableWidthPx).roundToInt()
+
+                // Track nền
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(trackHeight)
+                        .clip(CircleShape)
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.14f)
+                            else Color.Black.copy(alpha = 0.12f)
+                        )
+                )
+
+                // Phần đã kéo
+                Box(
+                    modifier = Modifier
+                        .width(with(density) { (thumbOffsetPx + thumbPx / 2f).toDp() })
+                        .height(trackHeight)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    accentColor.copy(alpha = 0.72f),
+                                    accentColor
+                                )
+                            )
+                        )
+                )
+
+                // Các vạch khấc chia nấc
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(trackHeight)
+                ) {
+                    val usable = (size.width - thumbPx).coerceAtLeast(1f)
+                    val dotRadius = 1.3.dp.toPx()
+                    for (i in 0..stepCount) {
+                        val cx = thumbPx / 2f + usable * (i.toFloat() / stepCount.toFloat())
+                        val passed = i <= (clamped - minValue)
+                        drawCircle(
+                            color = if (passed) tickColorOn else tickColorOff,
+                            radius = dotRadius,
+                            center = Offset(cx, size.height / 2f)
+                        )
+                    }
+                }
+
+                // Núm kéo
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .offset { IntOffset(thumbOffsetPx, 0) }
+                        .size(thumbSize)
+                        .shadow(elevation = 4.dp, shape = CircleShape)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                        .border(2.2.dp, Color.White, CircleShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.90f))
+                    )
+                }
+            }
+        }
     }
 }
 
