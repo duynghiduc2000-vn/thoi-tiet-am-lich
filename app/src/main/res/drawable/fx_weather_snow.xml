@@ -4,10 +4,43 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#24E1F5FE"
                 android:startColor="#38FFFFFF"
-                android:type="linear" />
-            <corners android:radius="24dp" />
+                android:endColor="#24E1F5FE" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.25"
+                android:centerY="0.05"
+                android:gradientRadius="120dp"
+                android:startColor="#30E1F5FE"
+                android:endColor="#00E1F5FE" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.8"
+                android:centerY="0.1"
+                android:gradientRadius="130dp"
+                android:startColor="#2AFFFFFF"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/fx_weather_snow_flakes" />
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#00FFFFFF"
+                android:endColor="#38FFFFFF" />
+            <corners android:radius="28dp" />
         </shape>
     </item>
 </layer-list>

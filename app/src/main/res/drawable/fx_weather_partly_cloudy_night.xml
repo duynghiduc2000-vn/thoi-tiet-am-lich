@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#2E1A237E"
+                android:endColor="#081A237E" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.8"
+                android:centerY="0.14"
+                android:gradientRadius="120dp"
+                android:startColor="#38FFF3C4"
+                android:centerColor="#16FFF3C4"
+                android:endColor="#00FFF3C4" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/fx_weather_stars_few" />
+    <item android:drawable="@drawable/fx_weather_moon" />
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.62"
+                android:centerY="0.2"
+                android:gradientRadius="105dp"
+                android:startColor="#4090A4AE"
+                android:endColor="#0090A4AE" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.9"
+                android:centerY="0.34"
+                android:gradientRadius="95dp"
+                android:startColor="#3278909C"
+                android:endColor="#0078909C" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.28"
+                android:centerY="0.52"
+                android:gradientRadius="100dp"
+                android:startColor="#2A607D8B"
+                android:endColor="#00607D8B" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</layer-list>

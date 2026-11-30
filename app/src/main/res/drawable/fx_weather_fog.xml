@@ -4,11 +4,53 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#38E0E6ED"
-                android:endColor="#24CFD8DC"
-                android:startColor="#44ECEFF1"
-                android:type="linear" />
-            <corners android:radius="24dp" />
+                android:startColor="#30ECEFF1"
+                android:endColor="#20CFD8DC" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#00FFFFFF"
+                android:centerColor="#3DFFFFFF"
+                android:centerY="0.18"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#00FFFFFF"
+                android:centerColor="#33ECEFF1"
+                android:centerY="0.42"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#00FFFFFF"
+                android:centerColor="#3DFFFFFF"
+                android:centerY="0.66"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#00FFFFFF"
+                android:centerColor="#2EECEFF1"
+                android:centerY="0.88"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="28dp" />
         </shape>
     </item>
 </layer-list>
