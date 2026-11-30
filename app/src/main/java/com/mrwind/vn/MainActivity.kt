@@ -5390,6 +5390,13 @@ private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
         radius = glowR,
         center = c
     )
+    val halo = 0.5f + 0.5f * sin(FX_TWO_PI * t * 12f)
+    drawCircle(
+        color = tint.copy(alpha = (if (isDark) 0.10f else 0.12f) * (0.4f + 0.6f * halo)),
+        radius = r * (1.9f + 0.25f * halo),
+        center = c,
+        style = Stroke(width = 1.dp.toPx())
+    )
     val moon = buildCrescentMoonPath(
         outerCenter = c,
         outerRadius = r,
@@ -5442,6 +5449,63 @@ private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: B
                 )
             }
         }
+    }
+}
+
+// Lấp lánh kiểu "ánh chớp": mỗi tia chỉ hiện ~22% chu kỳ rồi tắt hẳn (không vẽ gì) -> rất nhẹ.
+// Chỉ dùng drawLine/drawCircle màu đặc, không tạo Brush/Path mới mỗi khung hình.
+private fun DrawScope.fxGlints(
+    t: Float,
+    color: Color,
+    count: Int,
+    yFrac: Float,
+    xMin: Float = 0f,
+    maxArmDp: Float = 6f,
+    salt: Int = 100
+) {
+    val w = size.width
+    val h = size.height
+    val sw = 1.dp.toPx()
+    for (i in 0 until count) {
+        val period = 6 + (i % 4) * 2 // số nguyên -> lặp liền mạch trong 60s
+        val v = t * period + fxRand(i, salt + 3)
+        val f = fxFract(v)
+        if (f > 0.22f) continue
+        // đổi vị trí sau mỗi lần chớp; lấy dư theo period để không nhảy ở mép vòng lặp
+        val idx = ((floor(v).toInt() % period) + period) % period
+        val u = f / 0.22f
+        val env = sin(PI.toFloat() * u)
+        val x = (xMin + fxRand(i * 31 + idx, salt + 1) * (1f - xMin)) * w
+        val y = fxRand(i * 31 + idx, salt + 2) * h * yFrac
+        val arm = (2f + fxRand(i, salt + 4) * maxArmDp).dp.toPx() * (0.55f + 0.45f * env)
+        val c = color.copy(alpha = color.alpha * env)
+        drawLine(c, Offset(x - arm, y), Offset(x + arm, y), sw, StrokeCap.Round)
+        drawLine(c, Offset(x, y - arm), Offset(x, y + arm), sw, StrokeCap.Round)
+        drawCircle(c, radius = sw * 1.3f, center = Offset(x, y))
+    }
+}
+
+// Gợn nước nhỏ loang ra ở phần dưới màn hình khi mưa
+private fun DrawScope.fxRipples(t: Float, isDark: Boolean, count: Int) {
+    val w = size.width
+    val h = size.height
+    val base = if (isDark) Color(0xFFB3E5FC) else Color(0xFF0277BD)
+    val sw = 1.dp.toPx()
+    val maxR = 13.dp.toPx()
+    for (i in 0 until count) {
+        val period = 8 + (i % 3) * 2
+        val v = t * period + fxRand(i, 61)
+        val f = fxFract(v)
+        val idx = ((floor(v).toInt() % period) + period) % period
+        val x = fxRand(i * 29 + idx, 62) * w
+        val y = h * (0.80f + 0.18f * fxRand(i * 29 + idx, 63))
+        val r = maxR * (0.15f + 0.85f * f)
+        drawOval(
+            color = base.copy(alpha = 0.26f * (1f - f)),
+            topLeft = Offset(x - r, y - r * 0.22f),
+            size = Size(r * 2f, r * 0.44f),
+            style = Stroke(width = sw)
+        )
     }
 }
 
@@ -5591,10 +5655,11 @@ private fun TopWeatherCanvasEffect(
     fullScreen: Boolean = false
 ) {
     // Một vòng lặp 60s; mọi phần tử dùng t * (số nguyên) nên lặp liền mạch, không giật
-    val progress: Float
-    if (isActive) {
+    // Đọc State ngay trong khối vẽ -> chỉ vẽ lại Canvas, không recompose cả composable mỗi khung hình
+    val idleProgress = remember { mutableStateOf(0.25f) }
+    val progressState = if (isActive) {
         val transition = rememberInfiniteTransition(label = "top_weather_canvas")
-        progress = transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -5602,9 +5667,9 @@ private fun TopWeatherCanvasEffect(
                 repeatMode = RepeatMode.Restart
             ),
             label = "weather_progress"
-        ).value
+        )
     } else {
-        progress = 0.25f
+        idleProgress
     }
 
     val kind = remember(weatherCode) { weatherFxKind(weatherCode) }
@@ -5614,7 +5679,9 @@ private fun TopWeatherCanvasEffect(
 
     Box(modifier = if (fullScreen) modifier else modifier.clip(RoundedCornerShape(28.dp))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val t = progress
+            val t = progressState.value
+            val sparkleWarm = if (isDark) Color(0xFFFFF3C4).copy(alpha = 0.85f) else Color(0xFFFFB300).copy(alpha = 0.75f)
+            val sparkleCool = if (isDark) Color.White.copy(alpha = 0.80f) else Color(0xFF3949AB).copy(alpha = 0.55f)
 
             // 1) Bầu trời: mặt trời / mặt trăng + sao
             when (kind) {
@@ -5622,9 +5689,11 @@ private fun TopWeatherCanvasEffect(
                     if (isDay) {
                         fxSun(t, isDark, partly = kind == WeatherFxKind.PARTLY)
                         fxDustMotes(t, accentColor, isDark)
+                        fxGlints(t, sparkleWarm, (10 * countScale).toInt().coerceAtLeast(6), yFrac = 0.45f, xMin = 0.30f, maxArmDp = 7f)
                     } else {
                         fxStars(t, isDark, (if (kind == WeatherFxKind.CLEAR) 40 else 24), shooting = kind == WeatherFxKind.CLEAR)
                         fxMoon(t, isDark)
+                        fxGlints(t, sparkleCool, (12 * countScale).toInt().coerceAtLeast(7), yFrac = 0.55f, maxArmDp = 8f, salt = 200)
                     }
                 }
                 else -> Unit
@@ -5633,7 +5702,10 @@ private fun TopWeatherCanvasEffect(
             // 2) Mây theo từng loại thời tiết
             when (kind) {
                 WeatherFxKind.PARTLY -> fxClouds(t, 3, isDark, stormy = false, yRange = 0.22f)
-                WeatherFxKind.CLOUDY -> fxClouds(t, 6, isDark, stormy = false, yRange = 0.35f)
+                WeatherFxKind.CLOUDY -> {
+                    fxClouds(t, 6, isDark, stormy = false, yRange = 0.35f)
+                    fxGlints(t, sparkleCool, (6 * countScale).toInt().coerceAtLeast(4), yFrac = 0.40f, maxArmDp = 5f, salt = 300)
+                }
                 WeatherFxKind.DRIZZLE, WeatherFxKind.RAIN -> {
                     drawRect(Color(0xFF263238).copy(alpha = if (isDark) 0.08f else 0.05f))
                     fxClouds(t, 6, isDark, stormy = true, yRange = 0.30f)
@@ -5648,14 +5720,27 @@ private fun TopWeatherCanvasEffect(
 
             // 3) Hiện tượng chính
             when (kind) {
-                WeatherFxKind.FOG -> fxFog(t, isDark)
-                WeatherFxKind.DRIZZLE -> fxRain(t, isDark, (30 * countScale).toInt(), heavy = false, storm = false)
-                WeatherFxKind.RAIN -> fxRain(t, isDark, ((if (heavy) 90 else 60) * countScale).toInt(), heavy = heavy, storm = false)
+                WeatherFxKind.FOG -> {
+                    fxFog(t, isDark)
+                    fxGlints(t, sparkleCool, (6 * countScale).toInt().coerceAtLeast(4), yFrac = 0.8f, maxArmDp = 5f, salt = 400)
+                }
+                WeatherFxKind.DRIZZLE -> {
+                    fxRain(t, isDark, (30 * countScale).toInt(), heavy = false, storm = false)
+                    fxRipples(t, isDark, (5 * countScale).toInt().coerceAtLeast(3))
+                }
+                WeatherFxKind.RAIN -> {
+                    fxRain(t, isDark, ((if (heavy) 90 else 60) * countScale).toInt(), heavy = heavy, storm = false)
+                    fxRipples(t, isDark, ((if (heavy) 10 else 7) * countScale).toInt().coerceAtLeast(3))
+                }
                 WeatherFxKind.THUNDER -> {
                     fxRain(t, isDark, (90 * countScale).toInt(), heavy = true, storm = true)
+                    fxRipples(t, isDark, (8 * countScale).toInt().coerceAtLeast(3))
                     fxLightning(t, isDark)
                 }
-                WeatherFxKind.SNOW -> fxSnow(t, isDark, ((if (heavy) 80 else 50) * countScale).toInt())
+                WeatherFxKind.SNOW -> {
+                    fxSnow(t, isDark, ((if (heavy) 80 else 50) * countScale).toInt())
+                    fxGlints(t, sparkleCool, (12 * countScale).toInt().coerceAtLeast(7), yFrac = 0.95f, maxArmDp = 6f, salt = 500)
+                }
                 else -> Unit
             }
 
