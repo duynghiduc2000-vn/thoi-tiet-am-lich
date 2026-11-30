@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Mở khóa nhật kí bằng vân tay -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Ghi âm đính kèm trong nhật kí (xin quyền khi bấm nút ghi âm lần đầu) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Không bắt buộc có micro để cài app (máy không có micro chỉ không ghi âm được) -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Tự cập nhật: mở trình cài đặt APK bản mới tải từ GitHub -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Chỉ cần trên Android 9 trở xuống để tải thẻ ảnh về thư viện -->
