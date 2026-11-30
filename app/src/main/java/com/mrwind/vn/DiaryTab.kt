@@ -1327,6 +1327,8 @@ private fun DiaryPinOverlay(state: DiaryUiState, palette: AdaptivePalette, accen
                             Toast.makeText(context, "Đã tạo mã PIN", Toast.LENGTH_SHORT).show()
                             state.pinFlow = if (DiaryBiometric.isAvailable(context)) DiaryPinFlow.FINGERPRINT_OFFER else DiaryPinFlow.NONE
                         }
+                        // Cho phép hủy nếu không muốn tạo mã PIN nữa
+                        TextButton(onClick = { close() }) { Text("Hủy", color = palette.popupTextSecondary) }
                     }
 
                     DiaryPinFlow.FINGERPRINT_OFFER -> {
