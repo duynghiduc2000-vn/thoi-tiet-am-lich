@@ -7432,12 +7432,11 @@ fun ThoiTietAmLichApp() {
 
     var appThemeMode by remember { mutableIntStateOf(AppPrefs.getAppThemeMode(context)) }
     var cardBounceEnabled by remember { mutableStateOf(AppPrefs.isCardBounceEnabled(context)) }
-    var topWeatherBgEnabled by remember { mutableStateOf(false) }
+    var topWeatherBgEnabled by remember {
+        mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("top_weather_bg", false))
+    }
 
     var bgMusicEnabled by remember { mutableStateOf(AppPrefs.isBgMusicEnabled(context)) }
-    var tabHapticEnabled by remember {
-        mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("tab_haptic", true))
-    }
     var bgMusicVolume by remember {
         mutableFloatStateOf(
             try {
@@ -9789,6 +9788,8 @@ fun ThoiTietAmLichApp() {
                                                             pendingBatteryWarningTarget = BatteryWarningTarget.TOP_WEATHER_BG
                                                         } else {
                                                             topWeatherBgEnabled = false
+                                                            context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+                                                                .edit().putBoolean("top_weather_bg", false).apply()
                                                         }
                                                     }
                                                 )
@@ -9841,37 +9842,6 @@ fun ThoiTietAmLichApp() {
                                                             AppPrefs.setBgMusicVolume(context, clamped)
                                                         } catch (_: Exception) {
                                                         }
-                                                    }
-                                                )
-                                            }
-
-                                            SectionHairline(palette)
-
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(52.dp)
-                                            ) {
-                                                Text(
-                                                    "Rung nhẹ khi chạm thanh tab",
-                                                    fontSize = 13.5.sp,
-                                                    color = palette.textPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Switch(
-                                                    checked = tabHapticEnabled,
-                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
-                                                    onCheckedChange = { checked ->
-                                                        tabHapticEnabled = checked
-                                                        context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
-                                                            .edit().putBoolean("tab_haptic", checked).apply()
                                                     }
                                                 )
                                             }
@@ -12083,7 +12053,6 @@ fun ThoiTietAmLichApp() {
                     accentColor = accentCompose,
                     palette = palette,
                     animateIcons = canAnimateVisuals,
-                    hapticEnabled = tabHapticEnabled,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -15724,6 +15693,8 @@ fun ThoiTietAmLichApp() {
                                             }
                                             pendingBatteryWarningTarget == BatteryWarningTarget.TOP_WEATHER_BG -> {
                                                 topWeatherBgEnabled = true
+                                                context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+                                                    .edit().putBoolean("top_weather_bg", true).apply()
                                             }
                                             pendingBatteryWarningTarget == BatteryWarningTarget.BG_MUSIC -> {
                                                 bgMusicEnabled = true
