@@ -164,11 +164,30 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         }
 
         if (nt.length > DiaryStore.MAX_CHARS) {
-            var cut = DiaryStore.MAX_CHARS
-            // Không cắt giữa một cặp ký tự đại diện (emoji)
-            if (cut > 0 && Character.isHighSurrogate(nt[cut - 1])) cut--
-            nt = nt.substring(0, cut)
-            sel = TextRange(minOf(sel.start, nt.length), minOf(sel.end, nt.length))
+            val excess = nt.length - DiaryStore.MAX_CHARS
+            // Tìm đoạn vừa chèn (khác biệt giữa bản cũ và bản mới)
+            var p = 0
+            val maxP = minOf(old.length, nt.length)
+            while (p < maxP && old[p] == nt[p]) p++
+            var sfx = 0
+            while (sfx < maxP - p && old[old.length - 1 - sfx] == nt[nt.length - 1 - sfx]) sfx++
+            val insEnd = nt.length - sfx
+            if (insEnd - p >= excess) {
+                // Bỏ phần THỪA ngay trong đoạn vừa gõ / dán (chữ mới không vào được),
+                // chứ không cắt đuôi bài làm mất chữ đã viết ở cuối.
+                var newCut = insEnd - excess
+                if (newCut > 0 && Character.isHighSurrogate(nt[newCut - 1])) newCut--
+                nt = nt.substring(0, newCut) + nt.substring(insEnd)
+                sel = TextRange(newCut)
+                comp = null
+            } else {
+                var cut = DiaryStore.MAX_CHARS
+                // Không cắt giữa một cặp ký tự đại diện (emoji)
+                if (cut > 0 && Character.isHighSurrogate(nt[cut - 1])) cut--
+                nt = nt.substring(0, cut)
+                sel = TextRange(minOf(sel.start, nt.length), minOf(sel.end, nt.length))
+                comp = null
+            }
             hitLimit = true
         }
         if (nt != old) {

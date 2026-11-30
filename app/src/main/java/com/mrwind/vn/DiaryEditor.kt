@@ -11,6 +11,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -129,6 +130,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -1132,6 +1134,30 @@ private fun DiaryEditorScreen(
     val ink = if (s.bgIsDark) Color.White else Color(0xFF1F2430)
     val visual = remember(buf.version, buf.tfv.text) { buf.visualTransformation() }
 
+    // Chừa chỗ phía dưới ô chữ cho thanh định dạng / nút T / bảng màu - font - cỡ chữ.
+    // Tay cầm bôi đen (giọt vàng) là cửa sổ nổi nằm TRÊN mọi thứ nên nếu nó rơi vào vùng nút thì chặn mất cú chạm.
+    // Vì vậy vùng chữ luôn kết thúc cách các nút một khoảng bằng chiều cao tay cầm (~28dp):
+    // chữ ở ngoài vùng này thì tay cầm bị ẩn, còn dòng cuối của vùng thì tay cầm chỉ thò xuống khoảng đệm.
+    val density = LocalDensity.current
+    var pickerPanelHeightPx by remember { mutableIntStateOf(0) }
+    var editorFrameHeightPx by remember { mutableIntStateOf(0) }
+    val reserveTarget: Dp = run {
+        val base = 90.dp // 58dp (thanh định dạng / nút T) + 32dp khoảng đệm cho tay cầm
+        if (toolbarOpen && pickerMode != 0 && pickerPanelHeightPx > 0) {
+            // bảng nằm cách đáy 66dp, cao h; cộng 28dp đệm phía trên bảng
+            val withPanel = 94.dp + with(density) { pickerPanelHeightPx.toDp() }
+            // luôn giữ lại ít nhất ~90dp cho chữ (máy nhỏ + bàn phím đang mở)
+            val frameDp = with(density) { editorFrameHeightPx.toDp() }
+            val cap = (frameDp - 18.dp - 90.dp).coerceAtLeast(base)
+            if (withPanel < cap) withPanel else cap
+        } else base
+    }
+    val textBottomReserve by animateDpAsState(
+        targetValue = reserveTarget,
+        animationSpec = tween(180),
+        label = "diaryTextBottomReserve"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1192,6 +1218,7 @@ private fun DiaryEditorScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onSizeChanged { editorFrameHeightPx = it.height }
                     .clip(frameShape)
                     .background(palette.cardBg)
                     .border(1.dp, palette.border, frameShape)
@@ -1225,7 +1252,7 @@ private fun DiaryEditorScreen(
                                 }
                             }
                         }
-                        .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 72.dp)
+                        .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = textBottomReserve)
                 ) {
                     BasicTextField(
                         value = buf.tfv,
@@ -1285,10 +1312,13 @@ private fun DiaryEditorScreen(
                         .align(Alignment.BottomCenter)
                         .padding(start = 10.dp, end = 10.dp, bottom = 66.dp)
                 ) {
-                    if (pickerMode == 5) DiaryAlignPanel(buf = buf, accent = accent, onPicked = { pickerMode = 0 })
-                    else if (pickerMode == 4) DiaryFontPanel(buf = buf, fonts = state.fonts, accent = accent, onUpload = { startFontUpload() }, onLongPressFont = { fontToDelete = it })
-                    else if (pickerMode == 3) DiarySizeRow(buf = buf, accent = accent)
-                    else DiarySwatchRow(mode = if (pickerMode == 0) 1 else pickerMode, buf = buf)
+                    // Đo chiều cao bảng để vùng chữ tự co lại, không bị bảng / tay cầm bôi đen đè lên nhau
+                    Box(modifier = Modifier.onSizeChanged { pickerPanelHeightPx = it.height }) {
+                        if (pickerMode == 5) DiaryAlignPanel(buf = buf, accent = accent, onPicked = { pickerMode = 0 })
+                        else if (pickerMode == 4) DiaryFontPanel(buf = buf, fonts = state.fonts, accent = accent, onUpload = { startFontUpload() }, onLongPressFont = { fontToDelete = it })
+                        else if (pickerMode == 3) DiarySizeRow(buf = buf, accent = accent)
+                        else DiarySwatchRow(mode = if (pickerMode == 0) 1 else pickerMode, buf = buf)
+                    }
                 }
 
                 // Thanh định dạng: B / I / U / căn lề / font / màu chữ / nền chữ / cỡ chữ / X
