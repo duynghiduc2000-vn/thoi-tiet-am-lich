@@ -41,7 +41,7 @@ object BadgeShareCard {
 
     private fun c(v: Long): Int = v.toInt()
 
-    // Cùng bảng màu với huy hiệu trong app: Đồng, Bạc, Vàng, Đỏ, Siêu cấp, Huyền thoại
+    // Cùng bảng màu với huy hiệu trong app: Đồng, Bạc, Vàng, Đỏ, Siêu cấp, Huyền thoại, rồi 5 hạng Mùng 1 Tết (6..10)
     private val LOOKS = listOf(
         Look(
             c(0xFF3B2314), c(0xFF9A5B26),
@@ -78,11 +78,37 @@ object BadgeShareCard {
                 c(0xFFFF80AB), c(0xFFFFF59D)
             ),
             c(0xFF4A3A9A), c(0xFF150E38), c(0xFFFFE082), c(0xFF7C4DFF), c(0xFF5E35B1)
+        ),
+        // 6..10 - Mùng 1 Tết (đỏ + vàng kim, rực dần theo mốc)
+        Look(
+            c(0xFF4A0000), c(0xFFB71C1C),
+            intArrayOf(c(0xFFFFE082), c(0xFFFF5252), c(0xFFFFD740), c(0xFFFF5252), c(0xFFFFE082)),
+            c(0xFFFFF8E1), c(0xFFFFCDD2), c(0xFFC62828), c(0xFFFFC400), c(0xFFC62828)
+        ),
+        Look(
+            c(0xFF3F0000), c(0xFFC62828),
+            intArrayOf(c(0xFFFFF176), c(0xFFE53935), c(0xFFFFC107), c(0xFFFF1744), c(0xFFFFF176)),
+            c(0xFFFFF3E0), c(0xFFFFAB91), c(0xFFC62828), c(0xFFFFCA28), c(0xFFB71C1C)
+        ),
+        Look(
+            c(0xFF350000), c(0xFFD32F2F),
+            intArrayOf(c(0xFFFFF59D), c(0xFFFF1744), c(0xFFFFD600), c(0xFFD50000), c(0xFFFFF59D)),
+            c(0xFFFF8A65), c(0xFFD32F2F), c(0xFFFFD54F), c(0xFFFFD600), c(0xFFB71C1C)
+        ),
+        Look(
+            c(0xFF2A0000), c(0xFFE53935),
+            intArrayOf(c(0xFFFFFFFF), c(0xFFFFD600), c(0xFFFF1744), c(0xFFFFAB00), c(0xFFFFFFFF)),
+            c(0xFFE53935), c(0xFF8E0F14), c(0xFFFFE082), c(0xFFFFD600), c(0xFF9B0000)
+        ),
+        Look(
+            c(0xFF1F0000), c(0xFFD50000),
+            intArrayOf(c(0xFFFFF59D), c(0xFFFFD600), c(0xFFFFFFFF), c(0xFFFF1744), c(0xFFFFAB00), c(0xFFFFF59D)),
+            c(0xFFD50000), c(0xFF4A0000), c(0xFFFFF176), c(0xFFFFEA00), c(0xFF8E0F14)
         )
     )
 
     /** Số ngôi sao lấp lánh vẽ quanh huy hiệu, tăng dần theo hạng (đồng = không có). */
-    private val STAR_COUNT = listOf(0, 5, 8, 11, 16, 22)
+    private val STAR_COUNT = listOf(0, 5, 8, 11, 16, 22, 30, 38, 46, 56, 70)
 
     private fun withAlpha(color: Int, a: Int): Int = (color and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
 
@@ -137,7 +163,7 @@ object BadgeShareCard {
         // Tia sáng phía sau (từ hạng Vàng)
         if (tier >= 2) {
             val rays = Path()
-            val n = 12
+            val n = if (tier >= TET_FIRST_TIER) 24 else 12
             val len = r * 1.95f
             for (i in 0 until n) {
                 val a0 = (i * 2.0 * PI / n).toFloat()
@@ -224,7 +250,7 @@ object BadgeShareCard {
             val ey = cy - r * 0.10f
             canvas.drawText(badge.glyph, cx, ey - (fm.ascent + fm.descent) / 2f, emoji)
 
-            val label = badge.days.toString()
+            val label = badge.ribbonLabel
             val rp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = r * 0.26f
@@ -239,6 +265,49 @@ object BadgeShareCard {
             canvas.drawRoundRect(rect, rh / 2f, rh / 2f, stroke(Color.WHITE, 160, r * 0.02f))
             val rfm = rp.fontMetrics
             canvas.drawText(label, cx, ry - (rfm.ascent + rfm.descent) / 2f, rp)
+        }
+
+        // Pháo hoa Mùng 1 Tết: tia vàng bắn tỏa quanh huy hiệu, càng nhiều năm càng nhiều tia
+        if (tier >= TET_FIRST_TIER) {
+            val n = 14 + (tier - TET_FIRST_TIER) * 4
+            val lineP = stroke(look.glow, 220, r * 0.025f)
+            val whiteP = fill(Color.WHITE, 235)
+            val goldP = fill(look.glow, 240)
+            for (i in 0 until n) {
+                val ang = (i * 2.0 * PI / n).toFloat() + rnd.nextFloat() * 0.15f
+                val d0 = r * (1.08f + rnd.nextFloat() * 0.08f)
+                val d1 = d0 + r * (0.18f + rnd.nextFloat() * 0.30f)
+                val x1 = cx + cos(ang) * d1
+                val y1 = cy + sin(ang) * d1
+                canvas.drawLine(cx + cos(ang) * d0, cy + sin(ang) * d0, x1, y1, lineP)
+                sparkle(canvas, x1, y1, r * (0.05f + rnd.nextFloat() * 0.07f), if (i % 2 == 0) whiteP else goldP)
+            }
+        }
+
+        // Mùng 1 Tết: bụi vàng + hoa mai / hoa đào bay quanh huy hiệu, càng nhiều năm càng dày
+        if (tier >= TET_FIRST_TIER) {
+            val lvl = tier - TET_FIRST_TIER + 1
+            val dust = fill(look.glow, 230)
+            val white = fill(Color.WHITE, 230)
+            repeat(30 + lvl * 20) { i ->
+                val ang = rnd.nextFloat() * (2f * PI.toFloat())
+                val dist = r * (0.3f + rnd.nextFloat() * 1.35f)
+                canvas.drawCircle(cx + cos(ang) * dist, cy + sin(ang) * dist, 2f + rnd.nextFloat() * 5f, if (i % 2 == 0) dust else white)
+            }
+            repeat(3 + lvl * 2) { i ->
+                val ang = rnd.nextFloat() * (2f * PI.toFloat())
+                val dist = r * (0.9f + rnd.nextFloat() * 0.6f)
+                val fx = cx + cos(ang) * dist
+                val fy = cy + sin(ang) * dist
+                val fr = r * (0.06f + rnd.nextFloat() * 0.05f)
+                val petal = fill(if (i % 2 == 0) c(0xFFFFD600) else c(0xFFFF80AB), 240)
+                val rot = rnd.nextFloat() * (2f * PI.toFloat())
+                for (k in 0 until 5) {
+                    val a = rot + k * (2f * PI.toFloat()) / 5f
+                    canvas.drawCircle(fx + cos(a) * fr * 0.55f, fy + sin(a) * fr * 0.55f, fr * 0.46f, petal)
+                }
+                canvas.drawCircle(fx, fy, fr * 0.26f, fill(c(0xFFFF6F00), 240))
+            }
         }
 
         // Ngôi sao lấp lánh quanh huy hiệu (đồng: không có; càng cao hạng càng nhiều)
@@ -325,7 +394,9 @@ object BadgeShareCard {
             "Đạt ngày ${BadgeHelper.displayDate(achievedDate)}",
             W / 2f, 1210f, text(36f, bold = true), maxWidth = 640f
         )
-        val streakLine = if (badge.track == BadgeTrack.CARE) {
+        val streakLine = if (badge.track == BadgeTrack.TET) {
+            "🧧 Đã mở app đúng Mùng 1 Tết liên tiếp ${badge.days} năm"
+        } else if (badge.track == BadgeTrack.CARE) {
             "🎂 Đã lưu sinh nhật của ${badge.days} người thân quen"
         } else if (badge.track == BadgeTrack.DIARY) {
             "📓 Đã viết nhật kí tổng cộng ${badge.milestoneLabel}"

@@ -1,7 +1,13 @@
 package com.mrwind.vn
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -50,6 +56,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,6 +120,8 @@ import kotlinx.coroutines.launch
 //  - Nhóm "Thần số may mắn" tính theo CHUỖI NGÀY LIÊN TỤC bấm xem số may mắn (đứt chuỗi là về 0).
 //  - NỐI CHUỖI: các nhóm tính chuỗi (Cảm xúc, Ăn uống, Dậy sớm, Thần số may mắn) mỗi tháng có 3 lượt nối chuỗi
 //    cho từng nhóm (quên đúng 1 ngày). Mỗi mốc huy hiệu của nhóm đạt được -> +1 lượt mỗi tháng cho nhóm đó.
+//  - Nhóm "Mùng 1 Tết" tính theo CHUỖI NĂM LIÊN TIẾP mở app đúng ngày Mùng 1 Tết Âm lịch (mốc 1-5 năm).
+//    KHÔNG nối chuỗi được, KHÔNG bị xóa khi Reset chuỗi, hiệu ứng rực rỡ hơn mọi hạng khác ngay từ mốc đầu tiên.
 //  - Dữ liệu lưu trong SharedPreferences "badge_prefs", có xuất / nhập qua BackupHelper.
 // =====================================================================================
 
@@ -124,16 +133,26 @@ enum class BadgeTrack(val key: String, val title: String, val emoji: String, val
     CARE("care", "Quan tâm người khác", "🎂", "Thêm nhắc ngày sinh nhật và nhận huy hiệu khi đạt mốc!"),
     TUVI("tuvi", "Chuyên gia tướng số", "🔮", "Mở tính năng Tử vi / Can chi hằng ngày để nhận huy hiệu khi đạt mốc (không cần liên tiếp)!"),
     DIARY("diary", "Chuyên gia Nhật kí", "📓", "Hãy chăm viết nhật kí để nhận huy hiệu khi đạt mốc nhé!"),
-    LUCKY("lucky", "Thần số may mắn", "🍀", "Ấn vào mục số may mắn hằng ngày để nhận huy hiệu khi đạt mốc nhé!");
+    LUCKY("lucky", "Thần số may mắn", "🍀", "Ấn vào mục số may mắn hằng ngày để nhận huy hiệu khi đạt mốc nhé!"),
+    TET("tet", "Mùng 1 Tết", "🧧", "Mở ứng dụng đúng ngày Mùng 1 Tết Âm lịch mỗi năm, liên tiếp nhiều năm để nhận huy hiệu khi đạt mốc! Bỏ lỡ 1 năm là chuỗi về 0 và không thể nối chuỗi.");
 
     /** Nhóm tính theo TỔNG SỐ NGÀY đã dùng (đứt ngày vẫn được), không phải chuỗi liên tiếp. */
     val cumulative: Boolean get() = this == TUVI || this == DIARY
 
     /** Nhóm tính chuỗi liên tiếp và được dùng lượt "Nối chuỗi" (Điểm danh có mục Điểm danh bù riêng). */
     val repairable: Boolean get() = this == MOOD || this == FOOD || this == EARLY || this == LUCKY
+
+    /** Nhóm tính CHUỖI THEO NĂM (Mùng 1 Tết): đứt 1 năm là về 0, không có Nối chuỗi. */
+    val yearly: Boolean get() = this == TET
 }
 
-private val BADGE_TIER_NAMES = listOf("Đồng", "Bạc", "Vàng", "Đỏ", "Siêu cấp", "Huyền thoại")
+/** Hạng đặc biệt của huy hiệu Mùng 1 Tết bắt đầu từ chỉ số này (6..10 = mốc 1..5 năm). */
+internal const val TET_FIRST_TIER = 6
+
+private val BADGE_TIER_NAMES = listOf(
+    "Đồng", "Bạc", "Vàng", "Đỏ", "Siêu cấp", "Huyền thoại",
+    "Lộc Xuân", "Phúc Xuân", "Cát Tường", "Phú Quý", "Vạn Phúc"
+)
 
 data class BadgeDef(
     val track: BadgeTrack,
@@ -143,10 +162,13 @@ data class BadgeDef(
     val glyph: String
 ) {
     val id: String get() = "${track.key}_$days"
+    /** Chữ trên dải ruy băng của huy hiệu (Mùng 1 Tết: "3 năm", còn lại: số ngày / số người). */
+    val ribbonLabel: String get() = if (track == BadgeTrack.TET) "$days năm" else days.toString()
     val tierName: String get() = BADGE_TIER_NAMES[tier.coerceIn(0, BADGE_TIER_NAMES.lastIndex)]
     val milestoneLabel: String
         get() = when {
             track == BadgeTrack.CARE -> "$days người"
+            track == BadgeTrack.TET -> "$days năm"
             days >= 365 -> "1 năm"
             else -> "$days ngày"
         }
@@ -160,6 +182,7 @@ data class BadgeDef(
             BadgeTrack.TUVI -> "Mở Tử vi / Can chi hằng ngày tổng cộng $milestoneLabel (không cần liên tiếp)."
             BadgeTrack.DIARY -> "Viết nhật kí tổng cộng $milestoneLabel (không cần liên tiếp)."
             BadgeTrack.LUCKY -> "Bấm xem số may mắn hằng ngày liên tục $milestoneLabel."
+            BadgeTrack.TET -> "Mở ứng dụng đúng ngày Mùng 1 Tết Âm lịch liên tiếp $milestoneLabel."
         }
 }
 
@@ -198,6 +221,12 @@ object BadgeCatalog {
     private val LUCKY_DAYS = listOf(7, 15, 30, 50, 100)
         private val LUCKY_NAMES = listOf("Bấm chơi", "Tạm được", "Tin tưởng", "Chuyên gia số học", "Thần số may mắn")
     private val LUCKY_GLYPHS = listOf("🎲", "🍀", "🙏", "🔢", "🌠")
+    // Mùng 1 Tết: 5 mốc = 5 năm liên tiếp. Hạng đặc biệt 6..10 (mốc nào cũng có hiệu ứng, rực rỡ hơn Huyền thoại).
+    private val TET_YEARS = listOf(1, 2, 3, 4, 5)
+    private val TET_NAMES = listOf(
+        "Mùng 1 Tết 1 năm", "Mùng 1 Tết 2 năm", "Mùng 1 Tết 3 năm", "Mùng 1 Tết 4 năm", "Mùng 1 Tết 5 năm"
+    )
+    private val TET_GLYPHS = listOf("🧧", "🌸", "🏮", "🎆", "🐉")
 
     val all: List<BadgeDef> by lazy {
         val list = ArrayList<BadgeDef>()
@@ -209,6 +238,7 @@ object BadgeCatalog {
         TUVI_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.TUVI, d, FIVE_TIERS[i], TUVI_NAMES[i], TUVI_GLYPHS[i])) }
         DIARY_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.DIARY, d, i, DIARY_NAMES[i], DIARY_GLYPHS[i])) }
         LUCKY_DAYS.forEachIndexed { i, d -> list.add(BadgeDef(BadgeTrack.LUCKY, d, FIVE_TIERS[i], LUCKY_NAMES[i], LUCKY_GLYPHS[i])) }
+        TET_YEARS.forEachIndexed { i, y -> list.add(BadgeDef(BadgeTrack.TET, y, TET_FIRST_TIER + i, TET_NAMES[i], TET_GLYPHS[i])) }
         list
     }
 
@@ -301,6 +331,8 @@ data class BadgeState(
     /** Chuỗi hiện tại: chỉ còn hiệu lực nếu lần cuối là hôm nay hoặc hôm qua. */
     fun currentStreak(t: BadgeTrack, today: String): Int {
         val s = track(t)
+        // Mùng 1 Tết: chuỗi tính theo NĂM, còn hiệu lực đến hết Mùng 1 Tết năm nay (qua rồi mà chưa mở app -> về 0)
+        if (t == BadgeTrack.TET) return BadgeHelper.tetStreakNow(s, today)
         return if (s.last == today || s.last == BadgeHelper.shiftDay(today, -1)) s.streak else 0
     }
 
@@ -324,6 +356,8 @@ object BadgeHelper {
     const val EARLY_START_HOUR = 4
     const val EARLY_END_HOUR = 6
     private const val MAX_MAKEUPS = 200
+    /** Đặt true để thử huy hiệu Mùng 1 Tết ngay hôm nay (nhớ trả về false khi phát hành). */
+    private const val TET_FORCE_TODAY_FOR_TESTING = false
     private const val MAX_COUNT = 100_000
     private val DATE_REGEX = Regex("\\d{4}-\\d{2}-\\d{2}")
 
@@ -388,6 +422,7 @@ object BadgeHelper {
      */
     @Synchronized
     fun record(context: Context, track: BadgeTrack): RecordResult {
+        if (track == BadgeTrack.TET) return recordTet(context)
         val today = todayKey()
         val state = load(context)
         val cur = state.track(track)
@@ -422,6 +457,88 @@ object BadgeHelper {
         }
         save(context, state.copy(tracks = state.tracks + (track to newTrack), unlocked = unlocked, checkInDays = days))
         return RecordResult(true, progressCount, newly)
+    }
+
+    // ------------------------------- MÙNG 1 TẾT -------------------------------
+
+    /** [key] (yyyy-MM-dd, giờ Việt Nam) có phải Mùng 1 tháng Giêng Âm lịch (không nhuận) không. */
+    fun isTetDay(key: String): Boolean {
+        if (TET_FORCE_TODAY_FOR_TESTING) return true
+        val (y, m, d) = parseKey(key) ?: return false
+        return try {
+            val lunar = LunarCalendar.convertSolarToLunar(d, m, y)
+            !lunar.isLeap && lunar.month == 1 && lunar.day == 1
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Hôm nay có phải Mùng 1 Tết Âm lịch không. */
+    fun isTetDay(): Boolean = isTetDay(todayKey())
+
+    /** Ngày Mùng 1 Tết (yyyy-MM-dd) rơi vào năm dương lịch [year], hoặc null nếu không tính được. */
+    fun tetDayOfYear(year: Int): String? {
+        var key = formatKey(year, 1, 20)
+        for (i in 0 until 40) {
+            val (y, m, d) = parseKey(key) ?: return null
+            val lunar = try {
+                LunarCalendar.convertSolarToLunar(d, m, y)
+            } catch (_: Exception) {
+                return null
+            }
+            if (!lunar.isLeap && lunar.month == 1 && lunar.day == 1) return key
+            key = shiftDay(key, 1)
+        }
+        return null
+    }
+
+    /**
+     * Chuỗi Mùng 1 Tết hiện tại (số năm liên tiếp). Còn hiệu lực nếu lần cuối là Tết năm nay,
+     * hoặc là Tết năm ngoái và Tết năm nay chưa qua (hôm nay còn kịp mở app).
+     */
+    fun tetStreakNow(s: BadgeTrackState, today: String): Int {
+        if (s.last.isEmpty() || s.streak <= 0) return 0
+        val lastYear = parseKey(s.last)?.first ?: return 0
+        val thisYear = parseKey(today)?.first ?: return 0
+        if (lastYear == thisYear) return s.streak
+        if (lastYear == thisYear - 1) {
+            val tet = tetDayOfYear(thisYear) ?: return s.streak
+            return if (today <= tet) s.streak else 0
+        }
+        return 0
+    }
+
+    /**
+     * Ghi nhận mở app đúng Mùng 1 Tết. Chuỗi tăng 1 nếu năm ngoái cũng đã ghi, ngược lại bắt đầu lại từ 1.
+     * Mỗi năm chỉ tính 1 lần; KHÔNG có Nối chuỗi.
+     */
+    @Synchronized
+    fun recordTet(context: Context): RecordResult {
+        val today = todayKey()
+        if (!isTetDay(today)) return RecordResult(false, 0, emptyList())
+        val state = load(context)
+        val cur = state.track(BadgeTrack.TET)
+        if (cur.last >= today) return RecordResult(false, cur.streak, emptyList())
+
+        val year = parseKey(today)?.first ?: return RecordResult(false, 0, emptyList())
+        val lastYear = parseKey(cur.last)?.first
+        val newStreak = if (lastYear == year - 1 && cur.streak > 0) cur.streak + 1 else 1
+        val newTrack = BadgeTrackState(
+            last = today,
+            streak = newStreak,
+            best = max(cur.best, newStreak),
+            total = cur.total + 1
+        )
+        val unlocked = state.unlocked.toMutableMap()
+        val newly = ArrayList<BadgeDef>()
+        for (b in BadgeCatalog.forTrack(BadgeTrack.TET)) {
+            if (newStreak >= b.days && !unlocked.containsKey(b.id)) {
+                unlocked[b.id] = today
+                newly.add(b)
+            }
+        }
+        save(context, state.copy(tracks = state.tracks + (BadgeTrack.TET to newTrack), unlocked = unlocked))
+        return RecordResult(true, newStreak, newly)
     }
 
     /**
@@ -511,14 +628,18 @@ object BadgeHelper {
     /**
      * Reset chuỗi điểm danh, cảm xúc, ăn uống, dậy sớm, số may mắn và số ngày xem tử vi / viết nhật kí: về 0,
      * huy hiệu của các nhóm này (kể cả Chuyên gia tướng số, Chuyên gia Nhật kí, Thần số may mắn) bị xóa, lịch điểm danh xóa sạch.
-     * Giữ lại: huy hiệu "Quan tâm người khác" (tính theo sinh nhật đang lưu) và lịch sử dùng lượt điểm danh bù /
+     * Giữ lại: huy hiệu "Quan tâm người khác" (tính theo sinh nhật đang lưu), huy hiệu "Mùng 1 Tết" (quá hiếm, mỗi năm chỉ có 1 cơ hội) và lịch sử dùng lượt điểm danh bù /
      * nối chuỗi (để không thể reset nhằm lấy thêm lượt).
      */
     @Synchronized
     fun resetStreaks(context: Context) {
         val state = load(context)
-        val unlocked = state.unlocked.filterKeys { BadgeCatalog.byId(it)?.track == BadgeTrack.CARE }
-        val tracks = state.tracks.filterKeys { it == BadgeTrack.CARE }
+        val keep = setOf(BadgeTrack.CARE, BadgeTrack.TET)
+        val unlocked = state.unlocked.filterKeys { id ->
+            val t = BadgeCatalog.byId(id)?.track
+            t != null && t in keep
+        }
+        val tracks = state.tracks.filterKeys { it in keep }
         save(context, state.copy(tracks = tracks, unlocked = unlocked, checkInDays = emptyList()))
     }
 
@@ -725,6 +846,27 @@ private val TIER_STYLES = listOf(
             Color(0xFFFF80AB), Color(0xFFFFF59D)
         ),
         Color(0xFF4A3A9A), Color(0xFF150E38), Color(0xFFFFE082), Color(0xFF7C4DFF), Color(0xFF5E35B1)
+    ),
+    // 6..10 - Mùng 1 Tết: đỏ + vàng kim, mốc càng cao càng rực (mặt huy hiệu đỏ thẫm ở các mốc cuối)
+    TierStyle(
+        listOf(Color(0xFFFFE082), Color(0xFFFF5252), Color(0xFFFFD740), Color(0xFFFF5252), Color(0xFFFFE082)),
+        Color(0xFFFFF8E1), Color(0xFFFFCDD2), Color(0xFFC62828), Color(0xFFFFC400), Color(0xFFC62828)
+    ),
+    TierStyle(
+        listOf(Color(0xFFFFF176), Color(0xFFE53935), Color(0xFFFFC107), Color(0xFFFF1744), Color(0xFFFFF176)),
+        Color(0xFFFFF3E0), Color(0xFFFFAB91), Color(0xFFC62828), Color(0xFFFFCA28), Color(0xFFB71C1C)
+    ),
+    TierStyle(
+        listOf(Color(0xFFFFF59D), Color(0xFFFF1744), Color(0xFFFFD600), Color(0xFFD50000), Color(0xFFFFF59D)),
+        Color(0xFFFF8A65), Color(0xFFD32F2F), Color(0xFFFFD54F), Color(0xFFFFD600), Color(0xFFB71C1C)
+    ),
+    TierStyle(
+        listOf(Color(0xFFFFFFFF), Color(0xFFFFD600), Color(0xFFFF1744), Color(0xFFFFAB00), Color(0xFFFFFFFF)),
+        Color(0xFFE53935), Color(0xFF8E0F14), Color(0xFFFFE082), Color(0xFFFFD600), Color(0xFF9B0000)
+    ),
+    TierStyle(
+        listOf(Color(0xFFFFF59D), Color(0xFFFFD600), Color(0xFFFFFFFF), Color(0xFFFF1744), Color(0xFFFFAB00), Color(0xFFFFF59D)),
+        Color(0xFFD50000), Color(0xFF4A0000), Color(0xFFFFF176), Color(0xFFFFEA00), Color(0xFF8E0F14)
     )
 )
 
@@ -754,17 +896,26 @@ private class TierFx(
     val spinRing: Boolean,
     val ripples: Int,
     val embers: Int,
-    val nebula: Float
+    val nebula: Float,
+    /** Số tia pháo hoa bắn tỏa ra từ viền huy hiệu (chỉ Mùng 1 Tết). */
+    val burst: Int
 )
 
 /** Đồng (không hiệu ứng) -> Bạc -> Vàng -> Đỏ -> Siêu cấp -> Huyền thoại. */
 private val TIER_FX = listOf(
-    TierFx(0, 0f, 0, 0f, 0, 0, 0f, 0, 0, 0, false, false, 0, 0, 0f),
-    TierFx(4600, 0f, 0, 0.35f, 1, 3, 0.13f, 1, 0, 0, false, false, 0, 0, 0f),
-    TierFx(3800, 0.25f, 1, 0.50f, 1, 6, 0.15f, 1, 1, 0, false, false, 0, 0, 0f),
-    TierFx(3200, 0.45f, 2, 0.62f, 1, 9, 0.17f, 1, 2, 0, false, false, 1, 0, 0f),
-    TierFx(2800, 0.70f, 3, 0.80f, 2, 13, 0.20f, 2, 2, 6, false, true, 2, 5, 0.35f),
-    TierFx(2400, 0.95f, 4, 0.95f, 2, 18, 0.22f, 2, 3, 9, true, true, 3, 9, 0.55f)
+    TierFx(0, 0f, 0, 0f, 0, 0, 0f, 0, 0, 0, false, false, 0, 0, 0f, 0),
+    TierFx(4600, 0f, 0, 0.35f, 1, 3, 0.13f, 1, 0, 0, false, false, 0, 0, 0f, 0),
+    TierFx(3800, 0.25f, 1, 0.50f, 1, 6, 0.15f, 1, 1, 0, false, false, 0, 0, 0f, 0),
+    TierFx(3200, 0.45f, 2, 0.62f, 1, 9, 0.17f, 1, 2, 0, false, false, 1, 0, 0f, 0),
+    TierFx(2800, 0.70f, 3, 0.80f, 2, 13, 0.20f, 2, 2, 6, false, true, 2, 5, 0.35f, 0),
+    TierFx(2400, 0.95f, 4, 0.95f, 2, 18, 0.22f, 2, 3, 9, true, true, 3, 9, 0.55f, 0),
+    // Mùng 1 Tết (6..10): nền hiệu ứng ngang Huyền thoại ở mốc 1 rồi tăng dần tới mốc 5.
+    // Ngoài ra Mùng 1 Tết có BỘ HIỆU ỨNG RIÊNG (bụi vàng, hoa mai/đào rơi, pháo hoa nổ) tăng theo mốc, xem drawTetFx.
+    TierFx(2400, 0.95f, 4, 0.95f, 2, 18, 0.22f, 2, 3, 9, true, true, 3, 9, 0.55f, 6),
+    TierFx(2200, 1.05f, 4, 1.00f, 2, 24, 0.24f, 2, 4, 11, true, true, 3, 12, 0.65f, 10),
+    TierFx(2000, 1.15f, 5, 1.00f, 3, 30, 0.26f, 3, 4, 13, true, true, 4, 16, 0.75f, 14),
+    TierFx(1850, 1.25f, 5, 1.00f, 3, 38, 0.28f, 3, 5, 15, true, true, 4, 21, 0.88f, 20),
+    TierFx(1700, 1.40f, 6, 1.00f, 3, 48, 0.30f, 4, 6, 18, true, true, 5, 28, 1.00f, 26)
 )
 
 private fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
@@ -782,6 +933,75 @@ private fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
     drawPath(path = path, color = color)
 }
 
+/** Hoa mai / hoa đào 5 cánh (hiệu ứng riêng của huy hiệu Mùng 1 Tết). */
+private fun DrawScope.drawFlower(center: Offset, radius: Float, color: Color, rotationDeg: Float) {
+    if (radius <= 0.5f || color.alpha <= 0.01f) return
+    val rot = rotationDeg / 180f * PI_F
+    for (k in 0 until 5) {
+        val a = rot + k * TWO_PI_F / 5f
+        drawCircle(
+            color = color,
+            radius = radius * 0.46f,
+            center = Offset(center.x + cos(a) * radius * 0.55f, center.y + sin(a) * radius * 0.55f)
+        )
+    }
+    drawCircle(color = Color(0xFFFF6F00).copy(alpha = color.alpha), radius = radius * 0.26f, center = center)
+}
+
+private val TET_FIREWORK_COLORS = listOf(Color(0xFFFFD600), Color(0xFFFF1744), Color.White, Color(0xFFFFAB00))
+
+/**
+ * Bộ hiệu ứng RIÊNG của huy hiệu Mùng 1 Tết, [lvl] = 1..5 (mốc 1..5 năm), mốc càng cao càng nhiều và càng rực:
+ * bụi vàng lấp lánh li ti, hoa mai / hoa đào rơi, pháo hoa nổ nhiều màu quanh huy hiệu.
+ */
+private fun DrawScope.drawTetFx(lvl: Int, p: Float, c: Offset, r: Float, outer: Float, lite: Boolean) {
+    // 1) Bụi vàng lấp lánh li ti khắp quanh huy hiệu
+    val dustN = if (lite) 10 + lvl * 3 else 16 + lvl * 7
+    for (i in 0 until dustN) {
+        val ang = i * 2.39996f + 0.7f
+        val rr = outer * (0.18f + 0.80f * (((i * 13) % 17) / 16f))
+        val pos = Offset(c.x + cos(ang) * rr, c.y + sin(ang) * rr)
+        val ph = (p * 4f + i * 0.137f) % 1f
+        val tw = sin(ph * PI_F)
+        val a = (tw * tw).coerceIn(0f, 1f)
+        val col = if (i % 2 == 0) Color(0xFFFFD600) else Color.White
+        drawCircle(color = col.copy(alpha = a * 0.95f), radius = r * (0.012f + 0.012f * (i % 3)), center = pos)
+    }
+
+    // 2) Hoa mai (vàng) và hoa đào (hồng) bay rơi
+    val petalN = if (lite) minOf(1 + lvl, 4) else 3 + lvl * 2
+    for (i in 0 until petalN) {
+        val t = (p * 2f + i * 0.6180339f) % 1f
+        val sx = (((i * 29) % 19) / 18f - 0.5f) * 2f
+        val x = c.x + sx * outer * 0.85f + sin((p * 2f + i * 0.27f) * TWO_PI_F) * outer * 0.08f
+        val y = c.y - outer * 0.95f + t * outer * 1.9f
+        val a = sin(t * PI_F).coerceIn(0f, 1f)
+        val col = if (i % 2 == 0) Color(0xFFFFD600) else Color(0xFFFF80AB)
+        drawFlower(Offset(x, y), r * (0.07f + 0.02f * (i % 3)), col.copy(alpha = a), p * 720f + i * 40f)
+    }
+
+    // 3) Pháo hoa nổ nhiều màu quanh huy hiệu
+    val fwN = if (lite) minOf(lvl, 2) else lvl + 1
+    for (b in 0 until fwN) {
+        val ph = (p * 2f + b.toFloat() / fwN) % 1f
+        val ang0 = b * 4.0799f
+        val cb = Offset(c.x + cos(ang0) * outer * 0.78f, c.y + sin(ang0) * outer * 0.78f)
+        val rad = outer * 0.26f * ph
+        val fade = (1f - ph) * (1f - ph) * (if (ph < 0.08f) ph / 0.08f else 1f)
+        for (k in 0 until 10) {
+            val ang = k * TWO_PI_F / 10f + b
+            val col = TET_FIREWORK_COLORS[(k + b) % TET_FIREWORK_COLORS.size]
+            val pos = Offset(cb.x + cos(ang) * rad, cb.y + sin(ang) * rad)
+            drawSparkle(pos, r * 0.06f * (1.2f - 0.5f * ph), col.copy(alpha = fade.coerceIn(0f, 1f)))
+            drawCircle(
+                color = col.copy(alpha = (fade * 0.6f).coerceIn(0f, 1f)),
+                radius = r * 0.02f,
+                center = Offset(cb.x + cos(ang) * rad * 0.7f, cb.y + sin(ang) * rad * 0.7f)
+            )
+        }
+    }
+}
+
 /**
  * [scale] > 1: vùng vẽ rộng hơn huy hiệu (huy hiệu cỡ lớn) để hiệu ứng tỏa ra ngoài viền.
  * [scale] = 1: vùng vẽ vừa khít huy hiệu (ô nhỏ trong bộ sưu tập) -> hiệu ứng gọn nhẹ hơn cho đỡ tốn pin.
@@ -795,6 +1015,7 @@ private fun DrawScope.drawMedal(badge: BadgeDef, unlocked: Boolean, p: Float, sc
     val rm = r * 0.86f
     val live = unlocked && fx.periodMs > 0
     val lite = scale <= 1f
+    val tet = badge.track == BadgeTrack.TET
 
     // Vầng sáng phía sau (nhịp thở), tỏa ra tới mép vùng vẽ
     if (live && fx.glow > 0f) {
@@ -959,7 +1180,7 @@ private fun DrawScope.drawMedal(badge: BadgeDef, unlocked: Boolean, p: Float, sc
             val phase = raw / 0.55f
             val clip = Path().apply { addOval(Rect(center = c, radius = rm)) }
             clipPath(clip) {
-                val bands = if (fx.sheen >= 0.8f) 2 else 1
+                val bands = if (fx.sheen >= 1f) 3 else if (fx.sheen >= 0.8f) 2 else 1
                 for (k in 0 until bands) {
                     val band = rm * (0.55f - 0.2f * k)
                     val x = -rm * 1.4f + phase * rm * 2.8f - k * rm * 0.4f
@@ -968,7 +1189,7 @@ private fun DrawScope.drawMedal(badge: BadgeDef, unlocked: Boolean, p: Float, sc
                             brush = Brush.horizontalGradient(
                                 listOf(
                                     Color.Transparent,
-                                    Color.White.copy(alpha = fx.sheen * (1f - 0.35f * k)),
+                                    Color.White.copy(alpha = (fx.sheen * (1f - 0.35f * k)).coerceIn(0f, 1f)),
                                     Color.Transparent
                                 ),
                                 startX = c.x + x - band,
@@ -984,19 +1205,21 @@ private fun DrawScope.drawMedal(badge: BadgeDef, unlocked: Boolean, p: Float, sc
     }
 
     // Các ngôi sao lấp lánh nhấp nháy trên mặt huy hiệu
-    for (i in 0 until fx.stars) {
+    val starN = if (lite) minOf(fx.stars, 26) else fx.stars
+    for (i in 0 until starN) {
         val ang = i * 2.39996f
         val rr = rm * (0.28f + 0.62f * (((i * 7) % 11) / 10f))
         val pos = Offset(c.x + cos(ang) * rr, c.y + sin(ang) * rr)
         val ph = (p * fx.starSpeed + i * 0.173f) % 1f
         val tw = sin(ph * PI_F)
         val a = (tw * tw * tw).coerceIn(0f, 1f)
-        drawSparkle(pos, r * fx.starSize * (0.45f + 0.55f * tw), Color.White.copy(alpha = a))
+        val starColor = if (tet && i % 3 == 0) style.glow else Color.White
+        drawSparkle(pos, r * fx.starSize * (0.45f + 0.55f * tw), starColor.copy(alpha = a))
     }
 
     // Đốm sáng bay lên quanh huy hiệu (Siêu cấp, Huyền thoại)
     if (fx.embers > 0) {
-        val n = if (lite) minOf(fx.embers, 3) else fx.embers
+        val n = if (lite) minOf(fx.embers, if (tet) 6 else 3) else fx.embers
         for (i in 0 until n) {
             val sx = (((i * 37) % 23) / 22f - 0.5f) * 2f
             val t = (p * 2f + i * 0.6180339f) % 1f
@@ -1011,10 +1234,40 @@ private fun DrawScope.drawMedal(badge: BadgeDef, unlocked: Boolean, p: Float, sc
         }
     }
 
+    // Pháo hoa: tia vàng bắn tỏa ra từ viền huy hiệu rồi tan dần, lặp 3 lần mỗi chu kỳ (chỉ Mùng 1 Tết)
+    if (fx.burst > 0) {
+        val n = if (lite) minOf(fx.burst, 12) else fx.burst
+        val cycles = p * 3f
+        val t = cycles % 1f
+        val shot = cycles.toInt()
+        val a = ((1f - t) * (1f - t) * 1.1f).coerceIn(0f, 1f)
+        val near = rm * 1.02f
+        for (i in 0 until n) {
+            val ang = i * TWO_PI_F / n + shot * 0.37f
+            val d0 = near + (outer - near) * t * 0.8f
+            val d1 = d0 + (outer - rm) * 0.2f * (1f - 0.5f * t)
+            val col = if (i % 2 == 0) style.glow else Color.White
+            val from = Offset(c.x + cos(ang) * d0, c.y + sin(ang) * d0)
+            val to = Offset(c.x + cos(ang) * d1, c.y + sin(ang) * d1)
+            drawLine(
+                color = col.copy(alpha = a * 0.85f),
+                start = from,
+                end = to,
+                strokeWidth = (r * 0.028f).coerceAtLeast(1.5f),
+                cap = StrokeCap.Round
+            )
+            drawSparkle(to, r * (0.05f + 0.04f * (i % 3)) * (0.6f + 0.4f * a), col.copy(alpha = a))
+        }
+    }
+
+    // Hiệu ứng riêng của Mùng 1 Tết (tăng dần theo mốc 1..5 năm)
+    if (tet) drawTetFx(badge.tier - TET_FIRST_TIER + 1, p, c, r, outer, lite)
+
     // Hạt sáng bay vòng quanh viền; Huyền thoại có đuôi sao chổi và vài hạt bay ngược chiều
-    for (i in 0 until fx.orbit) {
+    val orbitN = if (lite) minOf(fx.orbit, 12) else fx.orbit
+    for (i in 0 until orbitN) {
         val dir = if (fx.trail && !lite && i % 3 == 2) -1f else 1f
-        val ang = dir * p * TWO_PI_F + i * TWO_PI_F / fx.orbit
+        val ang = dir * p * TWO_PI_F + i * TWO_PI_F / orbitN
         val orbitR = rm + (outer - rm) * (if (dir < 0f) 0.85f else 0.55f)
         val pos = Offset(c.x + cos(ang) * orbitR, c.y + sin(ang) * orbitR)
         val col = if (i % 2 == 0) Color.White else style.ring[i % style.ring.size]
@@ -1097,7 +1350,7 @@ internal fun BadgeMedal(
                     .padding(horizontal = medalSize * 0.09f, vertical = medalSize * 0.005f)
             ) {
                 Text(
-                    text = badge.days.toString(),
+                    text = badge.ribbonLabel,
                     color = Color.White,
                     fontSize = (medalSize.value * 0.15f).coerceAtLeast(8f).sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -1185,12 +1438,25 @@ private fun BadgeRays(tier: Int, modifier: Modifier = Modifier) {
                 )
             }
         }
+        // Lớp tia vàng kim lấp lánh quay thuận chiều (Mùng 1 Tết)
+        if (t >= TET_FIRST_TIER) {
+            rotate(degrees = angle.value * 1.5f, pivot = c) {
+                drawPath(
+                    path = rays(16, 0.22f),
+                    brush = Brush.radialGradient(
+                        listOf(style.glow.copy(alpha = 0.50f * alphaK), Color.Transparent),
+                        center = c,
+                        radius = radius
+                    )
+                )
+            }
+        }
     }
 }
 
 /** Giấy hoa rơi khi nhận huy hiệu mới. */
 @Composable
-private fun ConfettiLayer(modifier: Modifier = Modifier) {
+private fun ConfettiLayer(modifier: Modifier = Modifier, festive: Boolean = false) {
     val t = rememberInfiniteTransition(label = "badge_confetti")
     val p = t.animateFloat(
         initialValue = 0f,
@@ -1198,12 +1464,21 @@ private fun ConfettiLayer(modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Restart),
         label = "badge_confetti_p"
     )
-    val colors = listOf(
-        Color(0xFFFF5252), Color(0xFFFFC107), Color(0xFF69F0AE),
-        Color(0xFF40C4FF), Color(0xFFE040FB), Color(0xFFFF9100)
-    )
+    val colors = if (festive) {
+        // Mùng 1 Tết: giấy hoa đỏ - vàng kim, nhiều hơn
+        listOf(
+            Color(0xFFFFD600), Color(0xFFFF1744), Color(0xFFFFC107),
+            Color(0xFFFF5252), Color(0xFFFFFFFF), Color(0xFFFF9100)
+        )
+    } else {
+        listOf(
+            Color(0xFFFF5252), Color(0xFFFFC107), Color(0xFF69F0AE),
+            Color(0xFF40C4FF), Color(0xFFE040FB), Color(0xFFFF9100)
+        )
+    }
+    val total = if (festive) 64 else 28
     Canvas(modifier = modifier) {
-        for (i in 0 until 28) {
+        for (i in 0 until total) {
             val x = (((i * 0.137f) + 0.04f * sin(p.value * TWO_PI_F + i)) % 1f) * size.width
             val y = ((p.value + i * 0.071f) % 1f) * size.height
             val s = (2.5f + (i % 3) * 1.6f) * density
@@ -1249,7 +1524,7 @@ internal fun BadgeUnlockedContent(
                     BadgeRays(tier = badge.tier, modifier = Modifier.fillMaxSize())
                 }
                 if (animate) {
-                    ConfettiLayer(modifier = Modifier.fillMaxSize())
+                    ConfettiLayer(modifier = Modifier.fillMaxSize(), festive = badge.track == BadgeTrack.TET)
                 }
                 BadgeMedal(
                     badge = badge,
@@ -1939,6 +2214,7 @@ private fun BadgeCollectionScreen(
         val got = list.count { state.unlocked.containsKey(it.id) }
         val progressLabel = when {
             track == BadgeTrack.CARE -> "Đang lưu: $careCount người"
+            track.yearly -> "Chuỗi: ${state.currentStreak(track, today)} năm"
             track.cumulative -> "Tổng: ${state.progress(track, today)} ngày"
             else -> "Chuỗi: ${state.currentStreak(track, today)} ngày"
         }
@@ -2033,7 +2309,7 @@ private fun BadgeDetailScreen(
     val unlocked = unlockedDate != null
     val isCare = badge.track == BadgeTrack.CARE
     val current = if (isCare) careCount else state.progress(badge.track, today)
-    val unit = if (isCare) "người" else "ngày"
+    val unit = if (isCare) "người" else if (badge.track.yearly) "năm" else "ngày"
 
     // Ấn giữ vào huy hiệu CHƯA đạt -> hiện thẻ xem trước hiệu ứng ngay phía trên; thả tay là tắt.
     // Huy hiệu ĐÃ đạt thì không cần (hiệu ứng đã chạy sẵn ngay trên huy hiệu).
@@ -2125,6 +2401,16 @@ private fun BadgeDetailScreen(
                 textAlign = TextAlign.Center
             )
         }
+        // Chỉ huy hiệu ĐÃ ĐẠT mới có nút chia sẻ (tạo thẻ ảnh & tải về); huy hiệu chưa đạt thì không có.
+        Spacer(modifier = Modifier.height(14.dp))
+        BadgeShareButton(
+            palette = palette,
+            accent = accent,
+            badge = badge,
+            achievedDate = unlockedDate ?: "",
+            currentStreak = state.currentStreak(badge.track, today),
+            bestStreak = state.track(badge.track).best
+        )
     } else {
         val ratio = (current.toFloat() / badge.days.toFloat()).coerceIn(0f, 1f)
         Text(
@@ -2153,6 +2439,9 @@ private fun BadgeDetailScreen(
         Text(
             text = if (isCare) {
                 "Còn ${(badge.days - current).coerceAtLeast(0)} người nữa. Hãy lưu sinh nhật ở mục Nhắc ngày sinh nhật."
+            } else if (badge.track.yearly) {
+                "Còn ${(badge.days - current).coerceAtLeast(0)} năm nữa. Hãy mở app đúng ngày Mùng 1 Tết Âm lịch mỗi năm. " +
+                    "Bỏ lỡ 1 năm thì chuỗi về 0 và không thể nối chuỗi."
             } else if (badge.track.cumulative) {
                 val tip = if (badge.track == BadgeTrack.DIARY) "Chỉ cần viết nhật kí mỗi ngày" else "Chỉ cần mở Tử vi / Can chi mỗi ngày"
                 "Còn ${(badge.days - current).coerceAtLeast(0)} ngày nữa. $tip, bỏ lỡ ngày nào cũng không sao."
@@ -2162,6 +2451,82 @@ private fun BadgeDetailScreen(
             },
             fontSize = 12.sp,
             color = palette.popupTextSecondary,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/**
+ * Nút "Chia sẻ" ở màn chi tiết huy hiệu ĐÃ ĐẠT: vẽ thẻ ảnh thành tựu (BadgeShareCard) rồi lưu vào thư viện ảnh.
+ * Android 9 trở xuống cần xin quyền ghi bộ nhớ (giống các thẻ ảnh khác trong app).
+ */
+@Composable
+private fun BadgeShareButton(
+    palette: AdaptivePalette,
+    accent: Color,
+    badge: BadgeDef,
+    achievedDate: String,
+    currentStreak: Int,
+    bestStreak: Int
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember(badge.id) { mutableStateOf(false) }
+
+    fun generateAndSave() {
+        if (busy) return
+        scope.launch {
+            busy = true
+            val ok = try {
+                val bmp = BadgeShareCard.renderAsync(context, badge, achievedDate, currentStreak, bestStreak)
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "HuyHieu")
+            } catch (_: Exception) {
+                false
+            }
+            busy = false
+            Toast.makeText(
+                context,
+                if (ok) "Đã lưu thẻ huy hiệu vào thư viện ảnh" else "Không lưu được thẻ, vui lòng thử lại",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            generateAndSave()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    Button(
+        onClick = {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                generateAndSave()
+            }
+        },
+        enabled = !busy,
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = accent,
+            contentColor = palette.onAccentText
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+    ) {
+        Text(
+            text = if (busy) "Đang tạo thẻ ảnh…" else "📤 Chia sẻ • Tạo thẻ ảnh & tải về",
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
             textAlign = TextAlign.Center
         )
     }

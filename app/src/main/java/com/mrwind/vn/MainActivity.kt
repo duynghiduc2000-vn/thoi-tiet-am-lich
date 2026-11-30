@@ -7679,6 +7679,10 @@ fun ThoiTietAmLichApp() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+        // Mở app đúng Mùng 1 Tết Âm lịch -> ghi nhận huy hiệu Mùng 1 Tết (mỗi năm chỉ tính 1 lần)
+        if (track == BadgeTrack.CHECKIN && BadgeHelper.isTetDay()) {
+            recordBadgeProgress(BadgeTrack.TET)
+        }
     }
 
     var appThemeMode by remember { mutableIntStateOf(AppPrefs.getAppThemeMode(context)) }
@@ -8080,8 +8084,9 @@ fun ThoiTietAmLichApp() {
     val feedbackSectionBringIntoView = remember { BringIntoViewRequester() }
 
     val todayBirthdays = remember(birthdays) { BirthdayHelper.getTodayBirthdays(context) }
-    val showAdminBirthdayToday = remember { BirthdayHelper.isAdminBirthdayToday() }
     var showBirthdayPopup by remember { mutableStateOf(false) }
+    // Pop-up sinh nhật admin Mr.Wind: RIÊNG, tách khỏi pop-up sinh nhật người thân
+    var showAdminPopup by remember { mutableStateOf(false) }
     // Thẻ chúc mừng sinh nhật (tạo để lưu rồi gửi)
     var bdayCardName by remember { mutableStateOf<String?>(null) }
     var bdayCardDate by remember { mutableStateOf("") }
@@ -8302,6 +8307,11 @@ fun ThoiTietAmLichApp() {
                     ) {
                         showBirthdayPopup = true
                     }
+                    if (BirthdayHelper.shouldShowAdminPopupToday(context) &&
+                        !isPopupAckedToday(context, "admin")
+                    ) {
+                        showAdminPopup = true
+                    }
                 }
                 Lifecycle.Event.ON_PAUSE,
                 Lifecycle.Event.ON_STOP -> {
@@ -8366,7 +8376,7 @@ fun ThoiTietAmLichApp() {
         pendingBatteryWarningTarget,
         showBirthdayPopup,
         todayBirthdays,
-        showAdminBirthdayToday,
+        showAdminPopup,
         showMonthDetail,
         showCheckInPopup,
         badgeUnlockQueue,
@@ -8407,7 +8417,8 @@ fun ThoiTietAmLichApp() {
             showHistoryClearedPopup ||
             showSecondsWarningPopup ||
             pendingBatteryWarningTarget != null ||
-            (showBirthdayPopup && (todayBirthdays.isNotEmpty() || showAdminBirthdayToday)) ||
+            (showBirthdayPopup && todayBirthdays.isNotEmpty()) ||
+            showAdminPopup ||
             showMonthDetail ||
             showCheckInPopup ||
             badgeUnlockQueue.isNotEmpty() ||
@@ -8511,6 +8522,11 @@ fun ThoiTietAmLichApp() {
             !isPopupAckedToday(context, "birthday")
         ) {
             showBirthdayPopup = true
+        }
+        if (BirthdayHelper.shouldShowAdminPopupToday(context) &&
+            !isPopupAckedToday(context, "admin")
+        ) {
+            showAdminPopup = true
         }
 
         // Xin quyền khi vào app: thông báo (Android 13+) và vị trí (nếu đang bật tự động theo GPS).
@@ -15065,7 +15081,7 @@ fun ThoiTietAmLichApp() {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Khi đồng ý, toàn bộ chuỗi sẽ về 0, huy hiệu đã đạt (kể cả Chuyên gia tướng số, Chuyên gia Nhật kí và Thần số may mắn) sẽ biến mất và bạn phải điểm danh lại từ đầu " +
-                                    "(huy hiệu Quan tâm người khác không bị ảnh hưởng).",
+                                    "(huy hiệu Quan tâm người khác và Mùng 1 Tết không bị ảnh hưởng).",
                                 fontSize = 12.5.sp,
                                 color = palette.popupTextSecondary,
                                 textAlign = TextAlign.Center
@@ -15987,7 +16003,7 @@ fun ThoiTietAmLichApp() {
                 }
 
                 AnimatedPopupOverlay(
-                    visible = showBirthdayPopup && (todayBirthdays.isNotEmpty() || showAdminBirthdayToday),
+                    visible = showBirthdayPopup && todayBirthdays.isNotEmpty(),
                     onDismiss = { showBirthdayPopup = false },
                     dismissOnBackdropClick = true
                 ) {
@@ -16031,10 +16047,7 @@ fun ThoiTietAmLichApp() {
                             Spacer(modifier = Modifier.height(14.dp))
 
                             Text(
-                                if (showAdminBirthdayToday && todayBirthdays.isEmpty())
-                                    "Chúc mừng sinh nhật!"
-                                else
-                                    "Sinh nhật hôm nay",
+                                "Sinh nhật hôm nay",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = palette.popupTextPrimary,
                                 fontWeight = FontWeight.Bold,
@@ -16057,25 +16070,6 @@ fun ThoiTietAmLichApp() {
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
-
-                            if (showAdminBirthdayToday) {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = if (todayBirthdays.isNotEmpty()) 8.dp else 0.dp)
-                                ) {
-                                    Text(
-                                        BirthdayHelper.ADMIN_BIRTHDAY_MESSAGE,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = palette.popupTextPrimary,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                                    )
-                                }
-                            }
 
                             if (todayBirthdays.isNotEmpty()) {
                                 Column(
@@ -16165,6 +16159,119 @@ fun ThoiTietAmLichApp() {
                             ) {
                                 Text(
                                     "Tuyệt vời, đã nhớ!",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up RIÊNG sinh nhật admin Mr.Wind (31/12). Nếu cùng lúc có pop-up sinh nhật người thân
+                // thì hiện sau khi người dùng đóng pop-up đó, để hai pop-up không đè lên nhau.
+                AnimatedPopupOverlay(
+                    visible = showAdminPopup && !(showBirthdayPopup && todayBirthdays.isNotEmpty()),
+                    onDismiss = { showAdminPopup = false },
+                    dismissOnBackdropClick = true
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(22.dp)
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.End,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                IconButton(
+                                    onClick = { showAdminPopup = false },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Đóng",
+                                        tint = palette.popupTextSecondary
+                                    )
+                                }
+                            }
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(accentCompose.copy(alpha = 0.16f))
+                                    .border(1.5.dp, accentCompose.copy(alpha = 0.55f), CircleShape)
+                            ) {
+                                Icon(
+                                    Icons.Default.Cake,
+                                    contentDescription = null,
+                                    tint = accentCompose,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Text(
+                                "Chúc mừng sinh nhật!",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = accentCompose.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    solarToday,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = accentCompose,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = palette.popupBoxBg,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    BirthdayHelper.ADMIN_BIRTHDAY_MESSAGE,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.popupTextPrimary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(18.dp))
+
+                            Button(
+                                onClick = {
+                                    BirthdayHelper.markAdminPopupShownToday(context)
+                                    ackPopupToday(context, "admin")
+                                    BirthdayHelper.cancelReminderNotification(context, "admin")
+                                    showAdminPopup = false
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                Text(
+                                    "Tuyệt vời!",
                                     fontWeight = FontWeight.Bold
                                 )
                             }

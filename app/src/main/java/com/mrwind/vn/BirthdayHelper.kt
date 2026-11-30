@@ -790,6 +790,7 @@ object BirthdayHelper {
     fun cancelReminderNotification(context: Context, kind: String) {
         val id = when (kind) {
             "birthday" -> 1001
+            "admin" -> 1002
             "holiday" -> HOLIDAY_NOTIFICATION_ID
             "rammung1" -> RAM_MUNG1_NOTIFICATION_ID
             else -> return
@@ -899,34 +900,37 @@ object BirthdayHelper {
         // Sinh nhật người dùng: chỉ hiện khi hôm nay chưa bấm "đã nhớ" (trước đây thiếu kiểm tra này)
         val hasUserBirthdaysToday = getTodayBirthdays(context).isNotEmpty() &&
             AppPrefs.getLastPopupDate(context) != birthdayDayToken(context)
-        val hasAdminPopupToday = isAdminBirthdayToday() &&
-            AppPrefs.getLastAdminPopupDate(context) != todayDateKey()
+        // Sinh nhật admin có pop-up riêng (shouldShowAdminPopupToday), không tính chung ở đây
         val activeHolidays = getActiveHolidaysForToday(context)
         val hasHolidayPopupToday = activeHolidays.isNotEmpty() &&
             getLastHolidayAlertKey(context) != buildHolidayAlertToken(activeHolidays)
         val activeRamMung1 = getActiveRamMung1AlertsForToday(context)
         val hasRamMung1PopupToday = activeRamMung1.isNotEmpty() &&
             AppPrefs.getLastRamMung1AlertKey(context) != buildRamMung1AlertToken(activeRamMung1)
-        return hasUserBirthdaysToday || hasAdminPopupToday || hasHolidayPopupToday || hasRamMung1PopupToday
+        return hasUserBirthdaysToday || hasHolidayPopupToday || hasRamMung1PopupToday
     }
 
-    /** Chỉ xét pop-up sinh nhật (người dùng + admin): còn sinh nhật hôm nay mà chưa xác nhận. */
+    /** Chỉ xét pop-up sinh nhật NGƯỜI THÂN: còn sinh nhật hôm nay mà chưa xác nhận. */
     fun shouldShowBirthdayPopupToday(context: Context): Boolean {
-        val hasUser = getTodayBirthdays(context).isNotEmpty() &&
+        return getTodayBirthdays(context).isNotEmpty() &&
             AppPrefs.getLastPopupDate(context) != birthdayDayToken(context)
-        val hasAdmin = isAdminBirthdayToday() &&
-            AppPrefs.getLastAdminPopupDate(context) != todayDateKey()
-        return hasUser || hasAdmin
     }
 
-    /** Chỉ đánh dấu pop-up sinh nhật (người dùng + admin) đã được xác nhận hôm nay. */
+    /** Chỉ đánh dấu pop-up sinh nhật NGƯỜI THÂN đã được xác nhận hôm nay. */
     fun markBirthdayPopupShownToday(context: Context) {
-        val key = todayDateKey()
         if (getTodayBirthdays(context).isNotEmpty()) {
             AppPrefs.setLastPopupDate(context, birthdayDayToken(context))
         }
+    }
+
+    /** Pop-up RIÊNG của sinh nhật admin Mr.Wind: hôm nay là 31/12 và chưa bấm xác nhận. */
+    fun shouldShowAdminPopupToday(context: Context): Boolean =
+        isAdminBirthdayToday() && AppPrefs.getLastAdminPopupDate(context) != todayDateKey()
+
+    /** Đánh dấu pop-up sinh nhật admin đã được xác nhận hôm nay. */
+    fun markAdminPopupShownToday(context: Context) {
         if (isAdminBirthdayToday()) {
-            AppPrefs.setLastAdminPopupDate(context, key)
+            AppPrefs.setLastAdminPopupDate(context, todayDateKey())
         }
     }
 
@@ -1000,15 +1004,60 @@ object BirthdayHelper {
         }
     }
 
+    /** Thông báo riêng cho sinh nhật admin Mr.Wind (31/12), mỗi ngày chỉ gửi 1 lần, tách biệt với thông báo sinh nhật người thân. */
+    private fun notifyAdminBirthdayOncePerDay(context: Context) {
+        if (!isAdminBirthdayToday()) return
+        val prefs = context.getSharedPreferences("birthday_admin_notify", Context.MODE_PRIVATE)
+        val today = todayDateKey()
+        if (prefs.getString("last_date", "") == today) return
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        createChannelIfNeeded(context)
+
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            2027,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle("Chúc mừng sinh nhật admin Mr.Wind!")
+            .setContentText(ADMIN_BIRTHDAY_MESSAGE)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(ADMIN_BIRTHDAY_MESSAGE))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(1002, notification)
+            prefs.edit().putString("last_date", today).apply()
+        } catch (_: SecurityException) {
+        }
+    }
+
     fun notifyTodayBirthdaysOncePerDay(context: Context) {
         notifyTodayHolidaysOncePerDay(context)
         notifyLunarUsefulInfoOncePerDay(context)
 
-        val todayBirthdays = getTodayBirthdays(context)
-        val isAdminToday = isAdminBirthdayToday()
-        if (todayBirthdays.isEmpty() && !isAdminToday) return
+        // Sinh nhật admin Mr.Wind là NGOẠI LỆ: có thông báo riêng, không gộp chung với sinh nhật người thân
+        notifyAdminBirthdayOncePerDay(context)
 
-        val key = birthdayDayToken(context) + if (isAdminToday) "|admin" else ""
+        val todayBirthdays = getTodayBirthdays(context)
+        if (todayBirthdays.isEmpty()) return
+
+        val key = birthdayDayToken(context)
         if (AppPrefs.getLastNotifyDate(context) == key) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -1030,20 +1079,11 @@ object BirthdayHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val contentText = buildString {
-            if (isAdminToday) {
-                append(ADMIN_BIRTHDAY_MESSAGE)
-            }
-            if (todayBirthdays.isNotEmpty()) {
-                if (isNotEmpty()) append(" • ")
-                val names = todayBirthdays.joinToString(", ") { it.name }
-                append("Sinh nhật hôm nay: $names.")
-            }
-        }
+        val contentText = "Sinh nhật hôm nay: ${todayBirthdays.joinToString(", ") { it.name }}."
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(if (isAdminToday && todayBirthdays.isEmpty()) "Chúc mừng sinh nhật Mr.Wind!" else "Nhắc ngày sinh nhật hôm nay")
+            .setContentTitle("Nhắc ngày sinh nhật hôm nay")
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
