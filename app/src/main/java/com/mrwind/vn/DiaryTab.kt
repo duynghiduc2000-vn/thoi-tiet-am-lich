@@ -118,7 +118,8 @@ class DiaryEditorSession(
     initialRuns: List<DiaryRun>,
     initialBg: DiaryBgSpec,
     initialPhoto: Bitmap?,
-    initialInline: Bitmap? = null
+    initialInline: Bitmap? = null,
+    initialAudio: java.io.File? = null
 ) {
     val buffer = RichBuffer(initialText, initialRuns)
     var bg by mutableStateOf(initialBg)
@@ -128,6 +129,11 @@ class DiaryEditorSession(
     /** Ảnh chèn trong bài (tối đa 1) và cờ ảnh mới chưa ghi ra file. */
     var inlinePhoto by mutableStateOf(initialInline)
     var inlineChanged by mutableStateOf(false)
+
+    /** Đoạn ghi âm đính kèm (tối đa 1): file hiện tại (file đã lưu hoặc file tạm vừa ghi), độ dài và cờ chưa lưu. */
+    var audioFile by mutableStateOf<java.io.File?>(initialAudio)
+    var audioDurationMs by mutableStateOf(0L)
+    var audioChanged by mutableStateOf(false)
     var bgDirty by mutableStateOf(false)
     var savedId by mutableStateOf(entryId)
     var savedCreatedAt by mutableStateOf(createdAt)
@@ -138,7 +144,7 @@ class DiaryEditorSession(
     var showSavedAsk by mutableStateOf(false)
     var busy by mutableStateOf(false)
 
-    val dirty: Boolean get() = buffer.dirty || bgDirty
+    val dirty: Boolean get() = buffer.dirty || bgDirty || audioChanged
 }
 
 @Stable
@@ -259,7 +265,8 @@ class DiaryUiState(private val appContext: Context) {
         val photo = if (e.bg.kind == 2) DiaryStore.loadPhoto(appContext, e.id) else null
         val bg = if (e.bg.kind == 2 && photo == null) DiaryBgSpec(0, e.bg.seed, 0, 0) else e.bg
         val inline = if (e.text.indexOf(DIARY_IMG_CHAR) >= 0) DiaryStore.loadInline(appContext, e.id) else null
-        editor = DiaryEditorSession(e.id, e.date, e.createdAt, e.text, e.runs, bg, photo, inline)
+        val audio = DiaryStore.audioFile(appContext, e.id).takeIf { it.exists() && it.length() > 0L }
+        editor = DiaryEditorSession(e.id, e.date, e.createdAt, e.text, e.runs, bg, photo, inline, audio)
     }
 
     suspend fun save(session: DiaryEditorSession): Boolean {
@@ -274,8 +281,21 @@ class DiaryUiState(private val appContext: Context) {
         val hasImg = text.indexOf(DIARY_IMG_CHAR) >= 0
         val inlineKeep = hasImg && !session.inlineChanged
         val inlineBmp = if (hasImg && session.inlineChanged) session.inlinePhoto else null
-        val ok = DiaryStore.save(appContext, entry, photoToWrite, inlineBmp, inlineKeep)
+        val audioKeep = !session.audioChanged
+        val audioSrc = if (session.audioChanged) session.audioFile else null
+        val ok = DiaryStore.save(appContext, entry, photoToWrite, inlineBmp, inlineKeep, audioKeep, audioSrc)
         if (ok) {
+            if (session.audioChanged) {
+                // Trỏ sang file đã lưu chính thức, xóa file tạm vừa ghi
+                if (audioSrc != null) {
+                    val saved = DiaryStore.audioFile(appContext, id)
+                    if (audioSrc.absolutePath != saved.absolutePath) {
+                        try { audioSrc.delete() } catch (_: Exception) { }
+                        session.audioFile = saved
+                    }
+                }
+                session.audioChanged = false
+            }
             session.inlineChanged = false
             session.savedId = id
             session.savedCreatedAt = created

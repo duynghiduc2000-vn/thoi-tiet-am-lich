@@ -76,7 +76,12 @@ class DiarySearchHit(
     val titleHlEnd: Int = -1
 )
 
-class DiaryParsedEntry(val entry: DiaryEntry, val photoBytes: ByteArray?, val inlineBytes: ByteArray? = null)
+class DiaryParsedEntry(
+    val entry: DiaryEntry,
+    val photoBytes: ByteArray?,
+    val inlineBytes: ByteArray? = null,
+    val audioBytes: ByteArray? = null
+)
 
 object DiaryStore {
     /** Độ dài tối đa của tiêu đề nhật kí do người dùng đặt. */
@@ -84,6 +89,9 @@ object DiaryStore {
 
     /** Mỗi bài nhật kí tối đa 1000 ký tự. */
     const val MAX_CHARS = 1000
+
+    /** Đoạn ghi âm đính kèm: tối đa 1 đoạn / nhật kí, dài tối đa 5 phút. */
+    const val MAX_AUDIO_MS = 5 * 60 * 1000
 
     /** Tạo được thẻ khi nhiều hơn 20 ký tự và không vượt quá 500 ký tự. */
     const val CARD_MIN_EXCLUSIVE = 20
@@ -167,6 +175,9 @@ object DiaryStore {
 
     /** Ảnh chèn trong bài (khác ảnh nền): mỗi bài tối đa 1 ảnh. */
     fun inlineFile(context: Context, id: String) = File(dir(context), "${id}_in.jpg")
+
+    /** Đoạn ghi âm đính kèm bài (AAC trong m4a, mono 16kHz 32kbps ~ 1,2MB cho 5 phút). */
+    fun audioFile(context: Context, id: String) = File(dir(context), "${id}_au.m4a")
 
     /** Chữ hiện ở thẻ trong danh sách: bỏ ký tự ảnh, thay bằng nhãn [Ảnh]. */
     fun previewText(text: String): String {
@@ -347,7 +358,9 @@ object DiaryStore {
         entry: DiaryEntry,
         photo: Bitmap?,
         inlineBitmap: Bitmap? = null,
-        inlineKeep: Boolean = true
+        inlineKeep: Boolean = true,
+        audioKeep: Boolean = true,
+        audioSource: File? = null
     ): Boolean =
         withContext(Dispatchers.IO) {
             try {
@@ -367,6 +380,15 @@ object DiaryStore {
                         writeAtomic(inlineFile(context, entry.id), bos.toByteArray())
                     } else {
                         inlineFile(context, entry.id).delete()
+                    }
+                }
+                // Ghi âm: audioKeep = true giữ nguyên file cũ; false thì chép [audioSource] vào (hoặc xóa file nếu null)
+                if (!audioKeep) {
+                    val dst = audioFile(context, entry.id)
+                    if (audioSource != null && audioSource.exists() && audioSource.absolutePath != dst.absolutePath) {
+                        writeAtomic(dst, audioSource.readBytes())
+                    } else if (audioSource == null) {
+                        dst.delete()
                     }
                 }
                 writeAtomic(entryFile(context, entry.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
@@ -390,6 +412,7 @@ object DiaryStore {
         entryFile(context, id).delete()
         photoFile(context, id).delete()
         inlineFile(context, id).delete()
+        audioFile(context, id).delete()
     }
 
     suspend fun deleteAll(context: Context) = withContext(Dispatchers.IO) {
@@ -505,6 +528,10 @@ object DiaryStore {
                         if (inf.exists() && inf.length() < 2_000_000L) {
                             o.put("inlineB64", Base64.encodeToString(inf.readBytes(), Base64.NO_WRAP))
                         }
+                        val auf = audioFile(context, e.id)
+                        if (auf.exists() && auf.length() < 2_200_000L) {
+                            o.put("audioB64", Base64.encodeToString(auf.readBytes(), Base64.NO_WRAP))
+                        }
                         if (!first) w.write(",")
                         first = false
                         w.write(o.toString())
@@ -578,6 +605,7 @@ object DiaryStore {
         var title = ""
         var photo: ByteArray? = null
         var inline: ByteArray? = null
+        var audio: ByteArray? = null
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
@@ -599,6 +627,16 @@ object DiaryStore {
                     val s = r.nextString()
                     if (s.length < 3_000_000) {
                         inline = try {
+                            Base64.decode(s, Base64.NO_WRAP)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                }
+                "audioB64" -> {
+                    val s = r.nextString()
+                    if (s.length < 3_200_000) {
+                        audio = try {
                             Base64.decode(s, Base64.NO_WRAP)
                         } catch (_: Exception) {
                             null
@@ -633,7 +671,7 @@ object DiaryStore {
             themeIndex = bg.themeIndex.coerceAtLeast(0),
             styleIndex = bg.styleIndex.coerceAtLeast(0)
         )
-        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg, title), photo, inline)
+        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg, title), photo, inline, audio)
     }
 
     private fun parseRun(r: JsonReader): DiaryRun {
@@ -738,6 +776,10 @@ object DiaryStore {
                 } else if (entry.text.indexOf(DIARY_IMG_CHAR) < 0) {
                     inlineFile(context, e.id).delete()
                 }
+                // Ghi âm đính kèm: có dữ liệu thì ghi lại, không có thì xóa file cũ (tránh lẫn với bài trùng id)
+                val auBytes = p.audioBytes
+                if (auBytes != null && auBytes.isNotEmpty()) writeAtomic(audioFile(context, e.id), auBytes)
+                else audioFile(context, e.id).delete()
                 writeAtomic(entryFile(context, e.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
                 count++
             }

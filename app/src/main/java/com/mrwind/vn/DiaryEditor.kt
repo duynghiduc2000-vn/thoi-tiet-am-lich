@@ -3,6 +3,11 @@ package com.mrwind.vn
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.os.SystemClock
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -79,7 +84,11 @@ import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material3.Button
@@ -90,6 +99,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -144,6 +154,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -433,6 +447,7 @@ private fun DiaryFormatButton(
     onClick: () -> Unit,
     bar: Color? = null,
     size: Dp = 42.dp,
+    fill: Color? = null,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -440,7 +455,7 @@ private fun DiaryFormatButton(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
+            .background(fill ?: if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(DiaryGlyphBox)) {
@@ -502,6 +517,8 @@ private fun diaryAlignIcon(a: Int): ImageVector = when (a) {
 @Composable
 private fun DiaryTextTabBar(
     accent: Color,
+    recording: Boolean,
+    onToggleRecord: () -> Unit,
     onPickImage: () -> Unit,
     onOpenFormat: () -> Unit,
     modifier: Modifier = Modifier
@@ -517,8 +534,25 @@ private fun DiaryTextTabBar(
             .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
             .padding(horizontal = 8.dp)
     ) {
-        // Ô 1..3: còn trống
-        repeat(3) { Spacer(Modifier.weight(1f)) }
+        // Ô 1..2: còn trống
+        repeat(2) { Spacer(Modifier.weight(1f)) }
+        // Ô 3: ghi âm (bấm 1 lần bắt đầu - nút đỏ lên, bấm lần nữa dừng và đưa đoạn ghi âm vào khung nhập)
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
+            DiaryFormatButton(
+                active = recording,
+                accent = accent,
+                size = DiaryTextBarButton,
+                fill = if (recording) Color(0xFFE53935) else null,
+                onClick = onToggleRecord
+            ) {
+                Icon(
+                    if (recording) Icons.Default.Stop else Icons.Default.Mic,
+                    contentDescription = if (recording) "Dừng ghi âm" else "Ghi âm",
+                    tint = Color.White,
+                    modifier = Modifier.size(DiaryGlyphBox)
+                )
+            }
+        }
         // Ô 4: chèn ảnh vào khung nhập (kế bên chữ T)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton, onClick = onPickImage) {
@@ -529,6 +563,183 @@ private fun DiaryTextTabBar(
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton, onClick = onOpenFormat) {
                 Text("T", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+            }
+        }
+    }
+}
+
+private val DiaryAudioChipHeight = 44.dp
+
+/** Giữ bộ ghi âm đang chạy (không phải state: chỉ để dừng / dọn khi thoát màn hình). */
+private class DiaryRecHolder {
+    var recorder: MediaRecorder? = null
+    var file: File? = null
+}
+
+private fun diaryFmtMs(ms: Long): String {
+    val t = (ms / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(t / 60L, t % 60L)
+}
+
+/**
+ * Thẻ đoạn ghi âm nằm ghim ở đầu khung nhập: đang ghi thì hiện đồng hồ + nút dừng; đã có đoạn ghi âm thì
+ * bấm nút tròn để phát / tạm dừng, thanh tiến trình và nút ✕ để xóa. Nền tối cố định nên đọc được trên mọi nền nhật kí.
+ */
+@Composable
+private fun DiaryAudioChip(
+    recording: Boolean,
+    recElapsedMs: Long,
+    file: File?,
+    durationMs: Long,
+    accent: Color,
+    onStopRecording: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(50)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val holder = remember(file) { arrayOfNulls<MediaPlayer>(1) }
+    var playing by remember(file) { mutableStateOf(false) }
+    var posMs by remember(file) { mutableStateOf(0L) }
+
+    DisposableEffect(file) {
+        onDispose {
+            try { holder[0]?.release() } catch (_: Exception) { }
+            holder[0] = null
+        }
+    }
+    // Ra khỏi app thì tạm dừng phát
+    DisposableEffect(lifecycleOwner, file) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_STOP) {
+                try { holder[0]?.let { if (it.isPlaying) it.pause() } } catch (_: Exception) { }
+                playing = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+    LaunchedEffect(playing, file) {
+        while (playing) {
+            posMs = try { holder[0]?.currentPosition?.toLong() ?: 0L } catch (_: Exception) { 0L }
+            delay(150)
+        }
+    }
+
+    fun togglePlay() {
+        val f = file ?: return
+        try {
+            val existing = holder[0]
+            val p = existing ?: MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .build()
+                )
+                setDataSource(f.absolutePath)
+                prepare()
+                setOnCompletionListener {
+                    playing = false
+                    posMs = 0L
+                }
+            }
+            holder[0] = p
+            if (p.isPlaying) {
+                p.pause()
+                playing = false
+            } else {
+                p.start()
+                playing = true
+            }
+        } catch (_: Exception) {
+            try { holder[0]?.release() } catch (_: Exception) { }
+            holder[0] = null
+            playing = false
+        }
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(DiaryAudioChipHeight)
+            .clip(shape)
+            .background(DiaryToolbarBg)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .padding(start = 6.dp, end = 6.dp)
+    ) {
+        if (recording) {
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE53935).copy(alpha = if ((recElapsedMs / 500L) % 2L == 0L) 1f else 0.35f))
+            )
+            Text(
+                "Đang ghi âm  ${diaryFmtMs(recElapsedMs)} / ${diaryFmtMs(DiaryStore.MAX_AUDIO_MS.toLong())}",
+                color = Color.White,
+                fontSize = 13.sp,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE53935))
+                    .clickable(onClick = onStopRecording)
+            ) {
+                Icon(Icons.Default.Stop, contentDescription = "Dừng ghi âm", tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        } else if (file != null) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+                    .clickable { togglePlay() }
+            ) {
+                Icon(
+                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (playing) "Tạm dừng" else "Phát đoạn ghi âm",
+                    tint = Color(0xFF1B1C22),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            val fraction = if (durationMs > 0L) (posMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color.White.copy(alpha = 0.22f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(fraction)
+                        .background(accent)
+                )
+            }
+            Text(
+                "${diaryFmtMs(if (playing || posMs > 0L) posMs else 0L)} / ${diaryFmtMs(durationMs)}",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 11.sp,
+                maxLines = 1
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onDelete)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Xóa đoạn ghi âm", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -1067,6 +1278,130 @@ private fun DiaryEditorScreen(
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
+    // ----- Ghi âm (tối đa 1 đoạn / nhật kí, dài tối đa 5 phút) -----
+    val rec = remember { DiaryRecHolder() }
+    var recording by remember { mutableStateOf(false) }
+    var recElapsedMs by remember { mutableStateOf(0L) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    /** Dừng ghi âm và đưa đoạn vừa ghi vào khung nhập. */
+    fun stopRecording(auto: Boolean = false) {
+        val r = rec.recorder ?: return
+        val f = rec.file
+        rec.recorder = null
+        rec.file = null
+        recording = false
+        var ok = true
+        try { r.stop() } catch (_: RuntimeException) { ok = false }   // ghi quá ngắn thì stop() báo lỗi
+        try { r.release() } catch (_: Exception) { }
+        if (ok && f != null && f.exists() && f.length() > 0L) {
+            s.audioFile = f
+            s.audioChanged = true
+            if (auto) toast("Đã đủ 5 phút, đã tự dừng ghi âm")
+        } else {
+            try { f?.delete() } catch (_: Exception) { }
+            toast("Đoạn ghi âm quá ngắn, hãy thử lại")
+        }
+    }
+
+    fun doStartRecording() {
+        if (rec.recorder != null || s.audioFile != null) return
+        val f = File(context.cacheDir, "diary_rec_${System.currentTimeMillis()}.m4a")
+        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+        try {
+            r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioChannels(1)
+            r.setAudioSamplingRate(16000)
+            r.setAudioEncodingBitRate(32000)
+            r.setMaxDuration(DiaryStore.MAX_AUDIO_MS)
+            r.setOutputFile(f.absolutePath)
+            r.setOnInfoListener { _, what, _ ->
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) stopRecording(auto = true)
+            }
+            r.prepare()
+            r.start()
+            rec.recorder = r
+            rec.file = f
+            recElapsedMs = 0L
+            recording = true
+        } catch (_: Exception) {
+            try { r.release() } catch (_: Exception) { }
+            try { f.delete() } catch (_: Exception) { }
+            toast("Không bắt đầu ghi âm được, micro có thể đang được ứng dụng khác dùng")
+        }
+    }
+
+    val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) doStartRecording() else toast("Cần cấp quyền micro để ghi âm nhật kí")
+    }
+
+    fun toggleRecording() {
+        if (rec.recorder != null) {
+            stopRecording()
+            return
+        }
+        if (s.audioFile != null) {
+            toast("Mỗi nhật kí chỉ ghi âm được 1 đoạn. Hãy xóa đoạn hiện tại (nút ✕) trước")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            doStartRecording()
+        } else {
+            micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    // Đồng hồ ghi âm; tự dừng khi đủ 5 phút (phòng khi bộ ghi không báo)
+    LaunchedEffect(recording) {
+        if (!recording) return@LaunchedEffect
+        val t0 = SystemClock.elapsedRealtime()
+        while (rec.recorder != null) {
+            recElapsedMs = SystemClock.elapsedRealtime() - t0
+            if (recElapsedMs >= DiaryStore.MAX_AUDIO_MS) {
+                stopRecording(auto = true)
+                break
+            }
+            delay(250)
+        }
+    }
+
+    // Ra khỏi app thì dừng ghi (Android không cho ghi âm nền); thoát màn hình thì bỏ đoạn đang ghi dở và dọn file tạm
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) stopRecording() }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(obs)
+            rec.recorder?.let { r ->
+                try { r.stop() } catch (_: Exception) { }
+                try { r.release() } catch (_: Exception) { }
+            }
+            rec.recorder = null
+            try {
+                context.cacheDir.listFiles { f -> f.name.startsWith("diary_rec_") }?.forEach { it.delete() }
+            } catch (_: Exception) { }
+        }
+    }
+
+    // Độ dài đoạn ghi âm (đọc từ file)
+    LaunchedEffect(s.audioFile) {
+        val f = s.audioFile
+        s.audioDurationMs = if (f == null) 0L else withContext(Dispatchers.IO) {
+            try {
+                val m = MediaMetadataRetriever()
+                try {
+                    m.setDataSource(f.absolutePath)
+                    m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                } finally {
+                    m.release()
+                }
+            } catch (_: Exception) {
+                0L
+            }
+        }
+    }
+
     // Vẽ nền xem trước mỗi khi đổi nền / ảnh (nền trong khung = nền của thẻ tải về)
     LaunchedEffect(s.bg, s.photo, palette.isDark) {
         if (s.bg.kind == 3) {
@@ -1101,10 +1436,12 @@ private fun DiaryEditorScreen(
     }
 
     fun requestClose() {
+        if (rec.recorder != null) stopRecording()   // đưa đoạn đang ghi vào bài để hỏi lưu như bình thường
         if (s.dirty) s.showUnsaved = true else closeEditor()
     }
 
     fun doSave(thenClose: Boolean, askContinue: Boolean = false) {
+        if (rec.recorder != null) stopRecording()   // đang ghi dở thì dừng và lưu cùng bài
         if (buf.text.isBlank()) {
             toast("Hãy viết nội dung trước khi lưu nhật kí")
             return
@@ -1461,9 +1798,38 @@ private fun DiaryEditorScreen(
                         .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp)
                 ) {
                     val viewportDp = with(density) { viewportHpx.toDp() }
+                    // Thẻ ghi âm ghim ở đầu khung; vùng chữ cuộn nằm ngay dưới nó
+                    val showAudioChip = recording || s.audioFile != null
+                    val audioTop by animateDpAsState(
+                        targetValue = if (showAudioChip) DiaryAudioChipHeight + 8.dp else 0.dp,
+                        animationSpec = tween(150),
+                        label = "diaryAudioTop"
+                    )
+                    if (showAudioChip) {
+                        DiaryAudioChip(
+                            recording = recording,
+                            recElapsedMs = recElapsedMs,
+                            file = s.audioFile,
+                            durationMs = s.audioDurationMs,
+                            accent = accent,
+                            onStopRecording = { stopRecording() },
+                            onDelete = {
+                                // File tạm vừa ghi (chưa lưu) thì xóa luôn; file đã lưu sẽ bị xóa khi lưu bài
+                                s.audioFile?.let { f ->
+                                    if (f.parentFile?.absolutePath == context.cacheDir.absolutePath) {
+                                        try { f.delete() } catch (_: Exception) { }
+                                    }
+                                }
+                                s.audioFile = null
+                                s.audioChanged = true
+                            },
+                            modifier = Modifier.align(Alignment.TopStart)
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .padding(top = audioTop)
                             .onSizeChanged {
                                 viewportWpx = it.width
                                 viewportHpx = it.height
@@ -1602,7 +1968,13 @@ private fun DiaryEditorScreen(
                         .align(Alignment.BottomCenter)
                         .padding(start = 10.dp, end = 10.dp, bottom = DiaryTextBarBottomGap)
                 ) {
-                    DiaryTextTabBar(accent = accent, onPickImage = { startInlinePhoto() }, onOpenFormat = { toolbarOpen = true })
+                    DiaryTextTabBar(
+                        accent = accent,
+                        recording = recording,
+                        onToggleRecord = { toggleRecording() },
+                        onPickImage = { startInlinePhoto() },
+                        onOpenFormat = { toolbarOpen = true }
+                    )
                 }
 
                 // Thanh định dạng: bấm T thì sổ ra từ bên phải, che kín thanh chữ T (cùng vị trí, cùng kích thước)
