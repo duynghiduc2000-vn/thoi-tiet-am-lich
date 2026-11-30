@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,18 +60,31 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -79,6 +93,9 @@ import java.util.TimeZone
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // =====================================================================================
 //  ĐIỂM DANH & SƯU TẬP HUY HIỆU
@@ -1850,11 +1867,55 @@ private fun BadgeDetailScreen(
     val current = if (isCare) careCount else state.progress(badge.track, today)
     val unit = if (isCare) "người" else "ngày"
 
+    // Ấn giữ vào huy hiệu CHƯA đạt -> hiện thẻ xem trước hiệu ứng ngay phía trên; thả tay là tắt.
+    // Huy hiệu ĐÃ đạt thì không cần (hiệu ứng đã chạy sẵn ngay trên huy hiệu).
+    var showPreview by remember(badge.id) { mutableStateOf(false) }
+    val longPressMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    val haptic = LocalHapticFeedback.current
+    val holdModifier = if (unlocked) {
+        Modifier
+    } else {
+        Modifier.pointerInput(badge.id) {
+            detectTapGestures(
+                onPress = {
+                    coroutineScope {
+                        val timerJob = launch {
+                            delay(longPressMs)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showPreview = true
+                        }
+                        tryAwaitRelease() // chờ người dùng thả tay (hoặc kéo ra ngoài / cuộn)
+                        timerJob.cancel()
+                        showPreview = false
+                    }
+                }
+            )
+        }
+    }
+
     Box(modifier = Modifier.size(200.dp), contentAlignment = Alignment.Center) {
         if (animate && unlocked && badge.tier >= 2) {
             BadgeRays(tier = badge.tier, modifier = Modifier.fillMaxSize())
         }
-        BadgeMedal(badge = badge, unlocked = unlocked, animate = animate, medalSize = 130.dp)
+        Box(
+            modifier = Modifier
+                .size(130.dp)
+                .then(holdModifier),
+            contentAlignment = Alignment.Center
+        ) {
+            BadgeMedal(badge = badge, unlocked = unlocked, animate = animate, medalSize = 130.dp)
+            if (showPreview && !unlocked) {
+                BadgeEffectPreviewPopup(palette = palette, accent = accent, badge = badge)
+            }
+        }
+    }
+    if (!unlocked) {
+        Text(
+            text = "👆 Ấn giữ huy hiệu để xem trước hiệu ứng",
+            fontSize = 11.5.sp,
+            color = palette.popupTextSecondary,
+            textAlign = TextAlign.Center
+        )
     }
     Spacer(modifier = Modifier.height(6.dp))
     Text(
@@ -1935,5 +1996,112 @@ private fun BadgeDetailScreen(
             color = palette.popupTextSecondary,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+// =====================================================================================
+//  XEM TRƯỚC HIỆU ỨNG HUY HIỆU (ấn giữ ở màn chi tiết huy hiệu chưa đạt)
+// =====================================================================================
+
+/** Đặt thẻ NGAY PHÍA TRÊN huy hiệu (căn giữa), luôn nằm trọn trong màn hình. */
+private class BadgePreviewPositionProvider(
+    private val gapPx: Int
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val centerX = anchorBounds.left + anchorBounds.width / 2
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val x = (centerX - popupContentSize.width / 2).coerceIn(0, maxX)
+        val y = (anchorBounds.top - popupContentSize.height - gapPx).coerceAtLeast(0)
+        return IntOffset(x, y)
+    }
+}
+
+/**
+ * Thẻ nổi hiển thị huy hiệu với đầy đủ màu sắc + hiệu ứng của hạng (như khi đã đạt được).
+ * Dùng Popup riêng nên không bị cắt bởi pop-up Điểm danh phía sau.
+ * Thẻ chỉ tồn tại khi còn giữ tay; thả tay thì BadgeDetailScreen bỏ nó khỏi màn hình.
+ */
+@Composable
+private fun BadgeEffectPreviewPopup(
+    palette: AdaptivePalette,
+    accent: Color,
+    badge: BadgeDef
+) {
+    val gapPx = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val positionProvider = remember(gapPx) { BadgePreviewPositionProvider(gapPx) }
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        pop.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow))
+    }
+
+    Popup(
+        popupPositionProvider = positionProvider,
+        properties = PopupProperties(
+            focusable = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            clippingEnabled = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(10.dp)
+                .graphicsLayer {
+                    val v = pop.value
+                    scaleX = 0.8f + 0.2f * v
+                    scaleY = 0.8f + 0.2f * v
+                    alpha = v.coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                }
+        ) {
+            LiquidGlassPopupSurface(palette = palette, modifier = Modifier.width(220.dp)) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        text = "✨ Xem trước hiệu ứng",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                    Box(modifier = Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+                        if (badge.tier >= 2) {
+                            BadgeRays(tier = badge.tier, modifier = Modifier.fillMaxSize())
+                        }
+                        BadgeMedal(
+                            badge = badge,
+                            unlocked = true,
+                            animate = true,
+                            medalSize = 104.dp
+                        )
+                    }
+                    Text(
+                        text = badge.name,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.popupTextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (badge.tier == 0) {
+                            "Hạng ${badge.tierName} • sáng màu khi đạt (chưa có hiệu ứng động)"
+                        } else {
+                            "Hạng ${badge.tierName} • hiệu ứng bạn sẽ nhận khi đạt huy hiệu"
+                        },
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = palette.popupTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
     }
 }
