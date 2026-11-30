@@ -1,10 +1,17 @@
 package com.mrwind.vn
 
 import android.Manifest
+import android.content.Context
+import android.content.ContextWrapper
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.content.pm.PackageManager
 import android.graphics.RectF
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -50,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,12 +85,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private enum class TarotPhase { IDLE, SHUFFLING, DEALING, WAIT_FLIP, FLIPPING, REVEALED }
+
+/** Ngưỡng lực lắc (đơn vị g; 1g = đứng yên), bằng ngưỡng của lắc lì xì / rút xăm. */
+private const val TAROT_SHAKE_THRESHOLD_G = 2.4f
 
 private val TAROT_CARD_W = 132.dp
 private val TAROT_CARD_H = 224.dp
@@ -173,6 +187,49 @@ internal fun TarotSection(
         phase = TarotPhase.REVEALED
     }
 
+    // ----- Lắc điện thoại để rút bài -----
+    // Cảm biến chỉ bật khi thẻ đang mở, đang chờ rút và app đang ở phía trước; xong là tắt ngay.
+    val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
+    val accelerometer = remember { sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
+    val canShake = sensorManager != null && accelerometer != null
+    var isResumed by remember { mutableStateOf(true) }
+    DisposableEffect(context) {
+        var host: Context? = context
+        while (host is ContextWrapper && host !is ComponentActivity) host = host.baseContext
+        val owner = host as? ComponentActivity
+        if (owner == null) return@DisposableEffect onDispose { }
+        isResumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) isResumed = true
+            else if (event == Lifecycle.Event.ON_PAUSE) isResumed = false
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    val shakeListening = canShake && expanded && phase == TarotPhase.IDLE && isResumed
+    DisposableEffect(shakeListening) {
+        if (!shakeListening || sensorManager == null || accelerometer == null) return@DisposableEffect onDispose { }
+        var lastShakeMs = 0L
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val gx = event.values[0] / SensorManager.GRAVITY_EARTH
+                val gy = event.values[1] / SensorManager.GRAVITY_EARTH
+                val gz = event.values[2] / SensorManager.GRAVITY_EARTH
+                if (sqrt(gx * gx + gy * gy + gz * gz) > TAROT_SHAKE_THRESHOLD_G) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastShakeMs > 1200L) {
+                        lastShakeMs = now
+                        drawToken++
+                    }
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+        sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
+        onDispose { sensorManager.unregisterListener(listener) }
+    }
+
     // ----- Tải ảnh / chia sẻ -----
     fun renderAndSave() {
         if (isSaving) return
@@ -239,7 +296,7 @@ internal fun TarotSection(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (phase == TarotPhase.IDLE) {
                 Text(
-                    "Rút một lá bài cho hôm nay. Lời giải chung cho cả tình cảm, tiền tài và công việc. Mỗi ngày một lá, mở lại trong ngày vẫn ra đúng lá đó.",
+                    "Bấm nút hoặc lắc điện thoại để rút một lá bài cho hôm nay. Lời giải chung cho cả tình cảm, tiền tài và công việc. Mỗi ngày một lá, mở lại trong ngày vẫn ra đúng lá đó.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
@@ -259,15 +316,18 @@ internal fun TarotSection(
             )
 
             when (phase) {
-                TarotPhase.IDLE -> Button(
-                    onClick = { drawToken++ },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = palette.onAccentText),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text("🔮 Rút bài hôm nay", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                TarotPhase.IDLE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { drawToken++ },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = palette.onAccentText),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text("🔮 Rút bài hôm nay", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                    if (canShake) TarotStatus("📳 Hoặc lắc điện thoại để rút bài", palette)
                 }
                 TarotPhase.SHUFFLING -> TarotStatus("Đang xáo bài…", palette)
                 TarotPhase.DEALING -> TarotStatus("Một lá bài đang bật ra…", palette)
