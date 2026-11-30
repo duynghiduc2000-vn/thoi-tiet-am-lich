@@ -3,499 +3,505 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_widget_glass_dark"
-    android:padding="12dp">
+    android:background="@drawable/bg_widget_glass_dark">
 
-    <!-- Lớp hiệu ứng thời tiết hiện tại phủ nền -->
+    <!-- Lớp hiệu ứng thời tiết: phủ kín widget (bo góc nằm sẵn trong drawable) -->
     <ImageView
         android:id="@+id/iv_weather_effect"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0.82"
+        android:alpha="0.9"
         android:contentDescription="Hiệu ứng thời tiết"
         android:scaleType="fitXY"
         android:src="@drawable/fx_weather_clear" />
 
-    <!-- Dòng Âm lịch trên cùng bên trái: chỉ chừa chỗ cho cụm nhiệt độ bo khung bên phải -->
-    <TextView
-        android:id="@+id/tv_lunar_date"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentTop="true"
-        android:layout_alignWithParentIfMissing="true"
-        android:layout_marginEnd="8dp"
-        android:layout_toStartOf="@+id/btn_refresh_weather"
-        android:lineSpacingExtra="1dp"
-        android:maxLines="2"
-        android:shadowColor="#80000000"
-        android:shadowDx="0"
-        android:shadowDy="1"
-        android:shadowRadius="2"
-        android:text="Âm: 17/10 - Ngày Quý Mão, Bính Ngọ"
-        android:textColor="#4FC3F7"
-        android:textSize="11.5dp"
-        android:textStyle="bold" />
-
-    <!-- Biểu tượng thời tiết + Nhiệt độ hiện tại bo khung ở góc trên bên phải -->
-    <LinearLayout
-        android:id="@+id/btn_refresh_weather"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentTop="true"
-        android:layout_alignParentEnd="true"
-        android:background="@drawable/bg_widget_forecast_chip"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="3dp">
-
-        <TextView
-            android:id="@+id/tv_weather_emoji"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="5dp"
-            android:maxLines="1"
-            android:shadowColor="#80000000"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="2"
-            android:text="🌦️"
-            android:textSize="20dp" />
-
-        <TextView
-            android:id="@+id/tv_current_temp"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.02"
-            android:maxLines="1"
-            android:shadowColor="#80000000"
-            android:shadowDx="0"
-            android:shadowDy="1"
-            android:shadowRadius="2"
-            android:text="--°C"
-            android:textColor="#4FC3F7"
-            android:textSize="24dp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Hàng thẳng hàng: Dương lịch bên trái + Tên địa danh bên phải -->
+    <!-- Toàn bộ nội dung nằm trong khung có lề 14dp -->
     <RelativeLayout
-        android:id="@+id/date_location_row"
+        android:id="@+id/content_container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/btn_refresh_weather"
-        android:layout_marginTop="2dp">
+        android:layout_height="match_parent"
+        android:padding="14dp">
 
-        <!-- Dòng Dương lịch -->
-        <TextView
-            android:id="@+id/tv_solar_date"
-            android:layout_width="wrap_content"
+        <!-- Hàng đầu: Âm lịch (trái) + ô thời tiết/nhiệt độ (phải).
+             Gói chung một hàng để khi chỉnh cỡ chữ âm lịch lớn, các hàng dưới không bị chồng. -->
+        <RelativeLayout
+            android:id="@+id/header_row"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_alignWithParentIfMissing="true"
-            android:layout_centerVertical="true"
-            android:layout_marginEnd="8dp"
-            android:layout_toStartOf="@+id/tv_location_name"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:shadowColor="#88000000"
+            android:layout_alignParentTop="true">
+
+            <TextView
+                android:id="@+id/tv_lunar_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:layout_marginEnd="8dp"
+                android:layout_toStartOf="@+id/btn_refresh_weather"
+                android:lineSpacingExtra="1dp"
+                android:maxLines="2"
+                android:shadowColor="#88000000"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="Thứ Tư • 25/11/2026"
-            android:textColor="#F4F4F5"
-            android:textSize="13dp"
-            android:textStyle="bold" />
+                android:text="Âm: 17/10 - Ngày Quý Mão, Bính Ngọ"
+                android:textColor="#4FC3F7"
+                android:textSize="11.5dp"
+                android:textStyle="bold" />
 
-        <!-- Tên địa danh -->
-        <TextView
-            android:id="@+id/tv_location_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:shadowColor="#88000000"
+            <LinearLayout
+                android:id="@+id/btn_refresh_weather"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:background="@drawable/bg_widget_temp_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp">
+
+                <TextView
+                    android:id="@+id/tv_weather_emoji"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="5dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#88000000"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="Chưa có vị trí"
-            android:textColor="#FFFFFF"
-            android:textSize="13.5dp"
-            android:textStyle="bold" />
-    </RelativeLayout>
+                    android:text="🌦️"
+                    android:textSize="22dp" />
 
-    <!-- Cột trái: Đồng hồ tự cập nhật -->
-    <LinearLayout
-        android:id="@+id/left_column"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/date_location_row"
-        android:layout_alignParentStart="true"
-        android:layout_alignWithParentIfMissing="true"
-        android:layout_marginTop="2dp"
-        android:layout_marginEnd="6dp"
-        android:layout_toStartOf="@+id/right_column"
-        android:gravity="center_vertical"
-        android:orientation="vertical">
-
-        <TextClock
-            android:id="@+id/tv_clock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:format12Hour="HH:mm"
-            android:format24Hour="HH:mm"
-            android:includeFontPadding="false"
-            android:letterSpacing="-0.03"
-            android:maxLines="1"
-            android:shadowColor="#99000000"
-            android:shadowDx="0"
-            android:shadowDy="2"
-            android:shadowRadius="3"
-            android:textColor="#FFFFFF"
-            android:textSize="36dp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Cột phải: Trạng thái, Độ ẩm & Gió, Cao/Thấp (không bị ép cắt đáy trên màn nhỏ) -->
-    <LinearLayout
-        android:id="@+id/right_column"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/date_location_row"
-        android:layout_alignParentEnd="true"
-        android:layout_marginTop="2dp"
-        android:gravity="end|center_vertical"
-        android:orientation="vertical">
-
-        <!-- Trạng thái thời tiết -->
-        <TextView
-            android:id="@+id/tv_weather_desc"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:shadowColor="#88000000"
+                <TextView
+                    android:id="@+id/tv_current_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.02"
+                    android:maxLines="1"
+                    android:shadowColor="#88000000"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="Chạm nhiệt độ để cập nhật"
-            android:textColor="#E4E4E7"
-            android:textSize="11dp" />
+                    android:text="--°C"
+                    android:textColor="#4FC3F7"
+                    android:textSize="26dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </RelativeLayout>
 
-        <!-- Độ ẩm & Gió -->
-        <TextView
-            android:id="@+id/tv_humidity_wind"
-            android:layout_width="wrap_content"
+        <!-- Hàng dương lịch (trái) + địa danh (phải) -->
+        <RelativeLayout
+            android:id="@+id/date_location_row"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1.5dp"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:shadowColor="#88000000"
+            android:layout_below="@+id/header_row"
+            android:layout_marginTop="3dp">
+
+            <TextView
+                android:id="@+id/tv_solar_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_alignWithParentIfMissing="true"
+                android:layout_centerVertical="true"
+                android:layout_marginEnd="8dp"
+                android:layout_toStartOf="@+id/tv_location_name"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#88000000"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="💧 --% • 💨 --km/h"
-            android:textColor="#D4D4D8"
-            android:textSize="10.5dp" />
+                android:text="Thứ Tư • 25/11/2026"
+                android:textColor="#F4F4F5"
+                android:textSize="13dp"
+                android:textStyle="bold" />
 
-        <!-- Nhiệt độ cao / thấp trong ngày -->
-        <TextView
-            android:id="@+id/tv_min_max_temp"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="1.5dp"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:shadowColor="#88000000"
+            <TextView
+                android:id="@+id/tv_location_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#88000000"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="▲ --°  ▼ --°"
-            android:textColor="#4FC3F7"
-            android:textSize="11.5dp"
-            android:textStyle="bold" />
-    </LinearLayout>
+                android:text="Chưa có vị trí"
+                android:textColor="#FFFFFF"
+                android:textSize="13.5dp"
+                android:textStyle="bold" />
+        </RelativeLayout>
 
-    <!-- Hàng dưới cùng: 7 ô dự báo (dd/MM) ở góc dưới bên trái + chữ ký thẳng hàng bên phải -->
-    <RelativeLayout
-        android:id="@+id/bottom_row"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:layout_marginTop="4dp">
+        <!-- Hàng dưới cùng: 7 ô dự báo co giãn theo bề rộng + chữ ký bên phải -->
+        <RelativeLayout
+            android:id="@+id/bottom_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:layout_marginTop="4dp">
+
+            <LinearLayout
+                android:id="@+id/forecast_7days_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_alignWithParentIfMissing="true"
+                android:layout_centerVertical="true"
+                android:layout_marginEnd="8dp"
+                android:layout_toStartOf="@+id/tv_signature"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:weightSum="7">
 
         <LinearLayout
-            android:id="@+id/forecast_7days_row"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"
-            android:layout_marginEnd="6dp"
-            android:layout_toStartOf="@+id/tv_signature"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:id="@+id/card_forecast_day_1"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_widget_forecast_chip"
+            android:gravity="center"
+            android:orientation="vertical">
 
-            <!-- Ô ngày 1 -->
-            <LinearLayout
-                android:id="@+id/card_forecast_day_1"
-                android:layout_width="31dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="1.5dp"
-                android:background="@drawable/bg_widget_forecast_chip"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="0dp"
-                android:paddingVertical="1dp">
+            <TextView
+                android:id="@+id/tv_forecast_day_1_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="27/11"
+                android:textColor="#E4E4E7"
+                android:textSize="8dp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tv_forecast_day_1_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="27/11"
-                    android:textColor="#E4E4E7"
-                    android:textSize="6.5dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_1_icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="⛅"
-                    android:textSize="10dp" />
-            </LinearLayout>
-
-            <!-- Ô ngày 2 -->
-            <LinearLayout
-                android:id="@+id/card_forecast_day_2"
-                android:layout_width="31dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="1.5dp"
-                android:background="@drawable/bg_widget_forecast_chip"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="0dp"
-                android:paddingVertical="1dp">
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_2_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="28/11"
-                    android:textColor="#E4E4E7"
-                    android:textSize="6.5dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_2_icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="⛅"
-                    android:textSize="10dp" />
-            </LinearLayout>
-
-            <!-- Ô ngày 3 -->
-            <LinearLayout
-                android:id="@+id/card_forecast_day_3"
-                android:layout_width="31dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="1.5dp"
-                android:background="@drawable/bg_widget_forecast_chip"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="0dp"
-                android:paddingVertical="1dp">
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_3_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="29/11"
-                    android:textColor="#E4E4E7"
-                    android:textSize="6.5dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_3_icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="☀️"
-                    android:textSize="10dp" />
-            </LinearLayout>
-
-            <!-- Ô ngày 4 -->
-            <LinearLayout
-                android:id="@+id/card_forecast_day_4"
-                android:layout_width="31dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="1.5dp"
-                android:background="@drawable/bg_widget_forecast_chip"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="0dp"
-                android:paddingVertical="1dp">
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_4_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="30/11"
-                    android:textColor="#E4E4E7"
-                    android:textSize="6.5dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_4_icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="🌧️"
-                    android:textSize="10dp" />
-            </LinearLayout>
-
-            <!-- Ô ngày 5 -->
-            <LinearLayout
-                android:id="@+id/card_forecast_day_5"
-                android:layout_width="31dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="1.5dp"
-                android:background="@drawable/bg_widget_forecast_chip"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="0dp"
-                android:paddingVertical="1dp">
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_5_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="01/12"
-                    android:textColor="#E4E4E7"
-                    android:textSize="6.5dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_5_icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="⛅"
-                    android:textSize="10dp" />
-            </LinearLayout>
-
-            <!-- Ô ngày 6 -->
-            <LinearLayout
-                android:id="@+id/card_forecast_day_6"
-                android:layout_width="31dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="1.5dp"
-                android:background="@drawable/bg_widget_forecast_chip"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="0dp"
-                android:paddingVertical="1dp">
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_6_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="02/12"
-                    android:textColor="#E4E4E7"
-                    android:textSize="6.5dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_6_icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="☀️"
-                    android:textSize="10dp" />
-            </LinearLayout>
-
-            <!-- Ô ngày 7 -->
-            <LinearLayout
-                android:id="@+id/card_forecast_day_7"
-                android:layout_width="31dp"
-                android:layout_height="28dp"
-                android:background="@drawable/bg_widget_forecast_chip"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="0dp"
-                android:paddingVertical="1dp">
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_7_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.03"
-                    android:maxLines="1"
-                    android:text="03/12"
-                    android:textColor="#E4E4E7"
-                    android:textSize="6.5dp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_forecast_day_7_icon"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="⛅"
-                    android:textSize="10dp" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/tv_forecast_day_1_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textSize="15dp" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tv_signature"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:shadowColor="#88000000"
+        <LinearLayout
+            android:id="@+id/card_forecast_day_2"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_widget_forecast_chip"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_forecast_day_2_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="28/11"
+                android:textColor="#E4E4E7"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_forecast_day_2_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textSize="15dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/card_forecast_day_3"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_widget_forecast_chip"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_forecast_day_3_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="29/11"
+                android:textColor="#E4E4E7"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_forecast_day_3_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="☀️"
+                android:textSize="15dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/card_forecast_day_4"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_widget_forecast_chip"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_forecast_day_4_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="30/11"
+                android:textColor="#E4E4E7"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_forecast_day_4_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="🌧️"
+                android:textSize="15dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/card_forecast_day_5"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_widget_forecast_chip"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_forecast_day_5_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="01/12"
+                android:textColor="#E4E4E7"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_forecast_day_5_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textSize="15dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/card_forecast_day_6"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_widget_forecast_chip"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_forecast_day_6_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="02/12"
+                android:textColor="#E4E4E7"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_forecast_day_6_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="☀️"
+                android:textSize="15dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/card_forecast_day_7"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_forecast_chip"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_forecast_day_7_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:maxLines="1"
+                android:text="03/12"
+                android:textColor="#E4E4E7"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_forecast_day_7_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textSize="15dp" />
+        </LinearLayout>
+        </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_signature"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#88000000"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="2"
-            android:text="Gió Độc"
-            android:textColor="#4FC3F7"
-            android:textSize="10.5dp"
-            android:textStyle="italic|bold" />
-    </RelativeLayout>
+                android:text="Gió Độc"
+                android:textColor="#4FC3F7"
+                android:textSize="10.5dp"
+                android:textStyle="italic|bold" />
+        </RelativeLayout>
 
+        <!-- Vùng giữa: đồng hồ (trái) + trạng thái/độ ẩm/cao-thấp (phải), căn giữa giữa hai hàng trên và dưới -->
+        <RelativeLayout
+            android:id="@+id/middle_row"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_above="@+id/bottom_row"
+            android:layout_below="@+id/date_location_row">
+
+            <LinearLayout
+                android:id="@+id/left_column"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <TextClock
+                    android:id="@+id/tv_clock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:format12Hour="HH:mm"
+                    android:format24Hour="HH:mm"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
+                    android:maxLines="1"
+                    android:shadowColor="#99000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="3"
+                    android:textColor="#FFFFFF"
+                    android:textSize="36dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/right_column"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:gravity="end|center_vertical"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_weather_desc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#88000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+                    android:text="Chạm nhiệt độ để cập nhật"
+                    android:textColor="#E4E4E7"
+                    android:textSize="12dp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_humidity_wind"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#88000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+                    android:text="💧 --% • 💨 --km/h"
+                    android:textColor="#D4D4D8"
+                    android:textSize="11dp" />
+
+                <TextView
+                    android:id="@+id/tv_min_max_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="3dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#88000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="2"
+                    android:text="▲ --°  ▼ --°"
+                    android:textColor="#4FC3F7"
+                    android:textSize="12dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </RelativeLayout>
+
+    </RelativeLayout>
 </RelativeLayout>
