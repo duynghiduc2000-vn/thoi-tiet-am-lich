@@ -23,6 +23,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.runtime.State
@@ -70,10 +71,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -333,7 +339,7 @@ internal fun TarotSection(
                 }
                 TarotPhase.SHUFFLING -> TarotStatus("Đang xáo bài…", palette)
                 TarotPhase.DEALING -> TarotStatus("Một lá bài đang bật ra…", palette)
-                TarotPhase.WAIT_FLIP -> TarotStatus("👆 Chạm vào lá bài để lật", palette, accentColor)
+                TarotPhase.WAIT_FLIP -> TarotStatus("👆 Chạm vào lá bài để lật", palette, accentColor, pulse = true)
                 TarotPhase.FLIPPING -> TarotStatus("✨", palette)
                 TarotPhase.REVEALED -> Unit
             }
@@ -477,14 +483,32 @@ private fun TarotBackIcon(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TarotStatus(text: String, palette: AdaptivePalette, color: Color = palette.textSecondary) {
+private fun TarotStatus(
+    text: String,
+    palette: AdaptivePalette,
+    color: Color = palette.textSecondary,
+    pulse: Boolean = false
+) {
+    // Dòng gợi ý "Chạm để lật" nhấp nháy nhẹ; chỉ tồn tại khi pulse = true (hết chờ là bị gỡ ra)
+    val pulseA: State<Float> = if (pulse) {
+        rememberInfiniteTransition(label = "tarot_hint").animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "tarot_hint_a"
+        )
+    } else {
+        remember { mutableStateOf(1f) }
+    }
     Text(
         text,
         color = color,
         fontWeight = FontWeight.SemiBold,
         style = MaterialTheme.typography.bodyMedium,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = pulseA.value }
     )
 }
 
@@ -531,6 +555,29 @@ private fun TarotStage(
         remember { mutableStateOf(0f) }
     }
 
+    // ----- Hiệu ứng "chờ lật": chỉ chạy khi lá bài đang chờ được chạm -----
+    // waitAmt: 0 -> 1 mượt khi vào trạng thái chờ, 1 -> 0 mượt khi bị chạm; REVEALED thì mọi thứ về 0 (đứng im như cũ).
+    val waiting = phase == TarotPhase.WAIT_FLIP
+    val waitAmt: State<Float> = animateFloatAsState(
+        targetValue = if (waiting) 1f else 0f,
+        animationSpec = tween(if (waiting) 450 else 220),
+        label = "tarot_wait_amt"
+    )
+    val waitActive = phase == TarotPhase.WAIT_FLIP || phase == TarotPhase.FLIPPING
+    // Một chu kỳ 9 giây: lơ lửng 3 nhịp, nghiêng 2 nhịp, vòng sóng 4 nhịp, ánh quét 3 nhịp, chớp sao (số nguyên nhịp -> lặp liền mạch)
+    val waitFx: State<Float> = if (waitActive) {
+        rememberInfiniteTransition(label = "tarot_wait").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+            label = "tarot_wait_t"
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+    val shinePath = remember { Path() }
+    val twoPi = 2f * PI.toFloat()
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -575,6 +622,41 @@ private fun TarotStage(
             }
         }
 
+        // Quầng sáng vàng thở + vòng sóng toả ra từ viền lá bài (gợi ý "chạm vào đây"), nằm sau lá bài
+        if (waitActive) {
+            Canvas(Modifier.fillMaxSize()) {
+                val a = waitAmt.value
+                if (a <= 0.01f) return@Canvas
+                val tw = waitFx.value
+                val cxp = size.width / 2f
+                val cyp = size.height / 2f
+                val cw = TAROT_CARD_W.toPx()
+                val ch = TAROT_CARD_H.toPx()
+                val pulse = 0.5f + 0.5f * sin(twoPi * 3f * tw - 1.2f)
+                val rr = ch * (0.62f + 0.06f * pulse)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(gold.copy(alpha = (0.20f + 0.22f * pulse) * a), Color.Transparent),
+                        center = Offset(cxp, cyp),
+                        radius = rr
+                    ),
+                    radius = rr,
+                    center = Offset(cxp, cyp)
+                )
+                for (k in 0 until 2) {
+                    val p = (tw * 4f + k * 0.5f) % 1f
+                    val e = p * 14.dp.toPx()
+                    drawRoundRect(
+                        color = gold.copy(alpha = (1f - p) * 0.45f * a),
+                        topLeft = Offset(cxp - cw / 2f - e, cyp - ch / 2f - e),
+                        size = Size(cw + 2f * e, ch + 2f * e),
+                        cornerRadius = CornerRadius(cw * 0.07f + e),
+                        style = Stroke(1.5.dp.toPx())
+                    )
+                }
+            }
+        }
+
         // Lá bài: bật ra từ đỉnh chồng bài, rơi xuống có nảy; chạm để lật
         if (phase.ordinal >= TarotPhase.DEALING.ordinal) {
             Box(
@@ -584,11 +666,17 @@ private fun TarotStage(
                         val d = dealT.value
                         val f = flipT.value
                         val fall = 1f - d
-                        translationY = -fall * 46.dp.toPx()
-                        val lift = (1f + 0.12f * fall) * (1f + 0.08f * sin(PI.toFloat() * f))
+                        val wa = waitAmt.value
+                        val tw = waitFx.value
+                        // lơ lửng + nghiêng nhẹ + thở khi chờ lật (wa = 0 thì đứng im hoàn toàn)
+                        val bob = -wa * 4.dp.toPx() * sin(twoPi * 3f * tw)
+                        val tilt = wa * 1.6f * sin(twoPi * 2f * tw + 1.3f)
+                        val breathe = 1f + wa * 0.012f * sin(twoPi * 3f * tw)
+                        translationY = -fall * 46.dp.toPx() + bob
+                        val lift = (1f + 0.12f * fall) * (1f + 0.08f * sin(PI.toFloat() * f)) * breathe
                         scaleX = lift
                         scaleY = lift
-                        rotationZ = -fall * 10f
+                        rotationZ = -fall * 10f + tilt
                         rotationY = 180f * f
                         cameraDistance = 14f * density
                     }
@@ -614,6 +702,41 @@ private fun TarotStage(
                             nc.restore()
                         }
                     }
+                }
+                // Vệt sáng chéo quét qua mặt sau lá bài (quét ~1/2 thời gian của mỗi nhịp, còn lại nghỉ)
+                if (waitActive) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val a = waitAmt.value
+                        if (a <= 0.01f) return@Canvas
+                        val p = ((waitFx.value * 3f) % 1f) / 0.5f
+                        if (p > 1f) return@Canvas
+                        val bandW = size.width * 0.7f
+                        val x = -bandW + (size.width + bandW * 2f) * p
+                        shinePath.rewind()
+                        shinePath.addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.width * 0.07f)))
+                        clipPath(shinePath) {
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.34f * a), Color.Transparent),
+                                    start = Offset(x, 0f),
+                                    end = Offset(x + bandW, size.height * 0.45f)
+                                ),
+                                size = size
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sao chớp quanh và trên lá bài khi chờ lật
+        if (waitActive) {
+            Canvas(Modifier.size(TAROT_CARD_W + 110.dp, TAROT_CARD_H + 36.dp)) {
+                val a = waitAmt.value
+                if (a > 0.01f) {
+                    val t = waitFx.value
+                    fxGlints(t, gold.copy(alpha = 0.95f * a), 12, yFrac = 1f, maxArmDp = 9f, salt = 900)
+                    fxGlints(t, Color.White.copy(alpha = 0.9f * a), 7, yFrac = 1f, maxArmDp = 6f, salt = 1000)
                 }
             }
         }
