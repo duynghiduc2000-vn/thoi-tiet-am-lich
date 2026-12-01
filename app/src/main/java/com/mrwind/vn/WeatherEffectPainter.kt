@@ -30,6 +30,10 @@ import kotlin.random.Random
  */
 object WeatherEffectPainter {
 
+    /** soft = true: vẽ các lớp mờ (vầng sáng, mây, sương) – sẽ được làm mờ dần về 0 ở mép widget.
+     *  soft = false: vẽ các chi tiết rõ nét (đĩa trăng, tia nắng, sao, mưa, tuyết, tia sét). */
+    private class Ctx(val c: Canvas, val p: Paint, val soft: Boolean)
+
     private enum class Kind { CLEAR, PARTLY, CLOUDY, FOG, RAIN, SNOW, STORM }
 
     private fun kindFor(code: Int): Kind = when (code) {
@@ -120,76 +124,118 @@ object WeatherEffectPainter {
         isDay: Boolean,
         lightBg: Boolean
     ) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // Lượt 1: lớp mờ (vầng sáng, mây, sương) -> làm mờ dần về 0 ở 4 mép để không lộ viền khung
+        val layer = c.saveLayer(0f, 0f, w, h, null)
+        scene(Ctx(c, paint, true), w, h, u, weatherCode, isDay, lightBg)
+        featherEdges(c, paint, w, h, 28f * u)
+        c.restoreToCount(layer)
+
+        // Lượt 2: chi tiết rõ nét (đĩa trăng, tia nắng, sao, mưa, tuyết, tia sét)
+        scene(Ctx(c, paint, false), w, h, u, weatherCode, isDay, lightBg)
+        paint.shader = null
+        paint.xfermode = null
+    }
+
+    /** Làm trong suốt dần về mép: alpha lớp hiện tại giảm tới 0 trong khoảng f px tính từ mép. */
+    private fun featherEdges(c: Canvas, p: Paint, w: Float, h: Float, f: Float) {
+        val colors = intArrayOf(0xFF000000.toInt(), 0x73000000, 0x00000000)
+        val stops = floatArrayOf(0f, 0.5f, 1f)
+        p.style = Paint.Style.FILL
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+        p.shader = LinearGradient(0f, 0f, f, 0f, colors, stops, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, f, h, p)
+        p.shader = LinearGradient(w, 0f, w - f, 0f, colors, stops, Shader.TileMode.CLAMP)
+        c.drawRect(w - f, 0f, w, h, p)
+        p.shader = LinearGradient(0f, 0f, 0f, f, colors, stops, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w, f, p)
+        p.shader = LinearGradient(0f, h, 0f, h - f, colors, stops, Shader.TileMode.CLAMP)
+        c.drawRect(0f, h - f, w, h, p)
+        p.shader = null
+        p.xfermode = null
+    }
+
+    private fun scene(
+        x: Ctx,
+        w: Float,
+        h: Float,
+        u: Float,
+        weatherCode: Int,
+        isDay: Boolean,
+        lightBg: Boolean
+    ) {
         val pal = Pal(lightBg)
         val kind = kindFor(weatherCode)
         val rnd = Random(weatherCode * 31 + if (isDay) 1 else 2)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val areaDp = (w / u) * (h / u)
 
         when (kind) {
             Kind.CLEAR -> {
-                if (isDay) sun(c, paint, w * 0.80f, h * 0.17f, h, u, pal, 1f)
+                if (isDay) sun(x, w, w * 0.80f, h * 0.17f, h, u, pal, 1f)
                 else {
-                    moon(c, paint, w * 0.80f, h * 0.17f, h, u, pal, 1f)
-                    stars(c, paint, w, h, u, pal, rnd, 16)
+                    moon(x, w * 0.80f, h * 0.17f, h, u, pal, 1f)
+                    stars(x, w, h, u, pal, rnd, 16)
                 }
             }
             Kind.PARTLY -> {
-                if (isDay) sun(c, paint, w * 0.84f, h * 0.14f, h, u, pal, 0.8f)
+                if (isDay) sun(x, w, w * 0.84f, h * 0.14f, h, u, pal, 0.8f)
                 else {
-                    moon(c, paint, w * 0.84f, h * 0.14f, h, u, pal, 0.85f)
-                    stars(c, paint, w, h, u, pal, rnd, 8)
+                    moon(x, w * 0.84f, h * 0.14f, h, u, pal, 0.85f)
+                    stars(x, w, h, u, pal, rnd, 8)
                 }
-                cloud(c, paint, w * 0.72f, h * 0.30f, h * 0.20f, pal.cloud, 0.20f)
-                cloud(c, paint, w * 0.30f, h * 0.10f, h * 0.14f, pal.cloud, 0.12f)
+                cloud(x, w * 0.72f, h * 0.30f, h * 0.20f, pal.cloud, 0.20f)
+                cloud(x, w * 0.30f, h * 0.10f, h * 0.14f, pal.cloud, 0.12f)
             }
             Kind.CLOUDY -> {
-                skyTint(c, paint, w, h, pal, 0.20f)
-                cloud(c, paint, w * 0.20f, h * 0.10f, h * 0.20f, pal.cloud, 0.20f)
-                cloud(c, paint, w * 0.55f, h * 0.04f, h * 0.24f, pal.cloud, 0.22f)
-                cloud(c, paint, w * 0.86f, h * 0.18f, h * 0.20f, pal.cloud, 0.20f)
-                cloud(c, paint, w * 0.42f, h * 0.30f, h * 0.15f, pal.cloud, 0.12f)
+                skyTint(x, w, h, pal, 0.20f)
+                cloud(x, w * 0.20f, h * 0.10f, h * 0.20f, pal.cloud, 0.20f)
+                cloud(x, w * 0.55f, h * 0.04f, h * 0.24f, pal.cloud, 0.22f)
+                cloud(x, w * 0.86f, h * 0.18f, h * 0.20f, pal.cloud, 0.20f)
+                cloud(x, w * 0.42f, h * 0.30f, h * 0.15f, pal.cloud, 0.12f)
             }
             Kind.FOG -> {
                 val ys = floatArrayOf(0.22f, 0.42f, 0.62f, 0.82f)
                 val xs = floatArrayOf(0.30f, 0.72f, 0.40f, 0.78f)
                 for (i in ys.indices) {
-                    puff(c, paint, w * xs[i], h * ys[i], h * 0.28f, pal.fog, 0.15f, 3.6f)
+                    puff(x, w * xs[i], h * ys[i], h * 0.28f, pal.fog, 0.15f, 3.6f)
                 }
             }
             Kind.RAIN -> {
-                skyTint(c, paint, w, h, pal, 0.26f)
-                rainClouds(c, paint, w, h, pal)
+                skyTint(x, w, h, pal, 0.26f)
+                rainClouds(x, w, h, pal)
                 val n = when (weatherCode) {
                     51, 53, 55, 56, 57 -> areaDp / 1700f
                     65, 67, 82 -> areaDp / 650f
                     else -> areaDp / 1000f
                 }
-                rainStreaks(c, paint, w, h, u, pal, rnd, n.toInt())
+                rainStreaks(x, w, h, u, pal, rnd, n.toInt())
             }
             Kind.SNOW -> {
-                skyTint(c, paint, w, h, pal, 0.14f)
-                cloud(c, paint, w * 0.25f, h * 0.06f, h * 0.20f, pal.cloud, 0.16f)
-                cloud(c, paint, w * 0.70f, h * 0.04f, h * 0.22f, pal.cloud, 0.16f)
-                snowFlakes(c, paint, w, h, u, pal, rnd, (areaDp / 1100f).toInt())
+                skyTint(x, w, h, pal, 0.14f)
+                cloud(x, w * 0.25f, h * 0.06f, h * 0.20f, pal.cloud, 0.16f)
+                cloud(x, w * 0.70f, h * 0.04f, h * 0.22f, pal.cloud, 0.16f)
+                snowFlakes(x, w, h, u, pal, rnd, (areaDp / 1100f).toInt())
             }
             Kind.STORM -> {
-                skyTint(c, paint, w, h, pal, 0.34f)
-                rainClouds(c, paint, w, h, pal)
-                rainStreaks(c, paint, w, h, u, pal, rnd, (areaDp / 1100f).toInt())
-                lightning(c, paint, w * 0.52f, h * 0.06f, h * 0.52f, pal)
+                skyTint(x, w, h, pal, 0.34f)
+                rainClouds(x, w, h, pal)
+                rainStreaks(x, w, h, u, pal, rnd, (areaDp / 1100f).toInt())
+                lightning(x, w * 0.52f, h * 0.06f, h * 0.52f, pal)
             }
         }
-        paint.shader = null
     }
 
     // ---- Các khối vẽ cơ bản ---------------------------------------------------------------------
 
     /** Một đốm mềm (gradient tròn mờ dần), sx > 1 để kéo giãn thành elip ngang. */
     private fun puff(
-        c: Canvas, p: Paint, cx: Float, cy: Float, r: Float,
+        x: Ctx, cx: Float, cy: Float, r: Float,
         rgb: Int, alpha: Float, sx: Float = 1f
     ) {
+        if (!x.soft) return
+        val c = x.c
+        val p = x.p
         p.shader = RadialGradient(
             0f, 0f, r,
             intArrayOf(argb(alpha, rgb), argb(alpha * 0.6f, rgb), argb(0f, rgb)),
@@ -205,22 +251,29 @@ object WeatherEffectPainter {
     }
 
     /** Đám mây mềm gồm 5 đốm chồng nhau; s ≈ nửa chiều cao đám mây. */
-    private fun cloud(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float, rgb: Int, alpha: Float) {
-        puff(c, p, cx - 0.9f * s, cy + 0.15f * s, 0.65f * s, rgb, alpha)
-        puff(c, p, cx - 0.35f * s, cy - 0.15f * s, 0.85f * s, rgb, alpha)
-        puff(c, p, cx + 0.30f * s, cy - 0.25f * s, 0.95f * s, rgb, alpha)
-        puff(c, p, cx + 0.95f * s, cy + 0.05f * s, 0.70f * s, rgb, alpha)
-        puff(c, p, cx + 0.05f * s, cy + 0.25f * s, 0.80f * s, rgb, alpha)
+    private fun cloud(x: Ctx, cx: Float, cy: Float, s: Float, rgb: Int, alpha: Float) {
+        val c = x.c
+        val p = x.p
+        puff(x, cx - 0.9f * s, cy + 0.15f * s, 0.65f * s, rgb, alpha)
+        puff(x, cx - 0.35f * s, cy - 0.15f * s, 0.85f * s, rgb, alpha)
+        puff(x, cx + 0.30f * s, cy - 0.25f * s, 0.95f * s, rgb, alpha)
+        puff(x, cx + 0.95f * s, cy + 0.05f * s, 0.70f * s, rgb, alpha)
+        puff(x, cx + 0.05f * s, cy + 0.25f * s, 0.80f * s, rgb, alpha)
     }
 
-    private fun rainClouds(c: Canvas, p: Paint, w: Float, h: Float, pal: Pal) {
-        cloud(c, p, w * 0.16f, h * 0.06f, h * 0.20f, pal.darkCloud, 0.22f)
-        cloud(c, p, w * 0.50f, h * 0.00f, h * 0.24f, pal.darkCloud, 0.24f)
-        cloud(c, p, w * 0.84f, h * 0.07f, h * 0.21f, pal.darkCloud, 0.22f)
+    private fun rainClouds(x: Ctx, w: Float, h: Float, pal: Pal) {
+        val c = x.c
+        val p = x.p
+        cloud(x, w * 0.16f, h * 0.06f, h * 0.20f, pal.darkCloud, 0.22f)
+        cloud(x, w * 0.50f, h * 0.00f, h * 0.24f, pal.darkCloud, 0.24f)
+        cloud(x, w * 0.84f, h * 0.07f, h * 0.21f, pal.darkCloud, 0.22f)
     }
 
     /** Lớp phủ mờ từ trên xuống để tạo cảm giác trời âm u. */
-    private fun skyTint(c: Canvas, p: Paint, w: Float, h: Float, pal: Pal, alpha: Float) {
+    private fun skyTint(x: Ctx, w: Float, h: Float, pal: Pal, alpha: Float) {
+        if (!x.soft) return
+        val c = x.c
+        val p = x.p
         p.shader = LinearGradient(
             0f, 0f, 0f, h * 0.9f,
             argb(alpha, pal.tint), argb(0f, pal.tint),
@@ -230,19 +283,29 @@ object WeatherEffectPainter {
         p.shader = null
     }
 
-    private fun sun(c: Canvas, p: Paint, cx: Float, cy: Float, h: Float, u: Float, pal: Pal, strength: Float) {
-        puff(c, p, cx, cy, h * 0.95f, pal.sun, 0.26f * strength)
-        puff(c, p, cx, cy, h * 0.42f, pal.sun, 0.42f * strength)
+    private fun sun(x: Ctx, w: Float, cx: Float, cy: Float, h: Float, u: Float, pal: Pal, strength: Float) {
+        val c = x.c
+        val p = x.p
+        puff(x, cx, cy, h * 0.95f, pal.sun, 0.26f * strength)
+        puff(x, cx, cy, h * 0.42f, pal.sun, 0.42f * strength)
+        if (x.soft) return
         // Tia nắng
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
         p.strokeWidth = 1.6f * u
-        p.color = argb(0.20f * strength, pal.sun)
         val r1 = h * 0.26f
         val r2 = h * 0.40f
+        val fade = 28f * u
         for (i in 0 until 14) {
             val a = (2.0 * PI * i / 14.0).toFloat()
-            c.drawLine(cx + cos(a) * r1, cy + sin(a) * r1, cx + cos(a) * r2, cy + sin(a) * r2, p)
+            val tx = cx + cos(a) * r2
+            val ty = cy + sin(a) * r2
+            // Tia nào gần mép widget thì mờ dần, tia ra ngoài khung thì bỏ -> không bị cắt cụt
+            val edge = min(min(tx, w - tx), min(ty, h - ty))
+            val k = (edge / fade).coerceIn(0f, 1f)
+            if (k <= 0f) continue
+            p.color = argb(0.20f * strength * k, pal.sun)
+            c.drawLine(cx + cos(a) * r1, cy + sin(a) * r1, tx, ty, p)
         }
         p.style = Paint.Style.FILL
         // Lõi mặt trời
@@ -250,8 +313,11 @@ object WeatherEffectPainter {
         c.drawCircle(cx, cy, h * 0.12f, p)
     }
 
-    private fun moon(c: Canvas, p: Paint, cx: Float, cy: Float, h: Float, u: Float, pal: Pal, strength: Float) {
-        puff(c, p, cx, cy, h * 0.80f, pal.moon, 0.20f * strength)
+    private fun moon(x: Ctx, cx: Float, cy: Float, h: Float, u: Float, pal: Pal, strength: Float) {
+        val c = x.c
+        val p = x.p
+        puff(x, cx, cy, h * 0.80f, pal.moon, 0.20f * strength)
+        if (x.soft) return
         val r = h * 0.15f
         val outer = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
         val inner = Path().apply { addCircle(cx + r * 0.55f, cy - r * 0.25f, r * 0.88f, Path.Direction.CW) }
@@ -262,7 +328,10 @@ object WeatherEffectPainter {
         c.drawPath(crescent, p)
     }
 
-    private fun stars(c: Canvas, p: Paint, w: Float, h: Float, u: Float, pal: Pal, rnd: Random, n: Int) {
+    private fun stars(x: Ctx, w: Float, h: Float, u: Float, pal: Pal, rnd: Random, n: Int) {
+        val c = x.c
+        if (x.soft) return
+        val p = x.p
         p.style = Paint.Style.FILL
         repeat(n) {
             val x = rnd.nextFloat() * w
@@ -273,7 +342,10 @@ object WeatherEffectPainter {
         }
     }
 
-    private fun rainStreaks(c: Canvas, p: Paint, w: Float, h: Float, u: Float, pal: Pal, rnd: Random, n: Int) {
+    private fun rainStreaks(x: Ctx, w: Float, h: Float, u: Float, pal: Pal, rnd: Random, n: Int) {
+        val c = x.c
+        if (x.soft) return
+        val p = x.p
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
         p.strokeWidth = 1.1f * u
@@ -287,7 +359,10 @@ object WeatherEffectPainter {
         p.style = Paint.Style.FILL
     }
 
-    private fun snowFlakes(c: Canvas, p: Paint, w: Float, h: Float, u: Float, pal: Pal, rnd: Random, n: Int) {
+    private fun snowFlakes(x: Ctx, w: Float, h: Float, u: Float, pal: Pal, rnd: Random, n: Int) {
+        val c = x.c
+        if (x.soft) return
+        val p = x.p
         p.style = Paint.Style.FILL
         repeat(n.coerceAtLeast(10)) {
             val x = rnd.nextFloat() * w
@@ -298,15 +373,18 @@ object WeatherEffectPainter {
         }
     }
 
-    private fun lightning(c: Canvas, p: Paint, x: Float, y: Float, size: Float, pal: Pal) {
-        puff(c, p, x, y + size * 0.4f, size * 0.7f, pal.bolt, 0.14f)
+    private fun lightning(x: Ctx, bx: Float, y: Float, size: Float, pal: Pal) {
+        val c = x.c
+        val p = x.p
+        puff(x, bx, y + size * 0.4f, size * 0.7f, pal.bolt, 0.14f)
+        if (x.soft) return
         val bolt = Path().apply {
-            moveTo(x + size * 0.18f, y)
-            lineTo(x - size * 0.10f, y + size * 0.28f)
-            lineTo(x + size * 0.02f, y + size * 0.28f)
-            lineTo(x - size * 0.12f, y + size * 0.62f)
-            lineTo(x + size * 0.20f, y + size * 0.22f)
-            lineTo(x + size * 0.08f, y + size * 0.22f)
+            moveTo(bx + size * 0.18f, y)
+            lineTo(bx - size * 0.10f, y + size * 0.28f)
+            lineTo(bx + size * 0.02f, y + size * 0.28f)
+            lineTo(bx - size * 0.12f, y + size * 0.62f)
+            lineTo(bx + size * 0.20f, y + size * 0.22f)
+            lineTo(bx + size * 0.08f, y + size * 0.22f)
             close()
         }
         p.style = Paint.Style.FILL
