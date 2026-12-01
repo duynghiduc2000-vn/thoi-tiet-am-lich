@@ -405,6 +405,8 @@ class WeatherLunarWidget : AppWidgetProvider() {
                 for (i in 0..6) {
                     val chip = sevenDayChips[i]
                     views.setViewVisibility(cardIds[i], View.VISIBLE)
+                    // Ô ngày mai (ô đầu tiên) sáng hơn các ô còn lại; chỉ đổi hình nền, không đổi kích thước
+                    if (i == 0) views.setInt(cardIds[i], "setBackgroundResource", R.drawable.bg_widget_forecast_chip_next)
                     views.setViewVisibility(labelIds[i], View.VISIBLE)
                     views.setViewVisibility(iconIds[i], View.VISIBLE)
                     views.setTextViewText(labelIds[i], chip.dayLabel)
