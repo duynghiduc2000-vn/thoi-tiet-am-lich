@@ -38,6 +38,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,6 +120,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -437,6 +440,14 @@ private val DiaryTextBarBottomGap = 8.dp
 private val DiaryTextBarButton = 36.dp
 
 /**
+ * Kích thước biểu tượng trên thanh tab dưới, chọn để cả 3 biểu tượng (micro, ảnh, chữ T) cao bằng nhau (~21dp nhìn thấy).
+ * Biểu tượng micro của Material chỉ chiếm ~20/24 ô và hẹp nên cần ô lớn hơn một chút; chữ T serif nhỏ hơn hẳn nên tăng cỡ chữ.
+ */
+private val DiaryIconMic = 26.dp
+private val DiaryIconPhoto = 24.dp
+private val DiaryIconTextSp = 25.sp
+
+/**
  * Một nút của thanh định dạng. Biểu tượng luôn nằm chính giữa nút (cùng một ô 24dp) nên tất cả
  * các nút thẳng hàng với nhau. [bar] != null thì vẽ thêm dải màu ở đáy nút (cùng kích thước ở mọi nút).
  */
@@ -448,16 +459,69 @@ private fun DiaryFormatButton(
     bar: Color? = null,
     size: Dp = 42.dp,
     fill: Color? = null,
+    raised: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
+    val source = remember { MutableInteractionSource() }
+    val pressed = source.collectIsPressedAsState().value
+    val buttonModifier = if (raised) {
+        // Nút nổi khối: nền chuyển màu sáng -> tối, viền sáng phía trên, đổ bóng bên dưới; bấm xuống thì lún vào
+        Modifier
+            .size(size)
+            .graphicsLayer {
+                val sc = if (pressed) 0.93f else 1f
+                scaleX = sc
+                scaleY = sc
+            }
+            .shadow(
+                elevation = if (pressed) 1.dp else 4.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black,
+                spotColor = Color.Black
+            )
+            .clip(CircleShape)
+            .background(
+                Brush.verticalGradient(
+                    if (pressed) listOf(Color(0xFF1F2128), Color(0xFF2C2F3A))
+                    else listOf(Color(0xFF555B70), Color(0xFF262935))
+                )
+            )
+            .background(if (fill != null) fill else if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = if (pressed) 0.10f else 0.45f), Color.White.copy(alpha = 0.04f))
+                ),
+                CircleShape
+            )
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+    } else {
+        Modifier
             .size(size)
             .clip(CircleShape)
             .background(fill ?: if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
             .clickable(onClick = onClick)
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = buttonModifier
     ) {
+        if (raised && !pressed) {
+            // Vệt sáng bóng ở nửa trên nút
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 2.dp)
+                    .fillMaxWidth(0.62f)
+                    .height(size * 0.3f)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0f))
+                        )
+                    )
+            )
+        }
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(DiaryGlyphBox)) {
             content()
         }
@@ -518,12 +582,15 @@ private fun diaryAlignIcon(a: Int): ImageVector = when (a) {
 private fun DiaryTextTabBar(
     accent: Color,
     recording: Boolean,
+    recElapsedMs: Long,
     onToggleRecord: () -> Unit,
     onPickImage: () -> Unit,
     onOpenFormat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val capsule = RoundedCornerShape(50)
+    // Đang ghi âm: biểu tượng micro nháy đỏ <-> trắng liên tục (cùng nhịp với chấm đỏ trên thanh ghi âm)
+    val micTint = if (recording && (recElapsedMs / 500L) % 2L == 0L) Color(0xFFE53935) else Color.White
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -536,33 +603,36 @@ private fun DiaryTextTabBar(
     ) {
         // Ô 1..2: còn trống
         repeat(2) { Spacer(Modifier.weight(1f)) }
-        // Ô 3: ghi âm (bấm 1 lần bắt đầu - nút đỏ lên, bấm lần nữa dừng và đưa đoạn ghi âm vào khung nhập)
+        // Ô 3: ghi âm. Bấm để bắt đầu; trong lúc ghi âm biểu tượng nháy đỏ <-> trắng và nút này không còn dừng được nữa
+        // (chỉ dừng bằng nút ở thanh ghi âm phía trên khung nhập)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(
-                active = recording,
+                active = false,
                 accent = accent,
                 size = DiaryTextBarButton,
-                fill = if (recording) Color(0xFFE53935) else null,
-                onClick = onToggleRecord
+                raised = true,
+                onClick = { if (!recording) onToggleRecord() }
             ) {
                 Icon(
-                    if (recording) Icons.Default.Stop else Icons.Default.Mic,
-                    contentDescription = if (recording) "Dừng ghi âm" else "Ghi âm",
-                    tint = Color.White,
-                    modifier = Modifier.size(DiaryGlyphBox)
+                    Icons.Default.Mic,
+                    contentDescription = "Ghi âm",
+                    tint = micTint,
+                    modifier = Modifier.requiredSize(DiaryIconMic)
                 )
             }
         }
         // Ô 4: chèn ảnh vào khung nhập (kế bên chữ T)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
-            DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton, onClick = onPickImage) {
-                Icon(Icons.Default.PhotoLibrary, contentDescription = "Chèn ảnh vào nhật kí", tint = Color.White, modifier = Modifier.size(DiaryGlyphBox))
+            DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
+                raised = true, onClick = onPickImage) {
+                Icon(Icons.Default.PhotoLibrary, contentDescription = "Chèn ảnh vào nhật kí", tint = Color.White, modifier = Modifier.requiredSize(DiaryIconPhoto))
             }
         }
         // Ô 5: chữ T (luôn ở cuối thanh)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
-            DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton, onClick = onOpenFormat) {
-                Text("T", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+            DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
+                raised = true, onClick = onOpenFormat) {
+                Text("T", color = Color.White, fontSize = DiaryIconTextSp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
             }
         }
     }
@@ -1971,6 +2041,7 @@ private fun DiaryEditorScreen(
                     DiaryTextTabBar(
                         accent = accent,
                         recording = recording,
+                        recElapsedMs = recElapsedMs,
                         onToggleRecord = { toggleRecording() },
                         onPickImage = { startInlinePhoto() },
                         onOpenFormat = { toolbarOpen = true }
