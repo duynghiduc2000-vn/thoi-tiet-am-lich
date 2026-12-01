@@ -164,6 +164,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.clipToBounds
@@ -7576,22 +7579,30 @@ private fun WidgetPreviewBox(
     val solarSp = (13f + (solarScale.coerceIn(1, SOLAR_SIG_SCALE_MAX) - 10) * 0.35f).coerceIn(10.5f, 17.5f).sp
     val sigSp = (11f + (sigScale.coerceIn(1, SOLAR_SIG_SCALE_MAX) - 10) * 0.3f).coerceIn(9.5f, 15f).sp
 
-    val effectBadge = remember(weather.weatherCode) {
-        when (weather.weatherCode) {
-            0 -> "☀️ Nắng"
-            1, 2, 3 -> "☁️ Mây"
-            45, 48 -> "🌫️ Sương mù"
-            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> "🌧️ Mưa"
-            95, 96, 99 -> "⛈️ Dông"
-            else -> "🌤️ Thời tiết"
-        }
-    }
+    val effectIsDay = remember { WeatherEffectPainter.isDaytimeNow() }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(bgBrush)
+            .then(
+                if (showWeatherEffect) {
+                    Modifier.drawBehind {
+                        drawIntoCanvas { canvas ->
+                            WeatherEffectPainter.draw(
+                                canvas.nativeCanvas,
+                                size.width,
+                                size.height,
+                                density,
+                                weather.weatherCode,
+                                effectIsDay,
+                                !effectiveDarkBg
+                            )
+                        }
+                    }
+                } else Modifier
+            )
             .border(1.dp, borderColor, RoundedCornerShape(28.dp))
             .padding(14.dp)
     ) {
@@ -7610,21 +7621,6 @@ private fun WidgetPreviewBox(
                             color = accentColor,
                             maxLines = 2
                         )
-                    }
-                    if (showWeatherEffect) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = accentColor.copy(alpha = 0.15f)
-                        ) {
-                            Text(
-                                effectBadge,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = primaryText,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
                     }
                 }
 
@@ -8074,10 +8070,7 @@ fun ThoiTietAmLichApp() {
     var showSeconds by remember { mutableStateOf(AppPrefs.isShowSeconds(context)) }
     var showSecondsWarningPopup by remember { mutableStateOf(false) }
     var pendingBatteryWarningTarget by remember { mutableStateOf<BatteryWarningTarget?>(null) }
-    var showWeatherEffect by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        AppPrefs.setShowWeatherEffect(context, false)
-    }
+    var showWeatherEffect by remember { mutableStateOf(AppPrefs.isShowWeatherEffect(context)) }
     var showLunarDate by remember { mutableStateOf(AppPrefs.isShowLunarDate(context)) }
     var showSolarDate by remember { mutableStateOf(AppPrefs.isShowSolarDate(context)) }
     var showLocationName by remember { mutableStateOf(AppPrefs.isShowLocationName(context)) }
@@ -10524,7 +10517,7 @@ fun ThoiTietAmLichApp() {
                                         Column(modifier = Modifier.padding(16.dp)) {
                                             FlatSwitchRow(
                                                 title = "Hiển thị giây (chạy liên tục)",
-                                                subtitle = "Định dạng HH:mm:ss trên đồng hồ Widget",
+                                                subtitle = "Định dạng HH:mm:ss trên đồng hồ",
                                                 checked = showSeconds,
                                                 accentColor = accentCompose,
                                                 palette = palette,
@@ -10542,7 +10535,7 @@ fun ThoiTietAmLichApp() {
 
                                             FlatSwitchRow(
                                                 title = "Hiển thị lịch âm",
-                                                subtitle = "Bật/tắt dòng thông tin Âm lịch trên Widget",
+                                                subtitle = "Bật/tắt dòng thông tin Âm lịch",
                                                 checked = showLunarDate,
                                                 accentColor = accentCompose,
                                                 palette = palette,
@@ -10556,7 +10549,7 @@ fun ThoiTietAmLichApp() {
 
                                             FlatSwitchRow(
                                                 title = "Hiển thị dương lịch",
-                                                subtitle = "Bật/tắt dòng thứ và ngày tháng Dương lịch trên Widget",
+                                                subtitle = "Bật/tắt dòng thứ và ngày tháng Dương lịch",
                                                 checked = showSolarDate,
                                                 accentColor = accentCompose,
                                                 palette = palette,
@@ -10570,7 +10563,7 @@ fun ThoiTietAmLichApp() {
 
                                             FlatSwitchRow(
                                                 title = "Hiển thị địa điểm",
-                                                subtitle = "Bật/tắt tên địa danh cập nhật thời tiết trên Widget",
+                                                subtitle = "Bật/tắt tên địa danh cập nhật thời tiết",
                                                 checked = showLocationName,
                                                 accentColor = accentCompose,
                                                 palette = palette,
@@ -10591,6 +10584,20 @@ fun ThoiTietAmLichApp() {
                                                 onCheckedChange = { checked ->
                                                     showSevenDayForecast = checked
                                                     AppPrefs.setShowSevenDayForecast(context, checked)
+                                                    WeatherLunarWidget.updateAllWidgets(context)
+                                                }
+                                            )
+                                            SectionHairline(palette)
+
+                                            FlatSwitchRow(
+                                                title = "Hiển thị hiệu ứng thời tiết",
+                                                subtitle = "Nền tĩnh mô phỏng thời tiết hiện tại",
+                                                checked = showWeatherEffect,
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                onCheckedChange = { checked ->
+                                                    showWeatherEffect = checked
+                                                    AppPrefs.setShowWeatherEffect(context, checked)
                                                     WeatherLunarWidget.updateAllWidgets(context)
                                                 }
                                             )
@@ -10825,7 +10832,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.FONT_SCALE) }
                             ) {
                                 Text(
-                                    "Điều chỉnh mức cỡ chữ cho từng thành phần trên Widget (Đồng hồ, Lịch âm: 1–20; Dương lịch, Chữ ký: 1–10).",
+                                    "Điều chỉnh mức cỡ chữ cho từng thành phần trên Widget (Đồng hồ, Lịch âm: 1–20; Dương lịch + Địa điểm, Chữ ký: 1–10).",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -10855,7 +10862,7 @@ fun ThoiTietAmLichApp() {
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 ScaleSliderRow(
-                                    label = "Dương lịch",
+                                    label = "Dương lịch + Địa điểm",
                                     value = solarScale,
                                     maxValue = SOLAR_SIG_SCALE_MAX,
                                     accentColor = accentCompose,
@@ -17189,7 +17196,18 @@ private fun FlatSwitchRow(
                 subtitle,
                 color = palette.textSecondary,
                 fontSize = 11.5.sp,
-                modifier = Modifier.padding(top = 2.dp)
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .clipToBounds()
+                    .basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        repeatDelayMillis = 1200,
+                        velocity = 24.dp
+                    )
             )
         }
         Spacer(modifier = Modifier.width(12.dp))

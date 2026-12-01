@@ -97,6 +97,21 @@ class WeatherLunarWidget : AppWidgetProvider() {
             return h.toFloat()
         }
 
+        private fun availableWidthDp(
+            context: Context,
+            manager: AppWidgetManager,
+            appWidgetId: Int
+        ): Float {
+            val options = manager.getAppWidgetOptions(appWidgetId)
+            val portrait = context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            val w = if (portrait) {
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            } else {
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+            }
+            return w.toFloat()
+        }
+
         // Ước lượng chiều cao nội dung widget (dp) khi các cỡ chữ lớn nhỏ được nhân với factor
         private fun estimateContentHeightDp(
             factor: Float,
@@ -249,18 +264,6 @@ class WeatherLunarWidget : AppWidgetProvider() {
         // Cùng khung giờ với app (isDaytimeWindow trong MainActivity): 6h–17h59 là ban ngày
         private fun isDaytimeHour(hourOfDay: Int): Boolean = hourOfDay in 6..17
 
-        private fun weatherEffectDrawableForCode(code: Int, isDay: Boolean): Int = when (code) {
-            0 -> if (isDay) R.drawable.fx_weather_clear else R.drawable.fx_weather_clear_night
-            1, 2 -> if (isDay) R.drawable.fx_weather_partly_cloudy else R.drawable.fx_weather_partly_cloudy_night
-            3 -> if (isDay) R.drawable.fx_weather_cloudy else R.drawable.fx_weather_cloudy_night
-            45, 48 -> if (isDay) R.drawable.fx_weather_fog else R.drawable.fx_weather_fog_night
-            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 ->
-                if (isDay) R.drawable.fx_weather_rain else R.drawable.fx_weather_rain_night
-            71, 73, 75, 77, 85, 86 -> if (isDay) R.drawable.fx_weather_snow else R.drawable.fx_weather_snow_night
-            95, 96, 99 -> if (isDay) R.drawable.fx_weather_storm else R.drawable.fx_weather_storm_night
-            else -> if (isDay) R.drawable.fx_weather_partly_cloudy else R.drawable.fx_weather_partly_cloudy_night
-        }
-
         fun updateSingleWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -315,11 +318,27 @@ class WeatherLunarWidget : AppWidgetProvider() {
                 else -> views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.bg_widget_glass_dark)
             }
 
-            views.setViewVisibility(
-                R.id.iv_weather_effect,
-                if (showWeatherEffect) View.VISIBLE else View.GONE
-            )
-            views.setImageViewResource(R.id.iv_weather_effect, weatherEffectDrawableForCode(weather.weatherCode, isDay))
+            // Lớp hiệu ứng thời tiết tĩnh (vẽ 1 lần mỗi lần cập nhật, không animation)
+            var effectBitmap: android.graphics.Bitmap? = null
+            if (showWeatherEffect) {
+                val wDp = availableWidthDp(context, appWidgetManager, appWidgetId).takeIf { it > 0f } ?: 300f
+                val hDp = availableDp.takeIf { it > 0f } ?: 130f
+                effectBitmap = WeatherEffectPainter.createBitmap(
+                    widthDp = wDp,
+                    heightDp = hDp,
+                    density = context.resources.displayMetrics.density,
+                    cornerDp = if (bgMode == 2) 26f else 28f,
+                    weatherCode = weather.weatherCode,
+                    isDay = isDay,
+                    lightBg = (bgMode == 1)
+                )
+            }
+            if (effectBitmap != null) {
+                views.setImageViewBitmap(R.id.iv_weather_effect, effectBitmap)
+                views.setViewVisibility(R.id.iv_weather_effect, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.iv_weather_effect, View.GONE)
+            }
 
             val isLightGlass = (bgMode == 1)
             val primaryTextColor = if (isLightGlass) Color.parseColor("#111827") else Color.WHITE
