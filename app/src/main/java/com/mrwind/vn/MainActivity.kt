@@ -6852,7 +6852,7 @@ private object TuViCanChiStore {
     }
 }
 
-/** Màn chờ "Đang xem tử vi / can chi cho bạn…" hiện ~2 giây trước khi lộ thông tin tử vi. */
+/** Màn chờ "Đang xem tử vi cho bạn…" hiện ~2 giây trước khi lộ thông tin tử vi. */
 @Composable
 private fun TuViLoadingPanel(accentColor: Color, palette: AdaptivePalette) {
     val infinite = rememberInfiniteTransition(label = "tuvi_loading")
@@ -6920,7 +6920,7 @@ private fun TuViLoadingPanel(accentColor: Color, palette: AdaptivePalette) {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            "Đang xem tử vi / can chi cho bạn$dots",
+            "Đang xem tử vi cho bạn$dots",
             color = palette.textPrimary,
             fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.bodyMedium,
@@ -6953,17 +6953,36 @@ private fun TuViCanChiSection(
         val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)
     }
-    // Lần mở thẻ đầu tiên trong ngày: hiện màn chờ "Đang xem tử vi…" ~2 giây rồi mới lộ thông tin.
-    // Các lần mở sau trong cùng ngày (kể cả sau khi tắt app) hiện thông tin ngay.
+    // Hoạt ảnh "Đang xem tử vi…" ~2 giây chỉ hiện 1 lần cho mỗi (ngày sinh + giới tính) trong ngày.
+    // - Xem lại đúng ngày sinh + giới tính đã xem hôm nay (kể cả xóa rồi nhập lại, hay tắt app): hiện thông tin ngay.
+    // - Ngày sinh mới, hoặc cùng ngày sinh nhưng khác giới tính: hiện lại hoạt ảnh.
+    // - Sang ngày mới: danh sách đã xem được làm mới.
     val loadingPrefs = remember { context.getSharedPreferences("tuvi_loading", Context.MODE_PRIVATE) }
-    var shownDay by remember { mutableStateOf(loadingPrefs.getInt("shown_day", 0)) }
-    val showLoading = expanded && shownDay != todayKey
-    LaunchedEffect(expanded, todayKey, birth != null) {
-        // Chỉ tính là "đã xem hôm nay" khi thật sự có thông tin tử vi để xem (đã nhập ngày sinh)
-        if (expanded && birth != null && shownDay != todayKey) {
+    fun birthKeyOf(b: TuViBirth) = "${b.day}-${b.month}-${b.year}-${if (b.isMale) "M" else "F"}"
+    var seenKeys by remember(todayKey) {
+        mutableStateOf(
+            if (loadingPrefs.getInt("shown_day", 0) == todayKey) {
+                loadingPrefs.getStringSet("seen_keys", null)?.toSet()
+                    // Tương thích bản cũ: đã xem hôm nay nhưng chưa lưu khóa -> coi như đã xem ngày sinh hiện tại
+                    ?: birth?.let { setOf(birthKeyOf(it)) }
+                    ?: emptySet()
+            } else {
+                emptySet()
+            }
+        )
+    }
+    val currentBirthKey = birth?.let { birthKeyOf(it) }
+    val showLoading = expanded && currentBirthKey != null && currentBirthKey !in seenKeys
+    LaunchedEffect(expanded, todayKey, currentBirthKey) {
+        // Chỉ tính là "đã xem" khi thật sự có thông tin tử vi để xem (đã nhập ngày sinh)
+        if (expanded && currentBirthKey != null && currentBirthKey !in seenKeys) {
             delay(2000)
-            loadingPrefs.edit().putInt("shown_day", todayKey).apply()
-            shownDay = todayKey
+            val updated = seenKeys + currentBirthKey
+            loadingPrefs.edit()
+                .putInt("shown_day", todayKey)
+                .putStringSet("seen_keys", updated)
+                .apply()
+            seenKeys = updated
         }
     }
 
