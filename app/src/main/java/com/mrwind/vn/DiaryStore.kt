@@ -80,7 +80,9 @@ class DiaryParsedEntry(
     val entry: DiaryEntry,
     val photoBytes: ByteArray?,
     val inlineBytes: ByteArray? = null,
-    val audioBytes: ByteArray? = null
+    val audioBytes: ByteArray? = null,
+    /** Khối thời tiết gắn với bài (null = bài không có). */
+    val weather: String? = null
 )
 
 object DiaryStore {
@@ -178,6 +180,26 @@ object DiaryStore {
 
     /** Đoạn ghi âm đính kèm bài (AAC trong m4a, mono 16kHz 32kbps ~ 1,2MB cho 5 phút). */
     fun audioFile(context: Context, id: String) = File(dir(context), "${id}_au.m4a")
+
+    /** Khối thời tiết gắn với bài: 1 dòng chữ, hiện thành khung riêng ở đầu bài (không nằm trong chữ của bài, không vào thẻ). */
+    fun weatherFile(context: Context, id: String) = File(dir(context), "${id}_wx.txt")
+
+    /**
+     * Màn soạn thảo đặt giá trị này ngay trước khi lưu: null = không đổi khối thời tiết, "" = xóa khối,
+     * còn lại = nội dung khối. [save] đọc rồi xóa giá trị này.
+     */
+    @Volatile
+    var weatherToSave: String? = null
+
+    suspend fun loadWeather(context: Context, id: String): String? = withContext(Dispatchers.IO) {
+        try {
+            if (!ID_REGEX.matches(id)) return@withContext null
+            val f = weatherFile(context, id)
+            if (f.exists()) f.readText(Charsets.UTF_8).trim().take(200).takeIf { it.isNotEmpty() } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /** Chữ hiện ở thẻ trong danh sách: bỏ ký tự ảnh, thay bằng nhãn [Ảnh]. */
     fun previewText(text: String): String {
@@ -363,6 +385,8 @@ object DiaryStore {
         audioSource: File? = null
     ): Boolean =
         withContext(Dispatchers.IO) {
+            val wx = weatherToSave
+            weatherToSave = null
             try {
                 if (entry.bg.kind == 2) {
                     if (photo != null) {
@@ -391,6 +415,12 @@ object DiaryStore {
                         dst.delete()
                     }
                 }
+                // Khối thời tiết: null = giữ nguyên, rỗng = xóa, có chữ = ghi lại
+                if (wx != null) {
+                    val wf = weatherFile(context, entry.id)
+                    if (wx.isBlank()) wf.delete()
+                    else writeAtomic(wf, wx.trim().take(200).toByteArray(Charsets.UTF_8))
+                }
                 writeAtomic(entryFile(context, entry.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
                 true
             } catch (_: Exception) {
@@ -413,6 +443,7 @@ object DiaryStore {
         photoFile(context, id).delete()
         inlineFile(context, id).delete()
         audioFile(context, id).delete()
+        weatherFile(context, id).delete()
     }
 
     suspend fun deleteAll(context: Context) = withContext(Dispatchers.IO) {
@@ -532,6 +563,10 @@ object DiaryStore {
                         if (auf.exists() && auf.length() < 2_200_000L) {
                             o.put("audioB64", Base64.encodeToString(auf.readBytes(), Base64.NO_WRAP))
                         }
+                        val wxf = weatherFile(context, e.id)
+                        if (wxf.exists() && wxf.length() < 2_000L) {
+                            o.put("weather", wxf.readText(Charsets.UTF_8).trim())
+                        }
                         if (!first) w.write(",")
                         first = false
                         w.write(o.toString())
@@ -606,6 +641,7 @@ object DiaryStore {
         var photo: ByteArray? = null
         var inline: ByteArray? = null
         var audio: ByteArray? = null
+        var weather: String? = null
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
@@ -623,6 +659,7 @@ object DiaryStore {
                     r.endArray()
                 }
                 "bg" -> bg = parseBg(r)
+                "weather" -> weather = if (r.peek() == android.util.JsonToken.STRING) r.nextString().trim().take(200) else { r.skipValue(); null }
                 "inlineB64" -> {
                     val s = r.nextString()
                     if (s.length < 3_000_000) {
@@ -671,7 +708,7 @@ object DiaryStore {
             themeIndex = bg.themeIndex.coerceAtLeast(0),
             styleIndex = bg.styleIndex.coerceAtLeast(0)
         )
-        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg, title), photo, inline, audio)
+        return DiaryParsedEntry(DiaryEntry(id, date, created, updated, text, clamped, safeBg, title), photo, inline, audio, weather)
     }
 
     private fun parseRun(r: JsonReader): DiaryRun {
@@ -780,6 +817,10 @@ object DiaryStore {
                 val auBytes = p.audioBytes
                 if (auBytes != null && auBytes.isNotEmpty()) writeAtomic(audioFile(context, e.id), auBytes)
                 else audioFile(context, e.id).delete()
+                // Khối thời tiết của bài
+                val wxText = p.weather
+                if (!wxText.isNullOrBlank()) writeAtomic(weatherFile(context, e.id), wxText.trim().toByteArray(Charsets.UTF_8))
+                else weatherFile(context, e.id).delete()
                 writeAtomic(entryFile(context, e.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
                 count++
             }

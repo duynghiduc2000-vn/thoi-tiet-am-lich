@@ -29,6 +29,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -574,49 +575,43 @@ private fun diaryWeatherEmoji(code: Int): String = when (code) {
     else -> "🌤️"
 }
 
-/** Hai dòng: thời tiết hiện tại / âm lịch hôm nay (dùng đúng dữ liệu đã lưu của app, không tự bịa). */
-private fun diaryWeatherHeader(w: WeatherCache, lunar: LunarDateInfo): String {
-    val line1 = "${diaryWeatherEmoji(w.weatherCode)} ${w.currentTemp} • ${w.minTemp}–${w.maxTemp} • ${w.description}"
-    val leap = if (lunar.isLeap) " nhuận" else ""
-    val line2 = "Âm lịch ${lunar.day}/${lunar.month}$leap • Ngày ${lunar.dayCanChi}"
-    return line1 + "\n" + line2
-}
+/** Một dòng thời tiết hiện tại (dùng đúng dữ liệu đã lưu của app, không tự bịa). Không kèm âm lịch. */
+private fun diaryWeatherHeader(w: WeatherCache): String =
+    "${diaryWeatherEmoji(w.weatherCode)} ${w.currentTemp} • ${w.minTemp}–${w.maxTemp} • ${w.description}"
 
 /**
- * Gộp [header] (+ một dấu xuống dòng) thành chữ thường ở ngay đầu bài. Con trỏ của người dùng được dời theo.
+ * Khối thời tiết ở đầu khung nhập: khối riêng biệt, bo góc, có viền bao quanh (giống khung ảnh chèn), nằm ngoài chữ của bài.
+ * Chữ nhỏ, 1 dòng; nếu dài hơn chiều rộng khối thì tự chạy ngang.
  */
-private fun diaryInsertTopLine(buf: RichBuffer, header: String) {
-    val old = buf.tfv
-    val shift = header.length + 1
-    val back = androidx.compose.ui.text.TextRange(old.selection.start + shift, old.selection.end + shift)
-    buf.onValueChange(
-        androidx.compose.ui.text.input.TextFieldValue(header + "\n" + old.text, back)
-    )
-    buf.onValueChange(buf.tfv.copy(selection = back))
-}
-
-/** Khung thời tiết - âm lịch chèn ở đầu khung nhập: khối riêng biệt, bo góc, có viền bao quanh (giống khung ảnh chèn). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DiaryWeatherBlock(header: String, ink: Color, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    val shape = RoundedCornerShape(12.dp)
+    Box(
         modifier = modifier
-            .padding(bottom = 10.dp)
+            .padding(bottom = 8.dp)
             .fillMaxWidth()
             .clip(shape)
             .background(ink.copy(alpha = 0.07f))
             .border(1.dp, ink.copy(alpha = 0.35f), shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        header.split("\n").forEach { line ->
-            Text(line, color = ink, fontSize = 15.sp, lineHeight = 21.sp)
-        }
+        Text(
+            header.replace('\n', ' '),
+            color = ink,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .basicMarquee(iterations = Int.MAX_VALUE)
+        )
     }
 }
 
 /**
- * Thanh tab mỏng chứa nút chữ T, chỉ hiện khi bàn phím đang mở. Gồm 6 ô đều nhau: 2 ô trống bên trái, nút thời tiết - âm lịch,
+ * Thanh tab mỏng chứa nút chữ T, chỉ hiện khi bàn phím đang mở. Gồm 6 ô đều nhau: 2 ô trống bên trái, nút thời tiết,
  * (để dành thêm tính năng sau), nút chèn ảnh và chữ T ở ô cuối. Bấm T thì [DiaryFormatToolbar] sổ ra che kín thanh này.
  * Muốn thêm tính năng: đặt một [DiaryFormatButton] trong `Box(Modifier.weight(1f))` thay cho một ô trống.
  */
@@ -647,7 +642,7 @@ private fun DiaryTextTabBar(
     ) {
         // Ô 1..2: còn trống
         repeat(2) { Spacer(Modifier.weight(1f)) }
-        // Ô 3: chèn thời tiết + âm lịch ở đầu bài. Đang chèn thì biểu tượng đổi sang màu chủ đề (nền nút giữ nguyên); bấm lần nữa để xóa khối vừa chèn
+        // Ô 3: chèn khối thời tiết ở đầu bài. Đang chèn thì biểu tượng đổi sang màu chủ đề (nền nút giữ nguyên); bấm lần nữa để bỏ khối
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(
                 active = false,
@@ -664,7 +659,7 @@ private fun DiaryTextTabBar(
                 } else {
                     Icon(
                         Icons.Default.WbSunny,
-                        contentDescription = if (weatherActive) "Xóa thời tiết và âm lịch đã chèn" else "Chèn thời tiết và âm lịch",
+                        contentDescription = if (weatherActive) "Bỏ khối thời tiết" else "Chèn thời tiết",
                         tint = if (weatherActive) accent else palette.textPrimary,
                         modifier = Modifier.requiredSize(DiaryIconPhoto)
                     )
@@ -1417,11 +1412,25 @@ private fun DiaryEditorScreen(
     // (để xóa nền xong mà nội dung y như lúc mở thì không bị tính là "chưa lưu")
     var bgRandomUsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var bgDirtyBeforeRandom by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    // Khối thời tiết + âm lịch (chưa lưu): hiện thành một khung riêng ở đầu khung nhập giống ảnh chèn, KHÔNG nằm trong chữ
-    // của bài nên không sửa được và không vào thẻ chia sẻ. Khi lưu nó mới được gộp thành chữ thường (xem doSave).
+    // Khối thời tiết: hiện thành một khung riêng ở đầu khung nhập giống ảnh chèn, KHÔNG nằm trong chữ của bài
+    // (không sửa được, không vào thẻ chia sẻ, không tính vào giới hạn ký tự). Được lưu kèm bài và hiện lại khi mở bài.
     var weatherHeader by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var weatherLoading by remember { mutableStateOf(false) }
     var weatherBlockHeightPx by remember { mutableIntStateOf(0) }
+    // Khối thời tiết đã lưu trong bài (để biết khi nào có thay đổi chưa lưu) và cờ đã nạp từ bộ nhớ
+    var weatherSaved by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var weatherLoaded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val weatherChanged = weatherHeader != weatherSaved
+    LaunchedEffect(s.entryId, s.savedId) {
+        if (weatherLoaded) return@LaunchedEffect
+        val id = (s.entryId ?: s.savedId)?.toString() ?: return@LaunchedEffect
+        weatherLoaded = true
+        val saved = DiaryStore.loadWeather(context, id)
+        if (saved != null && weatherHeader == null && weatherSaved == null) {
+            weatherHeader = saved
+            weatherSaved = saved
+        }
+    }
 
     // Thanh chữ T chỉ hiện khi bàn phím đang mở. Riêng lúc đang mở hộp chọn file font (bàn phím tạm ẩn) thì giữ thanh lại.
     val imeVisible = WindowInsets.isImeVisible
@@ -1595,7 +1604,7 @@ private fun DiaryEditorScreen(
 
     fun requestClose() {
         if (rec.recorder != null) stopRecording()   // đưa đoạn đang ghi vào bài để hỏi lưu như bình thường
-        if (s.dirty || weatherHeader != null) s.showUnsaved = true else closeEditor()
+        if (s.dirty || weatherHeader != weatherSaved) s.showUnsaved = true else closeEditor()
     }
 
     fun doSave(thenClose: Boolean, askContinue: Boolean = false) {
@@ -1605,16 +1614,17 @@ private fun DiaryEditorScreen(
             return
         }
         if (s.busy) return
-        // Lưu: khối thời tiết - âm lịch trở thành chữ thường ở đầu bài (sửa / xóa được), nút chèn tắt
-        weatherHeader?.let { h ->
-            diaryInsertTopLine(buf, h)
-            weatherHeader = null
-        }
+        // Khối thời tiết được lưu kèm bài và vẫn là một khối riêng (nút chèn vẫn sáng). Chỉ ghi lại khi có thay đổi.
+        val wxNow = weatherHeader
+        val wxChanged = wxNow != weatherSaved
         s.busy = true
         scope.launch {
+            DiaryStore.weatherToSave = if (wxChanged) (wxNow ?: "") else null
             val ok = state.save(s)
+            DiaryStore.weatherToSave = null
             s.busy = false
             if (ok) {
+                weatherSaved = wxNow
                 if (askContinue) {
                     focusManager.clearFocus()
                     s.showSavedAsk = true
@@ -1799,7 +1809,7 @@ private fun DiaryEditorScreen(
     // Khung chữ tự cuộn (để ảnh chèn cuộn cùng chữ): đo vùng nhìn thấy, tính chiều cao ảnh rồi kéo cao dòng chứa ảnh
     val textScroll = rememberScrollState()
 
-    // Nút thời tiết: bấm lần đầu hiện khối ở đầu khung nhập (nút đổi màu), bấm lần nữa thì bỏ khối.
+    // Nút thời tiết: bấm lần đầu hiện khối ở đầu khung nhập (nút đổi màu), bấm lần nữa thì bỏ khối. Lưu bài thì khối được lưu theo.
     val weatherActive = weatherHeader != null
     fun toggleWeatherHeader() {
         if (weatherHeader != null) {
@@ -1819,12 +1829,7 @@ private fun DiaryEditorScreen(
                     toast("Chưa có dữ liệu thời tiết, kiểm tra mạng rồi thử lại")
                     return@launch
                 }
-                val header = diaryWeatherHeader(w, LunarCalendar.todayLunar())
-                if (buf.text.length + header.length + 1 > DiaryStore.MAX_CHARS) {
-                    toast("Không đủ chỗ để chèn (tối đa ${DiaryStore.MAX_CHARS} ký tự)")
-                    return@launch
-                }
-                weatherHeader = header
+                weatherHeader = diaryWeatherHeader(w)
                 textScroll.animateScrollTo(0)
             } finally {
                 weatherLoading = false
@@ -1948,7 +1953,7 @@ private fun DiaryEditorScreen(
                 DiaryHistoryButton(Icons.Default.Undo, "Hoàn tác", buf.canUndo, palette.textPrimary) { buf.undo() }
                 DiaryHistoryButton(Icons.Default.Redo, "Làm lại", buf.canRedo, palette.textPrimary) { buf.redo() }
                 Spacer(Modifier.weight(1f))
-                val len = buf.text.length + (weatherHeader?.let { it.length + 1 } ?: 0)
+                val len = buf.text.length
                 Text(
                     "$len/${DiaryStore.MAX_CHARS}",
                     fontSize = 12.sp,
@@ -1956,7 +1961,7 @@ private fun DiaryEditorScreen(
                     color = if (len >= DiaryStore.MAX_CHARS) Color(0xFFE53935) else palette.textSecondary,
                     maxLines = 1
                 )
-                if (s.dirty) {
+                if (s.dirty || weatherChanged) {
                     Text("  • chưa lưu", fontSize = 12.sp, color = accent, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
@@ -2046,7 +2051,7 @@ private fun DiaryEditorScreen(
                             .padding(bottom = textBottomReserve)
                     ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                    // Khối thời tiết - âm lịch: khung riêng ở đầu, cuộn cùng chữ
+                    // Khối thời tiết: khung riêng ở đầu, cuộn cùng chữ
                     weatherHeader?.let { wh ->
                         DiaryWeatherBlock(
                             header = wh,
@@ -2057,15 +2062,7 @@ private fun DiaryEditorScreen(
                     Box(modifier = Modifier.fillMaxWidth()) {
                     BasicTextField(
                         value = buf.tfv,
-                        onValueChange = { nv ->
-                            // Khối thời tiết (chưa lưu) cũng tính vào giới hạn ký tự vì khi lưu nó thành chữ thường
-                            val wh = weatherHeader
-                            if (wh != null && nv.text.length > buf.text.length &&
-                                nv.text.length + wh.length + 1 > DiaryStore.MAX_CHARS
-                            ) {
-                                // hết chỗ -> bỏ qua ký tự mới
-                            } else buf.onValueChange(nv)
-                        },
+                        onValueChange = { nv -> buf.onValueChange(nv) },
                         textStyle = TextStyle(
                             color = ink,
                             fontSize = BASE_FONT_SP.sp,
