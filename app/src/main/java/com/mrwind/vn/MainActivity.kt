@@ -8294,6 +8294,8 @@ fun ThoiTietAmLichApp() {
     // Kiểm tra cập nhật thủ công (nút Tải xuống): 0 = đang kiểm tra, 1 = đã mới nhất, 2 = lỗi
     var manualCheckStage by remember { mutableIntStateOf(0) }
     var manualCheckTick by remember { mutableIntStateOf(0) }
+    var manualCheckNotes by remember { mutableStateOf("") }
+    var showChangelogPopup by remember { mutableStateOf(false) }
 
     fun attemptInstallUpdate() {
         val f = updateFile ?: return
@@ -8514,7 +8516,10 @@ fun ThoiTietAmLichApp() {
                 updateProgress = 0f
                 updateInfo = result.info
             }
-            UpdateHelper.UpdateCheck.UpToDate -> manualCheckStage = 1
+            is UpdateHelper.UpdateCheck.UpToDate -> {
+                manualCheckNotes = result.notes
+                manualCheckStage = 1
+            }
             UpdateHelper.UpdateCheck.Failed -> manualCheckStage = 2
         }
     }
@@ -12797,6 +12802,20 @@ fun ThoiTietAmLichApp() {
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center
                             )
+                            if (manualCheckStage == 1 && manualCheckNotes.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Xem changelogs",
+                                    fontSize = 12.sp,
+                                    color = accentCompose,
+                                    textDecoration = TextDecoration.Underline,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { showChangelogPopup = true }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                             if (manualCheckStage != 0) {
                                 Spacer(modifier = Modifier.height(18.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -12829,6 +12848,66 @@ fun ThoiTietAmLichApp() {
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up xem changelogs của phiên bản hiện tại (mở từ pop-up kiểm tra cập nhật)
+                AnimatedPopupOverlay(
+                    visible = showChangelogPopup,
+                    onDismiss = { showChangelogPopup = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(24.dp)
+                        ) {
+                            Text(
+                                text = "Changelogs",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = accentCompose,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Phiên bản ${UpdateHelper.installedVersionName(appContext)}",
+                                fontSize = 14.sp,
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 280.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 12.dp)
+                            ) {
+                                Text(
+                                    text = manualCheckNotes,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    color = palette.popupTextSecondary,
+                                    textAlign = TextAlign.Start,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(18.dp))
+                            Button(
+                                onClick = { showChangelogPopup = false },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                Text("Ok", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
