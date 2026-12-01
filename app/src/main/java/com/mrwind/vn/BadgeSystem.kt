@@ -10,10 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -2271,22 +2274,61 @@ private fun BadgeCollectionScreen(
         }
     }
 
-    // Danh sách huy hiệu của loại đang mở. Ô cũ thu lại trước, rồi ô mới mới bung ra.
-    BadgeTrack.entries.forEach { track ->
-        AnimatedVisibility(
-            visible = openTrack == track,
-            enter = fadeIn(tween(250, delayMillis = 220)) +
-                expandVertically(tween(300, delayMillis = 220), expandFrom = Alignment.Top),
-            exit = fadeOut(tween(180)) +
-                shrinkVertically(tween(220), shrinkTowards = Alignment.Top)
-        ) {
-            Column {
-                BadgeTrackSection(
-                    track = track, palette = palette, accent = accent, state = state,
-                    today = today, careCount = careCount, animate = animate,
-                    onOpenDetail = onOpenDetail
-                )
+    // Danh sách huy hiệu của loại đang mở.
+    // Khung chứa có chiều cao CỐ ĐỊNH (= loại cao nhất) nên khung lớn đứng yên khi đổi loại;
+    // chỉ nội dung bên trong trượt nhẹ + mờ dần giữa hai loại.
+    val prevOpen = remember { mutableStateOf(openTrack) }
+    val dir = remember(openTrack) { if (openTrack.ordinal >= prevOpen.value.ordinal) 1 else -1 }
+    SideEffect { prevOpen.value = openTrack }
+
+    FixedHeightTrackArea(
+        measureContent = { track ->
+            // Bản "nhẹ" (không vẽ huy hiệu thật) chỉ để đo chiều cao
+            BadgeTrackSection(
+                track = track, palette = palette, accent = accent, state = state,
+                today = today, careCount = careCount, animate = false,
+                onOpenDetail = {}, placeholderMedals = true
+            )
+        }
+    ) {
+        BadgeTrack.entries.forEach { track ->
+            AnimatedVisibility(
+                visible = openTrack == track,
+                enter = fadeIn(tween(240, delayMillis = 120)) +
+                    slideInHorizontally(tween(280, delayMillis = 120)) { w -> dir * w / 6 },
+                exit = fadeOut(tween(160)) +
+                    slideOutHorizontally(tween(240)) { w -> -dir * w / 6 }
+            ) {
+                Column {
+                    BadgeTrackSection(
+                        track = track, palette = palette, accent = accent, state = state,
+                        today = today, careCount = careCount, animate = animate,
+                        onOpenDetail = onOpenDetail
+                    )
+                }
             }
+        }
+    }
+}
+
+/** Đo trước chiều cao của mọi loại huy hiệu, rồi giữ khung ở chiều cao lớn nhất để không bị nhún. */
+@Composable
+private fun FixedHeightTrackArea(
+    measureContent: @Composable (BadgeTrack) -> Unit,
+    content: @Composable () -> Unit
+) {
+    SubcomposeLayout(modifier = Modifier.fillMaxWidth().clipToBounds()) { constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        var maxH = 0
+        BadgeTrack.entries.forEach { track ->
+            subcompose("measure_${track.key}") { measureContent(track) }.forEach {
+                maxH = maxOf(maxH, it.measure(loose).height)
+            }
+        }
+        val fixed = constraints.copy(minHeight = maxH, maxHeight = maxH)
+        val placeables = subcompose("content", content).map { it.measure(fixed) }
+        layout(constraints.maxWidth, maxH) {
+            placeables.forEach { it.place(0, 0) }
         }
     }
 }
@@ -2300,7 +2342,8 @@ private fun BadgeTrackSection(
     today: String,
     careCount: Int,
     animate: Boolean,
-    onOpenDetail: (String) -> Unit
+    onOpenDetail: (String) -> Unit,
+    placeholderMedals: Boolean = false
 ) {
     val list = BadgeCatalog.forTrack(track)
     val got = list.count { state.unlocked.containsKey(it.id) }
@@ -2354,12 +2397,16 @@ private fun BadgeTrackSection(
                         .clickable { onOpenDetail(badge.id) }
                         .padding(vertical = 4.dp)
                 ) {
-                    BadgeMedal(
-                        badge = badge,
-                        unlocked = unlocked,
-                        animate = animate,
-                        medalSize = 62.dp
-                    )
+                    if (placeholderMedals) {
+                        Spacer(modifier = Modifier.size(62.dp))
+                    } else {
+                        BadgeMedal(
+                            badge = badge,
+                            unlocked = unlocked,
+                            animate = animate,
+                            medalSize = 62.dp
+                        )
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = badge.name,
@@ -2615,7 +2662,7 @@ private fun BadgeShareButton(
             .heightIn(min = 46.dp)
     ) {
         Text(
-            text = if (busy) "Đang tạo thẻ ảnh…" else "📤 Chia sẻ • Tạo thẻ ảnh & tải về",
+            text = if (busy) "Đang tạo thẻ ảnh…" else "📤 Chia sẻ thành tích",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             textAlign = TextAlign.Center
