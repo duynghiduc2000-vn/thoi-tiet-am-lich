@@ -108,15 +108,16 @@ object WeatherEffectPainter {
         cornerDp: Float,
         weatherCode: Int,
         isDay: Boolean,
-        lightBg: Boolean
+        lightBg: Boolean,
+        ambientWash: Boolean = true
     ): Bitmap? {
         if (widthDp <= 0f || heightDp <= 0f) return null
         val k = min(min(density, 2f), sqrt(WIDGET_MAX_PIXELS / (widthDp * heightDp)))
         val w = (widthDp * k).roundToInt().coerceAtLeast(8)
         val h = (heightDp * k).roundToInt().coerceAtLeast(8)
-        val key = "w|$w|$h|${(k * 100f).roundToInt()}|$cornerDp|$weatherCode|$isDay|$lightBg"
+        val key = "w|$w|$h|${(k * 100f).roundToInt()}|$cornerDp|$weatherCode|$isDay|$lightBg|$ambientWash"
         return cacheGetOrBuild(key) {
-            renderBitmap(w, h, k, cornerDp, weatherCode, isDay, lightBg)
+            renderBitmap(w, h, k, cornerDp, weatherCode, isDay, lightBg, ambientWash)
         }
     }
 
@@ -142,7 +143,7 @@ object WeatherEffectPainter {
         val bh = (hDp * k).roundToInt().coerceAtLeast(8)
         val key = "p|$bw|$bh|${(k * 100f).roundToInt()}|$weatherCode|$isDay|$lightBg"
         val bmp = cacheGetOrBuild(key) {
-            renderBitmap(bw, bh, k, null, weatherCode, isDay, lightBg)
+            renderBitmap(bw, bh, k, null, weatherCode, isDay, lightBg, true)
         } ?: return
         c.drawBitmap(bmp, null, RectF(0f, 0f, w, h), blitPaint)
     }
@@ -157,12 +158,13 @@ object WeatherEffectPainter {
         cornerDp: Float?,
         weatherCode: Int,
         isDay: Boolean,
-        lightBg: Boolean
+        lightBg: Boolean,
+        ambientWash: Boolean
     ): Bitmap? {
         return try {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            render(canvas, w.toFloat(), h.toFloat(), k, weatherCode, isDay, lightBg)
+            render(canvas, w.toFloat(), h.toFloat(), k, weatherCode, isDay, lightBg, ambientWash)
             if (cornerDp != null) {
                 // Xoá phần nằm ngoài góc bo (DST_OUT với vùng bên ngoài hình chữ nhật bo góc), có khử răng cưa
                 val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -189,16 +191,17 @@ object WeatherEffectPainter {
         u: Float,
         weatherCode: Int,
         isDay: Boolean,
-        lightBg: Boolean
+        lightBg: Boolean,
+        ambientWash: Boolean
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         // Lượt 1: lớp mờ (vầng sáng, mây, sương) -> làm mờ dần về 0 ở 4 mép để không lộ viền khung
-        scene(Ctx(c, paint, true), w, h, u, weatherCode, isDay, lightBg)
+        scene(Ctx(c, paint, true), w, h, u, weatherCode, isDay, lightBg, ambientWash)
         featherEdges(c, paint, w, h, 40f * u)
 
         // Lượt 2: chi tiết rõ nét (đĩa trăng, tia nắng, sao, mưa, tuyết, tia sét)
-        scene(Ctx(c, paint, false), w, h, u, weatherCode, isDay, lightBg)
+        scene(Ctx(c, paint, false), w, h, u, weatherCode, isDay, lightBg, ambientWash)
         paint.shader = null
         paint.xfermode = null
     }
@@ -266,14 +269,16 @@ object WeatherEffectPainter {
         u: Float,
         weatherCode: Int,
         isDay: Boolean,
-        lightBg: Boolean
+        lightBg: Boolean,
+        ambientWash: Boolean
     ) {
         val pal = Pal(lightBg)
         val kind = kindFor(weatherCode)
         val rnd = Random(weatherCode * 31 + if (isDay) 1 else 2)
         val areaDp = (w / u) * (h / u)
 
-        ambient(x, w, h, kind, isDay, pal)
+        // Nền trong suốt thì không phủ màu "không khí" (tránh lộ khung widget trên hình nền)
+        if (ambientWash) ambient(x, w, h, kind, isDay, pal)
 
         when (kind) {
             Kind.CLEAR -> {

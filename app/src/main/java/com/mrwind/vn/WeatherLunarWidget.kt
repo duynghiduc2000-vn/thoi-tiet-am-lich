@@ -330,7 +330,8 @@ class WeatherLunarWidget : AppWidgetProvider() {
                     cornerDp = if (bgMode == 2) 26f else 28f,
                     weatherCode = weather.weatherCode,
                     isDay = isDay,
-                    lightBg = (bgMode == 1)
+                    lightBg = (bgMode == 1),
+                    ambientWash = (bgMode != 2)
                 )
             }
             if (effectBitmap != null) {
