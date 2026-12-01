@@ -6,8 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
 import android.provider.AlarmClock
 import android.util.TypedValue
 import android.view.View
@@ -18,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.TimeZone
+import kotlin.math.max
 
 class WeatherLunarWidget : AppWidgetProvider() {
 
@@ -35,6 +38,16 @@ class WeatherLunarWidget : AppWidgetProvider() {
             updateSingleWidget(context, appWidgetManager, appWidgetId)
         }
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateSingleWidget(context, appWidgetManager, appWidgetId)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -63,6 +76,51 @@ class WeatherLunarWidget : AppWidgetProvider() {
             if (trimmed.isEmpty()) return ""
             val beforeComma = trimmed.substringBefore(",").trim()
             return beforeComma.ifEmpty { trimmed }
+        }
+
+        // Hệ số chiều cao dòng chữ dùng để ước lượng (font hệ thống tiếng Việt thường cao hơn cỡ chữ).
+        // Nếu widget vẫn bị cắt trên máy nào đó thì tăng số này; nếu chữ bị co quá sớm thì giảm số này.
+        private const val LINE_FACTOR = 1.4f
+
+        private fun availableHeightDp(
+            context: Context,
+            manager: AppWidgetManager,
+            appWidgetId: Int
+        ): Float {
+            val options = manager.getAppWidgetOptions(appWidgetId)
+            val portrait = context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            val h = if (portrait) {
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            } else {
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            }
+            return h.toFloat()
+        }
+
+        // Ước lượng chiều cao nội dung widget (dp) khi các cỡ chữ lớn nhỏ được nhân với factor
+        private fun estimateContentHeightDp(
+            factor: Float,
+            clockSp: Float,
+            lunarSp: Float,
+            solarSp: Float,
+            sigSp: Float,
+            showLunar: Boolean,
+            showSolarOrLocation: Boolean,
+            showForecast: Boolean,
+            showSignature: Boolean
+        ): Float {
+            val l = LINE_FACTOR
+            val padding = 20f
+            val pill = 6f + 26f * l
+            val lunar = if (showLunar) lunarSp * factor * l * 2f + 1f else 0f
+            val header = max(pill, lunar)
+            val dateRow = if (showSolarOrLocation) solarSp * factor * l + 1f else 0f
+            val middle = max(clockSp * factor * l, 34f * l + 4f)
+            val bottom = max(
+                if (showForecast) 26f else 0f,
+                if (showSignature) sigSp * factor * l else 0f
+            ) + 2f
+            return padding + header + dateRow + middle + bottom
         }
 
         private fun lockedSpToPx(context: Context, spValue: Float): Float {
@@ -222,10 +280,30 @@ class WeatherLunarWidget : AppWidgetProvider() {
             val showSevenDayForecast = AppPrefs.isShowSevenDayForecast(context)
             val showSignature = AppPrefs.isShowSignature(context)
 
-            val clockPx = lockedSpToPx(context, AppPrefs.clockSp(AppPrefs.getClockScale(context), showSeconds))
-            val lunarPx = lockedSpToPx(context, AppPrefs.lunarSp(AppPrefs.getLunarScale(context)))
-            val solarPx = lockedSpToPx(context, AppPrefs.solarSp(AppPrefs.getSolarScale(context)))
-            val sigPx = lockedSpToPx(context, AppPrefs.sigSp(AppPrefs.getSigScale(context)))
+            val clockSp = AppPrefs.clockSp(AppPrefs.getClockScale(context), showSeconds)
+            val lunarSp = AppPrefs.lunarSp(AppPrefs.getLunarScale(context))
+            val solarSp = AppPrefs.solarSp(AppPrefs.getSolarScale(context))
+            val sigSp = AppPrefs.sigSp(AppPrefs.getSigScale(context))
+
+            // Tự co cỡ chữ nếu widget (tùy máy/launcher) không đủ cao cho cỡ chữ đã chọn
+            var fitFactor = 1f
+            val availableDp = availableHeightDp(context, appWidgetManager, appWidgetId)
+            if (availableDp > 0f) {
+                while (fitFactor > 0.55f &&
+                    estimateContentHeightDp(
+                        fitFactor, clockSp, lunarSp, solarSp, sigSp,
+                        showLunarDate, showSolarDate || showLocationName,
+                        showSevenDayForecast, showSignature
+                    ) > availableDp - 2f
+                ) {
+                    fitFactor -= 0.02f
+                }
+            }
+
+            val clockPx = lockedSpToPx(context, clockSp * fitFactor)
+            val lunarPx = lockedSpToPx(context, lunarSp * fitFactor)
+            val solarPx = lockedSpToPx(context, solarSp * fitFactor)
+            val sigPx = lockedSpToPx(context, sigSp * fitFactor)
 
             val bgMode = AppPrefs.getWidgetBgMode(context)
             when (bgMode) {
