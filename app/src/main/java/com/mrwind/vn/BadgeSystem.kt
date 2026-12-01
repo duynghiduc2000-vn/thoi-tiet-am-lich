@@ -2283,12 +2283,15 @@ private fun BadgeCollectionScreen(
 
     FixedHeightTrackArea(
         measureContent = { track ->
-            // Bản "nhẹ" (không vẽ huy hiệu thật) chỉ để đo chiều cao
-            BadgeTrackSection(
-                track = track, palette = palette, accent = accent, state = state,
-                today = today, careCount = careCount, animate = false,
-                onOpenDetail = {}, placeholderMedals = true
-            )
+            // Bản "nhẹ" (không vẽ huy hiệu thật) chỉ để đo chiều cao.
+            // Phải bọc trong Column để cả loại huy hiệu là MỘT khối, nếu không sẽ chỉ đo từng mảnh rời.
+            Column {
+                BadgeTrackSection(
+                    track = track, palette = palette, accent = accent, state = state,
+                    today = today, careCount = careCount, animate = false,
+                    onOpenDetail = {}, placeholderMedals = true
+                )
+            }
         }
     ) {
         BadgeTrack.entries.forEach { track ->
