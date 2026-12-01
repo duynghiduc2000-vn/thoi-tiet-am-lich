@@ -8081,7 +8081,7 @@ fun ThoiTietAmLichApp() {
     var showLunarDate by remember { mutableStateOf(AppPrefs.isShowLunarDate(context)) }
     var showSolarDate by remember { mutableStateOf(AppPrefs.isShowSolarDate(context)) }
     var showLocationName by remember { mutableStateOf(AppPrefs.isShowLocationName(context)) }
-    val showSevenDayForecast = true
+    var showSevenDayForecast by remember { mutableStateOf(AppPrefs.isShowSevenDayForecast(context)) }
     var showSignature by remember { mutableStateOf(AppPrefs.isShowSignature(context)) }
     var signature by remember { mutableStateOf(AppPrefs.getSignature(context)) }
 
@@ -10577,6 +10577,20 @@ fun ThoiTietAmLichApp() {
                                                 onCheckedChange = { checked ->
                                                     showLocationName = checked
                                                     AppPrefs.setShowLocationName(context, checked)
+                                                    WeatherLunarWidget.updateAllWidgets(context)
+                                                }
+                                            )
+                                            SectionHairline(palette)
+
+                                            FlatSwitchRow(
+                                                title = "Hiển thị dự báo thời tiết",
+                                                subtitle = "Bật/tắt dự báo thời tiết 7 ngày sắp tới",
+                                                checked = showSevenDayForecast,
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                onCheckedChange = { checked ->
+                                                    showSevenDayForecast = checked
+                                                    AppPrefs.setShowSevenDayForecast(context, checked)
                                                     WeatherLunarWidget.updateAllWidgets(context)
                                                 }
                                             )
