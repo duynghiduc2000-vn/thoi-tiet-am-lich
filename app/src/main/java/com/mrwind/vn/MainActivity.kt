@@ -16993,7 +16993,7 @@ private fun CompactDualCard(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(if (expanded) accentColor else accentColor.copy(alpha = 0.65f))
+                        .background(if (expanded) accentColor else palette.textSecondary.copy(alpha = 0.55f))
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
@@ -17102,7 +17102,7 @@ internal fun CollapsibleSectionCard(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (expanded) accentColor else accentColor.copy(alpha = 0.65f))
+                            .background(if (expanded) accentColor else palette.textSecondary.copy(alpha = 0.55f))
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
