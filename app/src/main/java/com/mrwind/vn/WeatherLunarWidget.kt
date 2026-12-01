@@ -51,15 +51,11 @@ class WeatherLunarWidget : AppWidgetProvider() {
                     }
                 }
             }
-            ACTION_OPEN_CLOCK -> {
-                openSystemClockApp(context)
-            }
         }
     }
 
     companion object {
         const val ACTION_REFRESH_WEATHER = "com.mrwind.vn.ACTION_REFRESH_WEATHER"
-        const val ACTION_OPEN_CLOCK = "com.mrwind.vn.ACTION_OPEN_CLOCK"
         private const val TARGET_CLOCK_PACKAGE = "com.android.deskclock"
 
         private fun formatShortLocationName(rawLocation: String): String {
@@ -73,37 +69,10 @@ class WeatherLunarWidget : AppWidgetProvider() {
             return spValue * context.resources.displayMetrics.density
         }
 
-        private fun launchPackageIfAvailable(context: Context, packageName: String): Boolean {
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            return try {
-                context.startActivity(launchIntent)
-                true
-            } catch (_: Exception) {
-                false
-            }
-        }
-
-        private fun openSystemClockApp(context: Context) {
-            if (launchPackageIfAvailable(context, TARGET_CLOCK_PACKAGE)) return
-
-            val candidates = listOf(
-                Intent(AlarmClock.ACTION_SHOW_ALARMS),
-                Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_CLOCK")
-            )
-            for (candidate in candidates) {
-                candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                val resolved = candidate.resolveActivity(context.packageManager)
-                if (resolved != null) {
-                    try {
-                        context.startActivity(candidate)
-                        return
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-
-            val fallbackPackages = listOf(
+        private fun buildClockLaunchIntent(context: Context): Intent {
+            val pm = context.packageManager
+            val pkgs = listOf(
+                TARGET_CLOCK_PACKAGE,
                 "com.google.android.deskclock",
                 "com.miui.clock",
                 "com.sec.android.app.clockpackage",
@@ -112,9 +81,12 @@ class WeatherLunarWidget : AppWidgetProvider() {
                 "com.vivo.clock",
                 "com.huawei.deskclock"
             )
-            for (pkg in fallbackPackages) {
-                if (launchPackageIfAvailable(context, pkg)) return
+            for (pkg in pkgs) {
+                pm.getLaunchIntentForPackage(pkg)?.let {
+                    return it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             }
+            return Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         fun requestPinWidget(context: Context): Boolean {
@@ -370,13 +342,10 @@ class WeatherLunarWidget : AppWidgetProvider() {
             views.setTextColor(R.id.tv_signature, accentColor)
             views.setTextViewTextSize(R.id.tv_signature, TypedValue.COMPLEX_UNIT_PX, sigPx)
 
-            val clockIntent = Intent(context, WeatherLunarWidget::class.java).apply {
-                action = ACTION_OPEN_CLOCK
-            }
-            val clockPending = PendingIntent.getBroadcast(
+            val clockPending = PendingIntent.getActivity(
                 context,
                 appWidgetId + 50,
-                clockIntent,
+                buildClockLaunchIntent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.tv_clock, clockPending)
