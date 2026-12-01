@@ -248,7 +248,7 @@ class WeatherLunarWidget : AppWidgetProvider() {
             val secondaryTextColor = if (isLightGlass) Color.parseColor("#374151") else Color.parseColor("#E5E7EB")
 
             views.setViewVisibility(R.id.tv_lunar_date, if (showLunarDate) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.tv_lunar_date, lunar.shortSummary())
+            views.setTextViewText(R.id.tv_lunar_date, lunar.shortSummary().replace(" - ", "\n").replace("Ngày ", "N. ").replace("Âm:", "Âm lịch:"))
             views.setTextColor(R.id.tv_lunar_date, accentColor)
             views.setTextViewTextSize(R.id.tv_lunar_date, TypedValue.COMPLEX_UNIT_PX, lunarPx)
 
