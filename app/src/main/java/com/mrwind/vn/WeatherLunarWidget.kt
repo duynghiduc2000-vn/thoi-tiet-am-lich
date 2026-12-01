@@ -237,7 +237,7 @@ class WeatherLunarWidget : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_weather_lunar)
-            val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+            val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
             val isDay = isDaytimeHour(cal.get(Calendar.HOUR_OF_DAY))
             val lunar = LunarCalendar.todayLunar()
             val weather = AppPrefs.getWeather(context)

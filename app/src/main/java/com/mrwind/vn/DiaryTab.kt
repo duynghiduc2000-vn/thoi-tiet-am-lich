@@ -221,16 +221,16 @@ class DiaryUiState(private val appContext: Context) {
     /** App nằm nền quá 2 phút rồi quay lại thì khóa lại (trừ khi đang viết dở). Đổi tab thì không khóa. */
     fun onAppResumedChanged(resumed: Boolean) {
         if (!resumed) {
-            leftAt = System.currentTimeMillis()
+            leftAt = TrueTime.now()
         } else {
-            if (leftAt > 0L && editor == null && System.currentTimeMillis() - leftAt > 120_000L) lock()
+            if (leftAt > 0L && editor == null && TrueTime.now() - leftAt > 120_000L) lock()
             leftAt = 0L
         }
     }
 
     /** Kiểm tra mã PIN, có giới hạn số lần nhập sai. Trả về thông báo lỗi, hoặc null nếu đúng. */
     fun verifyPinWithLimit(pin: String): String? {
-        val now = System.currentTimeMillis()
+        val now = TrueTime.now()
         if (now < lockedUntil) {
             return "Nhập sai nhiều lần, thử lại sau ${(lockedUntil - now) / 1000 + 1} giây"
         }
@@ -272,7 +272,7 @@ class DiaryUiState(private val appContext: Context) {
     suspend fun save(session: DiaryEditorSession): Boolean {
         val text = session.buffer.text
         if (text.isBlank()) return false
-        val now = System.currentTimeMillis()
+        val now = TrueTime.now()
         val id = session.savedId ?: DiaryStore.newId()
         val created = if (session.savedId == null) now else session.savedCreatedAt
         val keepTitle = entries.firstOrNull { it.id == id }?.title ?: ""
@@ -317,7 +317,7 @@ class DiaryUiState(private val appContext: Context) {
     /** Đổi tên tiêu đề thẻ nhật kí. Tên trống = quay về "Nhật kí N". */
     suspend fun rename(e: DiaryEntry, newTitle: String): Boolean {
         val t = newTitle.trim().take(DiaryStore.MAX_TITLE)
-        val updated = e.copy(title = t, updatedAt = System.currentTimeMillis())
+        val updated = e.copy(title = t, updatedAt = TrueTime.now())
         val ok = DiaryStore.save(appContext, updated, null)
         if (ok) {
             entries = entries.map { if (it.id == e.id) updated else it }
@@ -402,7 +402,7 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
             d
         )
         // Không cho chọn ngày trong tương lai
-        dlg.datePicker.maxDate = System.currentTimeMillis()
+        dlg.datePicker.maxDate = TrueTime.now()
         dlg.show()
     }
 

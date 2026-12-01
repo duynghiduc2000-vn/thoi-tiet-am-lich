@@ -368,13 +368,13 @@ object BadgeHelper {
     private fun formatKey(y: Int, m: Int, d: Int): String = String.format(Locale.US, "%04d-%02d-%02d", y, m, d)
 
     fun todayKey(): String {
-        val c = Calendar.getInstance(tz())
+        val c = trueCalendar(tz())
         return formatKey(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     }
 
     /** Bây giờ có nằm trong khung giờ dậy sớm không. */
     fun isEarlyNow(): Boolean {
-        val h = Calendar.getInstance(tz()).get(Calendar.HOUR_OF_DAY)
+        val h = trueCalendar(tz()).get(Calendar.HOUR_OF_DAY)
         return h >= EARLY_START_HOUR && h < EARLY_END_HOUR
     }
 
@@ -390,7 +390,7 @@ object BadgeHelper {
         val (y, m, d) = parseKey(key) ?: return false
         if (y !in 2000..2200) return false
         return try {
-            val c = Calendar.getInstance(tz())
+            val c = trueCalendar(tz())
             c.isLenient = false
             c.clear()
             c.set(y, m - 1, d)
@@ -403,7 +403,7 @@ object BadgeHelper {
 
     fun shiftDay(key: String, delta: Int): String {
         val (y, m, d) = parseKey(key) ?: return key
-        val c = Calendar.getInstance(tz())
+        val c = trueCalendar(tz())
         c.clear()
         c.set(y, m - 1, d)
         c.add(Calendar.DAY_OF_MONTH, delta)
@@ -1992,7 +1992,7 @@ private fun CheckInCalendarScreen(
     }
     Spacer(modifier = Modifier.height(4.dp))
 
-    val first = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+    val first = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
         clear()
         set(viewYear, viewMonth - 1, 1)
     }

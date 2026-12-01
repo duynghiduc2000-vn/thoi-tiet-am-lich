@@ -229,6 +229,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -555,7 +559,7 @@ private object DailyLuckyHelper {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         }
-        return fmt.format(Date())
+        return fmt.format(Date(TrueTime.now()))
     }
 
     fun getTodayLuckyIfExists(context: Context): DailyLuckyData? {
@@ -1821,7 +1825,7 @@ private fun drawXam(): XamResult {
 private fun isLiXiSeasonNow(): Boolean {
     if (LIXI_FORCE_SHOW_FOR_TESTING) return true
     return try {
-        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         val lunar = LunarCalendar.convertSolarToLunar(
             c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)
         )
@@ -1876,7 +1880,7 @@ private object DailyMoodHelper {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         }
-        return fmt.format(Date())
+        return fmt.format(Date(TrueTime.now()))
     }
 
     fun loadOrResetToday(context: Context): DailyMoodState {
@@ -1958,7 +1962,7 @@ private object MoodLogHelper {
     }
 
     fun addEntry(context: Context, mood: DailyMoodType, weatherCode: Int) {
-        val cal = Calendar.getInstance(TimeZone.getTimeZone(MOOD_TZ_ID))
+        val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
         val newEntry = MoodLogEntry(
             dateKey = DailyMoodHelper.todayKey(),
             hour = cal.get(Calendar.HOUR_OF_DAY),
@@ -2026,7 +2030,7 @@ private fun moodFormatDateKey(y: Int, m: Int, d: Int): String =
 
 private fun moodShiftDateKey(dateKey: String, deltaDays: Int): String {
     val parsed = moodParseDateKey(dateKey) ?: return dateKey
-    val cal = Calendar.getInstance(TimeZone.getTimeZone(MOOD_TZ_ID))
+    val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
     cal.clear()
     cal.set(parsed.first, parsed.second - 1, parsed.third)
     cal.add(Calendar.DAY_OF_MONTH, deltaDays)
@@ -2047,7 +2051,7 @@ private fun moodShiftMonthKey(monthKey: String, deltaMonths: Int): String {
 private fun moodMonthDayKeys(monthKey: String): List<String> {
     val y = monthKey.substring(0, 4).toIntOrNull() ?: return emptyList()
     val m = monthKey.substring(5, 7).toIntOrNull() ?: return emptyList()
-    val cal = Calendar.getInstance(TimeZone.getTimeZone(MOOD_TZ_ID))
+    val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
     cal.clear()
     cal.set(y, m - 1, 1)
     val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
@@ -2056,7 +2060,7 @@ private fun moodMonthDayKeys(monthKey: String): List<String> {
 
 private fun moodDateLabel(dateKey: String): String {
     val parsed = moodParseDateKey(dateKey) ?: return dateKey
-    val cal = Calendar.getInstance(TimeZone.getTimeZone(MOOD_TZ_ID))
+    val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
     cal.clear()
     cal.set(parsed.first, parsed.second - 1, parsed.third)
     val names = listOf("Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy")
@@ -4801,14 +4805,14 @@ private fun TopBarDayNightIndicator(
     modifier: Modifier = Modifier
 ) {
     var isDay by remember {
-        val h = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
+        val h = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
         mutableStateOf(isDaytimeWindow(h))
     }
 
     LaunchedEffect(isActive) {
         if (!isActive) return@LaunchedEffect
         while (true) {
-            val h = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
+            val h = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
             isDay = isDaytimeWindow(h)
             delay(60_000L)
         }
@@ -5150,7 +5154,7 @@ private val GREETINGS_NIGHT = listOf(
 
 /** Chọn ngẫu nhiên 1 câu chúc theo khung giờ hiện tại (giờ Việt Nam). */
 private fun pickRandomGreetingForNow(): String {
-    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
     val minutesOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
     val pool = when {
         minutesOfDay in (6 * 60) until (11 * 60) -> GREETINGS_MORNING          // 06:00 - 10:59
@@ -5680,7 +5684,7 @@ private fun TopWeatherCanvasEffect(
 
     val kind = remember(weatherCode) { weatherFxKind(weatherCode) }
     val heavy = remember(weatherCode) { weatherCode in intArrayOf(65, 67, 82, 75, 86, 99) }
-    val isDay = remember { isDaytimeWindow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+    val isDay = remember { isDaytimeWindow(trueCalendar().get(Calendar.HOUR_OF_DAY)) }
     val countScale = if (fullScreen) 1f else 0.6f
 
     Box(modifier = if (fullScreen) modifier else modifier.clip(RoundedCornerShape(28.dp))) {
@@ -5927,6 +5931,206 @@ private fun LiquidGlassVolumeSlider(
     }
 }
 
+/**
+ * Giờ chuẩn lấy từ internet (SNTP, dự phòng đọc header Date của HTTPS).
+ * Sau khi đồng bộ, giờ được tính bằng SystemClock.elapsedRealtime() nên đổi giờ trên máy không ảnh hưởng.
+ */
+object TrueTime {
+    @Volatile private var baseServerMs = 0L
+    @Volatile private var baseElapsed = 0L
+    @Volatile var synced = false
+        private set
+
+    fun now(): Long =
+        if (synced) baseServerMs + (android.os.SystemClock.elapsedRealtime() - baseElapsed)
+        else System.currentTimeMillis()
+
+    /** true = đã lấy được giờ thật từ internet. Thất bại thì giữ nguyên mốc cũ. */
+    suspend fun sync(): Boolean = withContext(Dispatchers.IO) {
+        val result = querySntp("time.google.com")
+            ?: querySntp("pool.ntp.org")
+            ?: queryHttpDate("https://www.google.com")
+        if (result != null) {
+            baseServerMs = result.first
+            baseElapsed = result.second
+            synced = true
+            true
+        } else false
+    }
+
+    private fun querySntp(host: String): Pair<Long, Long>? = try {
+        java.net.DatagramSocket().use { socket ->
+            socket.soTimeout = 2500
+            val buf = ByteArray(48)
+            buf[0] = 0x1B
+            val addr = java.net.InetAddress.getByName(host)
+            val sentElapsed = android.os.SystemClock.elapsedRealtime()
+            socket.send(java.net.DatagramPacket(buf, buf.size, addr, 123))
+            val resp = java.net.DatagramPacket(ByteArray(48), 48)
+            socket.receive(resp)
+            val recvElapsed = android.os.SystemClock.elapsedRealtime()
+            val d = resp.data
+            if ((d[1].toInt() and 0xFF) == 0) return@use null // kiss-of-death
+            var secs = 0L
+            for (i in 40..43) secs = (secs shl 8) or (d[i].toLong() and 0xFF)
+            var frac = 0L
+            for (i in 44..47) frac = (frac shl 8) or (d[i].toLong() and 0xFF)
+            if (secs == 0L) return@use null
+            if (secs and 0x80000000L == 0L) secs += 0x100000000L // sau năm 2036
+            val transmitMs = (secs - 2208988800L) * 1000L + (frac * 1000L shr 32)
+            val rtt = recvElapsed - sentElapsed
+            Pair(transmitMs + rtt / 2, recvElapsed)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun queryHttpDate(url: String): Pair<Long, Long>? = try {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        conn.requestMethod = "HEAD"
+        conn.connectTimeout = 3000
+        conn.readTimeout = 3000
+        conn.connect()
+        val dateMs = conn.date
+        val recvElapsed = android.os.SystemClock.elapsedRealtime()
+        conn.disconnect()
+        if (dateMs > 0L) Pair(dateMs, recvElapsed) else null
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** Thay cho Calendar.getInstance(tz): lịch đã đặt sẵn theo giờ chuẩn internet. */
+fun trueCalendar(tz: TimeZone = TimeZone.getDefault()): Calendar =
+    Calendar.getInstance(tz).apply { timeInMillis = TrueTime.now() }
+
+/** Kiểm tra nhanh máy có đang nối mạng ra internet không (không tốn request). */
+private fun hasInternetNow(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        ?: return false
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+    return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}
+
+/**
+ * Bắt buộc có internet:
+ * - Mở app mà không có mạng -> pop-up. Bấm OK: có mạng thì vào tiếp, không thì thoát app.
+ * - Đang dùng app mà mất mạng đột ngột -> cũng hiện pop-up tương tự (giữ nguyên màn hình bên dưới).
+ */
+@Composable
+fun InternetGate(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    val scope = rememberCoroutineScope()
+    var ready by remember { mutableStateOf(TrueTime.synced) }
+    var showDialog by remember { mutableStateOf(false) }
+    var rechecking by remember { mutableStateOf(false) }
+    val lostSignal = remember { kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED) }
+
+    // Kiểm tra lúc mở app
+    LaunchedEffect(Unit) {
+        if (!ready) {
+            if (TrueTime.sync()) ready = true else showDialog = true
+        }
+    }
+
+    // Theo dõi mất mạng khi đang dùng app (+ kiểm tra lại mỗi lần quay lại app)
+    DisposableEffect(ready) {
+        if (!ready) return@DisposableEffect onDispose {}
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: android.net.Network) {
+                lostSignal.trySend(Unit)
+            }
+            override fun onUnavailable() {
+                lostSignal.trySend(Unit)
+            }
+            override fun onCapabilitiesChanged(
+                network: android.net.Network,
+                caps: android.net.NetworkCapabilities
+            ) {
+                if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    lostSignal.trySend(Unit)
+                }
+            }
+        }
+        try { cm?.registerDefaultNetworkCallback(callback) } catch (_: Exception) {}
+        val lifecycle = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+        val observer = object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onResume(owner: androidx.lifecycle.LifecycleOwner) {
+                if (!hasInternetNow(context)) lostSignal.trySend(Unit)
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            try { cm?.unregisterNetworkCallback(callback) } catch (_: Exception) {}
+            lifecycle?.removeObserver(observer)
+        }
+    }
+
+    // Xử lý tín hiệu mất mạng: chờ 3 giây (tránh báo nhầm khi Wi-Fi <-> 4G chuyển mạng), rồi kiểm tra thật
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
+        for (signal in lostSignal) {
+            if (showDialog || rechecking) continue
+            delay(3000L)
+            if (showDialog || rechecking) continue
+            if (!hasInternetNow(context) && !TrueTime.sync()) {
+                showDialog = true
+            }
+        }
+    }
+
+    // Khi đang dùng app: lặng lẽ đồng bộ lại giờ mỗi 10 phút (lỗi thì giữ mốc cũ)
+    LaunchedEffect(ready) {
+        if (ready) {
+            while (true) {
+                delay(10 * 60_000L)
+                TrueTime.sync()
+            }
+        }
+    }
+
+    if (ready) {
+        content()
+    } else {
+        Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
+            if (!showDialog) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Text("Đang kiểm tra kết nối...", color = androidx.compose.ui.graphics.Color.White)
+                }
+            }
+        }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text("Không có kết nối") },
+            text = { Text("Ứng dụng cần có kết nối internet để hoạt động.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !rechecking,
+                    onClick = {
+                        rechecking = true
+                        scope.launch {
+                            if (TrueTime.sync()) {
+                                ready = true
+                                showDialog = false
+                            } else {
+                                activity?.finishAffinity()
+                            }
+                            rechecking = false
+                        }
+                    }
+                ) { Text(if (rechecking) "Đang kiểm tra..." else "OK") }
+            }
+        )
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -5943,7 +6147,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            ThoiTietAmLichApp()
+            InternetGate { ThoiTietAmLichApp() }
         }
     }
 
@@ -6042,7 +6246,7 @@ private fun resolvePreviewSevenDays(context: Context, fallbackCode: Int): List<P
     val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
     val defaultIcon = forecastEmojiForCode(fallbackCode)
     val fallback = (1..7).map { offset ->
-        val c = Calendar.getInstance(tz).apply { add(Calendar.DAY_OF_MONTH, offset) }
+        val c = trueCalendar(tz).apply { add(Calendar.DAY_OF_MONTH, offset) }
         PreviewDayChip(dayLabel = shortWeekdayVi(c), icon = defaultIcon)
     }
     return try {
@@ -6077,7 +6281,7 @@ private fun resolvePreviewSevenDays(context: Context, fallbackCode: Int): List<P
 
 private fun calculateAgeFromNow(birthDay: Int, birthMonth: Int, birthYear: Int): AgeCalculationResult {
     val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
-    val birthCal = Calendar.getInstance(tz).apply {
+    val birthCal = trueCalendar(tz).apply {
         isLenient = false
         set(Calendar.YEAR, birthYear)
         set(Calendar.MONTH, birthMonth - 1)
@@ -6089,7 +6293,7 @@ private fun calculateAgeFromNow(birthDay: Int, birthMonth: Int, birthYear: Int):
     }
     birthCal.timeInMillis
 
-    val nowCal = Calendar.getInstance(tz)
+    val nowCal = trueCalendar(tz)
     val curYear = nowCal.get(Calendar.YEAR)
     val curMonth = nowCal.get(Calendar.MONTH) + 1
     val curDay = nowCal.get(Calendar.DAY_OF_MONTH)
@@ -6223,7 +6427,7 @@ private fun canChiYear(lunarYear: Int): String {
 }
 
 private fun convertSolarToLunarSummary(day: Int, month: Int, year: Int): String {
-    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+    val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
         isLenient = false
         set(Calendar.YEAR, year)
         set(Calendar.MONTH, month - 1)
@@ -6465,7 +6669,7 @@ private fun computeDailyTuVi(birth: TuViBirth, todayKey: Int): DailyTuVi {
     val dayNapAm = napAmOfSexagenary(today.jd - 11)
     val dayElement = elementOfNapAm(dayNapAm)
 
-    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+    val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
         set(ty, tm - 1, td)
     }
     val weekday = WEEKDAY_NAMES_VN[cal.get(Calendar.DAY_OF_WEEK)]
@@ -6746,7 +6950,7 @@ private fun TuViCanChiSection(
     var isSavingCard by remember { mutableStateOf(false) }
 
     val todayKey = run {
-        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)
     }
     // Lần mở thẻ đầu tiên trong ngày: hiện màn chờ "Đang xem tử vi…" ~2 giây rồi mới lộ thông tin.
@@ -6931,7 +7135,7 @@ private fun TuViCanChiSection(
                         val m = monthText.toIntOrNull() ?: 0
                         val y = yearText.toIntOrNull() ?: 0
                         val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
-                        val curYear = Calendar.getInstance(tz).get(Calendar.YEAR)
+                        val curYear = trueCalendar(tz).get(Calendar.YEAR)
                         if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
                             formError = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
                             return@Button
@@ -6942,13 +7146,13 @@ private fun TuViCanChiSection(
                             return@Button
                         }
                         try {
-                            val cal = Calendar.getInstance(tz).apply {
+                            val cal = trueCalendar(tz).apply {
                                 isLenient = false
                                 set(Calendar.YEAR, y)
                                 set(Calendar.MONTH, m - 1)
                                 set(Calendar.DAY_OF_MONTH, d)
                             }
-                            if (cal.timeInMillis > System.currentTimeMillis()) {
+                            if (cal.timeInMillis > TrueTime.now()) {
                                 formError = "Ngày sinh không thể ở tương lai."
                                 return@Button
                             }
@@ -7240,24 +7444,24 @@ private fun WidgetClockText(
         val fmt = SimpleDateFormat(if (showSeconds) "HH:mm:ss" else "HH:mm", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         }
-        mutableStateOf(fmt.format(Date()))
+        mutableStateOf(fmt.format(Date(TrueTime.now())))
     }
 
     LaunchedEffect(showSeconds, isActive) {
         val fmt = SimpleDateFormat(if (showSeconds) "HH:mm:ss" else "HH:mm", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         }
-        clockText = fmt.format(Date())
+        clockText = fmt.format(Date(TrueTime.now()))
         if (!isActive) return@LaunchedEffect
         while (true) {
-            val nowMs = System.currentTimeMillis()
+            val nowMs = TrueTime.now()
             val waitMs = if (showSeconds) {
                 1_000L - (nowMs % 1_000L).coerceIn(0L, 999L)
             } else {
                 60_000L - (nowMs % 60_000L).coerceIn(0L, 59_999L)
             }
             delay(waitMs.coerceAtLeast(250L))
-            clockText = fmt.format(Date())
+            clockText = fmt.format(Date(TrueTime.now()))
         }
     }
 
@@ -7689,7 +7893,7 @@ fun ThoiTietAmLichApp() {
         Density(density = baseDensity.density, fontScale = 1f)
     }
 
-    val nowCal = remember { Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")) }
+    val nowCal = remember { trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")) }
     val currentSolarYear = remember { nowCal.get(Calendar.YEAR) }
     val allDefaultHolidayIds = remember {
         BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.map { it.id }.toSet()
@@ -8194,11 +8398,11 @@ fun ThoiTietAmLichApp() {
     var monthDetailDate by remember { mutableStateOf(McDate.today()) }
     var showAddManualEvent by remember { mutableStateOf(false) }
     var manualEventRefresh by remember { mutableStateOf(0) }
-    var manualEventInitialMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var manualEventInitialMillis by remember { mutableStateOf(TrueTime.now()) }
 
     fun refreshTodosAndCheckDueTasks() {
         val currentList = TodoHelper.ensureCurrentDayOrReset(context)
-        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         val curH = c.get(Calendar.HOUR_OF_DAY)
         val curM = c.get(Calendar.MINUTE)
 
@@ -8811,12 +9015,12 @@ fun ThoiTietAmLichApp() {
         }
 
         // Số ngày tới lần sinh nhật tiếp theo (0 = hôm nay)
-        val todayStart = Calendar.getInstance(vn).apply {
+        val todayStart = trueCalendar(vn).apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
         fun daysUntil(day: Int, month: Int): Int? {
             for (add in 0..4) {
-                val c = Calendar.getInstance(vn)
+                val c = trueCalendar(vn)
                 c.isLenient = false
                 c.clear()
                 c.set(todayStart.get(Calendar.YEAR) + add, month - 1, day)
@@ -9926,7 +10130,7 @@ fun ThoiTietAmLichApp() {
                                 },
                                 manualRefresh = manualEventRefresh,
                                 onAddManualEvent = { date ->
-                                    manualEventInitialMillis = Calendar.getInstance(
+                                    manualEventInitialMillis = trueCalendar(
                                         TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
                                     ).apply {
                                         clear()
@@ -11238,7 +11442,7 @@ fun ThoiTietAmLichApp() {
                                                     val d = ageDayInput.toIntOrNull() ?: 0
                                                     val m = ageMonthInput.toIntOrNull() ?: 0
                                                     val y = ageYearInput.toIntOrNull() ?: 0
-                                                    val currentYear = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                                                    val currentYear = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
                                                         .get(Calendar.YEAR)
                                                     if (y !in 1900..currentYear || m !in 1..12 || d !in 1..31) {
                                                         ageError = "Vui lòng nhập ngày (1–31), tháng (1–12), năm sinh (1900–$currentYear) hợp lệ."
@@ -11342,7 +11546,7 @@ fun ThoiTietAmLichApp() {
                                                                     ageMonthInput = item.birthMonth.toString()
                                                                     ageYearInput = item.birthYear.toString()
                                                                     val curStr = liveCalc?.currentLabel ?: run {
-                                                                        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                                                                        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
                                                                         "${c.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')}/${(c.get(Calendar.MONTH) + 1).toString().padStart(2, '0')}/${c.get(Calendar.YEAR)}"
                                                                     }
                                                                     ageResultPopup = AgeResultPopupData(
@@ -17613,14 +17817,14 @@ private fun GoodBadDayExpandableSection(
                         val d = birthDayText.toIntOrNull() ?: 0
                         val m = birthMonthText.toIntOrNull() ?: 0
                         val y = birthYearText.toIntOrNull() ?: 0
-                        val curYear = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                        val curYear = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
                             .get(Calendar.YEAR)
                         if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
                             formError = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
                             return@Button
                         }
                         try {
-                            val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+                            val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
                                 isLenient = false
                                 set(Calendar.YEAR, y)
                                 set(Calendar.MONTH, m - 1)
@@ -17635,7 +17839,7 @@ private fun GoodBadDayExpandableSection(
                                 year = y,
                                 isMale = selectedGender == AuspiciousGender.MALE,
                                 activityName = selectedActivity.name,
-                                viewedAt = System.currentTimeMillis()
+                                viewedAt = TrueTime.now()
                             )
                             val updatedHistory = (listOf(newItem) + history.filterNot { it.sameQuery(newItem) })
                                 .take(GoodBadDayHistoryStore.MAX_ITEMS)
@@ -18024,7 +18228,7 @@ private fun LunarCustomEventsManagerCard(
                             return@Button
                         }
                         val newItem = LunarCustomEventItem(
-                            id = System.currentTimeMillis().toString(),
+                            id = TrueTime.now().toString(),
                             title = title,
                             lunarDay = d,
                             lunarMonth = m,

@@ -289,7 +289,7 @@ object LunarCalendar {
     }
 
     fun todayLunar(): LunarDateInfo {
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         return convertSolarToLunar(
             dd = cal.get(Calendar.DAY_OF_MONTH),
             mm = cal.get(Calendar.MONTH) + 1,
@@ -298,7 +298,7 @@ object LunarCalendar {
         )
     }
 
-    fun formatVietnameseSolarDate(cal: Calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))): String {
+    fun formatVietnameseSolarDate(cal: Calendar = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))): String {
         val thu = when (cal.get(Calendar.DAY_OF_WEEK)) {
             Calendar.SUNDAY -> "Ch\u1EE7 Nh\u1EADt"
             Calendar.MONDAY -> "Th\u1EE9 Hai"

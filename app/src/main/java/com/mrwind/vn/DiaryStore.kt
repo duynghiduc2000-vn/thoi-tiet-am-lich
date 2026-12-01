@@ -112,7 +112,7 @@ object DiaryStore {
         String.format(Locale.US, "%04d-%02d-%02d", year, month, day)
 
     fun todayKey(): String {
-        val c = Calendar.getInstance()
+        val c = trueCalendar(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         return keyOf(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     }
 
@@ -329,7 +329,7 @@ object DiaryStore {
         } else {
             DiaryBgSpec()
         }
-        val created = o.optLong("created", System.currentTimeMillis())
+        val created = o.optLong("created", TrueTime.now())
         val updated = o.optLong("updated", created)
         return DiaryEntry(id, date, created, updated, text, runs, bg, o.optString("title", "").take(MAX_TITLE))
     }
@@ -505,7 +505,7 @@ object DiaryStore {
     // ---------------------------------------------------------------------
 
     fun suggestedBackupFileName(): String =
-        "nhat_ky_" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) + ".json"
+        "nhat_ky_" + SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(TrueTime.now())) + ".json"
 
     suspend fun exportAllToUri(context: Context, uri: Uri): Boolean {
         val all = loadAll(context)
@@ -664,7 +664,7 @@ object DiaryStore {
             val e = run.end.coerceIn(s, text.length)
             if (e > s) run.copy(start = s, end = e) else null
         }
-        if (created <= 0L) created = System.currentTimeMillis()
+        if (created <= 0L) created = TrueTime.now()
         if (updated <= 0L) updated = created
         val safeBg = bg.copy(
             kind = bg.kind.coerceIn(0, 3),
