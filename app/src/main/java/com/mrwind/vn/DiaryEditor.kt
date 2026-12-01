@@ -449,39 +449,31 @@ private val DiaryIconPhoto = 24.dp
 private val DiaryIconTextSp = 25.sp
 
 /**
- * Nền nổi khối dùng chung cho cả thanh chữ T và thanh định dạng (sổ ra từ chữ T): nền chuyển màu sáng -> tối,
- * viền sáng phía trên, vệt sáng bóng ở nửa trên và đổ bóng bên dưới. Nổi khối nguyên cả thanh,
- * các nút bên trong để phẳng nên nhìn liền một khối.
+ * Nền nổi khối dùng chung cho cả thanh chữ T và thanh định dạng (sổ ra từ chữ T). Màu lấy từ chính bảng màu của
+ * khung nhập ([AdaptivePalette.cardBg] / [AdaptivePalette.border]) nên luôn cùng tông với khung, cả nền sáng lẫn tối:
+ * nền sáng hơn khung một chút ở trên rồi về đúng màu khung ở dưới, một đường sáng mảnh ở cạnh trên và bóng đổ nhẹ.
+ * Nổi khối nguyên cả thanh, các nút bên trong để phẳng nên nhìn liền một khối.
  */
-private fun Modifier.diaryRaisedBar(shape: Shape = RoundedCornerShape(50)): Modifier = this
-    .shadow(
-        elevation = 6.dp,
-        shape = shape,
-        ambientColor = Color.Black,
-        spotColor = Color.Black
-    )
-    .clip(shape)
-    .background(Brush.verticalGradient(listOf(Color(0xFF4A5066), Color(0xFF22242E))))
-    .drawBehind {
-        // Vệt sáng bóng ở nửa trên thanh
-        val top = 2.dp.toPx()
-        val h = size.height * 0.38f
-        drawRoundRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0f)),
-                startY = top,
-                endY = top + h
-            ),
-            topLeft = Offset(size.width * 0.04f, top),
-            size = androidx.compose.ui.geometry.Size(size.width * 0.92f, h),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f, h / 2f)
+private fun Modifier.diaryRaisedBar(palette: AdaptivePalette, shape: Shape = RoundedCornerShape(50)): Modifier {
+    val base = palette.cardBg.copy(alpha = 1f)
+    val top = androidx.compose.ui.graphics.lerp(base, Color.White, if (palette.isDark) 0.10f else 0.60f)
+    return this
+        .shadow(
+            elevation = 4.dp,
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = if (palette.isDark) 0.9f else 0.35f),
+            spotColor = Color.Black.copy(alpha = if (palette.isDark) 0.9f else 0.35f)
         )
-    }
-    .border(
-        1.dp,
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.04f))),
-        shape
-    )
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(top, base)))
+        .border(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.85f), palette.border)
+            ),
+            shape
+        )
+}
 
 /**
  * Một nút của thanh định dạng. Biểu tượng luôn nằm chính giữa nút (cùng một ô 24dp) nên tất cả
@@ -537,7 +529,7 @@ private fun DiaryFormatButton(
  * dải của nút font / cỡ chữ). [dy] dịch phần chữ xuống để tâm của nó trùng với tâm các biểu tượng khác.
  */
 @Composable
-private fun DiaryColorGlyph(icon: ImageVector, description: String, dy: Dp) {
+private fun DiaryColorGlyph(icon: ImageVector, description: String, tint: Color, dy: Dp) {
     Box(
         modifier = Modifier
             .offset(y = dy)
@@ -547,15 +539,15 @@ private fun DiaryColorGlyph(icon: ImageVector, description: String, dy: Dp) {
         Icon(
             icon,
             contentDescription = description,
-            tint = Color.White,
+            tint = tint,
             modifier = Modifier.requiredSize(DiaryGlyphBox)
         )
     }
 }
 
 /** Dải màu dưới nút màu chữ / màu nền: màu đang chọn, hoặc xám nhạt khi để mặc định. */
-private fun diaryBarColor(color: Int): Color =
-    if (color != 0) Color(color).copy(alpha = 1f) else Color.White.copy(alpha = 0.35f)
+private fun diaryBarColor(color: Int, default: Color): Color =
+    if (color != 0) Color(color).copy(alpha = 1f) else default
 
 private fun diaryAlignIcon(a: Int): ImageVector = when (a) {
     1 -> Icons.Default.FormatAlignCenter
@@ -565,12 +557,13 @@ private fun diaryAlignIcon(a: Int): ImageVector = when (a) {
 }
 
 /**
- * Thanh tab mỏng chứa nút chữ T, chỉ hiện khi bàn phím đang mở. Gồm 5 ô đều nhau: 3 ô trống bên trái
+ * Thanh tab mỏng chứa nút chữ T, chỉ hiện khi bàn phím đang mở. Gồm 6 ô đều nhau: 3 ô trống bên trái
  * (để dành thêm tính năng sau), nút chèn ảnh và chữ T ở ô cuối. Bấm T thì [DiaryFormatToolbar] sổ ra che kín thanh này.
  * Muốn thêm tính năng: đặt một [DiaryFormatButton] trong `Box(Modifier.weight(1f))` thay cho một ô trống.
  */
 @Composable
 private fun DiaryTextTabBar(
+    palette: AdaptivePalette,
     accent: Color,
     recording: Boolean,
     recElapsedMs: Long,
@@ -581,18 +574,18 @@ private fun DiaryTextTabBar(
 ) {
     val capsule = RoundedCornerShape(50)
     // Đang ghi âm: biểu tượng micro nháy đỏ <-> trắng liên tục (cùng nhịp với chấm đỏ trên thanh ghi âm)
-    val micTint = if (recording && (recElapsedMs / 500L) % 2L == 0L) Color(0xFFE53935) else Color.White
+    val micTint = if (recording && (recElapsedMs / 500L) % 2L == 0L) Color(0xFFE53935) else palette.textPrimary
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .height(DiaryTextBarHeight)
-            .diaryRaisedBar(capsule)
+            .diaryRaisedBar(palette, capsule)
             .padding(horizontal = 8.dp)
     ) {
-        // Ô 1..2: còn trống
-        repeat(2) { Spacer(Modifier.weight(1f)) }
-        // Ô 3: ghi âm. Bấm để bắt đầu; trong lúc ghi âm biểu tượng nháy đỏ <-> trắng và nút này không còn dừng được nữa
+        // Ô 1..3: còn trống
+        repeat(3) { Spacer(Modifier.weight(1f)) }
+        // Ô 4: ghi âm. Bấm để bắt đầu; trong lúc ghi âm biểu tượng nháy đỏ <-> trắng và nút này không còn dừng được nữa
         // (chỉ dừng bằng nút ở thanh ghi âm phía trên khung nhập)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(
@@ -609,18 +602,18 @@ private fun DiaryTextTabBar(
                 )
             }
         }
-        // Ô 4: chèn ảnh vào khung nhập (kế bên chữ T)
+        // Ô 5: chèn ảnh vào khung nhập (kế bên chữ T)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
                 onClick = onPickImage) {
-                Icon(Icons.Default.PhotoLibrary, contentDescription = "Chèn ảnh vào nhật kí", tint = Color.White, modifier = Modifier.requiredSize(DiaryIconPhoto))
+                Icon(Icons.Default.PhotoLibrary, contentDescription = "Chèn ảnh vào nhật kí", tint = palette.textPrimary, modifier = Modifier.requiredSize(DiaryIconPhoto))
             }
         }
-        // Ô 5: chữ T (luôn ở cuối thanh)
+        // Ô 6: chữ T (luôn ở cuối thanh)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
                 onClick = onOpenFormat) {
-                Text("T", color = Color.White, fontSize = DiaryIconTextSp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                Text("T", color = palette.textPrimary, fontSize = DiaryIconTextSp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
             }
         }
     }
@@ -810,6 +803,7 @@ private fun DiaryAudioChip(
  */
 @Composable
 private fun DiaryFormatToolbar(
+    palette: AdaptivePalette,
     buf: RichBuffer,
     accent: Color,
     pickerMode: Int,
@@ -826,14 +820,14 @@ private fun DiaryFormatToolbar(
     val font = buf.currentFont()
     val align = buf.currentAlign()
     val capsule = RoundedCornerShape(50)
-    val dim = Color.White.copy(alpha = 0.35f)
+    val dim = palette.textPrimary.copy(alpha = 0.35f)
     val bs = DiaryTextBarButton
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .height(DiaryTextBarHeight)
-            .diaryRaisedBar(capsule)
+            .diaryRaisedBar(palette, capsule)
     ) {
         // Vùng các nút định dạng: vuốt ngang để xem thêm
         Row(
@@ -847,23 +841,23 @@ private fun DiaryFormatToolbar(
             DiaryFormatButton(active = bold, accent = accent, size = bs, onClick = {
                 buf.toggle({ it.bold }, { c, v -> c.copy(bold = v) })
             }) {
-                Icon(Icons.Default.FormatBold, contentDescription = "In đậm", tint = if (bold) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
+                Icon(Icons.Default.FormatBold, contentDescription = "In đậm", tint = if (bold) accent else palette.textPrimary, modifier = Modifier.size(DiaryGlyphBox))
             }
             DiaryFormatButton(active = italic, accent = accent, size = bs, onClick = {
                 buf.toggle({ it.italic }, { c, v -> c.copy(italic = v) })
             }) {
-                Icon(Icons.Default.FormatItalic, contentDescription = "In nghiêng", tint = if (italic) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
+                Icon(Icons.Default.FormatItalic, contentDescription = "In nghiêng", tint = if (italic) accent else palette.textPrimary, modifier = Modifier.size(DiaryGlyphBox))
             }
             DiaryFormatButton(active = underline, accent = accent, size = bs, onClick = {
                 buf.toggle({ it.underline }, { c, v -> c.copy(underline = v) })
             }) {
-                Icon(Icons.Default.FormatUnderlined, contentDescription = "Gạch chân", tint = if (underline) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
+                Icon(Icons.Default.FormatUnderlined, contentDescription = "Gạch chân", tint = if (underline) accent else palette.textPrimary, modifier = Modifier.size(DiaryGlyphBox))
             }
             // Căn lề: biểu tượng đổi theo căn lề hiện tại
             DiaryFormatButton(active = pickerMode == 5, accent = accent, size = bs, onClick = {
                 onPickerMode(if (pickerMode == 5) 0 else 5)
             }) {
-                Icon(diaryAlignIcon(align), contentDescription = "Căn lề", tint = if (pickerMode == 5) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
+                Icon(diaryAlignIcon(align), contentDescription = "Căn lề", tint = if (pickerMode == 5) accent else palette.textPrimary, modifier = Modifier.size(DiaryGlyphBox))
             }
             DiaryFormatButton(
                 active = pickerMode == 4, accent = accent, size = bs,
@@ -872,7 +866,7 @@ private fun DiaryFormatToolbar(
             ) {
                 Text(
                     "f",
-                    color = if (font.isNotEmpty()) accent else Color.White,
+                    color = if (font.isNotEmpty()) accent else palette.textPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Serif
@@ -880,24 +874,24 @@ private fun DiaryFormatToolbar(
             }
             DiaryFormatButton(
                 active = pickerMode == 1, accent = accent, size = bs,
-                bar = diaryBarColor(fg),
+                bar = diaryBarColor(fg, dim),
                 onClick = { onPickerMode(if (pickerMode == 1) 0 else 1) }
             ) {
-                DiaryColorGlyph(Icons.Default.FormatColorText, "Màu chữ", dy = 1.dp)
+                DiaryColorGlyph(Icons.Default.FormatColorText, "Màu chữ", palette.textPrimary, dy = 1.dp)
             }
             DiaryFormatButton(
                 active = pickerMode == 2, accent = accent, size = bs,
-                bar = diaryBarColor(bg),
+                bar = diaryBarColor(bg, dim),
                 onClick = { onPickerMode(if (pickerMode == 2) 0 else 2) }
             ) {
-                DiaryColorGlyph(Icons.Default.FormatColorFill, "Màu nền chữ", dy = 3.dp)
+                DiaryColorGlyph(Icons.Default.FormatColorFill, "Màu nền chữ", palette.textPrimary, dy = 3.dp)
             }
             DiaryFormatButton(
                 active = pickerMode == 3, accent = accent, size = bs,
                 bar = if (size != 0) accent else dim,
                 onClick = { onPickerMode(if (pickerMode == 3) 0 else 3) }
             ) {
-                Icon(Icons.Default.FormatSize, contentDescription = "Cỡ chữ", tint = if (size != 0) accent else Color.White, modifier = Modifier.size(DiaryGlyphBox))
+                Icon(Icons.Default.FormatSize, contentDescription = "Cỡ chữ", tint = if (size != 0) accent else palette.textPrimary, modifier = Modifier.size(DiaryGlyphBox))
             }
         }
         // Nút X cố định: nằm ngoài vùng vuốt nên không bị đẩy đi khi vuốt các nút định dạng
@@ -905,7 +899,7 @@ private fun DiaryFormatToolbar(
             modifier = Modifier
                 .width(1.dp)
                 .height(20.dp)
-                .background(Color.White.copy(alpha = 0.14f))
+                .background(palette.textPrimary.copy(alpha = 0.14f))
         )
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
             DiaryFormatButton(active = false, accent = accent, size = bs, onClick = onClose) {
@@ -2015,7 +2009,7 @@ private fun DiaryEditorScreen(
                     }
                 }
 
-                // Thanh chữ T: mỏng, chỉ hiện khi bàn phím mở. 5 ô, chữ T ở ô cuối, 4 ô trống để thêm tính năng sau
+                // Thanh chữ T: mỏng, chỉ hiện khi bàn phím mở. 6 ô, chữ T ở ô cuối, 3 ô trống để thêm tính năng sau
                 androidx.compose.animation.AnimatedVisibility(
                     visible = barVisible && !toolbarOpen,
                     enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
@@ -2025,6 +2019,7 @@ private fun DiaryEditorScreen(
                         .padding(start = 10.dp, end = 10.dp, bottom = DiaryTextBarBottomGap)
                 ) {
                     DiaryTextTabBar(
+                        palette = palette,
                         accent = accent,
                         recording = recording,
                         recElapsedMs = recElapsedMs,
@@ -2044,6 +2039,7 @@ private fun DiaryEditorScreen(
                         .padding(start = 10.dp, end = 10.dp, bottom = DiaryTextBarBottomGap)
                 ) {
                     DiaryFormatToolbar(
+                        palette = palette,
                         buf = buf,
                         accent = accent,
                         pickerMode = pickerMode,
