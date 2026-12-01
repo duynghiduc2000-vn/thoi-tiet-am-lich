@@ -48,7 +48,7 @@ internal class TarotArtPainter {
 
     private val suitColors = intArrayOf(0xFFE8C26A.toInt(), 0xFFE2582D.toInt(), 0xFF3A86D8.toInt(), 0xFF8FA3C0.toInt(), 0xFF3E9B5A.toInt())
 
-    /** Mỗi lá Ẩn chính một sắc riêng (thứ tự trùng majorEmoji). */
+    /** Mỗi lá Ẩn chính một sắc riêng (theo thứ tự lá 0..21). */
     private val majorAccent = intArrayOf(
         0xFFF2C94C.toInt(), // 0 Người Khờ
         0xFFE2582D.toInt(), // 1 Nhà Ảo Thuật
@@ -72,11 +72,6 @@ internal class TarotArtPainter {
         0xFFFFC233.toInt(), // 19 Mặt Trời
         0xFFE9B04A.toInt(), // 20 Phán Xét
         0xFF3E9B5A.toInt()  // 21 Thế Giới
-    )
-
-    private val majorEmoji = arrayOf(
-        "🌱", "✨", "🌙", "🌹", "👑", "🗝️", "💞", "🐎", "🦁", "🏮", "☸️",
-        "⚖️", "🙃", "🥀", "🏺", "⛓️", "⚡", "⭐", "🌕", "☀️", "🎺", "🌍"
     )
 
     private val pips = arrayOf(
@@ -236,22 +231,23 @@ internal class TarotArtPainter {
     }
 
     /** Vòng thiên văn: đĩa nền, vạch chia, 8 tia sáng. rad = bán kính vòng ngoài. */
-    private fun ornateRing(canvas: Canvas, cx: Float, cy: Float, rad: Float, w: Float, theme: TarotArtTheme) {
+    private fun ornateRing(canvas: Canvas, cx: Float, cy: Float, rad: Float, w: Float, theme: TarotArtTheme, big: Boolean = false) {
         val gold = theme.gold
         fill.shader = null
+        val disk = if (big) 0.86f else 0.76f
         fill.color = if (theme.isDark) withAlpha(0xFF0A0722.toInt(), 120) else withAlpha(0xFFFFFFFF.toInt(), 110)
-        canvas.drawCircle(cx, cy, rad * 0.76f, fill)
+        canvas.drawCircle(cx, cy, rad * disk, fill)
         stroke.color = withAlpha(gold, 200)
         stroke.strokeWidth = w * 0.009f
-        canvas.drawCircle(cx, cy, rad * 0.76f, stroke)
+        canvas.drawCircle(cx, cy, rad * disk, stroke)
         stroke.color = withAlpha(gold, 150)
         stroke.strokeWidth = w * 0.005f
         canvas.drawCircle(cx, cy, rad * 0.98f, stroke)
         stroke.color = withAlpha(gold, 170)
         for (k in 0 until 48) {
             val a = (k * 2 * PI / 48).toFloat()
-            val r0 = rad * (if (k % 4 == 0) 0.82f else 0.88f)
-            val r1 = rad * 0.94f
+            val r0 = rad * (if (big) (if (k % 4 == 0) 0.9f else 0.93f) else (if (k % 4 == 0) 0.82f else 0.88f))
+            val r1 = rad * (if (big) 0.97f else 0.94f)
             canvas.drawLine(cx + cos(a) * r0, cy + sin(a) * r0, cx + cos(a) * r1, cy + sin(a) * r1, stroke)
         }
         for (k in 0 until 8) {
@@ -370,15 +366,9 @@ internal class TarotArtPainter {
 
         // Chủ thể của lá
         if (card.isMajor) {
-            val rad = min(winW, winH) * 0.40f
-            ornateRing(canvas, acx, acy, rad, w, theme)
-            text.typeface = Typeface.DEFAULT
-            text.textSize = rad * 0.9f
-            text.color = theme.ink
-            text.setShadowLayer(rad * 0.08f, 0f, rad * 0.04f, 0x66000000)
-            val fm = text.fontMetrics
-            canvas.drawText(majorEmoji[card.rank.coerceIn(0, 21)], acx, acy - (fm.ascent + fm.descent) / 2f, text)
-            text.clearShadowLayer()
+            val rad = min(winW, winH) * 0.43f
+            ornateRing(canvas, acx, acy, rad, w, theme, big = true)
+            drawMajorArt(canvas, card.rank.coerceIn(0, 21), acx, acy, rad, accent)
         } else if (card.rank == 1) {
             val rad = min(winW, winH) * 0.36f
             ornateRing(canvas, acx, acy, rad, w, theme)
@@ -481,6 +471,587 @@ internal class TarotArtPainter {
                 canvas.drawLine(cx - s * 0.5f, cy - s * 0.1f, cx + s * 0.5f, cy - s * 0.1f, stroke)
             }
             else -> sparkle(canvas, cx, cy, s * 1.0f, gold)
+        }
+    }
+
+    // =====================================================================================
+    // 22 lá Ẩn chính vẽ bằng Canvas. Toạ độ đơn vị: bán kính huy chương = 1, trục y hướng xuống.
+    // =====================================================================================
+    private lateinit var cv: Canvas
+    private val sg = 0xFFE8C26A.toInt()
+    private val path2 = Path()
+    private val cSkin = 0xFFF2CFA5.toInt()
+    private val cWhite = 0xFFFFFFFF.toInt()
+    private val cCream = 0xFFFFF3D6.toInt()
+    private val cDark = 0xFF15131F.toInt()
+    private val cRed = 0xFFD64535.toInt()
+    private val cBlue = 0xFF3A6FD0.toInt()
+    private val cGreen = 0xFF3E9B5A.toInt()
+    private val cPurple = 0xFF7B4FB8.toInt()
+    private val cBrown = 0xFF8B5A2B.toInt()
+    private val cYellow = 0xFFFFD34D.toInt()
+    private val cGrey = 0xFF9AA3B5.toInt()
+    private val cOrange = 0xFFF08A24.toInt()
+    private val cPink = 0xFFE57399.toInt()
+    private val cStone = 0xFF6E7890.toInt()
+
+    private fun dot(x: Float, y: Float, r: Float, c: Int) {
+        fill.shader = null; fill.color = c
+        cv.drawCircle(x, y, r, fill)
+    }
+
+    private fun oval(l: Float, t: Float, r: Float, b: Float, c: Int) {
+        fill.shader = null; fill.color = c
+        rect.set(l, t, r, b)
+        cv.drawOval(rect, fill)
+    }
+
+    private fun box(l: Float, t: Float, r: Float, b: Float, c: Int, rd: Float = 0f) {
+        fill.shader = null; fill.color = c
+        rect.set(l, t, r, b)
+        cv.drawRoundRect(rect, rd, rd, fill)
+    }
+
+    /** Đa giác tô màu: các cặp (x, y). */
+    private fun poly(c: Int, vararg p: Float) {
+        path.reset()
+        path.moveTo(p[0], p[1])
+        var i = 2
+        while (i + 1 < p.size) {
+            path.lineTo(p[i], p[i + 1]); i += 2
+        }
+        path.close()
+        fill.shader = null; fill.color = c
+        cv.drawPath(path, fill)
+    }
+
+    private fun line(x0: Float, y0: Float, x1: Float, y1: Float, wd: Float, c: Int) {
+        stroke.shader = null; stroke.color = c; stroke.strokeWidth = wd
+        cv.drawLine(x0, y0, x1, y1, stroke)
+    }
+
+    private fun ringL(x: Float, y: Float, r: Float, wd: Float, c: Int) {
+        stroke.shader = null; stroke.color = c; stroke.strokeWidth = wd
+        cv.drawCircle(x, y, r, stroke)
+    }
+
+    /** Vẽ đường `path` hiện tại bằng nét. */
+    private fun curve(c: Int, wd: Float) {
+        stroke.shader = null; stroke.color = c; stroke.strokeWidth = wd
+        cv.drawPath(path, stroke)
+    }
+
+    private fun heart(x: Float, y: Float, s: Float, c: Int) {
+        path.reset()
+        path.moveTo(x, y + s)
+        path.cubicTo(x - s * 1.5f, y - s * 0.1f, x - s * 0.6f, y - s * 1.2f, x, y - s * 0.4f)
+        path.cubicTo(x + s * 0.6f, y - s * 1.2f, x + s * 1.5f, y - s * 0.1f, x, y + s)
+        path.close()
+        fill.shader = null; fill.color = c
+        cv.drawPath(path, fill)
+    }
+
+    private fun crescent(x: Float, y: Float, r: Float, c: Int) {
+        path.reset(); path.addCircle(x, y, r, Path.Direction.CW)
+        path2.reset(); path2.addCircle(x + r * 0.45f, y - r * 0.1f, r * 0.85f, Path.Direction.CW)
+        path.op(path2, Path.Op.DIFFERENCE)
+        fill.shader = null; fill.color = c
+        cv.drawPath(path, fill)
+    }
+
+    private fun bigStar(x: Float, y: Float, s: Float, c: Int) {
+        sparkle(cv, x, y, s, c)
+        cv.save(); cv.rotate(45f, x, y)
+        sparkle(cv, x, y, s * 0.8f, c)
+        cv.restore()
+    }
+
+    /** Người đứng: đầu + áo choàng. top = đỉnh đầu, h = chiều cao, hem = độ rộng gấu áo theo h. */
+    private fun person(cx: Float, top: Float, h: Float, robe: Int, hem: Float = 0.4f, skin: Int = cSkin) {
+        poly(
+            robe,
+            cx - h * 0.07f, top + h * 0.2f, cx + h * 0.07f, top + h * 0.2f, cx + h * 0.17f, top + h * 0.3f,
+            cx + h * hem / 2f, top + h, cx - h * hem / 2f, top + h, cx - h * 0.17f, top + h * 0.3f
+        )
+        dot(cx, top + h * 0.12f, h * 0.085f, skin)
+    }
+
+    private fun drawMajorArt(canvas: Canvas, n: Int, cx: Float, cy: Float, rad: Float, accent: Int) {
+        val rr = rad * 0.84f
+        canvas.save()
+        innerPath.reset()
+        innerPath.addCircle(cx, cy, rr, Path.Direction.CW)
+        canvas.clipPath(innerPath)
+        canvas.translate(cx, cy)
+        canvas.scale(rr, rr)
+        cv = canvas
+        fill.shader = LinearGradient(
+            0f, -1f, 0f, 1f, mix(accent, 0xFF0B0824.toInt(), 0.62f), mix(accent, 0xFF140F3A.toInt(), 0.25f), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(-1.1f, -1.1f, 1.1f, 1.1f, fill)
+        fill.shader = null
+        when (n) {
+            0 -> sceneFool()
+            1 -> sceneMagician()
+            2 -> scenePriestess()
+            3 -> sceneEmpress()
+            4 -> sceneEmperor()
+            5 -> sceneHierophant()
+            6 -> sceneLovers()
+            7 -> sceneChariot()
+            8 -> sceneStrength()
+            9 -> sceneHermit()
+            10 -> sceneWheel()
+            11 -> sceneJustice()
+            12 -> sceneHanged()
+            13 -> sceneDeath()
+            14 -> sceneTemperance()
+            15 -> sceneDevil()
+            16 -> sceneTower()
+            17 -> sceneStar()
+            18 -> sceneMoon()
+            19 -> sceneSun()
+            20 -> sceneJudgement()
+            else -> sceneWorld()
+        }
+        canvas.restore()
+    }
+
+    // 0 Người Khờ: bước tới mép vách đá, chú chó, mặt trời
+    private fun sceneFool() {
+        for (k in 0 until 8) {
+            val a = (k * PI / 4).toFloat()
+            line(0.55f + cos(a) * 0.24f, -0.55f + sin(a) * 0.24f, 0.55f + cos(a) * 0.35f, -0.55f + sin(a) * 0.35f, 0.035f, cYellow)
+        }
+        dot(0.55f, -0.55f, 0.19f, cYellow)
+        poly(withAlpha(cWhite, 200), 0.25f, 0.5f, 0.62f, 0.05f, 1.0f, 0.5f)
+        poly(withAlpha(cWhite, 140), 0.6f, 0.5f, 0.9f, 0.18f, 1.2f, 0.5f)
+        poly(cBrown, -1.2f, 0.4f, 0.2f, 0.4f, 0.3f, 0.55f, 0.14f, 0.7f, 0.3f, 1.2f, -1.2f, 1.2f)
+        poly(0xFF4CAF50.toInt(), -1.2f, 0.37f, 0.2f, 0.37f, 0.24f, 0.46f, -1.2f, 0.46f)
+        oval(-0.85f, 0.22f, -0.5f, 0.38f, cWhite)
+        dot(-0.47f, 0.2f, 0.07f, cWhite)
+        line(0.1f, -0.1f, -0.45f, -0.5f, 0.04f, cBrown)
+        dot(-0.47f, -0.52f, 0.1f, cRed)
+        person(-0.05f, -0.5f, 0.88f, cYellow)
+        line(-0.05f, -0.5f, 0.02f, -0.64f, 0.04f, cRed)
+        line(0.08f, -0.2f, 0.32f, -0.05f, 0.07f, cYellow)
+        dot(0.34f, -0.04f, 0.05f, cWhite)
+    }
+
+    // 1 Nhà Ảo Thuật: dấu vô cực, gậy chỉ trời, bàn có 4 biểu tượng
+    private fun sceneMagician() {
+        ringL(-0.13f, -0.72f, 0.12f, 0.04f, sg)
+        ringL(0.13f, -0.72f, 0.12f, 0.04f, sg)
+        box(-0.8f, 0.5f, 0.8f, 0.6f, cBrown, 0.03f)
+        box(-0.68f, 0.6f, -0.6f, 1.0f, cBrown)
+        box(0.6f, 0.6f, 0.68f, 1.0f, cBrown)
+        line(-0.6f, 0.5f, -0.48f, 0.3f, 0.045f, cGreen)
+        poly(cBlue, -0.28f, 0.3f, -0.1f, 0.3f, -0.15f, 0.5f, -0.23f, 0.5f)
+        line(0.18f, 0.5f, 0.18f, 0.26f, 0.04f, cGrey)
+        line(0.1f, 0.42f, 0.26f, 0.42f, 0.035f, sg)
+        dot(0.52f, 0.4f, 0.1f, sg)
+        person(0f, -0.6f, 1.05f, cRed)
+        poly(cWhite, -0.04f, -0.28f, 0.04f, -0.28f, 0.08f, 0.45f, -0.08f, 0.45f)
+        line(0.1f, -0.3f, 0.4f, -0.68f, 0.09f, cRed)
+        line(0.4f, -0.68f, 0.47f, -0.84f, 0.05f, cWhite)
+        dot(0.48f, -0.86f, 0.04f, sg)
+        line(-0.1f, -0.28f, -0.4f, 0.2f, 0.09f, cRed)
+        dot(-0.4f, 0.22f, 0.05f, cSkin)
+    }
+
+    // 2 Nữ Tư Tế: hai cột đen trắng, rèm, vầng trăng, cuộn giấy
+    private fun scenePriestess() {
+        box(-0.58f, -1.0f, 0.58f, 1.0f, 0xFF4B2F8C.toInt())
+        for (k in 0 until 4) for (j in 0 until 3) dot(-0.35f + j * 0.35f, -0.7f + k * 0.5f, 0.04f, withAlpha(cPink, 160))
+        box(-0.9f, -0.9f, -0.62f, 1.0f, 0xFF12102B.toInt())
+        box(0.62f, -0.9f, 0.9f, 1.0f, cWhite)
+        box(-0.94f, -0.95f, -0.58f, -0.85f, cGrey)
+        box(0.58f, -0.95f, 0.94f, -0.85f, cGrey)
+        person(0f, -0.5f, 1.1f, cBlue, 0.75f)
+        crescent(0f, -0.62f, 0.17f, cWhite)
+        box(-0.12f, 0.05f, 0.12f, 0.3f, cCream, 0.02f)
+        line(0f, -0.2f, 0f, -0.05f, 0.04f, cWhite)
+        line(-0.06f, -0.14f, 0.06f, -0.14f, 0.04f, cWhite)
+        crescent(0f, 0.83f, 0.2f, cWhite)
+    }
+
+    // 3 Hoàng Hậu: vương miện sao, ruộng lúa, khiên hình tim
+    private fun sceneEmpress() {
+        poly(0xFF2F7D46.toInt(), -1.2f, 0.45f, -0.3f, 0.3f, 0.5f, 0.5f, 1.2f, 0.35f, 1.2f, 1.2f, -1.2f, 1.2f)
+        for (k in 0 until 9) {
+            val x = -0.8f + k * 0.2f
+            line(x, 0.95f, x, 0.55f, 0.03f, 0xFFE8C26A.toInt())
+            oval(x - 0.05f, 0.45f, x + 0.05f, 0.6f, 0xFFE8C26A.toInt())
+        }
+        heart(0.55f, 0.1f, 0.22f, cRed)
+        person(-0.1f, -0.6f, 1.1f, cPink, 0.6f)
+        for (k in 0 until 5) {
+            val a = (PI + k * PI / 4).toFloat()
+            sparkle(cv, -0.1f + cos(a) * 0.2f, -0.47f + sin(a) * 0.2f, 0.055f, cYellow)
+        }
+        line(-0.02f, -0.28f, 0.3f, 0.12f, 0.07f, cPink)
+    }
+
+    // 4 Hoàng Đế: ngai, núi đỏ, quyền trượng, quả cầu
+    private fun sceneEmperor() {
+        poly(0xFF7A3B24.toInt(), -1.2f, 0.3f, -0.6f, -0.2f, -0.25f, 0.1f, 0.2f, -0.35f, 0.7f, 0.1f, 1.2f, -0.1f, 1.2f, 0.7f, -1.2f, 0.7f)
+        box(-0.5f, -0.75f, 0.5f, 1.0f, 0xFF8A3B1E.toInt(), 0.05f)
+        person(0f, -0.6f, 1.1f, cRed, 0.6f)
+        poly(cWhite, -0.07f, -0.45f, 0.07f, -0.45f, 0f, -0.25f)
+        poly(sg, -0.1f, -0.64f, -0.06f, -0.76f, 0f, -0.66f, 0.06f, -0.76f, 0.1f, -0.64f)
+        line(0.38f, -0.15f, 0.38f, 0.75f, 0.05f, sg)
+        ringL(0.38f, -0.25f, 0.09f, 0.04f, sg)
+        line(0.3f, -0.05f, 0.46f, -0.05f, 0.04f, sg)
+        dot(-0.4f, 0.1f, 0.1f, sg)
+    }
+
+    // 5 Giáo Hoàng: mũ ba tầng, quyền trượng ba thanh ngang, hai người quỳ
+    private fun sceneHierophant() {
+        box(-0.9f, -0.85f, -0.6f, 1.0f, cGrey)
+        box(0.6f, -0.85f, 0.9f, 1.0f, cGrey)
+        person(0f, -0.65f, 1.05f, cRed, 0.7f)
+        line(0f, -0.33f, 0f, 0.4f, 0.07f, cWhite)
+        oval(-0.13f, -0.78f, 0.13f, -0.68f, sg)
+        oval(-0.09f, -0.88f, 0.09f, -0.78f, sg)
+        line(0.45f, -0.6f, 0.45f, 0.7f, 0.05f, sg)
+        for (k in 0 until 3) {
+            val half = 0.12f - k * 0.025f
+            line(0.45f - half, -0.55f + k * 0.12f, 0.45f + half, -0.55f + k * 0.12f, 0.04f, sg)
+        }
+        person(-0.35f, 0.52f, 0.38f, cBlue)
+        person(0.1f, 0.52f, 0.38f, cGreen)
+    }
+
+    // 6 Tình Nhân: thiên thần cánh rộng, hai người, núi giữa
+    private fun sceneLovers() {
+        dot(0f, -0.7f, 0.3f, withAlpha(cYellow, 130))
+        oval(-0.65f, -0.8f, -0.05f, -0.15f, 0xFFBFA9F5.toInt())
+        oval(0.05f, -0.8f, 0.65f, -0.15f, 0xFFBFA9F5.toInt())
+        person(0f, -0.8f, 0.75f, cPurple, 0.35f)
+        poly(cStone, -0.3f, 0.6f, 0f, 0.1f, 0.3f, 0.6f)
+        person(-0.5f, 0f, 0.95f, cBlue, 0.45f)
+        person(0.5f, 0f, 0.95f, cPink, 0.45f)
+        heart(0f, 0.38f, 0.12f, cRed)
+        line(-0.9f, 0.5f, -0.9f, 0.95f, 0.06f, cBrown)
+        dot(-0.9f, 0.35f, 0.15f, cGreen)
+    }
+
+    // 7 Cỗ Xe: mái sao, chiến binh, hai nhân sư đen trắng
+    private fun sceneChariot() {
+        box(-1.2f, 0.55f, 1.2f, 0.8f, withAlpha(cBlue, 220))
+        box(-1.0f, 0.05f, -0.6f, 0.55f, cGrey)
+        box(-0.68f, -0.88f, 0.68f, -0.62f, cBlue, 0.08f)
+        for (k in 0 until 3) sparkle(cv, -0.4f + k * 0.4f, -0.75f, 0.07f, sg)
+        line(-0.6f, -0.62f, -0.6f, 0.1f, 0.04f, sg)
+        line(0.6f, -0.62f, 0.6f, 0.1f, 0.04f, sg)
+        box(-0.7f, 0.05f, 0.7f, 0.55f, 0xFFD9A441.toInt(), 0.06f)
+        person(0f, -0.6f, 0.85f, cGrey)
+        sparkle(cv, 0f, -0.69f, 0.07f, sg)
+        ringL(-0.45f, 0.62f, 0.18f, 0.06f, cBrown)
+        ringL(0.45f, 0.62f, 0.18f, 0.06f, cBrown)
+        oval(-0.95f, 0.7f, -0.3f, 0.95f, 0xFF222233.toInt())
+        dot(-0.3f, 0.66f, 0.1f, 0xFF222233.toInt())
+        oval(0.3f, 0.7f, 0.95f, 0.95f, cWhite)
+        dot(0.3f, 0.66f, 0.1f, cWhite)
+    }
+
+    // 8 Sức Mạnh: người phụ nữ dịu dàng vuốt sư tử, dấu vô cực
+    private fun sceneStrength() {
+        ringL(-0.5f, -0.8f, 0.1f, 0.035f, sg)
+        ringL(-0.3f, -0.8f, 0.1f, 0.035f, sg)
+        oval(0.1f, 0.4f, 0.95f, 0.9f, 0xFFF2B454.toInt())
+        dot(0.38f, 0.2f, 0.36f, 0xFFE08A1E.toInt())
+        dot(0.38f, 0.2f, 0.24f, 0xFFF2B454.toInt())
+        dot(0.2f, -0.05f, 0.08f, 0xFFE08A1E.toInt())
+        dot(0.56f, -0.05f, 0.08f, 0xFFE08A1E.toInt())
+        dot(0.31f, 0.15f, 0.03f, cDark)
+        dot(0.45f, 0.15f, 0.03f, cDark)
+        dot(0.38f, 0.24f, 0.04f, cDark)
+        line(0.38f, 0.27f, 0.38f, 0.32f, 0.02f, cDark)
+        person(-0.4f, -0.65f, 1.2f, cWhite, 0.55f)
+        dot(-0.48f, -0.6f, 0.05f, cRed)
+        dot(-0.4f, -0.64f, 0.05f, cYellow)
+        dot(-0.32f, -0.6f, 0.05f, cRed)
+        line(-0.3f, -0.25f, 0.2f, 0.15f, 0.08f, cWhite)
+    }
+
+    // 9 Ẩn Sĩ: trên đỉnh núi tuyết, đèn lồng có ngôi sao, gậy
+    private fun sceneHermit() {
+        poly(cStone, -1.2f, 1.2f, -0.5f, 0.4f, 0f, 0.1f, 0.5f, 0.45f, 1.2f, 1.2f)
+        poly(cWhite, -0.2f, 0.27f, 0f, 0.1f, 0.2f, 0.27f)
+        person(-0.05f, -0.75f, 0.85f, 0xFF8F98AD.toInt(), 0.45f)
+        poly(cWhite, -0.07f, -0.6f, 0.07f, -0.6f, 0f, -0.42f)
+        line(-0.3f, -0.55f, -0.3f, 0.2f, 0.04f, cBrown)
+        line(0.1f, -0.4f, 0.4f, -0.33f, 0.07f, 0xFF8F98AD.toInt())
+        dot(0.42f, -0.25f, 0.28f, withAlpha(cYellow, 90))
+        box(0.35f, -0.33f, 0.49f, -0.13f, 0xFFFFE9A0.toInt(), 0.03f)
+        sparkle(cv, 0.42f, -0.23f, 0.13f, cYellow)
+    }
+
+    // 10 Bánh Xe Vận Mệnh: bánh xe tám nan, bốn sinh vật ở góc
+    private fun sceneWheel() {
+        ringL(0f, 0f, 0.55f, 0.08f, sg)
+        ringL(0f, 0f, 0.36f, 0.045f, sg)
+        for (k in 0 until 8) {
+            val a = (k * PI / 4).toFloat()
+            line(cos(a) * 0.1f, sin(a) * 0.1f, cos(a) * 0.55f, sin(a) * 0.55f, 0.035f, sg)
+            val b = (k * PI / 4 + PI / 8).toFloat()
+            dot(cos(b) * 0.46f, sin(b) * 0.46f, 0.035f, cWhite)
+        }
+        dot(0f, 0f, 0.1f, sg)
+        val cols = intArrayOf(cBlue, cYellow, cOrange, cGreen)
+        for (k in 0 until 4) {
+            val x = if (k % 2 == 0) -0.62f else 0.62f
+            val y = if (k < 2) -0.62f else 0.62f
+            oval(x - 0.24f, y - 0.07f, x - 0.08f, y + 0.07f, withAlpha(cWhite, 230))
+            oval(x + 0.08f, y - 0.07f, x + 0.24f, y + 0.07f, withAlpha(cWhite, 230))
+            dot(x, y, 0.12f, cols[k])
+        }
+    }
+
+    // 11 Công Lý: kiếm dựng đứng, cán cân, rèm tím giữa hai cột
+    private fun sceneJustice() {
+        box(-0.7f, -1.0f, 0.7f, 1.0f, 0xFF5B3A9A.toInt())
+        box(-0.9f, -0.9f, -0.7f, 1.0f, cGrey)
+        box(0.7f, -0.9f, 0.9f, 1.0f, cGrey)
+        person(0f, -0.6f, 1.1f, cRed, 0.65f)
+        poly(sg, -0.1f, -0.64f, -0.06f, -0.76f, 0f, -0.66f, 0.06f, -0.76f, 0.1f, -0.64f)
+        line(0.38f, -0.8f, 0.38f, 0.3f, 0.06f, cWhite)
+        line(0.28f, 0.1f, 0.48f, 0.1f, 0.05f, sg)
+        line(-0.75f, -0.15f, -0.05f, -0.15f, 0.04f, sg)
+        line(-0.4f, -0.15f, -0.4f, 0.12f, 0.04f, sg)
+        for (i in 0 until 2) {
+            val x = if (i == 0) -0.75f else -0.05f
+            line(x, -0.15f, x - 0.08f, 0.05f, 0.02f, sg)
+            line(x, -0.15f, x + 0.08f, 0.05f, 0.02f, sg)
+            oval(x - 0.11f, 0.04f, x + 0.11f, 0.1f, sg)
+        }
+        line(-0.12f, -0.28f, -0.4f, 0.08f, 0.08f, cRed)
+    }
+
+    // 12 Người Treo Ngược: treo chân trên cành, quầng sáng quanh đầu
+    private fun sceneHanged() {
+        line(-0.75f, -0.7f, 0.75f, -0.7f, 0.1f, cBrown)
+        line(-0.62f, -0.7f, -0.62f, 1.0f, 0.1f, cBrown)
+        line(0.62f, -0.7f, 0.62f, 1.0f, 0.1f, cBrown)
+        dot(0f, 0.45f, 0.3f, withAlpha(cYellow, 110))
+        ringL(0f, 0.45f, 0.22f, 0.03f, cYellow)
+        line(0f, -0.7f, 0f, -0.45f, 0.03f, cBrown)
+        line(0f, -0.2f, 0f, -0.47f, 0.1f, cRed)
+        line(0f, -0.2f, 0.2f, -0.33f, 0.09f, cRed)
+        line(0.2f, -0.33f, 0.02f, -0.4f, 0.09f, cRed)
+        poly(cBlue, -0.12f, -0.2f, 0.12f, -0.2f, 0.16f, 0.28f, -0.16f, 0.28f)
+        poly(cYellow, -0.15f, 0.26f, 0.15f, 0.26f, 0f, -0.02f)
+        dot(0f, 0.4f, 0.12f, cSkin)
+    }
+
+    // 13 Thần Chết: kỵ sĩ xương trên ngựa trắng, cờ hoa hồng, mặt trời giữa hai tháp
+    private fun sceneDeath() {
+        dot(0f, 0.15f, 0.42f, cYellow)
+        poly(0xFF2A2350.toInt(), -1.2f, 0.15f, 1.2f, 0.15f, 1.2f, 1.2f, -1.2f, 1.2f)
+        box(-0.95f, -0.2f, -0.65f, 0.15f, cGrey)
+        box(0.65f, -0.2f, 0.95f, 0.15f, cGrey)
+        for (k in 0 until 4) {
+            val x = -0.5f + k * 0.2f
+            line(x, 0.4f, x + (if (k % 2 == 0) -0.03f else 0.03f), 0.85f, 0.05f, cWhite)
+        }
+        oval(-0.6f, 0.0f, 0.4f, 0.48f, cWhite)
+        poly(cWhite, 0.2f, 0.1f, 0.4f, -0.2f, 0.58f, -0.05f, 0.42f, 0.25f)
+        oval(0.4f, -0.28f, 0.72f, -0.06f, cWhite)
+        person(-0.1f, -0.6f, 0.65f, cDark, 0.4f, cWhite)
+        line(0.1f, -0.8f, 0.1f, 0.0f, 0.04f, cBrown)
+        box(0.1f, -0.8f, 0.5f, -0.45f, cDark)
+        dot(0.3f, -0.62f, 0.07f, cWhite)
+    }
+
+    // 14 Điều Độ: thiên thần rót nước giữa hai chén, một chân trên nước
+    private fun sceneTemperance() {
+        poly(withAlpha(cStone, 200), -1.2f, 0.6f, -0.5f, 0.15f, 0f, 0.55f, 0.5f, 0.1f, 1.2f, 0.6f, 1.2f, 1.2f, -1.2f, 1.2f)
+        dot(0f, 0.2f, 0.15f, withAlpha(cYellow, 190))
+        oval(-0.9f, 0.62f, 0.9f, 0.98f, withAlpha(cBlue, 230))
+        oval(-0.75f, -0.8f, -0.05f, -0.05f, 0xFFBFD9FF.toInt())
+        oval(0.05f, -0.8f, 0.75f, -0.05f, 0xFFBFD9FF.toInt())
+        person(0f, -0.65f, 1.1f, cWhite, 0.55f)
+        poly(sg, -0.06f, -0.3f, 0.06f, -0.3f, 0f, -0.18f)
+        line(-0.12f, -0.3f, -0.42f, -0.02f, 0.07f, cWhite)
+        line(0.12f, -0.3f, 0.42f, 0.2f, 0.07f, cWhite)
+        poly(sg, -0.54f, -0.06f, -0.3f, -0.06f, -0.36f, 0.1f, -0.48f, 0.1f)
+        poly(sg, 0.3f, 0.16f, 0.54f, 0.16f, 0.48f, 0.32f, 0.36f, 0.32f)
+        path.reset()
+        path.moveTo(-0.32f, 0.08f)
+        path.quadTo(0f, -0.12f, 0.38f, 0.3f)
+        curve(cBlue, 0.04f)
+        dot(-0.6f, 0.82f, 0.05f, cPurple)
+        dot(0.6f, 0.84f, 0.05f, cPurple)
+    }
+
+    // 15 Ác Quỷ: ngũ giác ngược, cánh dơi, bệ đá, hai người bị xích
+    private fun sceneDevil() {
+        ringL(0f, -0.55f, 0.3f, 0.03f, sg)
+        path.reset()
+        for (k in 0 until 5) {
+            val a = (PI / 2 + k * 4 * PI / 5).toFloat()
+            val px = cos(a) * 0.27f
+            val py = -0.55f + sin(a) * 0.27f
+            if (k == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        path.close()
+        curve(sg, 0.035f)
+        poly(0xFF4A1530.toInt(), -0.1f, -0.1f, -0.95f, -0.4f, -0.75f, -0.1f, -0.85f, 0.1f, -0.55f, 0.02f, -0.3f, 0.2f)
+        poly(0xFF4A1530.toInt(), 0.1f, -0.1f, 0.95f, -0.4f, 0.75f, -0.1f, 0.85f, 0.1f, 0.55f, 0.02f, 0.3f, 0.2f)
+        person(0f, -0.3f, 0.75f, 0xFF8E2330.toInt(), 0.4f, 0xFFB0302A.toInt())
+        poly(0xFFE8DCC0.toInt(), -0.08f, -0.2f, -0.2f, -0.5f, -0.02f, -0.27f)
+        poly(0xFFE8DCC0.toInt(), 0.08f, -0.2f, 0.2f, -0.5f, 0.02f, -0.27f)
+        dot(-0.04f, -0.2f, 0.02f, cYellow)
+        dot(0.04f, -0.2f, 0.02f, cYellow)
+        box(-0.45f, 0.45f, 0.45f, 0.65f, 0xFF3A3560.toInt())
+        person(-0.62f, 0.4f, 0.42f, cGrey, 0.4f)
+        person(0.62f, 0.4f, 0.42f, cGrey, 0.4f)
+        line(-0.5f, 0.6f, -0.4f, 0.55f, 0.025f, cGrey)
+        line(0.5f, 0.6f, 0.4f, 0.55f, 0.025f, cGrey)
+    }
+
+    // 16 Tòa Tháp: sét đánh bay mái, lửa, hai người rơi
+    private fun sceneTower() {
+        oval(-1.1f, -1.0f, 0.1f, -0.55f, 0xFF2A2350.toInt())
+        oval(-0.3f, -0.95f, 0.9f, -0.5f, 0xFF332B66.toInt())
+        poly(0xFF3A3560.toInt(), -1.2f, 0.85f, -0.4f, 0.65f, 0.4f, 0.65f, 1.2f, 0.85f, 1.2f, 1.2f, -1.2f, 1.2f)
+        poly(cGrey, -0.25f, 0.7f, -0.18f, -0.4f, 0.18f, -0.4f, 0.25f, 0.7f)
+        box(-0.05f, -0.15f, 0.07f, 0.0f, cDark)
+        box(-0.05f, 0.2f, 0.07f, 0.35f, cDark)
+        dot(0.01f, -0.15f, 0.08f, cOrange)
+        dot(0.01f, 0.2f, 0.08f, cOrange)
+        dot(0.01f, -0.18f, 0.04f, cYellow)
+        cv.save()
+        cv.rotate(28f, 0.12f, -0.6f)
+        poly(sg, -0.2f, -0.42f, -0.2f, -0.62f, -0.1f, -0.52f, 0f, -0.66f, 0.1f, -0.52f, 0.2f, -0.62f, 0.2f, -0.42f)
+        cv.restore()
+        path.reset()
+        path.moveTo(0.8f, -0.95f)
+        path.lineTo(0.45f, -0.4f)
+        path.lineTo(0.62f, -0.4f)
+        path.lineTo(0.25f, 0.05f)
+        curve(cYellow, 0.07f)
+        person(-0.6f, -0.15f, 0.3f, cRed, 0.4f)
+        person(0.6f, 0.1f, 0.3f, cBlue, 0.4f)
+        for (k in 0 until 5) sparkle(cv, -0.2f + k * 0.12f, -0.7f + (k % 2) * 0.1f, 0.04f, cOrange)
+    }
+
+    // 17 Ngôi Sao: sao lớn tám cánh + 7 sao nhỏ, người rót nước xuống hồ
+    private fun sceneStar() {
+        bigStar(0f, -0.55f, 0.3f, cYellow)
+        for (k in 0 until 7) sparkle(cv, -0.75f + k * 0.25f, -0.8f + (k % 2) * 0.2f, 0.07f, cWhite)
+        poly(0xFF2F7D46.toInt(), -1.2f, 0.5f, -0.5f, 0.35f, 0f, 0.55f, 0.6f, 0.38f, 1.2f, 0.5f, 1.2f, 1.2f, -1.2f, 1.2f)
+        oval(-0.85f, 0.5f, 0.85f, 0.98f, withAlpha(cBlue, 235))
+        person(-0.05f, -0.1f, 0.7f, 0xFFBFD9FF.toInt(), 0.4f)
+        line(-0.1f, 0.12f, -0.42f, 0.42f, 0.06f, cSkin)
+        line(0.0f, 0.12f, 0.35f, 0.5f, 0.06f, cSkin)
+        poly(0xFFC96B3B.toInt(), -0.56f, 0.38f, -0.32f, 0.38f, -0.36f, 0.56f, -0.52f, 0.56f)
+        poly(0xFFC96B3B.toInt(), 0.24f, 0.46f, 0.48f, 0.46f, 0.44f, 0.64f, 0.28f, 0.64f)
+        line(-0.44f, 0.56f, -0.44f, 0.74f, 0.03f, cBlue)
+        line(0.36f, 0.64f, 0.36f, 0.78f, 0.03f, cBlue)
+    }
+
+    // 18 Mặt Trăng: trăng có mặt, hai tháp, con đường, chó và sói
+    private fun sceneMoon() {
+        for (k in 0 until 16) {
+            val a = (k * PI / 8).toFloat()
+            val r1 = if (k % 2 == 0) 0.62f else 0.54f
+            line(cos(a) * 0.45f, -0.45f + sin(a) * 0.45f, cos(a) * r1, -0.45f + sin(a) * r1, 0.03f, cYellow)
+        }
+        dot(0f, -0.45f, 0.38f, 0xFFFFF3B0.toInt())
+        crescent(-0.05f, -0.45f, 0.27f, 0xFFE5C85A.toInt())
+        box(-0.95f, -0.05f, -0.62f, 0.5f, cGrey)
+        box(0.62f, -0.05f, 0.95f, 0.5f, cGrey)
+        poly(cStone, -0.95f, -0.05f, -0.78f, -0.3f, -0.62f, -0.05f)
+        poly(cStone, 0.62f, -0.05f, 0.78f, -0.3f, 0.95f, -0.05f)
+        poly(0xFFE8D8A0.toInt(), -0.12f, 0.1f, 0.12f, 0.1f, 0.5f, 1.1f, -0.5f, 1.1f)
+        oval(-0.7f, 0.62f, -0.35f, 0.8f, cGrey)
+        dot(-0.32f, 0.58f, 0.08f, cGrey)
+        poly(cGrey, -0.36f, 0.52f, -0.34f, 0.44f, -0.29f, 0.52f)
+        oval(0.35f, 0.62f, 0.7f, 0.8f, cStone)
+        dot(0.32f, 0.58f, 0.08f, cStone)
+        poly(cStone, 0.28f, 0.52f, 0.3f, 0.44f, 0.35f, 0.52f)
+        dot(0f, 0.9f, 0.07f, cOrange)
+    }
+
+    // 19 Mặt Trời: mặt trời có mặt, hoa hướng dương, đứa trẻ trên ngựa trắng
+    private fun sceneSun() {
+        for (k in 0 until 16) {
+            val a0 = (k * PI / 8).toFloat()
+            val a1 = ((k + 1) * PI / 8).toFloat()
+            val rr = if (k % 2 == 0) 0.85f else 0.7f
+            poly(cYellow, cos(a0) * 0.42f, -0.35f + sin(a0) * 0.42f, cos((a0 + a1) / 2f) * rr, -0.35f + sin((a0 + a1) / 2f) * rr, cos(a1) * 0.42f, -0.35f + sin(a1) * 0.42f)
+        }
+        dot(0f, -0.35f, 0.42f, 0xFFFFC233.toInt())
+        dot(-0.14f, -0.42f, 0.04f, cDark)
+        dot(0.14f, -0.42f, 0.04f, cDark)
+        rect.set(-0.18f, -0.45f, 0.18f, -0.15f)
+        stroke.shader = null; stroke.color = cDark; stroke.strokeWidth = 0.035f
+        cv.drawArc(rect, 25f, 130f, false, stroke)
+        box(-1.1f, 0.4f, 1.1f, 1.1f, 0xFFB5753A.toInt())
+        for (k in 0 until 4) line(-1.1f, 0.55f + k * 0.17f, 1.1f, 0.55f + k * 0.17f, 0.02f, withAlpha(cDark, 90))
+        for (k in 0 until 4) {
+            val x = -0.75f + k * 0.5f
+            line(x, 0.4f, x, 0.2f, 0.03f, cGreen)
+            dot(x, 0.16f, 0.1f, cYellow)
+            dot(x, 0.16f, 0.05f, cBrown)
+        }
+        oval(-0.35f, 0.38f, 0.35f, 0.66f, cWhite)
+        line(-0.25f, 0.6f, -0.25f, 0.85f, 0.05f, cWhite)
+        line(0.25f, 0.6f, 0.25f, 0.85f, 0.05f, cWhite)
+        poly(cWhite, 0.2f, 0.32f, 0.46f, 0.3f, 0.4f, 0.48f, 0.22f, 0.5f)
+        dot(0f, 0.15f, 0.07f, cSkin)
+        poly(cRed, -0.05f, 0.22f, 0.05f, 0.22f, 0.07f, 0.4f, -0.07f, 0.4f)
+        line(0.12f, 0.35f, 0.4f, -0.05f, 0.03f, cBrown)
+        box(0.4f, -0.05f, 0.7f, 0.15f, cRed)
+    }
+
+    // 20 Phán Xét: thiên thần thổi kèn trên mây, người vươn tay từ quan tài
+    private fun sceneJudgement() {
+        poly(cStone, -1.2f, 0.75f, -0.6f, 0.45f, -0.1f, 0.7f, 0.5f, 0.4f, 1.2f, 0.75f, 1.2f, 1.2f, -1.2f, 1.2f)
+        oval(-0.95f, -0.95f, -0.2f, -0.6f, withAlpha(cWhite, 235))
+        oval(0.15f, -1.0f, 0.95f, -0.6f, withAlpha(cWhite, 235))
+        oval(-0.7f, -0.75f, -0.05f, -0.15f, 0xFFFFE9A0.toInt())
+        oval(0.05f, -0.75f, 0.7f, -0.15f, 0xFFFFE9A0.toInt())
+        person(0f, -0.7f, 0.6f, cCream, 0.3f)
+        line(0.05f, -0.42f, -0.42f, -0.02f, 0.05f, sg)
+        dot(-0.46f, 0.0f, 0.1f, sg)
+        box(-0.62f, 0.05f, -0.28f, 0.27f, cWhite)
+        line(-0.45f, 0.08f, -0.45f, 0.24f, 0.03f, cRed)
+        line(-0.55f, 0.16f, -0.35f, 0.16f, 0.03f, cRed)
+        for (k in 0 until 3) {
+            val x = -0.6f + k * 0.6f
+            box(x - 0.2f, 0.62f, x + 0.2f, 0.84f, cStone, 0.03f)
+            person(x, 0.22f, 0.42f, cGrey, 0.35f)
+            line(x - 0.06f, 0.32f, x - 0.16f, 0.14f, 0.04f, cGrey)
+            line(x + 0.06f, 0.32f, x + 0.16f, 0.14f, 0.04f, cGrey)
+        }
+    }
+
+    // 21 Thế Giới: người nhảy múa trong vòng nguyệt quế, bốn sinh vật ở góc
+    private fun sceneWorld() {
+        rect.set(-0.62f, -0.82f, 0.62f, 0.82f)
+        stroke.shader = null; stroke.color = 0xFF2F8F52.toInt(); stroke.strokeWidth = 0.1f
+        cv.drawOval(rect, stroke)
+        for (k in 0 until 24) {
+            val a = (k * PI / 12).toFloat()
+            dot(cos(a) * 0.62f, sin(a) * 0.82f, 0.055f, 0xFF5FBF7A.toInt())
+        }
+        dot(0f, -0.82f, 0.07f, cRed)
+        dot(0f, 0.82f, 0.07f, cRed)
+        person(0f, -0.5f, 0.9f, cPurple, 0.35f)
+        line(-0.08f, -0.15f, -0.36f, -0.32f, 0.05f, cSkin)
+        line(0.08f, -0.15f, 0.36f, 0.0f, 0.05f, cSkin)
+        line(-0.4f, -0.55f, -0.34f, -0.15f, 0.035f, sg)
+        line(0.4f, -0.05f, 0.34f, 0.3f, 0.035f, sg)
+        val cols = intArrayOf(cBlue, cYellow, cOrange, cGreen)
+        for (k in 0 until 4) {
+            val x = if (k % 2 == 0) -0.72f else 0.72f
+            val y = if (k < 2) -0.6f else 0.6f
+            oval(x - 0.2f, y - 0.05f, x - 0.06f, y + 0.05f, withAlpha(cWhite, 230))
+            oval(x + 0.06f, y - 0.05f, x + 0.2f, y + 0.05f, withAlpha(cWhite, 230))
+            dot(x, y, 0.1f, cols[k])
         }
     }
 
