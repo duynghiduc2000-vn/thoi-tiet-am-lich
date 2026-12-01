@@ -7622,7 +7622,8 @@ private fun WidgetPreviewBox(
                                 density,
                                 weather.weatherCode,
                                 effectIsDay,
-                                !effectiveDarkBg
+                                !effectiveDarkBg,
+                                ambientWash = widgetBgMode != 2
                             )
                         }
                     }

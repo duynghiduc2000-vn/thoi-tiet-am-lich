@@ -133,7 +133,8 @@ object WeatherEffectPainter {
         u: Float,
         weatherCode: Int,
         isDay: Boolean,
-        lightBg: Boolean
+        lightBg: Boolean,
+        ambientWash: Boolean = true
     ) {
         if (w <= 0f || h <= 0f || u <= 0f) return
         val wDp = w / u
@@ -141,9 +142,9 @@ object WeatherEffectPainter {
         val k = min(u, sqrt(PREVIEW_MAX_PIXELS / (wDp * hDp)))
         val bw = (wDp * k).roundToInt().coerceAtLeast(8)
         val bh = (hDp * k).roundToInt().coerceAtLeast(8)
-        val key = "p|$bw|$bh|${(k * 100f).roundToInt()}|$weatherCode|$isDay|$lightBg"
+        val key = "p|$bw|$bh|${(k * 100f).roundToInt()}|$weatherCode|$isDay|$lightBg|$ambientWash"
         val bmp = cacheGetOrBuild(key) {
-            renderBitmap(bw, bh, k, null, weatherCode, isDay, lightBg, true)
+            renderBitmap(bw, bh, k, null, weatherCode, isDay, lightBg, ambientWash)
         } ?: return
         c.drawBitmap(bmp, null, RectF(0f, 0f, w, h), blitPaint)
     }
