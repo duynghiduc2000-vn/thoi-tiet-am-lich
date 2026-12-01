@@ -1289,13 +1289,13 @@ private fun TopBarLuckyButton(
 }
 
 // ============================================================
-// LẮC LÌ XÌ (chỉ xuất hiện từ mùng 1 đến mùng 3 Tết = 1..3 tháng Giêng Âm lịch)
+// LẮC LÌ XÌ (chỉ xuất hiện từ mùng 1 đến mùng 5 Tết = 1..5 tháng Giêng Âm lịch)
 // ============================================================
 
 /** Bật true để thử tính năng ngoài dịp Tết. NHỚ ĐỂ false khi phát hành. */
 private const val LIXI_FORCE_SHOW_FOR_TESTING = false
 private const val LIXI_FIRST_DAY = 1
-private const val LIXI_LAST_DAY = 3
+private const val LIXI_LAST_DAY = 5
 /** Ngưỡng lực lắc (đơn vị g; 1g = đứng yên). Thấp hơn = nhạy hơn. */
 private const val LIXI_SHAKE_THRESHOLD_G = 2.4f
 
@@ -1356,7 +1356,7 @@ private fun formatLiXiAmount(amount: Int): String =
 
 private data class LiXiResult(val amount: Int, val wish: String)
 
-// ===================== RÚT XĂM ĐẦU NĂM (mùng 1..3 Tết, cùng điều kiện với lì xì) =====================
+// ===================== RÚT XĂM ĐẦU NĂM (mùng 1..5 Tết, cùng điều kiện với lì xì) =====================
 
 private val XAM_GRADE_NAMES = listOf("Đại cát", "Thượng cát", "Trung cát", "Tiểu cát", "Bình", "Cần thận trọng")
 private val XAM_GRADE_COLORS = listOf(
@@ -1824,7 +1824,7 @@ private fun drawXam(): XamResult {
     )
 }
 
-/** Hôm nay (giờ Việt Nam) có phải mùng 1..3 tháng Giêng Âm lịch (không nhuận) không. */
+/** Hôm nay (giờ Việt Nam) có phải mùng 1..5 tháng Giêng Âm lịch (không nhuận) không. */
 private fun isLiXiSeasonNow(): Boolean {
     if (LIXI_FORCE_SHOW_FOR_TESTING) return true
     return try {
@@ -3748,7 +3748,7 @@ private fun searchFeatures(query: String, includeLiXi: Boolean = false): List<Fe
     val tokens = q.split(" ").filter { it.isNotBlank() }
     val scored = ArrayList<Pair<Int, FeatureSearchTarget>>()
     for (t in FEATURE_SEARCH_TARGETS) {
-        // Lắc lì xì và rút xăm chỉ tìm được trong mùng 1..3 Tết
+        // Lắc lì xì và rút xăm chỉ tìm được trong mùng 1..5 Tết
         if ((t.action == QuickToolAction.LIXI || t.action == QuickToolAction.XAM) && !includeLiXi) continue
         val label = normalizeForSearch(t.label)
         val keywords = t.keywords.map { normalizeForSearch(it) }
@@ -7980,7 +7980,7 @@ fun ThoiTietAmLichApp() {
     var isTossingCoin by remember { mutableStateOf(false) }
     var coinOutcomePopup by remember { mutableStateOf<CoinTossOutcome?>(null) }
 
-    // Lắc lì xì: chỉ có mặt mùng 1..3 Tết. Stage: 0 = đóng, 1 = chờ lắc, 2 = đang mở bao, 3 = kết quả
+    // Lắc lì xì: chỉ có mặt mùng 1..5 Tết. Stage: 0 = đóng, 1 = chờ lắc, 2 = đang mở bao, 3 = kết quả
     var liXiSeason by remember { mutableStateOf(isLiXiSeasonNow()) }
     var liXiStage by remember { mutableIntStateOf(0) }
     var liXiResult by remember { mutableStateOf<LiXiResult?>(null) }
@@ -9823,7 +9823,7 @@ fun ThoiTietAmLichApp() {
                                                             )
                                                         }
 
-                                                        // Hàng 3 (chỉ xuất hiện mùng 1..3 Tết): Lắc lì xì, Rút xăm đầu năm
+                                                        // Hàng 3 (chỉ xuất hiện mùng 1..5 Tết): Lắc lì xì, Rút xăm đầu năm
                                                         if (liXiSeason) {
                                                             Row(
                                                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
