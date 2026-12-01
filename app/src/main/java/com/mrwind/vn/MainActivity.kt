@@ -6258,33 +6258,25 @@ private fun resolvePreviewSevenDays(context: Context, fallbackCode: Int): List<P
         val c = trueCalendar(tz).apply { add(Calendar.DAY_OF_MONTH, offset) }
         PreviewDayChip(dayLabel = shortWeekdayVi(c), icon = defaultIcon)
     }
-    return try {
-        val m = AppPrefs::class.java.getMethod("getNextSevenDaysForecast", Context::class.java)
-        @Suppress("UNCHECKED_CAST")
-        val raw = m.invoke(null, context) as? List<*>
-        if (raw.isNullOrEmpty()) {
-            fallback
-        } else {
-            (0..6).map { idx ->
-                val item = raw.getOrNull(idx) ?: return@map fallback[idx]
-                when (item) {
-                    is String -> {
-                        val parts = item.split("|")
-                        if (parts.size >= 2) {
-                            PreviewDayChip(
-                                dayLabel = parts[0].trim().ifEmpty { fallback[idx].dayLabel },
-                                icon = parts[1].trim().ifEmpty { fallback[idx].icon }
-                            )
-                        } else {
-                            fallback[idx]
-                        }
-                    }
-                    else -> fallback[idx]
-                }
-            }
-        }
+    val raw = try {
+        AppPrefs.getNextSevenDaysForecast(context)
     } catch (_: Exception) {
-        fallback
+        emptyList()
+    }
+    if (raw.isEmpty()) return fallback
+    return (0..6).map { idx ->
+        val item = raw.getOrNull(idx)?.toString()?.trim().orEmpty()
+        if (item.isEmpty()) return@map fallback[idx]
+        val parts = item.split("|")
+        if (parts.size >= 2) {
+            PreviewDayChip(
+                dayLabel = parts[0].trim().ifEmpty { fallback[idx].dayLabel },
+                icon = parts[1].trim().ifEmpty { fallback[idx].icon }
+            )
+        } else {
+            val tokens = item.split(" ").filter { it.isNotBlank() }
+            if (tokens.size >= 2) PreviewDayChip(tokens[0], tokens[1]) else fallback[idx]
+        }
     }
 }
 
@@ -7477,8 +7469,9 @@ private fun WidgetClockText(
     Text(
         clockText,
         fontSize = fontSize,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-0.5).sp,
+        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+        fontWeight = FontWeight.Light,
+        letterSpacing = (fontSize.value * -0.04f).sp,
         color = color,
         maxLines = 1,
         softWrap = false,
@@ -7562,8 +7555,9 @@ private fun WidgetPreviewBox(
         }
     }
 
-    val primaryText = if (effectiveDarkBg) Color(0xFFFAFAFA) else Color(0xFF09090B)
-    val secondaryText = if (effectiveDarkBg) Color(0xFFA1A1AA) else Color(0xFF52525B)
+    // Màu chữ giống widget thật: trắng / xám nhạt (nền tối), #111827 / #374151 (nền sáng)
+    val primaryText = if (effectiveDarkBg) Color.White else Color(0xFF111827)
+    val secondaryText = if (effectiveDarkBg) Color(0xFFE5E7EB) else Color(0xFF374151)
     val chipBg = if (effectiveDarkBg) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
     val borderColor = remember(widgetBgMode, effectiveDarkBg, accentColor) {
         when {
@@ -7574,16 +7568,42 @@ private fun WidgetPreviewBox(
         }
     }
 
-    val clockSp = (26 + (clockScale - 10) * 0.8f).coerceIn(18f, 36f).sp
-    val lunarSp = (11.5f + (lunarScale - 10) * 0.35f).coerceIn(9.5f, 16f).sp
-    val solarSp = (13f + (solarScale.coerceIn(1, SOLAR_SIG_SCALE_MAX) - 10) * 0.35f).coerceIn(10.5f, 17.5f).sp
-    val sigSp = (11f + (sigScale.coerceIn(1, SOLAR_SIG_SCALE_MAX) - 10) * 0.3f).coerceIn(9.5f, 15f).sp
+    // Widget dùng đơn vị dp cho cỡ chữ (không theo cỡ chữ hệ thống) -> quy dp sang sp để giống hệt
+    val dens = LocalDensity.current
+    fun dpText(v: Float) = with(dens) { v.dp.toSp() }
+    val clockSp = dpText(AppPrefs.clockSp(clockScale, showSeconds))
+    val lunarSp = dpText(AppPrefs.lunarSp(lunarScale))
+    val solarSp = dpText(AppPrefs.solarSp(solarScale.coerceIn(1, SOLAR_SIG_SCALE_MAX)))
+    val sigSp = dpText(AppPrefs.sigSp(sigScale.coerceIn(1, SOLAR_SIG_SCALE_MAX)))
 
     val effectIsDay = remember { WeatherEffectPainter.isDaytimeNow() }
+    val sans = androidx.compose.ui.text.font.FontFamily.SansSerif
+
+    // Chuẩn hoá văn bản giống widget
+    val lunarText = remember(lunarSummary) {
+        lunarSummary.replace(" - ", "\n").replace("Ngày ", "N. ").replace("Âm:", "Âm lịch:")
+    }
+    val shortLocation = remember(weather.locationName) {
+        val t = weather.locationName.trim()
+        t.substringBefore(",").trim().ifEmpty { t }
+    }
+    val tempEmoji = if (weather.weatherCode == 0 && !effectIsDay) "🌙" else forecastEmojiForCode(weather.weatherCode)
+
+    // Nền viên nhiệt độ & ô dự báo giống drawable của widget
+    val pillShape = RoundedCornerShape(24.dp)
+    val pillBase = if (effectiveDarkBg) Color(0x590B1220) else Color(0x1F000000)
+    val pillGradient = if (effectiveDarkBg) {
+        Brush.verticalGradient(listOf(Color(0x1FFFFFFF), Color(0x08FFFFFF)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x0FFFFFFF)))
+    }
+    val chipShape = RoundedCornerShape(12.dp)
+    val chipGradient = Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x0AFFFFFF)))
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .aspectRatio(1.9f) // tỉ lệ widget 4x2 trên màn hình chính
             .clip(RoundedCornerShape(28.dp))
             .background(bgBrush)
             .then(
@@ -7604,91 +7624,94 @@ private fun WidgetPreviewBox(
                 } else Modifier
             )
             .border(1.dp, borderColor, RoundedCornerShape(28.dp))
-            .padding(14.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Hàng đầu: Âm lịch (trái) + viên nhiệt độ (phải)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.weight(1f)) {
                     if (showLunarDate) {
                         Text(
-                            lunarSummary,
+                            lunarText,
                             fontSize = lunarSp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = sans,
+                            fontWeight = FontWeight.Light,
                             color = accentColor,
                             maxLines = 2
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(chipBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .clip(pillShape)
+                        .background(pillBase)
+                        .background(pillGradient)
+                        .border(1.dp, Color(0x40FFFFFF), pillShape)
+                        .padding(horizontal = 12.dp, vertical = 3.dp)
                 ) {
-                    Text(
-                        forecastEmojiForCode(weather.weatherCode),
-                        fontSize = 22.sp,
-                        maxLines = 1
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(tempEmoji, fontSize = dpText(22f), maxLines = 1)
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         weather.currentTemp,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = dpText(26f),
+                        fontFamily = sans,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-0.5).sp,
                         color = accentColor,
                         maxLines = 1
                     )
                 }
             }
 
+            // Hàng dương lịch (trái) + địa danh (phải)
             if (showSolarDate || showLocationName) {
-                Spacer(modifier = Modifier.height(6.dp))
-
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 1.dp)
                 ) {
-                    if (showSolarDate) {
-                        Text(
-                            solarToday,
-                            fontSize = solarSp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.weight(1f))
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (showSolarDate) {
+                            Text(
+                                solarToday,
+                                fontSize = solarSp,
+                                fontFamily = sans,
+                                fontWeight = FontWeight.Light,
+                                color = primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     if (showLocationName) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            weather.locationName,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            shortLocation,
+                            fontSize = solarSp,
+                            fontFamily = sans,
+                            fontWeight = FontWeight.Light,
                             color = primaryText,
                             textAlign = TextAlign.End,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.weight(1f))
 
+            // Vùng giữa: đồng hồ (trái) + trạng thái / độ ẩm / cao-thấp (phải)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
@@ -7705,45 +7728,49 @@ private fun WidgetPreviewBox(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Column(
-                    horizontalAlignment = Alignment.End
-                ) {
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
                         weather.description,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = dpText(12f),
+                        fontFamily = sans,
+                        fontWeight = FontWeight.Medium,
                         color = secondaryText,
                         textAlign = TextAlign.End,
                         maxLines = 1
                     )
                     Text(
                         "💧 ${weather.humidity} • 💨 ${weather.windSpeed}",
-                        fontSize = 11.sp,
+                        fontSize = dpText(10.5f),
                         color = secondaryText,
                         textAlign = TextAlign.End,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 2.dp)
                     )
                     Text(
-                        "▲ ${weather.maxTemp}  ▼ ${weather.minTemp}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        "▲ ${weather.maxTemp}  ▼${weather.minTemp}",
+                        fontSize = dpText(11.5f),
+                        fontFamily = sans,
+                        fontWeight = FontWeight.Medium,
                         color = accentColor,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 2.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.weight(1f))
 
+            // Hàng dưới cùng: 7 ô dự báo + chữ ký
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
             ) {
                 if (showSevenDayForecast) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         sevenDayChips.take(7).forEach { chip ->
@@ -7753,37 +7780,53 @@ private fun WidgetPreviewBox(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(26.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(chipBg)
-                                    .border(1.dp, borderColor, RoundedCornerShape(9.dp))
-                                    .padding(1.dp)
+                                    .clip(chipShape)
+                                    .then(
+                                        if (effectiveDarkBg) {
+                                            Modifier
+                                                .background(Color(0x18000000))
+                                                .background(chipGradient)
+                                                .border(1.dp, Color(0x26FFFFFF), chipShape)
+                                        } else {
+                                            Modifier
+                                                .background(chipBg)
+                                                .border(1.dp, Color.Black.copy(alpha = 0.12f), chipShape)
+                                        }
+                                    )
                             ) {
                                 Text(
                                     chip.dayLabel,
-                                    fontSize = 7.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = dpText(7.5f),
+                                    lineHeight = dpText(9f),
+                                    fontFamily = sans,
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = (0.15f).sp,
                                     color = secondaryText,
                                     maxLines = 1
                                 )
                                 Text(
                                     chip.icon,
-                                    fontSize = 12.sp,
-                                    maxLines = 1
+                                    fontSize = dpText(12f),
+                                    lineHeight = dpText(14f),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(top = 1.dp)
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
                 } else {
                     Spacer(modifier = Modifier.weight(1f))
                 }
 
-                if (showSignature && signature.isNotBlank()) {
+                Spacer(modifier = Modifier.width(10.dp))
+
+                if (showSignature) {
                     Text(
-                        signature,
+                        signature.ifBlank { "Gió Độc" },
                         fontSize = sigSp,
+                        fontFamily = sans,
                         fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         color = accentColor,
                         maxLines = 1
                     )
