@@ -5396,25 +5396,29 @@ private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
     val w = size.width
     val r = minOf(w * 0.075f, size.height * 0.3f)
     val c = Offset(w * 0.80f, r * 2.2f)
-    val glowR = r * 3.6f * (1f + 0.04f * sin(FX_TWO_PI * t * 12f))
+
+    // Nháy sáng 1 lần rồi nghỉ: vòng lặp 60s chia 4 chu kỳ (mỗi 15s), chỉ ~0,6s đầu mỗi chu kỳ là sáng.
+    // Dùng chung đồng hồ animation sẵn có của hiệu ứng nền -> không thêm vòng lặp nào mới.
+    val phase = fxFract(t * 4f)
+    val flashLen = 0.04f
+    val flash = if (phase < flashLen) sin(PI.toFloat() * phase / flashLen) else 0f
+
     val tint = if (isDark) Color(0xFFFFF3C4) else Color(0xFFFFD54F)
+    // Khi nháy: vẫn là màu vàng, chỉ đậm và sáng hơn (không tắt)
+    val moonColor = androidx.compose.ui.graphics.lerp(tint, Color(0xFFFFCA28), 0.55f * flash)
+
+    val glowR = r * 3.6f * (1f + 0.10f * flash)
+    val glowBoost = 1f + 1.6f * flash
     drawCircle(
         brush = Brush.radialGradient(
-            0f to tint.copy(alpha = if (isDark) 0.22f else 0.26f),
-            0.45f to tint.copy(alpha = if (isDark) 0.08f else 0.10f),
-            1f to tint.copy(alpha = 0f),
+            0f to moonColor.copy(alpha = ((if (isDark) 0.22f else 0.26f) * glowBoost).coerceAtMost(0.75f)),
+            0.45f to moonColor.copy(alpha = ((if (isDark) 0.08f else 0.10f) * glowBoost).coerceAtMost(0.40f)),
+            1f to moonColor.copy(alpha = 0f),
             center = c,
             radius = glowR
         ),
         radius = glowR,
         center = c
-    )
-    val halo = 0.5f + 0.5f * sin(FX_TWO_PI * t * 12f)
-    drawCircle(
-        color = tint.copy(alpha = (if (isDark) 0.10f else 0.12f) * (0.4f + 0.6f * halo)),
-        radius = r * (1.9f + 0.25f * halo),
-        center = c,
-        style = Stroke(width = 1.dp.toPx())
     )
     val moon = buildCrescentMoonPath(
         outerCenter = c,
@@ -5422,7 +5426,8 @@ private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
         innerCenter = Offset(c.x + r * 0.48f, c.y - r * 0.18f),
         innerRadius = r * 0.86f
     )
-    drawPath(path = moon, color = tint.copy(alpha = if (isDark) 0.88f else 0.80f))
+    val baseAlpha = if (isDark) 0.88f else 0.80f
+    drawPath(path = moon, color = moonColor.copy(alpha = baseAlpha + (1f - baseAlpha) * flash))
 }
 
 private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: Boolean) {
@@ -7571,10 +7576,11 @@ private fun WidgetPreviewBox(
     // Widget dùng đơn vị dp cho cỡ chữ (không theo cỡ chữ hệ thống) -> quy dp sang sp để giống hệt
     val dens = LocalDensity.current
     fun dpText(v: Float) = with(dens) { v.dp.toSp() }
-    val clockSp = dpText(AppPrefs.clockSp(clockScale, showSeconds))
-    val lunarSp = dpText(AppPrefs.lunarSp(lunarScale))
-    val solarSp = dpText(AppPrefs.solarSp(solarScale.coerceIn(1, SOLAR_SIG_SCALE_MAX)))
-    val sigSp = dpText(AppPrefs.sigSp(sigScale.coerceIn(1, SOLAR_SIG_SCALE_MAX)))
+    // Khung xem trước dùng cỡ chữ CỐ ĐỊNH (không đổi theo thanh trượt cỡ chữ) để luôn đủ chỗ cho 7 ô dự báo
+    val clockSp = dpText(40f)
+    val lunarSp = dpText(11.5f)
+    val solarSp = dpText(13f)
+    val sigSp = dpText(10.5f)
 
     val effectIsDay = remember { WeatherEffectPainter.isDaytimeNow() }
     val sans = androidx.compose.ui.text.font.FontFamily.SansSerif
@@ -7603,7 +7609,6 @@ private fun WidgetPreviewBox(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1.9f) // tỉ lệ widget 4x2 trên màn hình chính
             .clip(RoundedCornerShape(28.dp))
             .background(bgBrush)
             .then(
@@ -7626,7 +7631,7 @@ private fun WidgetPreviewBox(
             .border(1.dp, borderColor, RoundedCornerShape(28.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             // Hàng đầu: Âm lịch (trái) + viên nhiệt độ (phải)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -7707,7 +7712,7 @@ private fun WidgetPreviewBox(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Vùng giữa: đồng hồ (trái) + trạng thái / độ ẩm / cao-thấp (phải)
             Row(
@@ -7758,7 +7763,7 @@ private fun WidgetPreviewBox(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Hàng dưới cùng: 7 ô dự báo + chữ ký
             Row(
