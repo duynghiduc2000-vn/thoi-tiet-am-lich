@@ -221,8 +221,10 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
     fun onValueChange(nv: TextFieldValue) {
         // Chụp trạng thái trước khi sửa chữ để có thể hoàn tác (đổi vùng chọn / con trỏ thì không tính)
         val before = if (nv.text != tfv.text) snapshot() else null
+        val prevSel = tfv.selection
         onValueChangeInternal(nv)
         isolateImage()
+        skipImageLine(prevSel)
         if (before != null && tfv.text != before.text) {
             val delta = tfv.text.length - before.text.length
             val kind = if (delta >= 0) 1 else 2
@@ -639,6 +641,37 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         val t = tfv.text
         val c = imageCut(t) ?: return
         onValueChange(TextFieldValue(t.removeRange(c.first, c.second), TextRange(c.first)))
+    }
+
+    /**
+     * Con trỏ không bao giờ đứng trên dòng chứa ảnh: dòng đó được kéo cao bằng cả bức ảnh nên con trỏ (và chữ gõ vào)
+     * sẽ bị vẽ chồng lên ảnh hoặc nhảy lên / xuống bất ngờ. Nếu con trỏ rơi vào dòng ảnh thì đẩy sang dòng liền kề:
+     * vừa di chuyển lên thì về cuối dòng phía trên, còn lại thì xuống đầu dòng phía dưới ảnh.
+     */
+    private fun skipImageLine(prev: TextRange) {
+        if (sentinelOn) return
+        var t = tfv.text
+        val i = t.indexOf(DIARY_IMG_CHAR)
+        if (i < 0 || styles.size != t.length) return
+        val sel = tfv.selection
+        if (!sel.collapsed) return
+        val c = sel.start
+        if (c != i && c != i + 1) return
+        val goUp = c < prev.start && i > 0 && t[i - 1] == '\n'
+        val target: Int
+        if (goUp) {
+            target = i - 1
+        } else {
+            // Ảnh nằm cuối bài (chưa có dòng nào dưới ảnh): thêm một dòng trống để con trỏ có chỗ đứng
+            if (i + 1 >= t.length) {
+                t += "\n"
+                styles.add(CharStyle())
+                version++
+            }
+            target = i + 2
+        }
+        tfv = TextFieldValue(t, TextRange(target.coerceIn(0, t.length)))
+        typing = styleBefore(tfv.selection.start).copy(align = alignAt(t, tfv.selection.start))
     }
 
     /** Giữ ảnh luôn đứng riêng một dòng: nếu người dùng gõ chữ dính vào ảnh thì tự tách dòng. */
