@@ -662,7 +662,7 @@ private class TooltipAboveAnchorPositionProvider(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CircleActionTooltipWrapper(
+internal fun CircleActionTooltipWrapper(
     tooltipText: String,
     palette: AdaptivePalette,
     accentColor: Color,

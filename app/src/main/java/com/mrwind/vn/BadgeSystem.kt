@@ -8,6 +8,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -26,6 +32,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,6 +46,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1594,6 +1603,7 @@ internal fun CheckInPopupContent(
     // 0 = lịch điểm danh, 1 = sưu tập huy hiệu, 2 = chi tiết 1 huy hiệu, 3 = nối chuỗi
     var screen by remember { mutableIntStateOf(0) }
     var detailId by remember { mutableStateOf<String?>(null) }
+    var openTrack by remember { mutableStateOf(BadgeTrack.CHECKIN) }
     val scrollState = rememberScrollState()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
     val careCount = remember(state) {
@@ -1656,6 +1666,8 @@ internal fun CheckInPopupContent(
                 showCollection -> BadgeCollectionScreen(
                     palette = palette, accent = accent, state = state, today = today,
                     careCount = careCount, animate = animate,
+                    openTrack = openTrack,
+                    onSelectTrack = { openTrack = it },
                     onOpenDetail = { detailId = it; screen = 2 }
                 )
                 showRepair -> RepairScreen(
@@ -1689,7 +1701,7 @@ internal fun CheckInPopupContent(
                             if (newly.isNotEmpty()) onBadgesUnlocked(newly)
                         }
                     },
-                    onOpenBadges = { screen = 1 },
+                    onOpenBadges = { openTrack = BadgeTrack.CHECKIN; screen = 1 },
                     onOpenRepair = { screen = 3 },
                     onClose = onClose
                 )
@@ -2207,89 +2219,168 @@ private fun BadgeCollectionScreen(
     today: String,
     careCount: Int,
     animate: Boolean,
+    openTrack: BadgeTrack,
+    onSelectTrack: (BadgeTrack) -> Unit,
     onOpenDetail: (String) -> Unit
 ) {
-    BadgeTrack.entries.forEach { track ->
-        val list = BadgeCatalog.forTrack(track)
-        val got = list.count { state.unlocked.containsKey(it.id) }
-        val progressLabel = when {
-            track == BadgeTrack.CARE -> "Đang lưu: $careCount người"
-            track.yearly -> "Chuỗi: ${state.currentStreak(track, today)} năm"
-            track.cumulative -> "Tổng: ${state.progress(track, today)} ngày"
-            else -> "Chuỗi: ${state.currentStreak(track, today)} ngày"
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "${track.emoji} ${track.title} ($got/${list.size})",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = palette.popupTextPrimary,
-                modifier = Modifier.weight(1f)
+    Spacer(modifier = Modifier.height(14.dp))
+    Text(
+        text = "Vuốt qua để xem thêm",
+        fontSize = 12.sp,
+        color = palette.popupTextSecondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(modifier = Modifier.height(10.dp))
+
+    // Hàng ô bo góc: mỗi loại huy hiệu 1 ô, vuốt ngang để xem thêm.
+    // Chạm nhanh = mở loại đó. Ấn giữ = hiện thẻ tên loại (dùng chung kiểu thẻ của menu ba gạch).
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        items(BadgeTrack.entries) { track ->
+            val selected = openTrack == track
+            val borderColor by animateColorAsState(
+                if (selected) accent else palette.popupTextSecondary.copy(alpha = 0.25f),
+                tween(250), label = "track_border"
             )
-            Text(
-                text = progressLabel,
-                fontSize = 11.5.sp,
-                color = accent
+            val bgColor by animateColorAsState(
+                if (selected) accent.copy(alpha = 0.18f) else Color.Transparent,
+                tween(250), label = "track_bg"
             )
-        }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = track.howTo,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            color = palette.popupTextSecondary,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        list.chunked(4).forEach { rowItems ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            CircleActionTooltipWrapper(
+                tooltipText = track.title,
+                palette = palette,
+                accentColor = accent,
+                // Ô đang mở thì bấm không làm gì (không thu lại, không chạy lại hiệu ứng)
+                onClick = { if (!selected) onSelectTrack(track) },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(bgColor)
+                    .border(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = borderColor,
+                        shape = RoundedCornerShape(16.dp)
+                    )
             ) {
-                rowItems.forEach { badge ->
-                    val unlocked = state.unlocked.containsKey(badge.id)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onOpenDetail(badge.id) }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        BadgeMedal(
-                            badge = badge,
-                            unlocked = unlocked,
-                            animate = animate,
-                            medalSize = 62.dp
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = badge.name,
-                            fontSize = 10.5.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (unlocked) palette.popupTextPrimary else palette.popupTextSecondary.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            modifier = Modifier.heightIn(min = 26.dp)
-                        )
-                        Text(
-                            text = badge.milestoneLabel,
-                            fontSize = 9.5.sp,
-                            color = palette.popupTextSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                Text(text = track.emoji, fontSize = 26.sp)
+            }
+        }
+    }
+
+    // Danh sách huy hiệu của loại đang mở. Ô cũ thu lại trước, rồi ô mới mới bung ra.
+    BadgeTrack.entries.forEach { track ->
+        AnimatedVisibility(
+            visible = openTrack == track,
+            enter = fadeIn(tween(250, delayMillis = 220)) +
+                expandVertically(tween(300, delayMillis = 220), expandFrom = Alignment.Top),
+            exit = fadeOut(tween(180)) +
+                shrinkVertically(tween(220), shrinkTowards = Alignment.Top)
+        ) {
+            Column {
+                BadgeTrackSection(
+                    track = track, palette = palette, accent = accent, state = state,
+                    today = today, careCount = careCount, animate = animate,
+                    onOpenDetail = onOpenDetail
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadgeTrackSection(
+    track: BadgeTrack,
+    palette: AdaptivePalette,
+    accent: Color,
+    state: BadgeState,
+    today: String,
+    careCount: Int,
+    animate: Boolean,
+    onOpenDetail: (String) -> Unit
+) {
+    val list = BadgeCatalog.forTrack(track)
+    val got = list.count { state.unlocked.containsKey(it.id) }
+    val progressLabel = when {
+        track == BadgeTrack.CARE -> "Đang lưu: $careCount người"
+        track.yearly -> "Chuỗi: ${state.currentStreak(track, today)} năm"
+        track.cumulative -> "Tổng: ${state.progress(track, today)} ngày"
+        else -> "Chuỗi: ${state.currentStreak(track, today)} ngày"
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = "${track.emoji} ${track.title} ($got/${list.size})",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = palette.popupTextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = progressLabel,
+            fontSize = 11.5.sp,
+            color = accent
+        )
+    }
+    Spacer(modifier = Modifier.height(2.dp))
+    Text(
+        text = track.howTo,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        color = palette.popupTextSecondary,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    list.chunked(4).forEach { rowItems ->
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+        ) {
+            rowItems.forEach { badge ->
+                val unlocked = state.unlocked.containsKey(badge.id)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onOpenDetail(badge.id) }
+                        .padding(vertical = 4.dp)
+                ) {
+                    BadgeMedal(
+                        badge = badge,
+                        unlocked = unlocked,
+                        animate = animate,
+                        medalSize = 62.dp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = badge.name,
+                        fontSize = 10.5.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (unlocked) palette.popupTextPrimary else palette.popupTextSecondary.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        modifier = Modifier.heightIn(min = 26.dp)
+                    )
+                    Text(
+                        text = badge.milestoneLabel,
+                        fontSize = 9.5.sp,
+                        color = palette.popupTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
                 }
-                repeat(4 - rowItems.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+            }
+            repeat(4 - rowItems.size) {
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
