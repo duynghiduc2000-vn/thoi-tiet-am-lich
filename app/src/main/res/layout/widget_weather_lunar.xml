@@ -23,7 +23,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp">
+        android:paddingVertical="10dp">
 
         <!-- Hàng đầu: Âm lịch (trái) + viên nhiệt độ (phải) -->
         <RelativeLayout
@@ -79,7 +79,7 @@
                     android:id="@+id/tv_current_temp"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="sans-serif-light"
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.02"
                     android:maxLines="1"
@@ -98,7 +98,7 @@
             android:id="@+id/date_location_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp">
+            android:layout_marginTop="1dp">
 
             <TextView
                 android:id="@+id/tv_solar_date"
@@ -110,7 +110,7 @@
                 android:layout_marginEnd="8dp"
                 android:layout_toStartOf="@+id/tv_location_name"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif-light"
                 android:maxLines="1"
                 android:shadowColor="#88000000"
         android:shadowDx="0"
@@ -127,7 +127,7 @@
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif-light"
                 android:maxLines="1"
                 android:shadowColor="#88000000"
         android:shadowDx="0"
@@ -266,7 +266,7 @@
             <LinearLayout
                 android:id="@+id/card_forecast_day_1"
                 android:layout_width="0dp"
-                android:layout_height="30dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_widget_forecast_chip"
@@ -299,7 +299,7 @@
             <LinearLayout
                 android:id="@+id/card_forecast_day_2"
                 android:layout_width="0dp"
-                android:layout_height="30dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_widget_forecast_chip"
@@ -332,7 +332,7 @@
             <LinearLayout
                 android:id="@+id/card_forecast_day_3"
                 android:layout_width="0dp"
-                android:layout_height="30dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_widget_forecast_chip"
@@ -365,7 +365,7 @@
             <LinearLayout
                 android:id="@+id/card_forecast_day_4"
                 android:layout_width="0dp"
-                android:layout_height="30dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_widget_forecast_chip"
@@ -398,7 +398,7 @@
             <LinearLayout
                 android:id="@+id/card_forecast_day_5"
                 android:layout_width="0dp"
-                android:layout_height="30dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_widget_forecast_chip"
@@ -431,7 +431,7 @@
             <LinearLayout
                 android:id="@+id/card_forecast_day_6"
                 android:layout_width="0dp"
-                android:layout_height="30dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="3dp"
                 android:background="@drawable/bg_widget_forecast_chip"
@@ -464,7 +464,7 @@
             <LinearLayout
                 android:id="@+id/card_forecast_day_7"
                 android:layout_width="0dp"
-                android:layout_height="30dp"
+                android:layout_height="26dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_widget_forecast_chip"
                 android:gravity="center"
