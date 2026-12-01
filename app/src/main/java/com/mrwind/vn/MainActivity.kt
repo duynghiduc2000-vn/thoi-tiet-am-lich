@@ -3532,7 +3532,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "good_bad_day_section",
         "lunar_useful_info_section",
         "tuvi_canchi_section",
-        "tarot_section"
+        "tarot_section",
+        "natal_chart_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3610,6 +3611,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Tarot hôm nay", MainTab.CALENDAR, ExpandableSection.TAROT, "tarot_section",
         listOf("tarot", "bói bài", "rút bài", "lá bài", "xem bài", "bài tarot", "tình cảm", "tiền tài", "công việc", "ẩn chính", "ẩn phụ", "xáo bài")
+    ),
+    FeatureSearchTarget(
+        "Giải mã các vì sao", MainTab.CALENDAR, ExpandableSection.NATAL_CHART, "natal_chart_section",
+        listOf("giải mã các vì sao", "vì sao", "bản đồ sao", "chiêm tinh", "cung hoàng đạo", "cung mọc", "mặt trăng", "mặt trời", "natal", "horoscope", "hoàng đạo", "sao chiếu", "giờ sinh", "nơi sinh")
     ),
     FeatureSearchTarget(
         "Việc cần làm hôm nay", MainTab.REMINDERS, ExpandableSection.TODO, "todo_section",
@@ -4416,6 +4421,7 @@ private enum class ExpandableSection {
     LUNAR_USEFUL_INFO,
     TUVI_CANCHI,
     TAROT,
+    NATAL_CHART,
     AGE_CALC,
     GOOD_BAD_DAY,
     BIRTHDAY,
@@ -11751,6 +11757,15 @@ fun ThoiTietAmLichApp() {
                             TarotSection(
                                 expanded = expandedSection == ExpandableSection.TAROT,
                                 onToggle = { toggleSection(ExpandableSection.TAROT) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled
+                            )
+                        }
+                        item(key = "natal_chart_section") {
+                            NatalChartSection(
+                                expanded = expandedSection == ExpandableSection.NATAL_CHART,
+                                onToggle = { toggleSection(ExpandableSection.NATAL_CHART) },
                                 accentColor = accentCompose,
                                 palette = palette,
                                 bounceEnabled = cardBounceEnabled
