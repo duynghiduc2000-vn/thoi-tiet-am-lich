@@ -117,6 +117,14 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         val typing: CharStyle
     )
 
+    private companion object {
+        /** Một lần đổi làm mất từ ngần này ký tự trở lên (khi không bôi đen) bị coi là bàn phím xóa nhầm. */
+        const val WIPE_MIN_DROP = 30
+
+        /** Vùng composing dài hơn mức này thì bỏ (từ tiếng Việt bình thường ngắn hơn nhiều). */
+        const val MAX_COMPOSING = 24
+    }
+
     private val undoStack = ArrayList<Snap>()
     private val redoStack = ArrayList<Snap>()
 
@@ -218,7 +226,29 @@ class RichBuffer(initialText: String, initialRuns: List<DiaryRun>) {
         return if (pos <= 0) styles[0] else styles[i]
     }
 
-    fun onValueChange(nv: TextFieldValue) {
+    /**
+     * Bàn phím (nhất là Telex) coi chuỗi dài không có dấu cách là MỘT từ đang soạn, và đôi lúc thay cả đoạn đó
+     * bằng đoạn ngắn trong một lần gọi: bài đang 357 ký tự bỗng chỉ còn vài ký tự. Chặn lần xóa đột ngột đó.
+     * Không chặn khi người dùng đang bôi đen (cắt / dán đè) hay xóa dưới [WIPE_MIN_DROP] ký tự.
+     */
+    private fun looksLikeImeWipe(nv: TextFieldValue): Boolean {
+        if (sentinelOn) return false
+        val old = tfv
+        if (old.text.length - nv.text.length < WIPE_MIN_DROP) return false
+        return old.selection.collapsed && nv.selection.collapsed
+    }
+
+    fun onValueChange(input: TextFieldValue) {
+        if (looksLikeImeWipe(input)) {
+            android.util.Log.w("RichBuffer", "Chặn xóa đột ngột ${tfv.text.length} -> ${input.text.length}, comp=${tfv.composition}")
+            // Giữ nguyên chữ cũ, bỏ vùng composing để bàn phím đồng bộ lại; version++ để ô nhập vẽ lại theo chữ cũ
+            tfv = TextFieldValue(tfv.text, tfv.selection)
+            version++
+            return
+        }
+        // Vùng composing quá dài (chuỗi không dấu cách) thì bỏ đi: bàn phím không còn giữ cả đoạn dài làm một từ
+        val comp = input.composition
+        val nv = if (comp != null && comp.length > MAX_COMPOSING) input.copy(composition = null) else input
         // Chụp trạng thái trước khi sửa chữ để có thể hoàn tác (đổi vùng chọn / con trỏ thì không tính)
         val before = if (nv.text != tfv.text) snapshot() else null
         val prevSel = tfv.selection
