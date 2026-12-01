@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Nền "Theo chủ đề app": đây là lớp kính tối trung tính. Màu chủ đề người dùng chọn được
+         phủ lên trên bằng WeatherEffectPainter (vì file XML không đọc được màu chọn lúc chạy).
+         Nếu vì lý do nào đó không phủ được thì widget vẫn là kính tối bình thường. -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="135"
-                android:startColor="#B3346650"
-                android:endColor="#991B382C" />
+                android:startColor="#B3181E29"
+                android:endColor="#990B0E14" />
             <corners android:radius="28dp" />
         </shape>
     </item>
@@ -16,7 +19,7 @@
                 android:centerX="0.08"
                 android:centerY="0.0"
                 android:gradientRadius="190dp"
-                android:startColor="#26FFFFFF"
+                android:startColor="#24FFFFFF"
                 android:endColor="#00FFFFFF" />
             <corners android:radius="28dp" />
         </shape>
@@ -37,8 +40,8 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:startColor="#00071A12"
-                android:endColor="#33071A12" />
+                android:startColor="#00000000"
+                android:endColor="#2E000000" />
             <corners
                 android:bottomLeftRadius="28dp"
                 android:bottomRightRadius="28dp" />
@@ -47,7 +50,7 @@
     <!-- Viền ngoài -->
     <item>
         <shape android:shape="rectangle">
-            <stroke android:width="1dp" android:color="#59FFFFFF" />
+            <stroke android:width="1dp" android:color="#4DFFFFFF" />
             <corners android:radius="28dp" />
         </shape>
     </item>
