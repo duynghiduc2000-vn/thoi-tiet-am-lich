@@ -21,12 +21,11 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -116,6 +115,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -123,6 +123,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -793,6 +794,19 @@ private fun DiaryAudioChip(
                 Icon(Icons.Default.Close, contentDescription = "Xóa đoạn ghi âm", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
             }
         }
+    }
+}
+
+/**
+ * Hiệu ứng "vén" từ bên phải sang trái: nội dung luôn được bố cục ở kích thước đầy đủ, chỉ phần nhìn thấy
+ * (từ mép phải tới một đường dọc) là mở rộng dần theo [progress] 0..1. Vùng cắt chừa dư ra ngoài để bóng đổ
+ * của thanh không bị cắt, nhờ đó lúc cuối hiệu ứng không bị "bật" bóng.
+ */
+private fun Modifier.diaryRevealFromEnd(progress: Float): Modifier = this.drawWithContent {
+    val pad = 24.dp.toPx()
+    val left = (size.width + pad) * (1f - progress) - pad
+    clipRect(left = left, top = -pad, right = size.width + pad, bottom = size.height + pad) {
+        this@drawWithContent.drawContent()
     }
 }
 
@@ -2009,46 +2023,50 @@ private fun DiaryEditorScreen(
                     }
                 }
 
-                // Thanh chữ T: mỏng, chỉ hiện khi bàn phím mở. 6 ô, chữ T ở ô cuối, 3 ô trống để thêm tính năng sau
+                // Thanh chữ T + thanh định dạng dùng CHUNG một khung (cùng vị trí, cùng kích thước). Bàn phím mở thì cả khung
+                // hiện lên; bấm T / X thì thanh định dạng được "vén" ra / vào từ bên phải ngay trên thanh chữ T.
+                // Không đổi kích thước hay dựng lại bố cục trong lúc chuyển nên các nút không bị nhảy.
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = barVisible && !toolbarOpen,
+                    visible = barVisible,
                     enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 2 },
                     exit = fadeOut(tween(100)),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 10.dp, end = 10.dp, bottom = DiaryTextBarBottomGap)
                 ) {
-                    DiaryTextTabBar(
-                        palette = palette,
-                        accent = accent,
-                        recording = recording,
-                        recElapsedMs = recElapsedMs,
-                        onToggleRecord = { toggleRecording() },
-                        onPickImage = { startInlinePhoto() },
-                        onOpenFormat = { toolbarOpen = true }
+                    val reveal by animateFloatAsState(
+                        targetValue = if (toolbarOpen) 1f else 0f,
+                        animationSpec = tween(if (toolbarOpen) 240 else 200, easing = FastOutSlowInEasing),
+                        label = "diaryFormatReveal"
                     )
-                }
-
-                // Thanh định dạng: bấm T thì sổ ra từ bên phải, che kín thanh chữ T (cùng vị trí, cùng kích thước)
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = barVisible && toolbarOpen,
-                    enter = fadeIn(tween(150)) + expandHorizontally(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.End, clip = false),
-                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.End, clip = false),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 10.dp, end = 10.dp, bottom = DiaryTextBarBottomGap)
-                ) {
-                    DiaryFormatToolbar(
-                        palette = palette,
-                        buf = buf,
-                        accent = accent,
-                        pickerMode = pickerMode,
-                        onPickerMode = { pickerMode = it },
-                        onClose = {
-                            toolbarOpen = false
-                            pickerMode = 0
+                    Box {
+                        // Thanh chữ T nằm dưới; khi thanh định dạng đã che kín hẳn thì bỏ hẳn để không nhận chạm xuyên qua
+                        if (reveal < 1f) {
+                            DiaryTextTabBar(
+                                palette = palette,
+                                accent = accent,
+                                recording = recording,
+                                recElapsedMs = recElapsedMs,
+                                onToggleRecord = { toggleRecording() },
+                                onPickImage = { startInlinePhoto() },
+                                onOpenFormat = { toolbarOpen = true }
+                            )
                         }
-                    )
+                        if (reveal > 0f) {
+                            DiaryFormatToolbar(
+                                palette = palette,
+                                buf = buf,
+                                accent = accent,
+                                pickerMode = pickerMode,
+                                onPickerMode = { pickerMode = it },
+                                onClose = {
+                                    toolbarOpen = false
+                                    pickerMode = 0
+                                },
+                                modifier = Modifier.diaryRevealFromEnd(reveal)
+                            )
+                        }
+                    }
                 }
 
                 if (s.busy) {
