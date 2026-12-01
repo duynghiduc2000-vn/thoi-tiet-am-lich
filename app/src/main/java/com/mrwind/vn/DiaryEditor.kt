@@ -122,6 +122,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -448,8 +449,44 @@ private val DiaryIconPhoto = 24.dp
 private val DiaryIconTextSp = 25.sp
 
 /**
+ * Nền nổi khối dùng chung cho cả thanh chữ T và thanh định dạng (sổ ra từ chữ T): nền chuyển màu sáng -> tối,
+ * viền sáng phía trên, vệt sáng bóng ở nửa trên và đổ bóng bên dưới. Nổi khối nguyên cả thanh,
+ * các nút bên trong để phẳng nên nhìn liền một khối.
+ */
+private fun Modifier.diaryRaisedBar(shape: Shape = RoundedCornerShape(50)): Modifier = this
+    .shadow(
+        elevation = 6.dp,
+        shape = shape,
+        ambientColor = Color.Black,
+        spotColor = Color.Black
+    )
+    .clip(shape)
+    .background(Brush.verticalGradient(listOf(Color(0xFF4A5066), Color(0xFF22242E))))
+    .drawBehind {
+        // Vệt sáng bóng ở nửa trên thanh
+        val top = 2.dp.toPx()
+        val h = size.height * 0.38f
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0f)),
+                startY = top,
+                endY = top + h
+            ),
+            topLeft = Offset(size.width * 0.04f, top),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.92f, h),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f, h / 2f)
+        )
+    }
+    .border(
+        1.dp,
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.04f))),
+        shape
+    )
+
+/**
  * Một nút của thanh định dạng. Biểu tượng luôn nằm chính giữa nút (cùng một ô 24dp) nên tất cả
  * các nút thẳng hàng với nhau. [bar] != null thì vẽ thêm dải màu ở đáy nút (cùng kích thước ở mọi nút).
+ * Nút để phẳng (khối nổi do cả thanh đảm nhiệm, xem [diaryRaisedBar]); bấm xuống thì nhún nhẹ.
  */
 @Composable
 private fun DiaryFormatButton(
@@ -459,69 +496,23 @@ private fun DiaryFormatButton(
     bar: Color? = null,
     size: Dp = 42.dp,
     fill: Color? = null,
-    raised: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed = source.collectIsPressedAsState().value
-    val buttonModifier = if (raised) {
-        // Nút nổi khối: nền chuyển màu sáng -> tối, viền sáng phía trên, đổ bóng bên dưới; bấm xuống thì lún vào
-        Modifier
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
             .size(size)
             .graphicsLayer {
-                val sc = if (pressed) 0.93f else 1f
+                val sc = if (pressed) 0.90f else 1f
                 scaleX = sc
                 scaleY = sc
             }
-            .shadow(
-                elevation = if (pressed) 1.dp else 4.dp,
-                shape = CircleShape,
-                ambientColor = Color.Black,
-                spotColor = Color.Black
-            )
-            .clip(CircleShape)
-            .background(
-                Brush.verticalGradient(
-                    if (pressed) listOf(Color(0xFF1F2128), Color(0xFF2C2F3A))
-                    else listOf(Color(0xFF555B70), Color(0xFF262935))
-                )
-            )
-            .background(if (fill != null) fill else if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
-            .border(
-                1.dp,
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = if (pressed) 0.10f else 0.45f), Color.White.copy(alpha = 0.04f))
-                ),
-                CircleShape
-            )
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-    } else {
-        Modifier
-            .size(size)
             .clip(CircleShape)
             .background(fill ?: if (active) accent.copy(alpha = 0.32f) else Color.Transparent)
-            .clickable(onClick = onClick)
-    }
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = buttonModifier
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
     ) {
-        if (raised && !pressed) {
-            // Vệt sáng bóng ở nửa trên nút
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 2.dp)
-                    .fillMaxWidth(0.62f)
-                    .height(size * 0.3f)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0f))
-                        )
-                    )
-            )
-        }
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(DiaryGlyphBox)) {
             content()
         }
@@ -596,9 +587,7 @@ private fun DiaryTextTabBar(
         modifier = modifier
             .fillMaxWidth()
             .height(DiaryTextBarHeight)
-            .clip(capsule)
-            .background(DiaryToolbarBg)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+            .diaryRaisedBar(capsule)
             .padding(horizontal = 8.dp)
     ) {
         // Ô 1..2: còn trống
@@ -610,7 +599,6 @@ private fun DiaryTextTabBar(
                 active = false,
                 accent = accent,
                 size = DiaryTextBarButton,
-                raised = true,
                 onClick = { if (!recording) onToggleRecord() }
             ) {
                 Icon(
@@ -624,14 +612,14 @@ private fun DiaryTextTabBar(
         // Ô 4: chèn ảnh vào khung nhập (kế bên chữ T)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
-                raised = true, onClick = onPickImage) {
+                onClick = onPickImage) {
                 Icon(Icons.Default.PhotoLibrary, contentDescription = "Chèn ảnh vào nhật kí", tint = Color.White, modifier = Modifier.requiredSize(DiaryIconPhoto))
             }
         }
         // Ô 5: chữ T (luôn ở cuối thanh)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
-                raised = true, onClick = onOpenFormat) {
+                onClick = onOpenFormat) {
                 Text("T", color = Color.White, fontSize = DiaryIconTextSp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
             }
         }
@@ -845,9 +833,7 @@ private fun DiaryFormatToolbar(
         modifier = modifier
             .fillMaxWidth()
             .height(DiaryTextBarHeight)
-            .clip(capsule)
-            .background(DiaryToolbarBg)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), capsule)
+            .diaryRaisedBar(capsule)
     ) {
         // Vùng các nút định dạng: vuốt ngang để xem thêm
         Row(
@@ -2051,8 +2037,8 @@ private fun DiaryEditorScreen(
                 // Thanh định dạng: bấm T thì sổ ra từ bên phải, che kín thanh chữ T (cùng vị trí, cùng kích thước)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = barVisible && toolbarOpen,
-                    enter = fadeIn(tween(150)) + expandHorizontally(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.End),
-                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.End),
+                    enter = fadeIn(tween(150)) + expandHorizontally(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.End, clip = false),
+                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.End, clip = false),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 10.dp, end = 10.dp, bottom = DiaryTextBarBottomGap)
