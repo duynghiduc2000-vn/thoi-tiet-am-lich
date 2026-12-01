@@ -109,15 +109,17 @@ object WeatherEffectPainter {
         weatherCode: Int,
         isDay: Boolean,
         lightBg: Boolean,
-        ambientWash: Boolean = true
+        ambientWash: Boolean = true,
+        bodyColor: Int? = null,
+        effects: Boolean = true
     ): Bitmap? {
         if (widthDp <= 0f || heightDp <= 0f) return null
         val k = min(min(density, 2f), sqrt(WIDGET_MAX_PIXELS / (widthDp * heightDp)))
         val w = (widthDp * k).roundToInt().coerceAtLeast(8)
         val h = (heightDp * k).roundToInt().coerceAtLeast(8)
-        val key = "w|$w|$h|${(k * 100f).roundToInt()}|$cornerDp|$weatherCode|$isDay|$lightBg|$ambientWash"
+        val key = "w|$w|$h|${(k * 100f).roundToInt()}|$cornerDp|$weatherCode|$isDay|$lightBg|$ambientWash|$bodyColor|$effects"
         return cacheGetOrBuild(key) {
-            renderBitmap(w, h, k, cornerDp, weatherCode, isDay, lightBg, ambientWash)
+            renderBitmap(w, h, k, cornerDp, weatherCode, isDay, lightBg, ambientWash, bodyColor, effects)
         }
     }
 
@@ -144,7 +146,7 @@ object WeatherEffectPainter {
         val bh = (hDp * k).roundToInt().coerceAtLeast(8)
         val key = "p|$bw|$bh|${(k * 100f).roundToInt()}|$weatherCode|$isDay|$lightBg|$ambientWash"
         val bmp = cacheGetOrBuild(key) {
-            renderBitmap(bw, bh, k, null, weatherCode, isDay, lightBg, ambientWash)
+            renderBitmap(bw, bh, k, null, weatherCode, isDay, lightBg, ambientWash, null, true)
         } ?: return
         c.drawBitmap(bmp, null, RectF(0f, 0f, w, h), blitPaint)
     }
@@ -160,12 +162,14 @@ object WeatherEffectPainter {
         weatherCode: Int,
         isDay: Boolean,
         lightBg: Boolean,
-        ambientWash: Boolean
+        ambientWash: Boolean,
+        bodyColor: Int?,
+        effects: Boolean
     ): Bitmap? {
         return try {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            render(canvas, w.toFloat(), h.toFloat(), k, weatherCode, isDay, lightBg, ambientWash)
+            render(canvas, w.toFloat(), h.toFloat(), k, weatherCode, isDay, lightBg, ambientWash, bodyColor, effects)
             if (cornerDp != null) {
                 // Xoá phần nằm ngoài góc bo (DST_OUT với vùng bên ngoài hình chữ nhật bo góc), có khử răng cưa
                 val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -193,18 +197,45 @@ object WeatherEffectPainter {
         weatherCode: Int,
         isDay: Boolean,
         lightBg: Boolean,
-        ambientWash: Boolean
+        ambientWash: Boolean,
+        bodyColor: Int?,
+        effects: Boolean
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Lượt 1: lớp mờ (vầng sáng, mây, sương) -> làm mờ dần về 0 ở 4 mép để không lộ viền khung
-        scene(Ctx(c, paint, true), w, h, u, weatherCode, isDay, lightBg, ambientWash)
-        featherEdges(c, paint, w, h, 40f * u)
+        if (effects) {
+            // Lượt 1: lớp mờ (vầng sáng, mây, sương) -> làm mờ dần về 0 ở 4 mép để không lộ viền khung
+            scene(Ctx(c, paint, true), w, h, u, weatherCode, isDay, lightBg, ambientWash)
+            featherEdges(c, paint, w, h, 40f * u)
+        }
 
-        // Lượt 2: chi tiết rõ nét (đĩa trăng, tia nắng, sao, mưa, tuyết, tia sét)
-        scene(Ctx(c, paint, false), w, h, u, weatherCode, isDay, lightBg, ambientWash)
+        // Nền "theo màu chủ đề": vẽ xuống DƯỚI mọi thứ đã vẽ (không bị làm mờ ở mép)
+        if (bodyColor != null) drawThemeBody(c, paint, w, h, bodyColor)
+
+        if (effects) {
+            // Lượt 2: chi tiết rõ nét (đĩa trăng, tia nắng, sao, mưa, tuyết, tia sét)
+            scene(Ctx(c, paint, false), w, h, u, weatherCode, isDay, lightBg, ambientWash)
+        }
         paint.shader = null
         paint.xfermode = null
+    }
+
+    /**
+     * Lớp phủ màu chủ đề cho nền widget: màu chủ đề đã làm tối, đổ chéo từ trên-trái xuống dưới-phải.
+     * Nằm trên nền kính tối của drawable nên vẫn giữ độ trong; chữ trắng luôn đọc được.
+     */
+    private fun drawThemeBody(c: Canvas, p: Paint, w: Float, h: Float, accent: Int) {
+        p.style = Paint.Style.FILL
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER)
+        p.shader = LinearGradient(
+            0f, 0f, w, h,
+            argb(0.40f, shade(accent, -0.20f)),
+            argb(0.36f, shade(accent, -0.55f)),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w, h, p)
+        p.shader = null
+        p.xfermode = null
     }
 
     // ---------------------------------------------------------------------------------------------

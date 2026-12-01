@@ -320,7 +320,8 @@ class WeatherLunarWidget : AppWidgetProvider() {
 
             // Lớp hiệu ứng thời tiết tĩnh (vẽ 1 lần mỗi lần cập nhật, không animation)
             var effectBitmap: android.graphics.Bitmap? = null
-            if (showWeatherEffect) {
+            // Nền "theo chủ đề app" (mode 3) cũng được vẽ trong bitmap này để lấy màu chủ đề người dùng chọn
+            if (showWeatherEffect || bgMode == 3) {
                 val wDp = availableWidthDp(context, appWidgetManager, appWidgetId).takeIf { it > 0f } ?: 300f
                 val hDp = availableDp.takeIf { it > 0f } ?: 130f
                 effectBitmap = WeatherEffectPainter.createBitmap(
@@ -331,7 +332,9 @@ class WeatherLunarWidget : AppWidgetProvider() {
                     weatherCode = weather.weatherCode,
                     isDay = isDay,
                     lightBg = (bgMode == 1),
-                    ambientWash = (bgMode != 2)
+                    ambientWash = (bgMode != 2),
+                    bodyColor = if (bgMode == 3) accentColor else null,
+                    effects = showWeatherEffect
                 )
             }
             if (effectBitmap != null) {

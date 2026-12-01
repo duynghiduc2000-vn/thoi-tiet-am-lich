@@ -7511,6 +7511,7 @@ private fun WidgetPreviewBox(
     val effectiveDarkBg = when (widgetBgMode) {
         0 -> true
         1 -> false
+        3 -> true
         4 -> true
         else -> isDarkApp
     }
@@ -7532,6 +7533,19 @@ private fun WidgetPreviewBox(
                 )
             )
             2 -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+            3 -> {
+                // Giống widget thật: kính tối + màu chủ đề đã làm tối phủ chéo từ trên-trái xuống dưới-phải
+                fun mixColor(a: Color, b: Color, t: Float) = Color(
+                    red = a.red + (b.red - a.red) * t,
+                    green = a.green + (b.green - a.green) * t,
+                    blue = a.blue + (b.blue - a.blue) * t,
+                    alpha = 1f
+                )
+                val glassBase = Color(0xFF181E29)
+                val topLeft = mixColor(glassBase, mixColor(accentColor, Color.Black, 0.20f), 0.47f).copy(alpha = 0.82f)
+                val bottomRight = mixColor(glassBase, mixColor(accentColor, Color.Black, 0.55f), 0.45f).copy(alpha = 0.78f)
+                Brush.linearGradient(listOf(topLeft, bottomRight))
+            }
             4 -> Brush.linearGradient(
                 listOf(
                     Color(0xFF263552).copy(alpha = 0.85f),
