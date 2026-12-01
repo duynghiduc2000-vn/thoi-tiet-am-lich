@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -108,7 +111,7 @@ object UpdateHelper {
     /** Kết quả kiểm tra cập nhật. */
     sealed class UpdateCheck {
         class Available(val info: UpdateInfo) : UpdateCheck()
-        object UpToDate : UpdateCheck()
+        class UpToDate(val notes: String) : UpdateCheck() // notes = changelogs của bản release hiện tại
         object Failed : UpdateCheck()
     }
 
@@ -123,11 +126,11 @@ object UpdateHelper {
             if (conn.responseCode != 200) return@withContext UpdateCheck.Failed
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             markCheckedToday(context)
-            if (json.optBoolean("draft") || json.optBoolean("prerelease")) return@withContext UpdateCheck.UpToDate
+            if (json.optBoolean("draft") || json.optBoolean("prerelease")) return@withContext UpdateCheck.UpToDate("")
             val tag = json.optString("tag_name", "")
             if (!isNewer(tag, installedVersionName(context))) {
                 File(context.cacheDir, "updates").listFiles()?.forEach { it.delete() }
-                return@withContext UpdateCheck.UpToDate
+                return@withContext UpdateCheck.UpToDate(json.optString("body", "").trim())
             }
             val assets = json.optJSONArray("assets") ?: return@withContext UpdateCheck.Failed
             for (i in 0 until assets.length()) {
@@ -284,13 +287,23 @@ internal fun UpdatePopupContent(
         )
         if (stage == 0 && info.notes.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = info.notes.take(300) + if (info.notes.length > 300) "…" else "",
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = palette.popupTextSecondary,
-                textAlign = TextAlign.Center
-            )
+            // Khung changelog giữ chiều cao cố định (tối đa ~6 dòng), nội dung dài thì cuộn dọc
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 100.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp)
+            ) {
+                Text(
+                    text = info.notes,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = palette.popupTextSecondary,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         Spacer(modifier = Modifier.height(14.dp))
 
