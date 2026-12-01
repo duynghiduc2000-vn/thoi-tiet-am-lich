@@ -72,12 +72,16 @@ object WeatherEffectPainter {
             val canvas = Canvas(bmp)
             val layer = canvas.saveLayer(0f, 0f, w.toFloat(), h.toFloat(), null)
             draw(canvas, w.toFloat(), h.toFloat(), k, weatherCode, isDay, lightBg)
-            // Cắt bo góc có khử răng cưa (DST_IN với hình chữ nhật bo góc)
+            // Xoá phần nằm ngoài góc bo (DST_OUT với vùng bên ngoài hình chữ nhật bo góc), có khử răng cưa
             val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-                color = Color.WHITE
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+                color = Color.BLACK
             }
-            canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), cornerDp * k, cornerDp * k, mask)
+            val outside = Path().apply {
+                addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), cornerDp * k, cornerDp * k, Path.Direction.CW)
+                fillType = Path.FillType.INVERSE_WINDING
+            }
+            canvas.drawPath(outside, mask)
             canvas.restoreToCount(layer)
             bmp
         } catch (_: Throwable) {

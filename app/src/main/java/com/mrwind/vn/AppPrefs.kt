@@ -137,7 +137,7 @@ object AppPrefs {
 
     // Hiển thị lớp hiệu ứng thời tiết trên Widget
     fun isShowWeatherEffect(context: Context): Boolean =
-        prefs(context).getBoolean("show_weather_effect", false)
+        prefs(context).getBoolean("show_weather_effect", true)
 
     fun setShowWeatherEffect(context: Context, show: Boolean) {
         writeBoolean(context, "show_weather_effect", show)

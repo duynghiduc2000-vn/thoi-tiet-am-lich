@@ -344,6 +344,12 @@ class WeatherLunarWidget : AppWidgetProvider() {
             val primaryTextColor = if (isLightGlass) Color.parseColor("#111827") else Color.WHITE
             val secondaryTextColor = if (isLightGlass) Color.parseColor("#374151") else Color.parseColor("#E5E7EB")
 
+            views.setInt(
+                R.id.btn_refresh_weather,
+                "setBackgroundResource",
+                if (isLightGlass) R.drawable.bg_widget_temp_pill_light else R.drawable.bg_widget_temp_pill
+            )
+
             views.setViewVisibility(R.id.tv_lunar_date, if (showLunarDate) View.VISIBLE else View.GONE)
             views.setTextViewText(R.id.tv_lunar_date, lunar.shortSummary().replace(" - ", "\n").replace("Ngày ", "N. ").replace("Âm:", "Âm lịch:"))
             views.setTextColor(R.id.tv_lunar_date, accentColor)
