@@ -1,6 +1,11 @@
 package com.mrwind.vn
 
 import android.content.Context
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
@@ -258,6 +263,24 @@ internal fun NatalChartSection(
         }
     }
 
+    // Chia sẻ thẻ bản đồ sao qua các ứng dụng khác (Zalo, Messenger...) bằng bảng chia sẻ của hệ thống
+    fun shareCard() {
+        val p = profile ?: return
+        val ch = chart ?: return
+        if (savingCard) return
+        scope.launch {
+            savingCard = true
+            val ok = try {
+                val bmp = withContext(Dispatchers.Default) { renderNatalCardBitmap(ch, p) }
+                CardSharer.share(context, bmp, "BanDoSao")
+            } catch (e: Exception) {
+                false
+            }
+            savingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun saveCard() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
@@ -326,19 +349,42 @@ internal fun NatalChartSection(
                     accentColor = accentColor,
                     palette = palette
                 )
-                Button(
-                    onClick = { saveCard() },
-                    enabled = !savingCard,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = palette.onAccentText
-                    ),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        if (savingCard) "Đang tạo thẻ..." else "Tải thẻ ảnh về máy",
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Button(
+                        onClick = { saveCard() },
+                        enabled = !savingCard,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentColor,
+                            contentColor = palette.onAccentText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (savingCard) "Đang tạo..." else "Tải ảnh",
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                    Button(
+                        onClick = { shareCard() },
+                        enabled = !savingCard,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentColor,
+                            contentColor = palette.onAccentText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Chia sẻ", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1244,7 +1290,8 @@ private fun firstSentence(s: String): String {
 
 private fun renderNatalCardBitmap(chart: NatalChart, profile: NatalProfile): Bitmap {
     val w = 1080
-    val h = 1800
+    // Cao 2000 để chừa chỗ cho mã QR "Quét để tải app" ở góc dưới phải, bên dưới phần luận giải
+    val h = 2000
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
 
@@ -1327,5 +1374,6 @@ private fun renderNatalCardBitmap(chart: NatalChart, profile: NatalProfile): Bit
     }
 
     center("Thời tiết và Âm lịch · by Mr.Wind", h - 50f, 28f, soft, false)
+    QrCodeGen.drawDownloadQr(c, w, h)
     return bmp
 }

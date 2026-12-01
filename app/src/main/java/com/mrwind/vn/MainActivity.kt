@@ -7039,6 +7039,24 @@ private fun TuViCanChiSection(
         }
     }
 
+    // Chia sẻ thẻ tử vi qua các ứng dụng khác (Zalo, Messenger...) bằng bảng chia sẻ của hệ thống
+    fun shareTuViCard() {
+        val d = daily ?: return
+        val b = birth ?: return
+        if (isSavingCard) return
+        scope.launch {
+            isSavingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderTuViAsync(context, buildTuViCardData(d, b.isMale))
+                CardSharer.share(context, bmp, "TuViCanChi")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     CollapsibleSectionCard(
         title = "Tử vi hôm nay",
         badgeText = daily?.let { "${it.stars}/5 ★" } ?: "Chưa nhập",
@@ -7357,29 +7375,62 @@ private fun TuViCanChiSection(
                     fontSize = 11.sp
                 )
 
-                Button(
-                    onClick = { saveTuViCard() },
-                    enabled = !isSavingCard,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = palette.onAccentText
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        Icons.Default.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        if (isSavingCard) "Đang tạo thẻ..." else "Tải thẻ tử vi về máy",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp
-                    )
+                    Button(
+                        onClick = { saveTuViCard() },
+                        enabled = !isSavingCard,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentColor,
+                            contentColor = palette.onAccentText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (isSavingCard) "Đang tạo..." else "Tải ảnh",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            maxLines = 1
+                        )
+                    }
+                    Button(
+                        onClick = { shareTuViCard() },
+                        enabled = !isSavingCard,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentColor,
+                            contentColor = palette.onAccentText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            "Chia sẻ",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
 
                 OutlinedButton(
