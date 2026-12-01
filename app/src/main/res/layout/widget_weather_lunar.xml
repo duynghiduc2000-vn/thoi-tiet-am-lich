@@ -5,15 +5,14 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_glass_dark">
 
-    <!-- Lớp hiệu ứng thời tiết: phủ kín widget (bo góc nằm sẵn trong drawable, 28dp) -->
+    <!-- Lớp hiệu ứng thời tiết tĩnh: bitmap vẽ bằng WeatherEffectPainter (đã bo góc sẵn) -->
     <ImageView
         android:id="@+id/iv_weather_effect"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0.9"
-        android:contentDescription="Hiệu ứng thời tiết"
+        android:importantForAccessibility="no"
         android:scaleType="fitXY"
-        android:src="@drawable/fx_weather_clear" />
+        android:visibility="gone" />
 
     <!-- Nội dung: một cột dọc, lề 14dp. Hai ô đệm co giãn giữ đồng hồ ở giữa khi widget cao;
          khi widget thấp, ô đệm co về 0 và hàng dự báo bị cắt trước thay vì cắt đồng hồ. -->
