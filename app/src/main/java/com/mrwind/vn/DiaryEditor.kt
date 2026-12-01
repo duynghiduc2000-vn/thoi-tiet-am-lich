@@ -580,32 +580,50 @@ private fun diaryWeatherHeader(w: WeatherCache): String =
     "${diaryWeatherEmoji(w.weatherCode)} ${w.currentTemp} • ${w.minTemp}–${w.maxTemp} • ${w.description}"
 
 /**
- * Khối thời tiết ở đầu khung nhập: khối riêng biệt, bo góc, có viền bao quanh (giống khung ảnh chèn), nằm ngoài chữ của bài.
- * Chữ nhỏ, 1 dòng; nếu dài hơn chiều rộng khối thì tự chạy ngang.
+ * Khối thời tiết ở đầu khung nhập: khối riêng biệt, nổi khối giống thanh tab bên dưới (dùng chung [diaryRaisedBar]),
+ * nằm ngoài chữ của bài. Chữ 1 dòng, căn giữa khối. Chữ ngắn thì giữ nguyên cỡ 12sp; chữ quá dài thì tự giảm cỡ
+ * cho vừa khối (tối thiểu 8sp). Nếu giảm tới mức tối thiểu mà vẫn dài hơn khối thì mới chạy ngang.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DiaryWeatherBlock(header: String, ink: Color, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
+private fun DiaryWeatherBlock(header: String, palette: AdaptivePalette, modifier: Modifier = Modifier) {
+    val capsule = RoundedCornerShape(50)
+    val text = header.replace('\n', ' ')
+    var fontSize by remember(text) { mutableStateOf(12.sp) }
+    var tooLong by remember(text) { mutableStateOf(false) }
+    // Chỉ vẽ chữ khi đã chốt xong cỡ chữ, để không thấy chữ nhảy to nhỏ
+    var ready by remember(text) { mutableStateOf(false) }
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .padding(bottom = 8.dp)
+            // Chừa chỗ quanh khối để bóng đổ không bị khung cuộn cắt mất
+            .padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 10.dp)
             .fillMaxWidth()
-            .clip(shape)
-            .background(ink.copy(alpha = 0.07f))
-            .border(1.dp, ink.copy(alpha = 0.35f), shape)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .diaryRaisedBar(palette, capsule)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
         Text(
-            header.replace('\n', ' '),
-            color = ink,
-            fontSize = 12.sp,
+            text,
+            color = palette.textPrimary,
+            fontSize = fontSize,
             lineHeight = 16.sp,
             maxLines = 1,
             softWrap = false,
+            textAlign = TextAlign.Center,
+            onTextLayout = { r ->
+                if (r.didOverflowWidth) {
+                    if (fontSize.value > 8f) fontSize = (fontSize.value - 0.5f).sp
+                    else {
+                        tooLong = true
+                        ready = true
+                    }
+                } else {
+                    ready = true
+                }
+            },
             modifier = Modifier
-                .fillMaxWidth()
-                .basicMarquee(iterations = Int.MAX_VALUE)
+                .drawWithContent { if (ready) drawContent() }
+                .then(if (tooLong) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier)
         )
     }
 }
@@ -2055,7 +2073,7 @@ private fun DiaryEditorScreen(
                     weatherHeader?.let { wh ->
                         DiaryWeatherBlock(
                             header = wh,
-                            ink = ink,
+                            palette = palette,
                             modifier = Modifier.onSizeChanged { weatherBlockHeightPx = it.height }
                         )
                     }
