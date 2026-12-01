@@ -2248,7 +2248,7 @@ private fun DiaryEditorScreen(
             // Nút "Xóa nền": chỉ hiện sau khi bấm nền ngẫu nhiên. Gác ngang mép trên của khung, lệch về bên phải:
             // nửa trên nằm ở khoảng trống giữa hàng ngày tháng và khung, nửa dưới chỉ lấn vào vùng đệm 18dp của khung
             // (chữ và ảnh bắt đầu sau vùng đệm này) nên không che nội dung.
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = bgRandomUsed && s.bg.kind != 3,
                 enter = fadeIn(tween(150)) + scaleIn(tween(180), initialScale = 0.8f),
                 exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.8f),
