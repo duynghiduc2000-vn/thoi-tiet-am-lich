@@ -104,7 +104,8 @@ data class LunarUsefulInsight(
     val nextSolarTermName: String,
     val moonMilestoneNote: String,
     val quickTip: String,
-    val notificationSummary: String
+    val notificationSummary: String,
+    val lunarShortLabel: String = ""
 )
 
 object BirthdayHelper {
@@ -561,7 +562,8 @@ object BirthdayHelper {
             nextSolarTermName = nextSolarTermName,
             moonMilestoneNote = moonMilestoneNote,
             quickTip = quickTip,
-            notificationSummary = notificationSummary
+            notificationSummary = notificationSummary,
+            lunarShortLabel = "Âm: $lunarDay/$lunarMonth"
         )
     }
 
@@ -591,8 +593,9 @@ object BirthdayHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = "${insight.lunarDateLabel} • ${insight.auspiciousStatus}"
-        val text = insight.notificationSummary
+        // Dạng: "Âm: 24/10 - Ngày Hoàng Đạo: Thuận lợi cho khởi sự, ..."
+        val title = "Hôm nay cần biết"
+        val text = "${insight.lunarShortLabel} - ${insight.auspiciousStatus}: ${insight.auspiciousDetail}"
 
         val notification = NotificationCompat.Builder(context, LUNAR_USEFUL_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
@@ -1110,10 +1113,10 @@ object BirthdayHelper {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 LUNAR_USEFUL_CHANNEL_ID,
-                "Thông tin hữu ích Âm lịch",
+                "Hôm nay cần biết",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Thông báo 1 lần/ngày về ngày Hoàng Đạo, tiết khí và giờ tốt theo ngày Âm lịch"
+                description = "Thông báo 1 lần/ngày: ngày Âm lịch và ngày Hoàng Đạo / Hắc Đạo"
             }
             manager.createNotificationChannel(channel)
         }

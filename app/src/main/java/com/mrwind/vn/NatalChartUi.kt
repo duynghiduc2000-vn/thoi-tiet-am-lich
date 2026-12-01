@@ -184,7 +184,7 @@ private object NatalProfileStore {
 private enum class NatalMode { VIEW, EDIT, NEW }
 
 // ---------------------------------------------------------------------------------------------
-// Mục "Giải mã các vì sao"
+// Mục "Giải mã bản đồ sao"
 // ---------------------------------------------------------------------------------------------
 
 @Composable
@@ -217,7 +217,7 @@ internal fun NatalChartSection(
     val scope = rememberCoroutineScope()
     var savingCard by remember { mutableStateOf(false) }
 
-    // Hiệu ứng "Đang giải mã các vì sao..." ~2 giây sau khi bấm Xem bản đồ sao, rồi mới lộ kết quả
+    // Hiệu ứng "Đang giải mã bản đồ sao..." ~2 giây sau khi bấm Xem bản đồ sao, rồi mới lộ kết quả
     var decoding by remember { mutableStateOf(false) }
     LaunchedEffect(decoding) {
         if (decoding) {
@@ -270,7 +270,7 @@ internal fun NatalChartSection(
     }
 
     CollapsibleSectionCard(
-        title = "Giải mã các vì sao",
+        title = "Giải mã bản đồ sao",
         badgeText = if (profile == null) "Chưa nhập" else "Bản đồ sao",
         accentColor = accentColor,
         palette = palette,
@@ -364,7 +364,7 @@ internal fun NatalChartSection(
     }
 }
 
-/** Màn chờ "Đang giải mã các vì sao..." với vòng 12 cung quay chậm, vòng chấm quay ngược và các ngôi sao nhấp nháy. */
+/** Màn chờ "Đang giải mã bản đồ sao..." với vòng 12 cung quay chậm, vòng chấm quay ngược và các ngôi sao nhấp nháy. */
 @Composable
 private fun NatalLoadingPanel(accentColor: Color, palette: AdaptivePalette) {
     val infinite = rememberInfiniteTransition(label = "natal_loading")
@@ -471,7 +471,7 @@ private fun NatalLoadingPanel(accentColor: Color, palette: AdaptivePalette) {
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            "Đang giải mã các vì sao$dots",
+            "Đang giải mã bản đồ sao$dots",
             color = palette.textPrimary,
             fontWeight = FontWeight.SemiBold,
             style = MaterialTheme.typography.bodyMedium
@@ -1276,7 +1276,7 @@ private fun renderNatalCardBitmap(chart: NatalChart, profile: NatalProfile): Bit
         c.drawText(text, w / 2f, y, p)
     }
 
-    center("GIẢI MÃ CÁC VÌ SAO", 120f, 56f, gold, true)
+    center("GIẢI MÃ BẢN ĐỒ SAO", 120f, 56f, gold, true)
     center(profile.name.ifBlank { "Bản đồ sao" }, 200f, 46f, white, true)
     val dateText = String.format(
         Locale.US, "%02d/%02d/%04d", profile.day, profile.month, profile.year

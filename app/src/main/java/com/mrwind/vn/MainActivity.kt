@@ -3533,7 +3533,6 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
     MainTab.CALENDAR to listOf(
         "lunar_and_age_row_section",
         "good_bad_day_section",
-        "lunar_useful_info_section",
         "tuvi_canchi_section",
         "tarot_section",
         "natal_chart_section"
@@ -3585,7 +3584,7 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     ),
     FeatureSearchTarget(
         "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "top_bento_editorial",
-        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "việc cần làm", "sinh nhật sắp tới")
+        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "việc cần làm", "sinh nhật sắp tới")
     ),
     FeatureSearchTarget(
         "Lịch tháng", MainTab.MONTH_GRID, null, "month_calendar_section",
@@ -3600,24 +3599,20 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("tuổi", "bao nhiêu tuổi", "sinh nhật")
     ),
     FeatureSearchTarget(
-        "Ngày tốt / xấu theo việc", MainTab.CALENDAR, ExpandableSection.GOOD_BAD_DAY, "good_bad_day_section",
-        listOf("ngày tốt", "ngày xấu", "khai trương", "ký kết", "xem ngày", "lịch sử đã xem")
+        "Xem ngày lành để", MainTab.CALENDAR, ExpandableSection.GOOD_BAD_DAY, "good_bad_day_section",
+        listOf("ngày tốt / xấu theo việc", "ngày lành", "ngày tốt", "ngày xấu", "khai trương", "ký kết", "xem ngày", "lịch sử đã xem")
     ),
     FeatureSearchTarget(
-        "Thông tin hữu ích theo ngày Âm lịch", MainTab.CALENDAR, ExpandableSection.LUNAR_USEFUL_INFO, "lunar_useful_info_section",
-        listOf("hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "can chi", "ngày hôm nay")
-    ),
-    FeatureSearchTarget(
-        "Tử vi / Can chi hằng ngày", MainTab.CALENDAR, ExpandableSection.TUVI_CANCHI, "tuvi_canchi_section",
-        listOf("tử vi", "tu vi", "can chi", "hằng ngày", "tuổi", "mệnh", "ngũ hành", "con giáp", "giờ hợp tuổi", "xem tuổi", "xóa ngày sinh", "giới tính", "sao chiếu mệnh")
+        "Tử vi hôm nay", MainTab.CALENDAR, ExpandableSection.TUVI_CANCHI, "tuvi_canchi_section",
+        listOf("tử vi / can chi hằng ngày", "tử vi", "tu vi", "can chi", "hằng ngày", "tuổi", "mệnh", "ngũ hành", "con giáp", "giờ hợp tuổi", "xem tuổi", "xóa ngày sinh", "giới tính", "sao chiếu mệnh")
     ),
     FeatureSearchTarget(
         "Tarot hôm nay", MainTab.CALENDAR, ExpandableSection.TAROT, "tarot_section",
         listOf("tarot", "bói bài", "rút bài", "lá bài", "xem bài", "bài tarot", "tình cảm", "tiền tài", "công việc", "ẩn chính", "ẩn phụ", "xáo bài")
     ),
     FeatureSearchTarget(
-        "Giải mã các vì sao", MainTab.CALENDAR, ExpandableSection.NATAL_CHART, "natal_chart_section",
-        listOf("giải mã các vì sao", "vì sao", "bản đồ sao", "chiêm tinh", "cung hoàng đạo", "cung mọc", "mặt trăng", "mặt trời", "natal", "horoscope", "hoàng đạo", "sao chiếu", "giờ sinh", "nơi sinh")
+        "Giải mã bản đồ sao", MainTab.CALENDAR, ExpandableSection.NATAL_CHART, "natal_chart_section",
+        listOf("giải mã các vì sao", "giải mã bản đồ sao", "vì sao", "bản đồ sao", "chiêm tinh", "cung hoàng đạo", "cung mọc", "mặt trăng", "mặt trời", "natal", "horoscope", "hoàng đạo", "sao chiếu", "giờ sinh", "nơi sinh")
     ),
     FeatureSearchTarget(
         "Việc cần làm hôm nay", MainTab.REMINDERS, ExpandableSection.TODO, "todo_section",
@@ -4421,7 +4416,6 @@ private enum class ExpandableSection {
     FONT_SCALE,
     TODO,
     LUNAR_LOOKUP,
-    LUNAR_USEFUL_INFO,
     TUVI_CANCHI,
     TAROT,
     NATAL_CHART,
@@ -7027,7 +7021,7 @@ private fun TuViCanChiSection(
     }
 
     CollapsibleSectionCard(
-        title = "Tử vi / Can chi hằng ngày",
+        title = "Tử vi hôm nay",
         badgeText = daily?.let { "${it.stars}/5 ★" } ?: "Chưa nhập",
         accentColor = accentColor,
         palette = palette,
@@ -8174,11 +8168,7 @@ fun ThoiTietAmLichApp() {
     var showHistoryClearedPopup by remember { mutableStateOf(false) }
 
     val lunarInsight = remember(context) { BirthdayHelper.getLunarUsefulInsightForToday(context) }
-    var lunarUsefulNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
-    var lunarDayNoteInput by remember(lunarInsight.lunarDateKey) {
-        mutableStateOf(AppPrefs.getLunarDayNote(context, lunarInsight.lunarDateKey))
-    }
-    var lunarNoteSavedNotice by remember { mutableStateOf(false) }
+    var dailyNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
 
     var ageDayInput by remember { mutableStateOf("1") }
     var ageMonthInput by remember { mutableStateOf("1") }
@@ -8438,7 +8428,6 @@ fun ThoiTietAmLichApp() {
     }
 
     val lookupSectionBringIntoView = remember { BringIntoViewRequester() }
-    val lunarUsefulBringIntoView = remember { BringIntoViewRequester() }
     val ageSectionBringIntoView = remember { BringIntoViewRequester() }
     val todoSectionBringIntoView = remember { BringIntoViewRequester() }
     val bdaySectionBringIntoView = remember { BringIntoViewRequester() }
@@ -10120,6 +10109,10 @@ fun ThoiTietAmLichApp() {
                                             selectedMainTab = MainTab.CALENDAR
                                         }
                                         SectionHairline(palette)
+                                        TodayInfoRow("🕐", "Giờ hoàng đạo", todayCardData.hoursLine, palette, accentCompose) {
+                                            selectedMainTab = MainTab.MONTH_GRID
+                                        }
+                                        SectionHairline(palette)
                                         TodayInfoRow("✅", "Việc cần làm", todayCardData.todoLine, palette, accentCompose) {
                                             selectedMainTab = MainTab.REMINDERS
                                         }
@@ -10133,6 +10126,21 @@ fun ThoiTietAmLichApp() {
                                             SectionHairline(palette)
                                             TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
                                         }
+                                        SectionHairline(palette)
+                                        FlatSwitchRow(
+                                            title = "Thông báo mỗi ngày",
+                                            subtitle = "Gửi 1 lần/ngày: ngày Âm lịch & ngày Hoàng Đạo",
+                                            checked = dailyNotifyEnabled,
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            onCheckedChange = { checked ->
+                                                dailyNotifyEnabled = checked
+                                                AppPrefs.setLunarUsefulNotifyEnabled(context, checked)
+                                                if (checked) {
+                                                    BirthdayHelper.notifyLunarUsefulInfoOncePerDay(context)
+                                                }
+                                            }
+                                        )
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -11682,143 +11690,6 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled,
                                 onShowAdvicePopup = { advice -> goodBadAdvicePopup = advice }
                             )
-                        }
-                        }
-
-                        if (contentTab == MainTab.CALENDAR) {
-                        item(key = "lunar_useful_info_section") {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .bringIntoViewRequester(lunarUsefulBringIntoView)
-                            ) {
-                                CollapsibleSectionCard(
-                                    title = "Thông tin hữu ích theo ngày Âm lịch",
-                                    badgeText = lunarInsight.auspiciousStatus,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    bounceEnabled = cardBounceEnabled,
-                                    expanded = expandedSection == ExpandableSection.LUNAR_USEFUL_INFO,
-                                    onToggle = { toggleSection(ExpandableSection.LUNAR_USEFUL_INFO) }
-                                ) {
-                                    FlatSwitchRow(
-                                        title = "Thông báo 1 lần/ngày",
-                                        subtitle = "Nhắc ngày Hoàng Đạo, tiết khí & giờ tốt theo ngày Âm lịch",
-                                        checked = lunarUsefulNotifyEnabled,
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        onCheckedChange = { checked ->
-                                            lunarUsefulNotifyEnabled = checked
-                                            AppPrefs.setLunarUsefulNotifyEnabled(context, checked)
-                                            if (checked) {
-                                                BirthdayHelper.notifyLunarUsefulInfoOncePerDay(context)
-                                            }
-                                        }
-                                    )
-                                    SectionHairline(palette)
-
-
-                                    Column(modifier = Modifier.padding(vertical = 10.dp)) {
-                                        Text(
-                                            "${lunarInsight.lunarDateLabel} • Ngày ${lunarInsight.dayCanChi}",
-                                            color = accentCompose,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            "${lunarInsight.auspiciousStatus}: ${lunarInsight.auspiciousDetail}",
-                                            color = palette.textPrimary,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                    SectionHairline(palette)
-
-                                    Column(modifier = Modifier.padding(vertical = 10.dp)) {
-                                        Text(
-                                            "Tiết khí: ${lunarInsight.solarTermName}",
-                                            color = palette.textPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            "Còn ${lunarInsight.daysUntilNextSolarTerm} ngày tới tiết khí ${lunarInsight.nextSolarTermName}.",
-                                            color = palette.textSecondary,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.padding(top = 2.dp)
-                                        )
-                                    }
-                                    SectionHairline(palette)
-
-                                    Column(modifier = Modifier.padding(vertical = 10.dp)) {
-                                        Text(
-                                            "Giờ Hoàng Đạo trong ngày",
-                                            color = palette.textPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            lunarInsight.auspiciousHours,
-                                            color = accentCompose,
-                                            fontWeight = FontWeight.SemiBold,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.padding(top = 2.dp)
-                                        )
-                                    }
-                                    SectionHairline(palette)
-
-                                    Text(
-                                        lunarInsight.moonMilestoneNote,
-                                        color = palette.textPrimary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(vertical = 10.dp)
-                                    )
-                                    SectionHairline(palette)
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    ModernTextField(
-                                        value = lunarDayNoteInput,
-                                        onValueChange = {
-                                            lunarDayNoteInput = it
-                                            lunarNoteSavedNotice = false
-                                        },
-                                        label = "Ghi chú nhanh cho ngày Âm lịch hôm nay",
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .onFocusChanged { focusState ->
-                                                if (focusState.isFocused) {
-                                                    scope.launch {
-                                                        delay(180)
-                                                        lunarUsefulBringIntoView.bringIntoView()
-                                                    }
-                                                }
-                                            }
-                                    )
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            AppPrefs.setLunarDayNote(
-                                                context,
-                                                lunarInsight.lunarDateKey,
-                                                lunarDayNoteInput.trim()
-                                            )
-                                            lunarNoteSavedNotice = true
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            if (lunarNoteSavedNotice) "Đã lưu ghi chú ngày Âm lịch" else "Lưu ghi chú ngày Âm lịch",
-                                            color = palette.textPrimary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                            }
                         }
                         }
 
@@ -17684,7 +17555,7 @@ private fun GoodBadDayExpandableSection(
             .bringIntoViewRequester(bringIntoView)
     ) {
         CollapsibleSectionCard(
-            title = "Ngày tốt / xấu theo việc",
+            title = "Xem ngày lành để",
             badgeText = selectedActivity.label.substringBefore(" /"),
             accentColor = accentColor,
             palette = palette,
