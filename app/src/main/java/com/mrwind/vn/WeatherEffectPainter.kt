@@ -129,7 +129,7 @@ object WeatherEffectPainter {
         // Lượt 1: lớp mờ (vầng sáng, mây, sương) -> làm mờ dần về 0 ở 4 mép để không lộ viền khung
         val layer = c.saveLayer(0f, 0f, w, h, null)
         scene(Ctx(c, paint, true), w, h, u, weatherCode, isDay, lightBg)
-        featherEdges(c, paint, w, h, 28f * u)
+        featherEdges(c, paint, w, h, 40f * u)
         c.restoreToCount(layer)
 
         // Lượt 2: chi tiết rõ nét (đĩa trăng, tia nắng, sao, mưa, tuyết, tia sét)
@@ -172,16 +172,16 @@ object WeatherEffectPainter {
 
         when (kind) {
             Kind.CLEAR -> {
-                if (isDay) sun(x, w, w * 0.80f, h * 0.17f, h, u, pal, 1f)
+                if (isDay) sun(x, w, w * 0.77f, h * 0.25f, h, u, pal, 1f)
                 else {
-                    moon(x, w * 0.80f, h * 0.17f, h, u, pal, 1f)
+                    moon(x, w, w * 0.77f, h * 0.25f, h, u, pal, 1f)
                     stars(x, w, h, u, pal, rnd, 16)
                 }
             }
             Kind.PARTLY -> {
-                if (isDay) sun(x, w, w * 0.84f, h * 0.14f, h, u, pal, 0.8f)
+                if (isDay) sun(x, w, w * 0.80f, h * 0.23f, h, u, pal, 0.8f)
                 else {
-                    moon(x, w * 0.84f, h * 0.14f, h, u, pal, 0.85f)
+                    moon(x, w, w * 0.80f, h * 0.23f, h, u, pal, 0.85f)
                     stars(x, w, h, u, pal, rnd, 8)
                 }
                 cloud(x, w * 0.72f, h * 0.30f, h * 0.20f, pal.cloud, 0.20f)
@@ -286,8 +286,9 @@ object WeatherEffectPainter {
     private fun sun(x: Ctx, w: Float, cx: Float, cy: Float, h: Float, u: Float, pal: Pal, strength: Float) {
         val c = x.c
         val p = x.p
-        puff(x, cx, cy, h * 0.95f, pal.sun, 0.26f * strength)
-        puff(x, cx, cy, h * 0.42f, pal.sun, 0.42f * strength)
+        val reach = min(min(cx, w - cx), min(cy, h - cy)) * 1.3f
+        puff(x, cx, cy, min(h * 0.95f, reach), pal.sun, 0.26f * strength)
+        puff(x, cx, cy, min(h * 0.42f, reach), pal.sun, 0.42f * strength)
         if (x.soft) return
         // Tia nắng
         p.style = Paint.Style.STROKE
@@ -313,10 +314,11 @@ object WeatherEffectPainter {
         c.drawCircle(cx, cy, h * 0.12f, p)
     }
 
-    private fun moon(x: Ctx, cx: Float, cy: Float, h: Float, u: Float, pal: Pal, strength: Float) {
+    private fun moon(x: Ctx, w: Float, cx: Float, cy: Float, h: Float, u: Float, pal: Pal, strength: Float) {
         val c = x.c
         val p = x.p
-        puff(x, cx, cy, h * 0.80f, pal.moon, 0.20f * strength)
+        val reach = min(min(cx, w - cx), min(cy, h - cy)) * 1.3f
+        puff(x, cx, cy, min(h * 0.80f, reach), pal.moon, 0.20f * strength)
         if (x.soft) return
         val r = h * 0.15f
         val outer = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
