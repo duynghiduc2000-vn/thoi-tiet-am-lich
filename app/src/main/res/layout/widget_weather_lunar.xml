@@ -39,7 +39,7 @@
                 android:layout_centerVertical="true"
                 android:layout_marginEnd="10dp"
                 android:layout_toStartOf="@+id/btn_refresh_weather"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif-light"
                 android:lineSpacingExtra="1dp"
                 android:maxLines="2"
                 android:shadowColor="#88000000"
