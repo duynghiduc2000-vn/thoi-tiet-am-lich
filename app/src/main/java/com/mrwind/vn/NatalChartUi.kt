@@ -1,6 +1,19 @@
 package com.mrwind.vn
 
 import android.content.Context
+import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -204,6 +217,15 @@ internal fun NatalChartSection(
     val scope = rememberCoroutineScope()
     var savingCard by remember { mutableStateOf(false) }
 
+    // Hiệu ứng "Đang giải mã các vì sao..." ~2 giây sau khi bấm Xem bản đồ sao, rồi mới lộ kết quả
+    var decoding by remember { mutableStateOf(false) }
+    LaunchedEffect(decoding) {
+        if (decoding) {
+            delay(2000)
+            decoding = false
+        }
+    }
+
     // Vẽ thẻ ảnh bản đồ sao rồi lưu vào thư viện ảnh (dùng chung ShareCardHelper với các thẻ khác)
     fun renderAndSaveCard() {
         val p = profile ?: return
@@ -258,7 +280,9 @@ internal fun NatalChartSection(
         modifier = modifier
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (mode != NatalMode.VIEW || profile == null || chart == null) {
+            if (decoding && profile != null) {
+                NatalLoadingPanel(accentColor = accentColor, palette = palette)
+            } else if (mode != NatalMode.VIEW || profile == null || chart == null) {
                 val editing = if (mode == NatalMode.EDIT) profile else null
                 NatalProfileForm(
                     initial = editing,
@@ -280,6 +304,7 @@ internal fun NatalChartSection(
                         active = newActive
                         NatalProfileStore.save(context, list, newActive)
                         mode = NatalMode.VIEW
+                        decoding = true
                     }
                 )
             } else {
@@ -336,6 +361,128 @@ internal fun NatalChartSection(
                 }
             }
         }
+    }
+}
+
+/** Màn chờ "Đang giải mã các vì sao..." với vòng 12 cung quay chậm, vòng chấm quay ngược và các ngôi sao nhấp nháy. */
+@Composable
+private fun NatalLoadingPanel(accentColor: Color, palette: AdaptivePalette) {
+    val infinite = rememberInfiniteTransition(label = "natal_loading")
+    val spin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Restart),
+        label = "natal_spin"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "natal_pulse"
+    )
+    val dotsPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
+        label = "natal_dots"
+    )
+    val twinkle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+        label = "natal_twinkle"
+    )
+    val dots = ".".repeat(dotsPhase.toInt().coerceIn(0, 2) + 1).padEnd(3, '\u2007')
+    val accentArgb = accentColor.toArgb()
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 240.dp)
+            .padding(vertical = 12.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(3) { i ->
+                val d = abs(twinkle - i).let { if (it > 1.5f) 3f - it else it }
+                val a = (1f - d).coerceIn(0.25f, 1f)
+                Text(
+                    "★",
+                    fontSize = 14.sp,
+                    color = accentColor.copy(alpha = a),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = 0.8f + 0.4f * a
+                        scaleY = 0.8f + 0.4f * a
+                    }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(150.dp)) {
+            // vòng 12 cung hoàng đạo quay chậm
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { rotationZ = spin }
+            ) {
+                val nc = drawContext.canvas.nativeCanvas
+                val r = size.minDimension / 2f - 16.dp.toPx()
+                drawCircle(accentColor.copy(alpha = 0.55f), r + 12.dp.toPx(), style = Stroke(1.dp.toPx()))
+                drawCircle(accentColor.copy(alpha = 0.25f), r - 14.dp.toPx(), style = Stroke(1.dp.toPx()))
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = accentArgb
+                    textSize = 17.sp.toPx()
+                    textAlign = Paint.Align.CENTER
+                }
+                val fm = paint.fontMetrics
+                for (i in 0 until 12) {
+                    val ang = Math.toRadians(i * 30.0)
+                    val x = center.x + r * cos(ang).toFloat()
+                    val y = center.y + r * sin(ang).toFloat()
+                    nc.drawText(NATAL_SIGNS[i].glyph, x, y - (fm.ascent + fm.descent) / 2f, paint)
+                }
+            }
+            // vòng chấm nhỏ quay ngược chiều
+            Canvas(
+                modifier = Modifier
+                    .size(78.dp)
+                    .graphicsLayer { rotationZ = -spin * 1.6f }
+            ) {
+                val r = size.minDimension / 2f - 3.dp.toPx()
+                for (i in 0 until 8) {
+                    val ang = Math.toRadians(i * 45.0)
+                    drawCircle(
+                        color = accentColor.copy(alpha = if (i % 2 == 0) 0.9f else 0.45f),
+                        radius = (if (i % 2 == 0) 3.2f else 2.2f).dp.toPx(),
+                        center = Offset(center.x + r * cos(ang).toFloat(), center.y + r * sin(ang).toFloat())
+                    )
+                }
+            }
+            Text(
+                "✦",
+                fontSize = 30.sp,
+                color = accentColor,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                }
+            )
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            "Đang giải mã các vì sao$dots",
+            color = palette.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            "Tính vị trí Mặt Trời, Mặt Trăng và các hành tinh lúc bạn sinh",
+            color = palette.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
