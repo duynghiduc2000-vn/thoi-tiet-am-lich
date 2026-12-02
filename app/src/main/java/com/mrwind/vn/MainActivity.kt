@@ -268,7 +268,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 private const val FEEDBACK_EMAIL = "duynghiduc12@gmail.com"
-private const val DEFAULT_BG_MUSIC_VOLUME = 0.15f
+private const val DEFAULT_BG_MUSIC_VOLUME = 0.25f
 private const val CONTACT_FACEBOOK_URL = "https://www.facebook.com/share/1JGhc8m62i/"
 private const val CONTACT_XIAOMI_COMMUNITY_URL = "https://new.c.mi.com/vn/user/69262e0d27ba478accf81225d37774a7/"
 private const val CONTACT_DONATE_MBBANK_TEXT = "Ủng hộ anh ấy một cốc cà hê qua MBBank: 3231121997"
