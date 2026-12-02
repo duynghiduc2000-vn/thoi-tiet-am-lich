@@ -197,6 +197,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -5330,13 +5331,13 @@ private fun DrawScope.fxClouds(t: Float, count: Int, isDark: Boolean, stormy: Bo
     }
 }
 
-private fun DrawScope.fxSun(t: Float, isDark: Boolean, partly: Boolean) {
+private fun DrawScope.fxSun(t: Float, isDark: Boolean, partly: Boolean, hd: Boolean = false) {
     val w = size.width
     val base = minOf(w * 0.30f, size.height * 0.9f)
     val c = Offset(w * 0.82f, base * 0.28f)
     val pulse = 1f + 0.06f * sin(FX_TWO_PI * t * 12f)
     val amber = if (isDark) Color(0xFFFFCA28) else Color(0xFFFFB300)
-    val glowA = (if (isDark) 0.20f else 0.30f) * (if (partly) 0.8f else 1f)
+    val glowA = (if (isDark) 0.20f else 0.30f) * (if (partly) 0.8f else 1f) * (if (hd) 1.3f else 1f)
     val glowR = base * 1.5f * pulse
     drawCircle(
         brush = Brush.radialGradient(
@@ -5361,7 +5362,7 @@ private fun DrawScope.fxSun(t: Float, isDark: Boolean, partly: Boolean) {
         radius = coreR,
         center = c
     )
-    val rayCount = 14
+    val rayCount = if (hd) 22 else 14
     val rayColor = amber.copy(alpha = if (isDark) 0.16f else 0.24f)
     val strokeW = 2.4.dp.toPx()
     for (i in 0 until rayCount) {
@@ -5375,6 +5376,31 @@ private fun DrawScope.fxSun(t: Float, isDark: Boolean, partly: Boolean) {
             strokeWidth = strokeW,
             cap = StrokeCap.Round
         )
+    }
+    if (hd) {
+        // Vòng hào quang thở nhẹ quanh mặt trời
+        for (k in 0 until 2) {
+            val ringR = base * (0.62f + 0.22f * k) * (1f + 0.04f * sin(FX_TWO_PI * (t * 12f + 0.5f * k)))
+            drawCircle(
+                color = Color(0xFFFFE082).copy(alpha = if (isDark) 0.16f - 0.05f * k else 0.22f - 0.07f * k),
+                radius = ringR,
+                center = c,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+        }
+        // Chuỗi đốm sáng "lens flare" kéo từ mặt trời vào giữa màn hình
+        val tx = w * 0.45f
+        val ty = size.height * 0.40f
+        val flareColors = arrayOf(Color(0xFFFFE082), Color(0xFFFFAB91), Color(0xFF80DEEA))
+        for (k in 0 until 3) {
+            val f = 0.30f + 0.28f * k
+            val breathe = 0.5f + 0.5f * sin(FX_TWO_PI * (t * (6 + 3 * k) + 0.3f * k))
+            drawCircle(
+                color = flareColors[k].copy(alpha = (if (isDark) 0.07f else 0.11f) * (0.4f + 0.6f * breathe)),
+                radius = (10f + 9f * (2 - k)).dp.toPx(),
+                center = Offset(c.x + (tx - c.x) * f, c.y + (ty - c.y) * f)
+            )
+        }
     }
 }
 
@@ -5396,7 +5422,7 @@ private fun DrawScope.fxDustMotes(t: Float, accent: Color, isDark: Boolean) {
     }
 }
 
-private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
+private fun DrawScope.fxMoon(t: Float, isDark: Boolean, hd: Boolean = false) {
     val w = size.width
     val r = minOf(w * 0.075f, size.height * 0.3f)
     // Hạ mặt trăng xuống dưới hàng nút trên đầu để nhìn rõ hơn, nhưng vẫn nằm trên dòng chữ lời chào
@@ -5406,16 +5432,17 @@ private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
 
     // Nháy sáng 1 lần rồi nghỉ: vòng lặp 60s chia 4 chu kỳ (mỗi 15s), chỉ ~0,6s đầu mỗi chu kỳ là sáng.
     // Dùng chung đồng hồ animation sẵn có của hiệu ứng nền -> không thêm vòng lặp nào mới.
-    val phase = fxFract(t * 4f)
-    val flashLen = 0.04f
+    // HD: nháy dày hơn (mỗi 7,5s), độ dài nháy vẫn ~0,6s
+    val phase = fxFract(t * (if (hd) 8f else 4f))
+    val flashLen = if (hd) 0.08f else 0.04f
     val flash = if (phase < flashLen) sin(PI.toFloat() * phase / flashLen) else 0f
 
     val tint = if (isDark) Color(0xFFFFF3C4) else Color(0xFFFFD54F)
     // Khi nháy: vẫn là màu vàng, chỉ đậm và sáng hơn (không tắt)
     val moonColor = androidx.compose.ui.graphics.lerp(tint, Color(0xFFFFCA28), 0.55f * flash)
 
-    val glowR = r * 3.6f * (1f + 0.10f * flash)
-    val glowBoost = 1f + 1.6f * flash
+    val glowR = r * (if (hd) 4.2f else 3.6f) * (1f + 0.10f * flash)
+    val glowBoost = (1f + 1.6f * flash) * (if (hd) 1.25f else 1f)
     drawCircle(
         brush = Brush.radialGradient(
             0f to moonColor.copy(alpha = ((if (isDark) 0.22f else 0.26f) * glowBoost).coerceAtMost(0.75f)),
@@ -5435,12 +5462,36 @@ private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
     )
     val baseAlpha = if (isDark) 0.88f else 0.80f
     drawPath(path = moon, color = moonColor.copy(alpha = baseAlpha + (1f - baseAlpha) * flash))
+    if (hd) {
+        // Hai vòng hào quang mảnh + tia sáng chéo lóe lên khi nháy
+        val breathe = 1f + 0.04f * sin(FX_TWO_PI * t * 8f)
+        drawCircle(
+            color = moonColor.copy(alpha = 0.10f + 0.22f * flash),
+            radius = r * 2.0f * breathe,
+            center = c,
+            style = Stroke(width = 1.dp.toPx())
+        )
+        drawCircle(
+            color = moonColor.copy(alpha = 0.06f + 0.12f * flash),
+            radius = r * 2.8f * breathe,
+            center = c,
+            style = Stroke(width = 1.dp.toPx())
+        )
+        if (flash > 0.02f) {
+            val tip = Offset(c.x - r * 0.62f, c.y - r * 0.70f)
+            val arm = r * 1.25f * flash
+            val sw = 1.4.dp.toPx()
+            val a = 0.85f * flash
+            drawLine(Color.White.copy(alpha = a), Offset(tip.x - arm, tip.y), Offset(tip.x + arm, tip.y), sw, StrokeCap.Round)
+            drawLine(Color.White.copy(alpha = a), Offset(tip.x, tip.y - arm), Offset(tip.x, tip.y + arm), sw, StrokeCap.Round)
+        }
+    }
 }
 
-private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: Boolean) {
+private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: Boolean, hd: Boolean = false) {
     val w = size.width
     val h = size.height
-    val color = if (isDark) Color.White else Color(0xFF3949AB)
+    val baseColor = if (isDark) Color.White else Color(0xFF3949AB)
     for (i in 0 until count) {
         val x = fxRand(i, 1) * w
         val y = fxRand(i, 2) * h * 0.55f
@@ -5448,18 +5499,29 @@ private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: B
         val tw = 0.5f + 0.5f * sin(FX_TWO_PI * (t * n + fxRand(i, 3)))
         val a = (if (isDark) 0.75f else 0.40f) * (0.3f + 0.7f * tw)
         val r = (0.7f + fxRand(i, 4) * 1.1f).dp.toPx()
+        // HD: một số sao ngả màu vàng ấm / xanh lạnh cho rực rỡ
+        val color = if (hd && isDark) {
+            when (i % 4) {
+                1 -> Color(0xFFFFE0A3)
+                2 -> Color(0xFFB3D4FF)
+                else -> baseColor
+            }
+        } else {
+            baseColor
+        }
         drawCircle(color = color.copy(alpha = a), radius = r, center = Offset(x, y))
-        if (i % 6 == 0) {
-            val arm = r * 3.4f
+        if (i % (if (hd) 3 else 6) == 0) {
+            val arm = r * (if (hd) 5.0f else 3.4f)
             val sw = 0.8.dp.toPx()
             drawLine(color.copy(alpha = a * 0.6f), Offset(x - arm, y), Offset(x + arm, y), sw, StrokeCap.Round)
             drawLine(color.copy(alpha = a * 0.6f), Offset(x, y - arm), Offset(x, y + arm), sw, StrokeCap.Round)
         }
     }
     if (shooting) {
-        val f = fxFract(t * 3f)
+        val rate = if (hd) 5f else 3f
+        val f = fxFract(t * rate)
         if (f < 0.07f) {
-            val idx = floor(t * 3f).toInt()
+            val idx = floor(t * rate).toInt()
             val u = f / 0.07f
             val x0 = w * (0.10f + 0.55f * fxRand(idx, 7))
             val y0 = h * (0.02f + 0.12f * fxRand(idx, 8))
@@ -5470,9 +5532,12 @@ private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: B
             val fade = sin(PI.toFloat() * u)
             val tdx = dx * 0.35f
             val tdy = dy * 0.35f
+            if (hd) {
+                drawCircle(color = baseColor.copy(alpha = fade * 0.55f), radius = 2.4.dp.toPx(), center = Offset(hx, hy))
+            }
             for (k in 0 until 6) {
                 drawLine(
-                    color = color.copy(alpha = fade * 0.7f * (1f - k / 6f)),
+                    color = baseColor.copy(alpha = fade * 0.7f * (1f - k / 6f)),
                     start = Offset(hx - tdx * k / 6f, hy - tdy * k / 6f),
                     end = Offset(hx - tdx * (k + 1) / 6f, hy - tdy * (k + 1) / 6f),
                     strokeWidth = 1.6.dp.toPx(),
@@ -5480,6 +5545,79 @@ private fun DrawScope.fxStars(t: Float, isDark: Boolean, count: Int, shooting: B
                 )
             }
         }
+    }
+}
+
+// ===== Các hiệu ứng riêng của mức HD (chỉ vẽ khi bật HD). Mọi chuyển động dùng t * (số nguyên) -> lặp liền mạch. =====
+
+// Sao lớn 4 cánh nhấp nháy có quầng sáng
+private fun DrawScope.fxStarBursts(t: Float, isDark: Boolean, count: Int) {
+    val w = size.width
+    val h = size.height
+    val warm = if (isDark) Color(0xFFFFF3C4) else Color(0xFFFFB300)
+    val cool = if (isDark) Color.White else Color(0xFF3949AB)
+    for (i in 0 until count) {
+        val x = (0.06f + fxRand(i, 61) * 0.88f) * w
+        val y = (0.04f + fxRand(i, 62) * 0.50f) * h
+        val n = 6 + (i % 3) * 3
+        val env = 0.5f + 0.5f * sin(FX_TWO_PI * (t * n + fxRand(i, 63)))
+        val a = (if (isDark) 0.80f else 0.50f) * (0.15f + 0.85f * env)
+        val color = if (i % 2 == 0) cool else warm
+        val arm = (7f + fxRand(i, 64) * 8f).dp.toPx() * (0.5f + 0.5f * env)
+        val sw = 1.1.dp.toPx()
+        drawCircle(color = color.copy(alpha = a * 0.22f), radius = arm * 0.75f, center = Offset(x, y))
+        drawLine(color.copy(alpha = a), Offset(x - arm, y), Offset(x + arm, y), sw, StrokeCap.Round)
+        drawLine(color.copy(alpha = a), Offset(x, y - arm), Offset(x, y + arm), sw, StrokeCap.Round)
+        val d = arm * 0.45f
+        drawLine(color.copy(alpha = a * 0.6f), Offset(x - d, y - d), Offset(x + d, y + d), sw * 0.8f, StrokeCap.Round)
+        drawLine(color.copy(alpha = a * 0.6f), Offset(x - d, y + d), Offset(x + d, y - d), sw * 0.8f, StrokeCap.Round)
+        drawCircle(color = Color.White.copy(alpha = a), radius = sw * 1.4f, center = Offset(x, y))
+    }
+}
+
+// Cực quang mờ trôi chậm ở phía trên (chỉ ban đêm, giao diện tối)
+private fun DrawScope.fxAurora(t: Float, strength: Float) {
+    val w = size.width
+    val colors = arrayOf(Color(0xFF26C6DA), Color(0xFF7E57C2), Color(0xFFEC407A))
+    for (i in 0 until 3) {
+        val cx = w * (0.22f + 0.28f * i) + w * 0.07f * sin(FX_TWO_PI * (t * (2 + i) + i / 3f))
+        val cy = size.height * (0.10f + 0.05f * i) + 6.dp.toPx() * sin(FX_TWO_PI * (t * 3 + i * 0.37f))
+        val rad = w * 0.55f
+        val pulse = 0.75f + 0.25f * sin(FX_TWO_PI * (t * 4 + i * 0.21f))
+        scale(scaleX = 1f, scaleY = 0.30f, pivot = Offset(cx, cy)) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to colors[i].copy(alpha = 0.13f * strength * pulse),
+                    1f to colors[i].copy(alpha = 0f),
+                    center = Offset(cx, cy),
+                    radius = rad
+                ),
+                radius = rad,
+                center = Offset(cx, cy)
+            )
+        }
+    }
+}
+
+// Đốm sáng mờ (bokeh) bay chậm từ dưới lên, hiện dần rồi tan
+private fun DrawScope.fxBokeh(t: Float, accent: Color, isDark: Boolean, count: Int) {
+    val w = size.width
+    val h = size.height
+    val tints = arrayOf(accent, if (isDark) Color(0xFFFFF3C4) else Color(0xFFFFB300), if (isDark) Color(0xFFB3D4FF) else Color(0xFF5C6BC0))
+    for (i in 0 until count) {
+        val f = fxFract(fxRand(i, 71) + t * (1 + i % 2))
+        val x = fxRand(i, 72) * w + sin(FX_TWO_PI * (t * (2 + i % 3) + fxRand(i, 73))) * 14.dp.toPx()
+        val y = h * (1.05f - 1.10f * f)
+        val env = sin(PI.toFloat() * f)
+        val r = (6f + fxRand(i, 74) * 14f).dp.toPx()
+        val color = tints[i % 3]
+        drawCircle(color = color.copy(alpha = (if (isDark) 0.07f else 0.09f) * env), radius = r, center = Offset(x, y))
+        drawCircle(
+            color = color.copy(alpha = (if (isDark) 0.16f else 0.18f) * env),
+            radius = r,
+            center = Offset(x, y),
+            style = Stroke(width = 1.dp.toPx())
+        )
     }
 }
 
@@ -5683,7 +5821,9 @@ private fun TopWeatherCanvasEffect(
     isDark: Boolean,
     isActive: Boolean,
     modifier: Modifier = Modifier,
-    fullScreen: Boolean = false
+    fullScreen: Boolean = false,
+    /** true: mức HD (lấp lánh, rực rỡ hơn). false: mức Thường (hiệu ứng gốc). */
+    hd: Boolean = false
 ) {
     // Một vòng lặp 60s; mọi phần tử dùng t * (số nguyên) nên lặp liền mạch, không giật
     // Đọc State ngay trong khối vẽ -> chỉ vẽ lại Canvas, không recompose cả composable mỗi khung hình
@@ -5718,13 +5858,21 @@ private fun TopWeatherCanvasEffect(
             when (kind) {
                 WeatherFxKind.CLEAR, WeatherFxKind.PARTLY -> {
                     if (isDay) {
-                        fxSun(t, isDark, partly = kind == WeatherFxKind.PARTLY)
+                        fxSun(t, isDark, partly = kind == WeatherFxKind.PARTLY, hd = hd)
                         fxDustMotes(t, accentColor, isDark)
                         fxGlints(t, sparkleWarm, (10 * countScale).toInt().coerceAtLeast(6), yFrac = 0.45f, xMin = 0.30f, maxArmDp = 7f)
+                        if (hd) {
+                            fxGlints(t, sparkleWarm, (12 * countScale).toInt().coerceAtLeast(6), yFrac = 0.70f, maxArmDp = 12f, salt = 700)
+                        }
                     } else {
-                        fxStars(t, isDark, (if (kind == WeatherFxKind.CLEAR) 40 else 24), shooting = kind == WeatherFxKind.CLEAR)
-                        fxMoon(t, isDark)
+                        if (hd && isDark) fxAurora(t, if (kind == WeatherFxKind.CLEAR) 1f else 0.7f)
+                        fxStars(t, isDark, (if (kind == WeatherFxKind.CLEAR) 40 else 24) * (if (hd) 2 else 1), shooting = kind == WeatherFxKind.CLEAR, hd = hd)
+                        fxMoon(t, isDark, hd = hd)
                         fxGlints(t, sparkleCool, (12 * countScale).toInt().coerceAtLeast(7), yFrac = 0.55f, maxArmDp = 8f, salt = 200)
+                        if (hd) {
+                            fxStarBursts(t, isDark, (8 * countScale).toInt().coerceAtLeast(5))
+                            fxGlints(t, sparkleCool, (14 * countScale).toInt().coerceAtLeast(7), yFrac = 0.85f, maxArmDp = 12f, salt = 800)
+                        }
                     }
                 }
                 else -> Unit
@@ -5773,6 +5921,19 @@ private fun TopWeatherCanvasEffect(
                     fxGlints(t, sparkleCool, (12 * countScale).toInt().coerceAtLeast(7), yFrac = 0.95f, maxArmDp = 6f, salt = 500)
                 }
                 else -> Unit
+            }
+
+            // 4) Mức HD: đốm sáng bay (bokeh) cho mọi thời tiết + lấp lánh thêm cho mưa / tuyết / mây
+            if (hd) {
+                fxBokeh(t, accentColor, isDark, (9 * countScale).toInt().coerceAtLeast(5))
+                when (kind) {
+                    WeatherFxKind.SNOW -> fxGlints(t, sparkleCool, (14 * countScale).toInt().coerceAtLeast(7), yFrac = 0.95f, maxArmDp = 11f, salt = 900)
+                    WeatherFxKind.DRIZZLE, WeatherFxKind.RAIN, WeatherFxKind.THUNDER ->
+                        fxGlints(t, sparkleCool, (8 * countScale).toInt().coerceAtLeast(5), yFrac = 0.90f, maxArmDp = 8f, salt = 600)
+                    WeatherFxKind.CLOUDY, WeatherFxKind.FOG ->
+                        fxGlints(t, sparkleCool, (8 * countScale).toInt().coerceAtLeast(5), yFrac = 0.80f, maxArmDp = 9f, salt = 650)
+                    else -> Unit
+                }
             }
 
             if (!fullScreen) {
@@ -8397,6 +8558,10 @@ fun ThoiTietAmLichApp() {
     var topWeatherBgEnabled by remember {
         mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("top_weather_bg", false))
     }
+    // Mức hiệu ứng thời tiết nền: false = Thường (như cũ), true = HD (lấp lánh, rực rỡ hơn)
+    var topWeatherFxHd by remember {
+        mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("top_weather_fx_hd", false))
+    }
 
     var bgMusicEnabled by remember { mutableStateOf(AppPrefs.isBgMusicEnabled(context)) }
     var bgMusicVolume by remember {
@@ -9976,6 +10141,7 @@ fun ThoiTietAmLichApp() {
                         isDark = palette.isDark,
                         isActive = canAnimateVisuals,
                         fullScreen = true,
+                        hd = topWeatherFxHd,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -10787,6 +10953,54 @@ fun ThoiTietAmLichApp() {
                                                         }
                                                     }
                                                 )
+                                            }
+
+                                            // Chọn mức hiệu ứng: chỉ hiện khi công tắc hiệu ứng thời tiết đang bật
+                                            AnimatedVisibility(
+                                                visible = topWeatherBgEnabled,
+                                                enter = androidx.compose.animation.expandVertically() + fadeIn(),
+                                                exit = androidx.compose.animation.shrinkVertically() + fadeOut()
+                                            ) {
+                                                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        listOf("Thường" to false, "✨ HD" to true).forEach { (label, isHd) ->
+                                                            val selected = topWeatherFxHd == isHd
+                                                            GlassPillButton(
+                                                                onClick = {
+                                                                    topWeatherFxHd = isHd
+                                                                    context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+                                                                        .edit().putBoolean("top_weather_fx_hd", isHd).apply()
+                                                                },
+                                                                accentColor = accentCompose,
+                                                                palette = palette,
+                                                                style = if (selected) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                                                cornerRadius = 12.dp,
+                                                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                                                modifier = Modifier
+                                                                    .weight(1f)
+                                                                    .height(38.dp)
+                                                            ) {
+                                                                Text(
+                                                                    label,
+                                                                    fontSize = 13.sp,
+                                                                    maxLines = 1,
+                                                                    softWrap = false,
+                                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    Text(
+                                                        if (topWeatherFxHd) "HD: sao lấp lánh, cực quang, quầng sáng và các đốm sáng bay rực rỡ hơn (tốn pin hơn một chút)."
+                                                        else "Thường: hiệu ứng nhẹ nhàng như hiện tại.",
+                                                        fontSize = 11.5.sp,
+                                                        color = palette.textSecondary
+                                                    )
+                                                }
                                             }
 
                                             SectionHairline(palette)
