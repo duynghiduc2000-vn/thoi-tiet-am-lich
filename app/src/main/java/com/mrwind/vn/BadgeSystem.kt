@@ -85,6 +85,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -2161,22 +2162,20 @@ private fun RepairScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.popupBoxBg)
-                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                .glassCard(palette, accent, RoundedCornerShape(16.dp))
                 .padding(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "${track.emoji} ${track.title}",
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.popupTextPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "Còn $left/$quota lượt",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = accent
                 )
@@ -2184,8 +2183,9 @@ private fun RepairScreen(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "Chuỗi hiện tại: $streak ngày",
-                fontSize = 12.sp,
-                color = palette.popupTextSecondary
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.popupTextPrimary.copy(alpha = 0.92f)
             )
             Spacer(modifier = Modifier.height(8.dp))
             if (newStreak != null) {
@@ -2214,9 +2214,10 @@ private fun RepairScreen(
                     } else {
                         "Chưa cần nối: chỉ nối được khi bạn quên đúng 1 ngày (hôm qua) và trước đó đang có chuỗi."
                     },
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                    color = palette.popupTextSecondary
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.popupTextPrimary.copy(alpha = 0.85f)
                 )
             }
         }
@@ -2304,6 +2305,72 @@ private fun BadgeCollectionScreen(
             }
         }
     }
+}
+
+/**
+ * Ô / thẻ chữ nhật kiểu Liquid Glass NỔI KHỐI (cùng phong cách phím số PIN và ô loại huy hiệu):
+ * kính trong, vệt sáng phía trên, bóng tối mỏng ở đáy, ánh màu nhấn hắt từ đáy, viền sáng chéo và đổ bóng ra ngoài.
+ * Dùng cho các thẻ không bấm được (hiệu ứng lún nằm ở BadgeTrackTile).
+ */
+private fun Modifier.glassCard(
+    palette: AdaptivePalette,
+    accent: Color,
+    shape: Shape,
+    elevation: Dp = 3.dp
+): Modifier {
+    val dark = palette.isDark
+    val baseTop = if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.90f)
+    val baseBottom = if (dark) Color.White.copy(alpha = 0.02f) else Color(0xFFDDE3EE).copy(alpha = 0.70f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.55f else 0.22f)
+    val rim = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = if (dark) 0.26f else 0.85f),
+            Color.White.copy(alpha = 0.04f),
+            if (dark) accent.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.07f)
+        )
+    )
+    return this
+        .shadow(elevation, shape, ambientColor = shadowColor, spotColor = shadowColor)
+        .clip(shape)
+        .background(if (dark) Color(0xFF0B0D12).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.55f))
+        .background(Brush.verticalGradient(listOf(baseTop, baseBottom)))
+        .drawBehind {
+            val w = size.width
+            val h = size.height
+            // Bóng tối mỏng ở đáy -> tạo độ dày
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.14f else 0.05f)),
+                    startY = h * 0.55f,
+                    endY = h
+                )
+            )
+            // Ánh màu nhấn hắt lên từ đáy
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = if (dark) 0.08f else 0.06f), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 1.15f),
+                    radius = w * 0.60f
+                )
+            )
+            // Vệt sáng phản chiếu phía trên
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = if (dark) 0.06f else 0.45f), Color.Transparent),
+                    startY = 0f,
+                    endY = h * 0.45f
+                )
+            )
+            // Ánh sáng loang ở góc trên bên trái
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = if (dark) 0.06f else 0.30f), Color.Transparent),
+                    center = Offset(w * 0.04f, 0f),
+                    radius = w * 0.45f
+                )
+            )
+        }
+        .border(1.dp, rim, shape)
 }
 
 /** Quan sát việc đang chạm hay không, KHÔNG tiêu thụ sự kiện (chạy ở pass Initial) nên không phá chạm nhanh / ấn giữ. */

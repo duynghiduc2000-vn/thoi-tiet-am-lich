@@ -90,6 +90,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,6 +105,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -563,9 +565,7 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(palette.subtleBg)
-                    .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+                    .diaryGlassCard(palette, accent, RoundedCornerShape(20.dp))
                     .padding(horizontal = 16.dp, vertical = 26.dp)
             ) {
                 Text(
@@ -1033,11 +1033,79 @@ private fun DiaryPinPad(
 }
 
 /**
+ * Thẻ kính nhẹ (cùng mức nổi với 4 ô Nối chuỗi ở BadgeSystem): kính trong, vệt sáng phía trên, bóng tối mỏng
+ * ở đáy, ánh màu nhấn hắt từ đáy, viền sáng chéo và đổ bóng nhẹ. Dùng cho thẻ không bấm được.
+ */
+private fun Modifier.diaryGlassCard(
+    palette: AdaptivePalette,
+    accent: Color,
+    shape: Shape,
+    elevation: Dp = 3.dp
+): Modifier {
+    val dark = palette.isDark
+    val baseTop = if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.90f)
+    val baseBottom = if (dark) Color.White.copy(alpha = 0.02f) else Color(0xFFDDE3EE).copy(alpha = 0.70f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.55f else 0.22f)
+    val rim = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = if (dark) 0.26f else 0.85f),
+            Color.White.copy(alpha = 0.04f),
+            if (dark) accent.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.07f)
+        )
+    )
+    return this
+        .shadow(elevation, shape, ambientColor = shadowColor, spotColor = shadowColor)
+        .clip(shape)
+        .background(if (dark) Color(0xFF0B0D12).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.55f))
+        .background(Brush.verticalGradient(listOf(baseTop, baseBottom)))
+        .drawBehind {
+            val w = size.width
+            val h = size.height
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.14f else 0.05f)),
+                    startY = h * 0.55f,
+                    endY = h
+                )
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = if (dark) 0.08f else 0.06f), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 1.15f),
+                    radius = w * 0.60f
+                )
+            )
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = if (dark) 0.06f else 0.45f), Color.Transparent),
+                    startY = 0f,
+                    endY = h * 0.45f
+                )
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = if (dark) 0.06f else 0.30f), Color.Transparent),
+                    center = Offset(w * 0.04f, 0f),
+                    radius = w * 0.45f
+                )
+            )
+        }
+        .border(1.dp, rim, shape)
+}
+
+/**
  * Phím số kiểu Liquid Glass NỔI KHỐI: kính trong, vệt sáng phản chiếu phía trên, bóng tối cuối nút,
  * viền sáng chéo và đổ bóng ra ngoài. Khi nhấn: nút lún xuống (thu nhỏ, bóng co lại) và sáng lên màu nhấn.
  */
 @Composable
-private fun PinKey(palette: AdaptivePalette, accent: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun PinKey(
+    palette: AdaptivePalette,
+    accent: Color,
+    onClick: () -> Unit,
+    size: Dp = 62.dp,
+    tint: Float = 0f,
+    content: @Composable () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(
@@ -1059,7 +1127,7 @@ private fun PinKey(palette: AdaptivePalette, accent: Color, onClick: () -> Unit,
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(62.dp)
+            .size(size)
             .graphicsLayer {
                 val s = 1f - 0.08f * press
                 scaleX = s
@@ -1073,7 +1141,7 @@ private fun PinKey(palette: AdaptivePalette, accent: Color, onClick: () -> Unit,
             )
             .clip(CircleShape)
             .background(Brush.verticalGradient(listOf(baseTop, baseBottom)))
-            .background(accent.copy(alpha = 0.04f + 0.24f * press))
+            .background(accent.copy(alpha = 0.04f + tint + 0.24f * press))
             .drawBehind {
                 val w = size.width
                 val h = size.height
@@ -1262,18 +1330,18 @@ internal fun DiaryAddButton(
         exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f),
         modifier = modifier
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(58.dp)
-                .clip(CircleShape)
-                .background(accent)
-                .clickable { state.openNew() }
+        // Cùng kiểu kính nổi khối với phím số PIN, ngả màu nhấn để nổi bật là nút chính
+        PinKey(
+            palette = palette,
+            accent = accent,
+            onClick = { state.openNew() },
+            size = 58.dp,
+            tint = 0.30f
         ) {
             Icon(
                 Icons.Default.Add,
                 contentDescription = "Viết nhật kí mới",
-                tint = palette.onAccentText,
+                tint = accent,
                 modifier = Modifier.size(30.dp)
             )
         }
