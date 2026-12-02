@@ -827,6 +827,7 @@ private fun TopBarQuickMenuButton(
             .size(35.dp)
             .popPressClickable(onClick = onClick)
             .glassSurface(
+                opaqueBase = true,
                 palette = palette,
                 accentColor = accentColor,
                 cornerRadius = 12.dp,
@@ -3496,6 +3497,7 @@ private fun Row2MoodButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -3785,6 +3787,7 @@ private fun TopBarSearchButton(
             .size(35.dp)
             .popPressClickable(onClick = onClick)
             .glassSurface(
+                opaqueBase = true,
                 palette = palette,
                 accentColor = accentColor,
                 cornerRadius = 12.dp,
@@ -4885,6 +4888,7 @@ private fun TopBarDayNightIndicator(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -17954,7 +17958,9 @@ internal fun Modifier.glassSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     cornerRadius: Dp,
-    borderColor: Color? = null
+    borderColor: Color? = null,
+    /** true: lót 1 lớp nền đặc dưới lớp kính để hiệu ứng nền (mặt trăng, sao...) không lộ xuyên qua nút. */
+    opaqueBase: Boolean = false
 ): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
     val dark = palette.isDark
@@ -17967,6 +17973,7 @@ internal fun Modifier.glassSurface(
     val glow = Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
     return this
         .clip(shape)
+        .then(if (opaqueBase) Modifier.background(palette.cardBg) else Modifier)
         .background(fill)
         .drawBehind {
             drawRect(
