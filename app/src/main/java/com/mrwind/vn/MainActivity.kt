@@ -11288,10 +11288,10 @@ fun ThoiTietAmLichApp() {
                                                 fontSize = 13.sp
                                             )
                                             val bgLabels = listOf(
-                                                "Kính lỏng tối",
-                                                "Kính lỏng sáng",
+                                                "Mờ tối",
+                                                "Mờ sáng",
                                                 "Trong suốt",
-                                                "Theo chủ đề app",
+                                                "Màu chủ đề",
                                                 "Liquid Glass"
                                             )
                                             LazyRow(
