@@ -78,6 +78,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -598,7 +599,11 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
 }
 
 /**
- * Thẻ nhật kí. Chạm để mở; ấn giữ để đổi tên tiêu đề; vuốt sang trái để hiện nút xóa.
+ * Thẻ nhật kí. Chạm để mở; ấn giữ để đổi tên tiêu đề.
+ *
+ * Vuốt sang trái KIỂU GMAIL (lưu trữ): thẻ trượt theo ngón tay, phía sau là viên thuốc đỏ dài ra dần.
+ * Kéo đủ xa (quá ~50% chiều rộng thẻ) rồi thả -> thẻ trượt hẳn ra khỏi màn hình và hiện pop-up hỏi xóa.
+ * Kéo chưa đủ xa -> thẻ tự bật về. Pop-up bấm Hủy / Back / chạm nền -> [closeSignal] tăng -> thẻ trải lại bình thường.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -612,48 +617,74 @@ private fun DiaryEntryCard(
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val revealPx = with(density) { 84.dp.toPx() }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(18.dp)
     val sheenTop = if (palette.isDark) 0.16f else 0.50f
+    var cardWidthPx by remember { mutableFloatStateOf(0f) }
+    // Đã kéo quá ngưỡng (thả ra là xóa)?
+    val pastThreshold = cardWidthPx > 0f && -offset.value > cardWidthPx * 0.5f
+    // Biểu tượng thùng rác "nảy" nhẹ khi vượt ngưỡng, giống Gmail đổi biểu tượng
+    val iconScale by animateFloatAsState(
+        targetValue = if (pastThreshold) 1.25f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+        label = "diarySwipeIconScale"
+    )
 
+    // Pop-up đóng (Hủy / Back / chạm nền / xóa xong) -> thẻ trải lại về chỗ cũ
     LaunchedEffect(closeSignal) {
-        if (offset.value != 0f) offset.animateTo(0f, spring(dampingRatio = 0.8f))
+        if (offset.value != 0f) offset.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
     }
 
     fun settle() {
         scope.launch {
-            val target = if (offset.value < -revealPx * 0.5f) -revealPx else 0f
-            offset.animateTo(target, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium))
+            if (cardWidthPx > 0f && -offset.value > cardWidthPx * 0.5f) {
+                // Kéo hẳn qua: trượt thẻ ra khỏi màn hình rồi hỏi xóa
+                offset.animateTo(-cardWidthPx, tween(180, easing = FastOutSlowInEasing))
+                onDelete()
+            } else {
+                offset.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium))
+            }
         }
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        // Lớp nút xóa nằm phía sau thẻ: chỉ lộ ra đúng phần thẻ đã trượt đi
-        // (thẻ kính hơi trong suốt nên không thể tô đỏ cả lớp nền như trước)
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(shape)
-        ) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { cardWidthPx = it.size.width.toFloat() }
+    ) {
+        // Viên thuốc đỏ phía sau thẻ: dài ra theo quãng thẻ đã trượt (chỉ lộ đúng phần trống)
+        val revealed = (-offset.value).coerceAtLeast(0f)
+        if (revealed > 1f) {
             Box(
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(84.dp)
-                    .graphicsLayer { translationX = (revealPx + offset.value).coerceAtLeast(0f) }
-                    .background(Color(0xFFE53935))
-                    .clickable { onDelete() }
+                    .matchParentSize()
+                    .clip(shape)
             ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Xóa nhật kí",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(with(androidx.compose.ui.platform.LocalDensity.current) { revealed.toDp() })
+                        .clip(shape)
+                        .background(Color(0xFFE53935).copy(alpha = if (pastThreshold) 1f else 0.82f))
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Xóa nhật kí",
+                        tint = Color.White,
+                        modifier = Modifier
+                            .padding(start = 18.dp)
+                            .size(26.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                                alpha = (revealed / 120f).coerceIn(0f, 1f)
+                            }
+                    )
+                }
             }
         }
 
@@ -672,8 +703,8 @@ private fun DiaryEntryCard(
                     )
                 )
                 .border(1.2.dp, palette.liquidGlassBorder, shape)
-                .pointerInput(revealPx) {
-                    // Vuốt ngang là kéo được ngay (không cần ấn giữ)
+                .pointerInput(Unit) {
+                    // Vuốt ngang là kéo được ngay (không cần ấn giữ). Kéo tự do tới hết chiều rộng thẻ.
                     detectHorizontalDragGestures(
                         onDragStart = { },
                         onDragEnd = { settle() },
@@ -681,26 +712,14 @@ private fun DiaryEntryCard(
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             scope.launch {
-                                offset.snapTo((offset.value + dragAmount).coerceIn(-revealPx, 0f))
+                                offset.snapTo((offset.value + dragAmount).coerceIn(-cardWidthPx, 0f))
                             }
                         }
                     )
                 }
                 .combinedClickable(
-                    onClick = {
-                        if (offset.value < -1f) {
-                            scope.launch { offset.animateTo(0f, spring(dampingRatio = 0.8f)) }
-                        } else {
-                            onOpen()
-                        }
-                    },
-                    onLongClick = {
-                        if (offset.value < -1f) {
-                            scope.launch { offset.animateTo(0f, spring(dampingRatio = 0.8f)) }
-                        } else {
-                            onRename()
-                        }
-                    }
+                    onClick = { onOpen() },
+                    onLongClick = { onRename() }
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
@@ -1440,16 +1459,20 @@ private fun DiaryRenameOverlay(state: DiaryUiState, palette: AdaptivePalette, ac
 private fun DiaryDeleteOverlay(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    // Hủy / Back / chạm nền đều đi qua đây: bỏ mục tiêu xóa và tăng closeSwipeTick để thẻ trải lại
     fun dismiss() {
         state.deleteTarget = null
         state.closeSwipeTick++
     }
+    val danger = Color(0xFFE53935)
+    val dangerText = if (palette.isDark) Color(0xFFFF8A80) else Color(0xFFD32F2F)
     AnimatedPopupOverlay(
         visible = state.deleteTarget != null,
         onDismiss = { dismiss() },
         dismissOnBackdropClick = true
     ) {
-        LiquidGlassPopupSurface(palette = palette) {
+        // Cùng kiểu Liquid Glass với pop-up PIN / chọn cảm xúc
+        DiaryGlassPinSurface(palette = palette, accent = accent) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(20.dp)
@@ -1467,15 +1490,22 @@ private fun DiaryDeleteOverlay(state: DiaryUiState, palette: AdaptivePalette, ac
                     color = palette.popupTextSecondary,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
+                    // Nút Hủy: kính trong + viền kính
+                    GlassPillButton(
                         onClick = { dismiss() },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1) }
-                    Button(
+                        accentColor = accent,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 18.dp,
+                        labelTextStyle = false,
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+                    }
+                    // Nút Xóa: kính nhuộm đỏ (viền đỏ, nền đỏ trong) thay vì khối đỏ đặc
+                    GlassPillButton(
                         onClick = {
                             val target = state.deleteTarget
                             state.deleteTarget = null
@@ -1487,10 +1517,15 @@ private fun DiaryDeleteOverlay(state: DiaryUiState, palette: AdaptivePalette, ac
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935), contentColor = Color.White),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("Xóa", fontWeight = FontWeight.Bold, maxLines = 1) }
+                        accentColor = danger,
+                        palette = palette,
+                        style = GlassPillStyle.SOFT,
+                        cornerRadius = 18.dp,
+                        labelTextStyle = false,
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text("Xóa", color = dangerText, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, maxLines = 1)
+                    }
                 }
             }
         }
