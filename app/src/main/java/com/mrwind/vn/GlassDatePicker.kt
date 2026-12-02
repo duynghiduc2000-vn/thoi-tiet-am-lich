@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,20 +97,24 @@ internal fun GlassDatePickerContent(
         // Thanh tháng / năm: « ‹ Tháng 5/2026 › »
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            DateNavButton("«", palette, true) { shiftMonths(-12) }
-            DateNavButton("‹", palette, true) { shiftMonths(-1) }
+            DateNavButton("«", palette, accent, true) { shiftMonths(-12) }
+            DateNavButton("‹", palette, accent, true) { shiftMonths(-1) }
             Text(
                 "Tháng $viewM/$viewY",
                 color = palette.popupTextPrimary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
+                maxLines = 1,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp)
             )
-            DateNavButton("›", palette, !atMaxMonth) { shiftMonths(1) }
-            DateNavButton("»", palette, !atMaxMonth) { shiftMonths(12) }
+            DateNavButton("›", palette, accent, !atMaxMonth) { shiftMonths(1) }
+            DateNavButton("»", palette, accent, !atMaxMonth) { shiftMonths(12) }
         }
         Spacer(Modifier.height(10.dp))
 
@@ -177,18 +182,21 @@ internal fun GlassDatePickerContent(
 }
 
 @Composable
-private fun DateNavButton(label: String, palette: AdaptivePalette, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (enabled) palette.popupBoxBg else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick)
+private fun DateNavButton(label: String, palette: AdaptivePalette, accent: Color, enabled: Boolean, onClick: () -> Unit) {
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        modifier = Modifier.size(34.dp),
+        style = GlassPillStyle.GLASS,
+        enabled = enabled,
+        cornerRadius = 17.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false
     ) {
         Text(
             label,
-            color = if (enabled) palette.popupTextPrimary else palette.popupTextSecondary.copy(alpha = 0.3f),
+            color = palette.popupTextPrimary,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )

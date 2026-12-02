@@ -894,6 +894,7 @@ private fun TopBarShareCardButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -967,6 +968,7 @@ private fun TopBarLiXiButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -1041,6 +1043,7 @@ private fun TopBarXamButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -1115,6 +1118,7 @@ private fun TopBarCheckInButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -1189,6 +1193,7 @@ private fun TopBarFoodChoiceButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -1285,6 +1290,7 @@ private fun TopBarLuckyButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -3439,6 +3445,7 @@ private fun Row2CoinTossButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -4761,6 +4768,7 @@ private fun TopBarBatteryOptimizeButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
