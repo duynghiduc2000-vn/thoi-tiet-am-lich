@@ -414,7 +414,7 @@ private data class FoodChoiceResult(
 private val DAILY_WARM_MESSAGES = listOf(
     "Chúc bạn hôm nay thật nhẹ nhàng, bình yên và gặp nhiều điều dễ thương",
     "Mỗi ngày mới là một cơ hội nhỏ để mỉm cười nhiều hơn một chút",
-    "Mong rằng hôm nay mọi việc của bạn đều trôi chảy êm ái như ý",
+    "Mong rằng hôm nay mọi việc của bạn đều trôi chảy, êm ái và như ý",
     "Nhớ hít thở sâu, làm chậm lại một nhịp và thương bản thân thêm chút nhé",
     "Chúc bạn một ngày tràn đầy năng lượng lành và những tin vui nho nhỏ",
     "Dù bận rộn đến đâu cũng đừng quên dành cho mình một khoảng nghỉ dịu dàng",
