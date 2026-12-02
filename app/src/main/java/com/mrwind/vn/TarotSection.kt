@@ -224,6 +224,8 @@ internal fun TarotSection(
         }
         flipT.snapTo(0f)
         flipT.animateTo(1f, tween(750, easing = FastOutSlowInEasing))
+        // Đã rút bài hôm nay thì coi như pop-up của hôm nay đã dùng xong (kể cả khi bài được rút từ trước khi có pop-up)
+        TarotStore.markPromptShown(context, todayKey)
         history = TarotStore.record(
             context,
             TarotHistoryEntry(todayKey, draw.cardId, draw.reversed, System.currentTimeMillis())
@@ -516,6 +518,8 @@ internal fun TarotSection(
                 OutlinedButton(
                     onClick = {
                         TarotStore.clear(context)
+                        // Xóa lịch sử không được làm hiện lại pop-up "thành tâm" trong cùng ngày
+                        TarotStore.markPromptShown(context, todayKey)
                         history = emptyList()
                         scope.launch {
                             phase = TarotPhase.IDLE
