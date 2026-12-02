@@ -74,6 +74,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -8258,7 +8259,81 @@ internal fun LiquidGlassDialog(
     }
 }
 
-/** Nút bấm của pop-up kính: viên thuốc, chữ đậm. [filled] = nút chính (màu nhấn), ngược lại là nút viền. */
+/**
+ * Nút CHÍNH của pop-up kính (nền màu nhấn đặc + vệt sáng kính + hiệu ứng "nhún" khi chạm).
+ * Cách gọi giống Button của Material: onClick, modifier, enabled, nội dung bên trong...
+ * Khác: truyền thêm [palette], [containerColor] (màu nền nút), [cornerRadius] (bo góc).
+ */
+@Composable
+internal fun GlassPopupFilledButton(
+    onClick: () -> Unit,
+    palette: AdaptivePalette,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    cornerRadius: Dp = 16.dp,
+    contentColor: Color = palette.onAccentText,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = containerColor,
+        palette = palette,
+        modifier = modifier.heightIn(min = 40.dp),
+        style = GlassPillStyle.SOLID,
+        enabled = enabled,
+        cornerRadius = cornerRadius,
+        contentPadding = contentPadding
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) { content() }
+        }
+    }
+}
+
+/**
+ * Nút PHỤ của pop-up kính (Hủy / Đóng / Để sau...): nền kính trong mờ + viền kính giống nút
+ * "Đóng" ở pop-up cảm xúc. [accentColor] chỉ dùng để pha chút màu nhấn vào lớp kính;
+ * [borderColor] != null thì dùng viền màu riêng (vd. viền vàng của pop-up xăm).
+ */
+@Composable
+internal fun GlassPopupOutlinedButton(
+    onClick: () -> Unit,
+    palette: AdaptivePalette,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    cornerRadius: Dp = 16.dp,
+    accentColor: Color = Color.Unspecified,
+    contentColor: Color = palette.popupTextPrimary,
+    borderColor: Color? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = if (accentColor == Color.Unspecified) contentColor else accentColor,
+        palette = palette,
+        modifier = modifier.heightIn(min = 40.dp),
+        style = GlassPillStyle.GLASS,
+        enabled = enabled,
+        cornerRadius = cornerRadius,
+        contentPadding = contentPadding,
+        borderColor = borderColor
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) { content() }
+        }
+    }
+}
+
+/** Nút bấm của pop-up kính: viên thuốc, chữ đậm. [filled] = nút chính (màu nhấn), ngược lại là nút kính phụ. */
 @Composable
 internal fun GlassPopupButton(
     text: String,
@@ -8270,19 +8345,21 @@ internal fun GlassPopupButton(
     enabled: Boolean = true
 ) {
     if (filled) {
-        Button(
+        GlassPopupFilledButton(
             onClick = onClick,
+            palette = palette,
+            containerColor = accent,
             enabled = enabled,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+            cornerRadius = 24.dp,
             modifier = modifier.height(48.dp)
         ) { Text(text, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
     } else {
-        OutlinedButton(
+        GlassPopupOutlinedButton(
             onClick = onClick,
+            palette = palette,
+            accentColor = accent,
             enabled = enabled,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+            cornerRadius = 24.dp,
             modifier = modifier.height(48.dp)
         ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
     }
@@ -13499,10 +13576,12 @@ fun ThoiTietAmLichApp() {
                                 Spacer(modifier = Modifier.height(18.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (manualCheckStage == 2) {
-                                        OutlinedButton(
+                                        GlassPopupOutlinedButton(
+                                            palette = palette,
+                                            accentColor = accentCompose,
                                             onClick = { manualCheckTick++ },
-                                            shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                            cornerRadius = 16.dp,
+                                            contentColor = palette.popupTextPrimary,
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(48.dp)
@@ -13510,13 +13589,12 @@ fun ThoiTietAmLichApp() {
                                             Text("Thử lại", fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                    Button(
+                                    GlassPopupFilledButton(
+                                        palette = palette,
                                         onClick = { showDownloadPopup = false },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCompose,
-                                            contentColor = palette.onAccentText
-                                        ),
+                                        cornerRadius = 16.dp,
+                                        containerColor = accentCompose,
+                                        contentColor = palette.onAccentText,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -13575,13 +13653,12 @@ fun ThoiTietAmLichApp() {
                                 )
                             }
                             Spacer(modifier = Modifier.height(18.dp))
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showChangelogPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -13614,13 +13691,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(20.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showGreetingPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -13722,14 +13798,13 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { startLiXiShake() },
                                 enabled = !shaking,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = liXiRed,
-                                    contentColor = Color.White
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = liXiRed,
+                                contentColor = Color.White,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -13739,9 +13814,11 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            OutlinedButton(
+                            GlassPopupOutlinedButton(
+                                palette = palette,
+                                accentColor = accentCompose,
                                 onClick = { liXiStage = 0 },
-                                shape = RoundedCornerShape(16.dp),
+                                cornerRadius = 16.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(46.dp)
@@ -13819,9 +13896,11 @@ fun ThoiTietAmLichApp() {
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    OutlinedButton(
+                                    GlassPopupOutlinedButton(
+                                        palette = palette,
+                                        accentColor = accentCompose,
                                         onClick = { liXiStage = 0 },
-                                        shape = RoundedCornerShape(16.dp),
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -13832,16 +13911,15 @@ fun ThoiTietAmLichApp() {
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    Button(
+                                    GlassPopupFilledButton(
+                                        palette = palette,
                                         onClick = {
                                             liXiStage = 1
                                             startLiXiShake()
                                         },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = liXiRed,
-                                            contentColor = Color.White
-                                        ),
+                                        cornerRadius = 16.dp,
+                                        containerColor = liXiRed,
+                                        contentColor = Color.White,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -13942,14 +14020,13 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { startXamShake() },
                                 enabled = !shaking,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = xamGold,
-                                    contentColor = Color.White
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = xamGold,
+                                contentColor = Color.White,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -13959,9 +14036,11 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            OutlinedButton(
+                            GlassPopupOutlinedButton(
+                                palette = palette,
+                                accentColor = accentCompose,
                                 onClick = { xamStage = 0 },
-                                shape = RoundedCornerShape(16.dp),
+                                cornerRadius = 16.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(46.dp)
@@ -14127,11 +14206,13 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = { saveXamCard() },
                                     enabled = !isSavingXam,
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.5.dp, xamGold),
+                                    cornerRadius = 16.dp,
+                                    borderColor = xamGold,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
@@ -14149,9 +14230,11 @@ fun ThoiTietAmLichApp() {
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    OutlinedButton(
+                                    GlassPopupOutlinedButton(
+                                        palette = palette,
+                                        accentColor = accentCompose,
                                         onClick = { xamStage = 0 },
-                                        shape = RoundedCornerShape(16.dp),
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -14162,16 +14245,15 @@ fun ThoiTietAmLichApp() {
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    Button(
+                                    GlassPopupFilledButton(
+                                        palette = palette,
                                         onClick = {
                                             xamStage = 1
                                             startXamShake()
                                         },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = xamGold,
-                                            contentColor = Color.White
-                                        ),
+                                        cornerRadius = 16.dp,
+                                        containerColor = xamGold,
+                                        contentColor = Color.White,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -14305,13 +14387,12 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(20.dp))
 
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = { coinOutcomePopup = null },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
@@ -14700,13 +14781,12 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(18.dp))
 
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = { foodResultPopup = null },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
@@ -14838,13 +14918,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showContactPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -14929,7 +15008,9 @@ fun ThoiTietAmLichApp() {
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                    OutlinedButton(
+                                    GlassPopupOutlinedButton(
+                                        palette = palette,
+                                        accentColor = accentCompose,
                                         onClick = {
                                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                             clipboard?.setPrimaryClip(ClipData.newPlainText("Số tài khoản MBBank", "3231121997"))
@@ -14939,8 +15020,7 @@ fun ThoiTietAmLichApp() {
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
+                                        cornerRadius = 12.dp) {
                                         Text(
                                             text = "Sao chép STK",
                                             color = palette.popupTextPrimary,
@@ -14948,7 +15028,9 @@ fun ThoiTietAmLichApp() {
                                         )
                                     }
                                     // Nút nhỏ: tải ảnh mã QR về máy
-                                    OutlinedButton(
+                                    GlassPopupOutlinedButton(
+                                        palette = palette,
+                                        accentColor = accentCompose,
                                         onClick = {
                                             scope.launch {
                                                 val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -14961,7 +15043,7 @@ fun ThoiTietAmLichApp() {
                                                 ).show()
                                             }
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        cornerRadius = 12.dp,
                                         contentPadding = PaddingValues(0.dp),
                                         modifier = Modifier.size(width = 46.dp, height = 40.dp)
                                     ) {
@@ -14978,13 +15060,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showDonateQrPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -15199,16 +15280,15 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(18.dp))
 
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = {
                                         luckyResultPopup = null
                                         showLuckyDisclaimerPopup = true
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
@@ -15245,13 +15325,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showLuckyDisclaimerPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -15467,18 +15546,17 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = {
                                     BirthdayHelper.markHolidayAlertHandledToday(context)
                                     ackPopupToday(context, "holiday")
                                     BirthdayHelper.cancelReminderNotification(context, "holiday")
                                     showHolidayPopup = false
                                 },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -15594,13 +15672,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showWeatherAlertPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -16172,17 +16249,20 @@ fun ThoiTietAmLichApp() {
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = { showResetStreakConfirm = false },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    cornerRadius = 16.dp,
+                                    contentColor = palette.popupTextPrimary,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(46.dp)
                                 ) {
                                     Text("Hủy", fontWeight = FontWeight.Bold)
                                 }
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = {
                                         BadgeHelper.resetStreaks(appContext)
                                         badgeUnlockQueue = emptyList()
@@ -16190,11 +16270,9 @@ fun ThoiTietAmLichApp() {
                                         showResetStreakConfirm = false
                                         Toast.makeText(appContext, "Đã reset toàn bộ chuỗi", Toast.LENGTH_SHORT).show()
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = resetRed,
-                                        contentColor = Color.White
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = resetRed,
+                                    contentColor = Color.White,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(46.dp)
@@ -16283,19 +16361,20 @@ fun ThoiTietAmLichApp() {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = { showRestoreConfirm = false },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.popupTextPrimary
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    contentColor = palette.popupTextPrimary,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                 ) {
                                     Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = {
                                         val data = pendingRestore
                                         showRestoreConfirm = false
@@ -16321,11 +16400,9 @@ fun ThoiTietAmLichApp() {
                                             }
                                         }
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -16446,18 +16523,17 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = {
                                     BirthdayHelper.markRamMung1AlertHandledToday(context)
                                     ackPopupToday(context, "rammung1")
                                     BirthdayHelper.cancelReminderNotification(context, "rammung1")
                                     showRamMung1Popup = false
                                 },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -16547,12 +16623,14 @@ fun ThoiTietAmLichApp() {
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    OutlinedButton(
+                                    GlassPopupOutlinedButton(
+                                        palette = palette,
+                                        accentColor = accentCompose,
                                         onClick = {
                                             todoTasks = TodoHelper.markTaskSkipped(context, todoData.id)
                                             activeTodoPopup = null
                                         },
-                                        shape = RoundedCornerShape(16.dp),
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -16565,16 +16643,15 @@ fun ThoiTietAmLichApp() {
                                         )
                                     }
 
-                                    Button(
+                                    GlassPopupFilledButton(
+                                        palette = palette,
                                         onClick = {
                                             todoTasks = TodoHelper.markTaskDone(context, todoData.id)
                                             activeTodoPopup = null
                                         },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCompose,
-                                            contentColor = palette.onAccentText
-                                        ),
+                                        cornerRadius = 16.dp,
+                                        containerColor = accentCompose,
+                                        contentColor = palette.onAccentText,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -16694,13 +16771,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { ageResultPopup = null },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -16761,13 +16837,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showAgeHistoryClearedPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -16870,13 +16945,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { lunarResultPopup = null },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -16937,13 +17011,12 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = { showHistoryClearedPopup = false },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -17031,9 +17104,11 @@ fun ThoiTietAmLichApp() {
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = closeBatteryWarningPopup,
-                                    shape = RoundedCornerShape(16.dp),
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -17045,7 +17120,8 @@ fun ThoiTietAmLichApp() {
                                     )
                                 }
 
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = {
                                         when {
                                             showSecondsWarningPopup -> {
@@ -17073,11 +17149,9 @@ fun ThoiTietAmLichApp() {
                                         }
                                         closeBatteryWarningPopup()
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -17231,18 +17305,17 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = {
                                     BirthdayHelper.markBirthdayPopupShownToday(context)
                                     ackPopupToday(context, "birthday")
                                     BirthdayHelper.cancelReminderNotification(context, "birthday")
                                     showBirthdayPopup = false
                                 },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -17344,18 +17417,17 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            Button(
+                            GlassPopupFilledButton(
+                                palette = palette,
                                 onClick = {
                                     BirthdayHelper.markAdminPopupShownToday(context)
                                     ackPopupToday(context, "admin")
                                     BirthdayHelper.cancelReminderNotification(context, "admin")
                                     showAdminPopup = false
                                 },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = accentCompose,
-                                    contentColor = palette.onAccentText
-                                ),
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -17428,13 +17500,15 @@ fun ThoiTietAmLichApp() {
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = {
                                         // Chỉ đổi lời chúc, GIỮ NGUYÊN nền thẻ
                                         bdayCardWish = ShareCardHelper.randomBirthdayWish(bdayCardWish)
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    cornerRadius = 16.dp,
+                                    contentColor = palette.popupTextPrimary,
                                     contentPadding = PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
@@ -17442,13 +17516,15 @@ fun ThoiTietAmLichApp() {
                                 ) {
                                     Text("🎲 Đổi lời chúc", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                 }
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = {
                                         // Chỉ đổi nền (màu + hiệu ứng), GIỮ NGUYÊN lời chúc
                                         bdayCardSeed = ShareCardHelper.nextBirthdaySeed(bdayCardSeed)
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    cornerRadius = 16.dp,
+                                    contentColor = palette.popupTextPrimary,
                                     contentPadding = PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
@@ -17459,10 +17535,12 @@ fun ThoiTietAmLichApp() {
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = { showBdayWishInput = true },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    cornerRadius = 16.dp,
+                                    contentColor = palette.popupTextPrimary,
                                     contentPadding = PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
@@ -17470,14 +17548,13 @@ fun ThoiTietAmLichApp() {
                                 ) {
                                     Text("✍️ Tự nhập lời chúc", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                                 }
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = { saveBdayCard() },
                                     enabled = cardBmp != null && !isSavingBdayCard,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(46.dp)
@@ -17498,7 +17575,14 @@ fun ThoiTietAmLichApp() {
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            TextButton(onClick = { bdayCardName = null }) {
+                            GlassPopupOutlinedButton(
+                                onClick = { bdayCardName = null },
+                                palette = palette,
+                                accentColor = accentCompose,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(40.dp)
+                            ) {
                                 Text("Đóng", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -17551,28 +17635,29 @@ fun ThoiTietAmLichApp() {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
                                     onClick = { showBdayWishInput = false },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                                    cornerRadius = 16.dp,
+                                    contentColor = palette.popupTextPrimary,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                 ) {
                                     Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
-                                Button(
+                                GlassPopupFilledButton(
+                                    palette = palette,
                                     onClick = {
                                         val text = draft.trim()
                                         // Để trống -> quay về lời chúc ngẫu nhiên
                                         bdayCardWish = text.ifEmpty { ShareCardHelper.randomBirthdayWish(bdayCardWish) }
                                         showBdayWishInput = false
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -18362,6 +18447,8 @@ internal fun GlassPillButton(
     interactive: Boolean = true,
     /** true = giữ ngón tay thì tự gọi [onClick] lặp lại (dùng cho nút tăng/giảm). */
     repeatWhilePressed: Boolean = false,
+    /** Màu viền riêng cho kiểu GLASS (null = viền kính mặc định của app). */
+    borderColor: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -18421,7 +18508,8 @@ internal fun GlassPillButton(
             }
             .then(
                 if (style == GlassPillStyle.GLASS) {
-                    Modifier.border(1.dp, palette.liquidGlassBorder, shape)
+                    if (borderColor != null) Modifier.border(1.5.dp, borderColor, shape)
+                    else Modifier.border(1.dp, palette.liquidGlassBorder, shape)
                 } else {
                     Modifier.border(
                         1.dp,
@@ -19481,13 +19569,12 @@ private fun GoodBadDayDualPopups(
                             }
                         }
                     }
-                    Button(
+                    GlassPopupFilledButton(
+                        palette = palette,
                         onClick = onCloseAdviceAndOpenDisclaimer,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = palette.onAccentText
-                        ),
+                        cornerRadius = 16.dp,
+                        containerColor = accentColor,
+                        contentColor = palette.onAccentText,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -19518,13 +19605,12 @@ private fun GoodBadDayDualPopups(
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
-                Button(
+                GlassPopupFilledButton(
+                    palette = palette,
                     onClick = onCloseDisclaimer,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = palette.onAccentText
-                    ),
+                    cornerRadius = 16.dp,
+                    containerColor = accentColor,
+                    contentColor = palette.onAccentText,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)

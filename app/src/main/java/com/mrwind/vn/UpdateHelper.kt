@@ -317,18 +317,22 @@ internal fun UpdatePopupContent(
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
+                    GlassPopupOutlinedButton(
+                        palette = palette,
+                        accentColor = accent,
                         onClick = onLater,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                        cornerRadius = 16.dp,
+                        contentColor = palette.popupTextPrimary,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
                     ) { Text("Để sau", fontWeight = FontWeight.Bold) }
-                    Button(
+                    GlassPopupFilledButton(
+                        palette = palette,
                         onClick = onConfirm,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                        cornerRadius = 16.dp,
+                        containerColor = accent,
+                        contentColor = palette.onAccentText,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
@@ -358,10 +362,12 @@ internal fun UpdatePopupContent(
                     color = palette.popupTextPrimary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(
+                GlassPopupOutlinedButton(
+                    palette = palette,
+                    accentColor = accent,
                     onClick = onCancelDownload,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                    cornerRadius = 16.dp,
+                    contentColor = palette.popupTextPrimary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp)
@@ -380,18 +386,22 @@ internal fun UpdatePopupContent(
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
+                    GlassPopupOutlinedButton(
+                        palette = palette,
+                        accentColor = accent,
                         onClick = onLater,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                        cornerRadius = 16.dp,
+                        contentColor = palette.popupTextPrimary,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
                     ) { Text("Đóng", fontWeight = FontWeight.Bold) }
-                    Button(
+                    GlassPopupFilledButton(
+                        palette = palette,
                         onClick = onInstall,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                        cornerRadius = 16.dp,
+                        containerColor = accent,
+                        contentColor = palette.onAccentText,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
@@ -407,18 +417,22 @@ internal fun UpdatePopupContent(
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
+                    GlassPopupOutlinedButton(
+                        palette = palette,
+                        accentColor = accent,
                         onClick = onLater,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                        cornerRadius = 16.dp,
+                        contentColor = palette.popupTextPrimary,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
                     ) { Text("Đóng", fontWeight = FontWeight.Bold) }
-                    Button(
+                    GlassPopupFilledButton(
+                        palette = palette,
                         onClick = onConfirm,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                        cornerRadius = 16.dp,
+                        containerColor = accent,
+                        contentColor = palette.onAccentText,
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
