@@ -356,37 +356,45 @@ internal fun NatalChartSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Button(
+                    GlassPillButton(
                         onClick = { saveCard() },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
                         enabled = !savingCard,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = palette.onAccentText
-                        ),
+                        cornerRadius = 20.dp,
                         contentPadding = PaddingValues(horizontal = 8.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
                     ) {
-                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            if (savingCard) "Đang tạo..." else "Tải ảnh",
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (savingCard) "Đang tạo..." else "Tải ảnh",
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
                     }
-                    Button(
+                    GlassPillButton(
                         onClick = { shareCard() },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
                         enabled = !savingCard,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = palette.onAccentText
-                        ),
+                        cornerRadius = 20.dp,
                         contentPadding = PaddingValues(horizontal = 8.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Chia sẻ", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Chia sẻ", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
                     }
                 }
                 Row(
@@ -554,30 +562,33 @@ private fun NatalProfileChips(
     ) {
         profiles.forEachIndexed { i, p ->
             val sel = i == active
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (sel) accentColor else palette.subtleBg)
-                    .border(1.dp, if (sel) accentColor else palette.border, RoundedCornerShape(50))
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            // Hồ sơ đang chọn: nền màu nhấn (kính); hồ sơ khác: kính trong mờ
+            GlassPillButton(
+                onClick = { onSelect(i) },
+                accentColor = accentColor,
+                palette = palette,
+                style = if (sel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 Text(
                     p.displayName(i),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (sel) palette.onAccentText else palette.textPrimary,
                     maxLines = 1
                 )
             }
         }
         if (canAdd) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .border(1.dp, accentColor, RoundedCornerShape(50))
-                    .clickable { onAdd() }
-                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            // Nút "+ Thêm": kính trong mờ, giữ viền + chữ màu nhấn như cũ
+            GlassPillButton(
+                onClick = onAdd,
+                accentColor = accentColor,
+                palette = palette,
+                style = GlassPillStyle.GLASS,
+                cornerRadius = 20.dp,
+                borderColor = accentColor,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 Text("+ Thêm", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = accentColor)
             }

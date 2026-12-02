@@ -12093,23 +12093,27 @@ fun ThoiTietAmLichApp() {
                                                 }
 
                                                 if (lunarHistory.isNotEmpty()) {
-                                                    OutlinedButton(
+                                                    GlassPillButton(
                                                         onClick = {
                                                             AppPrefs.clearLunarHistory(context)
                                                             lunarHistory = emptyList()
                                                             showHistoryClearedPopup = true
                                                         },
-                                                        shape = RoundedCornerShape(12.dp),
+                                                        accentColor = accentCompose,
+                                                        palette = palette,
+                                                        style = GlassPillStyle.GLASS,
+                                                        cornerRadius = 12.dp,
                                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                                     ) {
-                                                        Icon(
-                                                            Icons.Default.DeleteSweep,
-                                                            contentDescription = null,
-                                                            tint = palette.textPrimary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("Xóa lịch sử", color = palette.textPrimary, fontSize = 12.sp)
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(
+                                                                Icons.Default.DeleteSweep,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text("Xóa lịch sử", fontSize = 12.sp)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -19384,29 +19388,35 @@ private fun GoodBadDayExpandableSection(
                                 color = palette.textPrimary
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    history = emptyList()
-                                    GoodBadDayHistoryStore.save(historyContext, emptyList())
-                                }
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        GlassPillButton(
+                            onClick = {
+                                history = emptyList()
+                                GoodBadDayHistoryStore.save(historyContext, emptyList())
+                            },
+                            // Pha chút màu đỏ nhạt vào lớp kính cho hợp với chữ "Xóa tất cả"
+                            accentColor = MaterialTheme.colorScheme.error,
+                            palette = palette,
+                            style = GlassPillStyle.GLASS,
+                            cornerRadius = 12.dp,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Icon(
-                                Icons.Default.DeleteSweep,
-                                contentDescription = "Xóa toàn bộ lịch sử",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                "Xóa tất cả",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.error
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteSweep,
+                                    contentDescription = "Xóa toàn bộ lịch sử",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    "Xóa tất cả",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
 

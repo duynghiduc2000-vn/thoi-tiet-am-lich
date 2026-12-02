@@ -1149,35 +1149,38 @@ private fun McFilterChip(
     palette: AdaptivePalette,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(50)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(shape)
-            .background(if (on) color.copy(alpha = 0.14f) else palette.subtleBg.copy(alpha = 0.5f))
-            .border(1.dp, if (on) color.copy(alpha = 0.55f) else palette.textSecondary.copy(alpha = 0.3f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+    // Đang bật: kính pha màu của loại chấm (SOFT: nền + viền màu); đang tắt: kính trong mờ trung tính.
+    // labelTextStyle = false để giữ đúng cỡ chữ 11sp và chiều cao chip như cũ.
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = if (on) color else palette.textSecondary,
+        palette = palette,
+        style = if (on) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+        cornerRadius = 20.dp,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+        labelTextStyle = false
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .then(
-                    if (on) Modifier.background(color)
-                    else Modifier.border(1.2.dp, palette.textSecondary.copy(alpha = 0.6f), CircleShape)
-                )
-        )
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            label,
-            fontSize = 11.sp,
-            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (on) palette.textPrimary else palette.textSecondary.copy(alpha = 0.8f),
-            textDecoration = if (on) TextDecoration.None else TextDecoration.LineThrough,
-            maxLines = 1,
-            softWrap = false
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (on) Modifier.background(color)
+                        else Modifier.border(1.2.dp, palette.textSecondary.copy(alpha = 0.6f), CircleShape)
+                    )
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                label,
+                fontSize = 11.sp,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (on) palette.textPrimary else palette.textSecondary.copy(alpha = 0.8f),
+                textDecoration = if (on) TextDecoration.None else TextDecoration.LineThrough,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -2195,21 +2198,23 @@ private fun McPaper(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    McPill(
+                    McGlassActionButton(
                         text = "‹ Ngày trước",
-                        color = accent,
-                        filled = false,
-                        textColor = palette.popupTextPrimary,
+                        accent = accent,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
                         onClick = onPrev,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        textColor = palette.popupTextPrimary
                     )
-                    McPill(
+                    McGlassActionButton(
                         text = "Xé tờ ↑",
-                        color = accent,
-                        filled = true,
-                        textColor = palette.onAccentText,
+                        accent = accent,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
                         onClick = onNext,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        textColor = palette.onAccentText
                     )
                 }
             }
