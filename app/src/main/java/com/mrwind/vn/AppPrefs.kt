@@ -225,6 +225,14 @@ object AppPrefs {
         writeBoolean(context, "auto_location", auto)
     }
 
+    // Tự động cập nhật GPS mỗi khi mở app (mặc định tắt). Chỉ có tác dụng khi đang bật chế độ GPS tự động.
+    fun isAutoGpsOnOpen(context: Context): Boolean =
+        prefs(context).getBoolean("auto_gps_on_open", false)
+
+    fun setAutoGpsOnOpen(context: Context, enabled: Boolean) {
+        writeBoolean(context, "auto_gps_on_open", enabled)
+    }
+
     fun saveNextSevenDaysForecast(context: Context, items: List<String>) {
         val arr = JSONArray()
         items.take(7).forEach { arr.put(it) }

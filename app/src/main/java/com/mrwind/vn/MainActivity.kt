@@ -4431,7 +4431,8 @@ private enum class ExpandableSection {
 private enum class BatteryWarningTarget {
     TOP_WEATHER_BG,
     BG_MUSIC,
-    CARD_BOUNCE
+    CARD_BOUNCE,
+    GPS_ON_OPEN
 }
 
 private enum class FeedbackCategory(val label: String) {
@@ -8496,6 +8497,7 @@ fun ThoiTietAmLichApp() {
     }
 
     var autoLocation by remember { mutableStateOf(AppPrefs.isAutoLocation(context)) }
+    var autoGpsOnOpen by remember { mutableStateOf(AppPrefs.isAutoGpsOnOpen(context)) }
     var weather by remember { mutableStateOf(AppPrefs.getWeather(context)) }
     var isSyncing by remember { mutableStateOf(false) }
 
@@ -9272,7 +9274,8 @@ fun ThoiTietAmLichApp() {
             locationPermissionLauncher.launch(permsToRequest.toTypedArray())
         }
 
-        syncWeatherData(refreshLocation = false)
+        // Bật "Tự động cập nhật GPS khi mở app" -> lấy vị trí mới ngay khi vào app; tắt thì giữ quy tắc cũ.
+        syncWeatherData(refreshLocation = autoLocation && autoGpsOnOpen)
 
         // Cảnh báo thời tiết thông minh: thông báo hệ thống (khung giờ sáng) + pop-up 1 lần/ngày
         activeWeatherAlerts = WeatherAlertHelper.getAlertsForToday(context)
@@ -11142,6 +11145,26 @@ fun ThoiTietAmLichApp() {
                                         }
                                     }
                                 )
+
+                                if (autoLocation) {
+                                    SectionHairline(palette)
+                                    FlatSwitchRow(
+                                        title = "Tự động cập nhật GPS khi mở app",
+                                        subtitle = "Tắt thì chỉ cập nhật khi bấm làm mới",
+                                        checked = autoGpsOnOpen,
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        onCheckedChange = { checked ->
+                                            if (checked) {
+                                                // Bật: hỏi cảnh báo hao pin trước, bấm Ok mới lưu
+                                                pendingBatteryWarningTarget = BatteryWarningTarget.GPS_ON_OPEN
+                                            } else {
+                                                autoGpsOnOpen = false
+                                                AppPrefs.setAutoGpsOnOpen(context, false)
+                                            }
+                                        }
+                                    )
+                                }
 
                                 if (!autoLocation) {
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -16768,6 +16791,10 @@ fun ThoiTietAmLichApp() {
                                             pendingBatteryWarningTarget == BatteryWarningTarget.CARD_BOUNCE -> {
                                                 cardBounceEnabled = true
                                                 AppPrefs.setCardBounceEnabled(context, true)
+                                            }
+                                            pendingBatteryWarningTarget == BatteryWarningTarget.GPS_ON_OPEN -> {
+                                                autoGpsOnOpen = true
+                                                AppPrefs.setAutoGpsOnOpen(context, true)
                                             }
                                         }
                                         closeBatteryWarningPopup()
