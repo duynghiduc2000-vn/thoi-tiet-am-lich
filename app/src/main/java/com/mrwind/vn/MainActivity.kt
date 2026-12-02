@@ -226,14 +226,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.SideEffect
+import android.view.WindowManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
@@ -744,19 +751,12 @@ internal fun CircleActionTooltipWrapper(
                     clippingEnabled = false
                 )
             ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color.Transparent,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier
-                        .width(104.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(palette.liquidGlassBrush)
-                        .border(
-                            width = 1.dp,
-                            brush = palette.liquidGlassBorder,
-                            shape = RoundedCornerShape(10.dp)
-                        )
+                LiquidGlassPopupSurface(
+                    palette = palette,
+                    cornerRadius = 16.dp,
+                    fillWidth = false,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.width(112.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -4327,19 +4327,19 @@ private fun MainBottomTabBar(
                     },
                     properties = PopupProperties(focusable = false)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.cardBg.copy(alpha = 0.96f))
-                            .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    LiquidGlassPopupSurface(
+                        palette = palette,
+                        cornerRadius = 18.dp,
+                        fillWidth = false,
+                        shadowElevation = 10.dp
                     ) {
                         Text(
                             tabs[li].label,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = palette.textPrimary,
-                            maxLines = 1
+                            color = palette.popupTextPrimary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -6113,14 +6113,51 @@ fun InternetGate(content: @Composable () -> Unit) {
     }
 
     if (showDialog) {
-        AlertDialog(
+        // Màn chặn mất mạng nằm ngoài giao diện chính nên tự dựng bảng màu tối với màu nhấn vàng của app
+        val gateAccent = Color(0xFFFFD54F)
+        val gatePalette = remember { buildAdaptivePalette(true, gateAccent) }
+        LiquidGlassDialog(
+            palette = gatePalette,
             onDismissRequest = {},
-            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            title = { Text("Không có kết nối") },
-            text = { Text("Ứng dụng cần có kết nối internet để hoạt động.") },
-            confirmButton = {
-                TextButton(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(gateAccent.copy(alpha = 0.18f))
+                        .border(1.5.dp, gateAccent.copy(alpha = 0.7f), CircleShape)
+                ) {
+                    Text("📡", fontSize = 30.sp)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Không có kết nối",
+                    color = gatePalette.popupTextPrimary,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Ứng dụng cần có kết nối internet để hoạt động.",
+                    color = gatePalette.popupTextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(22.dp))
+                GlassPopupButton(
+                    text = if (rechecking) "Đang kiểm tra..." else "OK",
                     enabled = !rechecking,
+                    palette = gatePalette,
+                    accent = gateAccent,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         rechecking = true
                         scope.launch {
@@ -6133,9 +6170,9 @@ fun InternetGate(content: @Composable () -> Unit) {
                             rechecking = false
                         }
                     }
-                ) { Text(if (rechecking) "Đang kiểm tra..." else "OK") }
+                )
             }
-        )
+        }
     }
 }
 
@@ -7920,31 +7957,243 @@ private fun WidgetPreviewBox(
     }
 }
 
+/**
+ * Số pop-up đang mở. Khi > 0, nền app phía sau được làm mờ (Android 12+) để pop-up kính nổi lên rõ hơn.
+ * [AnimatedPopupOverlay] tự cộng / trừ; phần nội dung gốc của app đọc giá trị này ở ThoiTietAmLichApp.
+ */
+internal object PopupBlurState {
+    var count by mutableIntStateOf(0)
+}
+
+/**
+ * Khung pop-up "Liquid Glass": bo góc lớn, lớp kính bán trong suốt, vệt sáng phản chiếu ở góc trên,
+ * viền sáng và bóng đổ mềm.
+ *
+ * Độ đục của lớp nền được giữ đủ cao (>= ~0.8) để chữ luôn đọc rõ dù nền phía sau là gì.
+ */
 @Composable
 internal fun LiquidGlassPopupSurface(
     palette: AdaptivePalette,
     modifier: Modifier = Modifier,
+    cornerRadius: Dp = 32.dp,
+    fillWidth: Boolean = true,
+    shadowElevation: Dp = 30.dp,
     content: @Composable () -> Unit
 ) {
-    val baseFill = if (palette.isDark) Color(0xFF14151B) else Color(0xFFFCFDFF)
+    val shape = RoundedCornerShape(cornerRadius)
+    val dark = palette.isDark
+    val tintTop = if (dark) Color(0xFF282C39).copy(alpha = 0.82f) else Color(0xFFFFFFFF).copy(alpha = 0.86f)
+    val tintBottom = if (dark) Color(0xFF0E1017).copy(alpha = 0.92f) else Color(0xFFECF0F7).copy(alpha = 0.92f)
+    val glowCorner = Color.White.copy(alpha = if (dark) 0.16f else 0.70f)
+    val glowTop = Color.White.copy(alpha = if (dark) 0.10f else 0.60f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.80f else 0.38f)
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        tonalElevation = 8.dp,
-        shadowElevation = 18.dp,
-        color = baseFill,
+        shape = shape,
+        color = Color.Transparent,
         contentColor = palette.popupTextPrimary,
         modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(baseFill)
-            .background(palette.popupBrush)
-            .border(1.3.dp, palette.popupBorder, RoundedCornerShape(28.dp))
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+            .shadow(shadowElevation, shape, ambientColor = shadowColor, spotColor = shadowColor)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(tintTop, tintBottom)))
+            .background(palette.popupBrush, alpha = 0.40f)
+            .drawBehind {
+                // Ánh sáng loang ở góc trên bên trái
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glowCorner, Color.Transparent),
+                        center = Offset(size.width * 0.10f, 0f),
+                        radius = size.width * 0.95f
+                    )
+                )
+                // Vệt sáng mảnh dọc mép trên
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(glowTop, Color.Transparent),
+                        startY = 0f,
+                        endY = size.height * 0.20f
+                    )
+                )
+            }
+            .border(1.3.dp, palette.popupBorder, shape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {}
     ) {
         content()
+    }
+}
+
+/**
+ * Hộp thoại kiểu kính dùng thay cho AlertDialog của hệ thống (có cửa sổ riêng nên dùng được cả
+ * ở nơi chưa có lớp overlay của app, ví dụ màn chặn mất mạng). Nền phía sau được làm mờ trên Android 12+.
+ */
+@Composable
+internal fun LiquidGlassDialog(
+    palette: AdaptivePalette,
+    onDismissRequest: () -> Unit,
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            dismissOnBackPress = dismissOnBackPress,
+            dismissOnClickOutside = dismissOnClickOutside,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        val view = LocalView.current
+        SideEffect {
+            try {
+                val window = (view.parent as? DialogWindowProvider)?.window
+                if (window != null) {
+                    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    window.setDimAmount(if (canBlur) 0.38f else 0.64f)
+                    if (canBlur) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        val lp = window.attributes
+                        lp.blurBehindRadius = 28
+                        window.attributes = lp
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+        ) {
+            LiquidGlassPopupSurface(palette = palette) { content() }
+        }
+    }
+}
+
+/** Nút bấm của pop-up kính: viên thuốc, chữ đậm. [filled] = nút chính (màu nhấn), ngược lại là nút viền. */
+@Composable
+internal fun GlassPopupButton(
+    text: String,
+    onClick: () -> Unit,
+    palette: AdaptivePalette,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    filled: Boolean = true,
+    enabled: Boolean = true
+) {
+    if (filled) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+            modifier = modifier.height(48.dp)
+        ) { Text(text, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+            modifier = modifier.height(48.dp)
+        ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+    }
+}
+
+/** Nút tăng / giảm của bộ chọn giờ; giữ ngón tay thì tự lặp. */
+@Composable
+private fun GlassTimeStepButton(label: String, palette: AdaptivePalette, onStep: () -> Unit) {
+    val current by rememberUpdatedState(onStep)
+    val scope = rememberCoroutineScope()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .width(72.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.popupBoxBg)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    current()
+                    val job = scope.launch {
+                        delay(420)
+                        while (true) {
+                            current()
+                            delay(90)
+                        }
+                    }
+                    tryAwaitRelease()
+                    job.cancel()
+                })
+            }
+    ) {
+        Text(label, color = palette.popupTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun GlassTimeColumn(value: Int, unit: String, palette: AdaptivePalette, accent: Color, onChange: (Int) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlassTimeStepButton("▲", palette) { onChange(value + 1) }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(86.dp)
+                .height(72.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(accent.copy(alpha = 0.16f))
+                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+        ) {
+            Text(
+                String.format(Locale.US, "%02d", value),
+                color = palette.popupTextPrimary,
+                fontSize = 38.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        GlassTimeStepButton("▼", palette) { onChange(value - 1) }
+        Text(unit, color = palette.popupTextSecondary, fontSize = 12.sp)
+    }
+}
+
+/** Nội dung pop-up chọn giờ (24 giờ), thay cho TimePickerDialog của hệ thống. */
+@Composable
+internal fun GlassTimePickerContent(
+    palette: AdaptivePalette,
+    accent: Color,
+    hour: Int,
+    minute: Int,
+    title: String,
+    onCancel: () -> Unit,
+    onConfirm: (Int, Int) -> Unit
+) {
+    var h by remember(hour, minute) { mutableIntStateOf(hour.coerceIn(0, 23)) }
+    var m by remember(hour, minute) { mutableIntStateOf(minute.coerceIn(0, 59)) }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)
+    ) {
+        Text(
+            title,
+            color = palette.popupTextPrimary,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassTimeColumn(h, "giờ", palette, accent) { h = (it + 24) % 24 }
+            Text(":", color = palette.popupTextPrimary, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
+            GlassTimeColumn(m, "phút", palette, accent) { m = (it + 60) % 60 }
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            GlassPopupButton("Hủy", onCancel, palette, accent, Modifier.weight(1f), filled = false)
+            GlassPopupButton("Ok", { onConfirm(h, m) }, palette, accent, Modifier.weight(1f))
+        }
     }
 }
 
@@ -7955,6 +8204,18 @@ internal fun AnimatedPopupOverlay(
     dismissOnBackdropClick: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    // Báo cho màn hình gốc biết đang có pop-up để làm mờ nền
+    DisposableEffect(visible) {
+        if (visible) {
+            PopupBlurState.count++
+            onDispose { PopupBlurState.count-- }
+        } else {
+            onDispose { }
+        }
+    }
+    // Không làm mờ được (Android < 12) thì tối nền hơn một chút để pop-up vẫn nổi bật
+    val scrimTop = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.40f else 0.62f
+    val scrimBottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.58f else 0.74f
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
@@ -7965,7 +8226,11 @@ internal fun AnimatedPopupOverlay(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.72f))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = scrimTop), Color.Black.copy(alpha = scrimBottom))
+                    )
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -8085,6 +8350,7 @@ fun ThoiTietAmLichApp() {
     // ----- Điểm danh & sưu tập huy hiệu -----
     var showCheckInPopup by remember { mutableStateOf(false) }
     var showResetStreakConfirm by remember { mutableStateOf(false) }
+    var showReminderTimePicker by remember { mutableStateOf(false) }
     var checkInReloadSignal by remember { mutableIntStateOf(0) }
     // Nhắc điểm danh mỗi ngày (mặc định 20:00)
     var reminderEnabled by remember { mutableStateOf(CheckInReminder.isEnabled(context)) }
@@ -9467,17 +9733,7 @@ fun ThoiTietAmLichApp() {
     }
 
     fun pickReminderTime() {
-        android.app.TimePickerDialog(
-            context,
-            { _, h, m ->
-                reminderHour = h
-                reminderMinute = m
-                CheckInReminder.setTime(appContext, h, m)
-            },
-            reminderHour,
-            reminderMinute,
-            true
-        ).show()
+        showReminderTimePicker = true
     }
 
     val sharePhotoPickerLauncher = rememberLauncherForActivityResult(
@@ -9662,6 +9918,18 @@ fun ThoiTietAmLichApp() {
                         }
                     }
             ) {
+                // Nội dung chính của app: được làm mờ dần (Android 12+) khi có pop-up kính mở phía trên.
+                // Các lớp pop-up nằm NGOÀI hộp này nên vẫn nét.
+                val popupBlurRadius by animateDpAsState(
+                    targetValue = if (PopupBlurState.count > 0) 16.dp else 0.dp,
+                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                    label = "popup_backdrop_blur"
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (popupBlurRadius > 0.dp) Modifier.blur(popupBlurRadius) else Modifier)
+                ) {
                 // Hiệu ứng thời tiết nền: phủ toàn màn hình, dùng chung cho mọi tab
                 if (topWeatherBgEnabled) {
                     TopWeatherCanvasEffect(
@@ -9680,7 +9948,23 @@ fun ThoiTietAmLichApp() {
                         SnackbarHost(
                             hostState = snackbarHostState,
                             modifier = Modifier.padding(bottom = 92.dp)
-                        )
+                        ) { data ->
+                            // Thông báo nhanh cũng dùng khung kính cho đồng bộ với pop-up
+                            LiquidGlassPopupSurface(
+                                palette = palette,
+                                cornerRadius = 22.dp,
+                                shadowElevation = 12.dp,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            ) {
+                                Text(
+                                    text = data.visuals.message,
+                                    color = palette.popupTextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)
+                                )
+                            }
+                        }
                     },
                     topBar = {
                         TopAppBar(
@@ -9789,18 +10073,11 @@ fun ThoiTietAmLichApp() {
                                                             animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
                                                         ) { fullHeight -> -fullHeight / 6 }
                                                 ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(20.dp),
-                                                    color = Color.Transparent,
-                                                    shadowElevation = 14.dp,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(20.dp))
-                                                        .background(palette.liquidGlassBrush)
-                                                        .border(
-                                                            width = 1.2.dp,
-                                                            brush = palette.liquidGlassBorder,
-                                                            shape = RoundedCornerShape(20.dp)
-                                                        )
+                                                LiquidGlassPopupSurface(
+                                                    palette = palette,
+                                                    cornerRadius = 26.dp,
+                                                    fillWidth = false,
+                                                    shadowElevation = 18.dp
                                                 ) {
                                                     Column(
                                                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -12701,6 +12978,8 @@ fun ThoiTietAmLichApp() {
                         .padding(bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp)
                 )
 
+                }
+
                 // Các pop-up của nhật kí (viết/sửa, mã PIN, xóa...) nằm trên cùng, che cả thanh tab
                 DiaryOverlays(
                     state = diaryState,
@@ -12710,6 +12989,8 @@ fun ThoiTietAmLichApp() {
 
                 if (showAddManualEvent) {
                     ManualEventDialog(
+                        palette = palette,
+                        accent = accentCompose,
                         initialDateMillis = manualEventInitialMillis,
                         onDismiss = { showAddManualEvent = false },
                         onSaved = {
@@ -15476,6 +15757,30 @@ fun ThoiTietAmLichApp() {
                             onRequestReset = { showResetStreakConfirm = true },
                             onBadgesUnlocked = { badgeUnlockQueue = badgeUnlockQueue + it },
                             onClose = { showCheckInPopup = false }
+                        )
+                    }
+                }
+
+                // Pop-up chọn giờ nhắc điểm danh (kiểu kính, thay cho bộ chọn giờ của hệ thống)
+                AnimatedPopupOverlay(
+                    visible = showReminderTimePicker,
+                    onDismiss = { showReminderTimePicker = false },
+                    dismissOnBackdropClick = true
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        GlassTimePickerContent(
+                            palette = palette,
+                            accent = accentCompose,
+                            hour = reminderHour,
+                            minute = reminderMinute,
+                            title = "⏰ Giờ nhắc điểm danh",
+                            onCancel = { showReminderTimePicker = false },
+                            onConfirm = { h, m ->
+                                reminderHour = h
+                                reminderMinute = m
+                                CheckInReminder.setTime(appContext, h, m)
+                                showReminderTimePicker = false
+                            }
                         )
                     }
                 }

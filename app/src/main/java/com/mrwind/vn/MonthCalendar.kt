@@ -891,7 +891,7 @@ internal fun MonthCalendarSection(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 4.dp)
                 )
-                ManualEventsList(manualOccs, onManualEventsChanged)
+                ManualEventsList(manualOccs, palette, accent, onManualEventsChanged)
             }
         }
     }

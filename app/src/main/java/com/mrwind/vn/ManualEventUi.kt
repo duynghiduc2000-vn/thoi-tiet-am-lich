@@ -1,7 +1,5 @@
 package com.mrwind.vn
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +32,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,10 +46,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -75,6 +71,7 @@ import java.util.TimeZone
  * // 2) Popup thêm sự kiện:
  * if (showAddEvent) {
  *     ManualEventDialog(
+ *         palette = palette, accent = accentCompose,
  *         initialDateMillis = <millis ngày đang chọn trên lịch, hoặc System.currentTimeMillis()>,
  *         onDismiss = { showAddEvent = false },
  *         onSaved = { showAddEvent = false; eventRefresh++ }
@@ -85,7 +82,7 @@ import java.util.TimeZone
  * val manual = remember(year, month, eventRefresh) {
  *     ManualEventHelper.eventsInMonth(context, year, month)
  * }
- * ManualEventsList(manual) { eventRefresh++ }
+ * ManualEventsList(manual, palette, accent) { eventRefresh++ }
  *
  * // 4) Chấm tím trên lưới lịch:
  * val eventDays = remember(year, month, eventRefresh) {
@@ -175,24 +172,6 @@ private fun defaultStart(initial: Long): Long {
     return c.timeInMillis
 }
 
-private fun pickDate(ctx: Context, ms: Long, onPicked: (Int, Int, Int) -> Unit) {
-    val c = calOf(ms)
-    DatePickerDialog(
-        ctx,
-        { _, y, m, d -> onPicked(y, m, d) },
-        c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)
-    ).show()
-}
-
-private fun pickTime(ctx: Context, ms: Long, onPicked: (Int, Int) -> Unit) {
-    val c = calOf(ms)
-    TimePickerDialog(
-        ctx,
-        { _, h, m -> onPicked(h, m) },
-        c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true
-    ).show()
-}
-
 // ----------------------------------------------------------------- add button
 
 /** Nút dấu cộng – đặt cạnh nút "Hôm nay". */
@@ -219,7 +198,9 @@ fun AddEventButton(
 // --------------------------------------------------------------------- dialog
 
 @Composable
-fun ManualEventDialog(
+internal fun ManualEventDialog(
+    palette: AdaptivePalette,
+    accent: Color,
     initialDateMillis: Long = System.currentTimeMillis(),
     onDismiss: () -> Unit,
     onSaved: () -> Unit
@@ -238,6 +219,9 @@ fun ManualEventDialog(
     var showReminderPicker by remember { mutableStateOf(false) }
     var showCustomReminder by remember { mutableStateOf(false) }
     var showRepeatPicker by remember { mutableStateOf(false) }
+    // 0 = bắt đầu, 1 = kết thúc (null = không mở)
+    var datePick by remember { mutableStateOf<Int?>(null) }
+    var timePick by remember { mutableStateOf<Int?>(null) }
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
@@ -282,159 +266,200 @@ fun ManualEventDialog(
         onSaved()
     }
 
-    EventTheme {
-        Dialog(
-            onDismissRequest = onDismiss,
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = EvBg
+    LiquidGlassDialog(
+        palette = palette,
+        onDismissRequest = onDismiss
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            // Thanh tiêu đề: X – Thêm sự kiện – ✓
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    // Thanh tiêu đề: X – Thêm sự kiện – ✓
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Đóng", tint = EvText)
-                        }
-                        Text(
-                            "Thêm sự kiện",
-                            modifier = Modifier.weight(1f),
-                            color = EvText,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                        IconButton(onClick = { save() }) {
-                            Icon(Icons.Default.Check, contentDescription = "Lưu", tint = EvAccent)
-                        }
-                    }
-
-                    Column(
-                        Modifier
-                            .heightIn(max = 560.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // 1) Tên sự kiện
-                        OutlinedTextField(
-                            value = title,
-                            onValueChange = { title = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Nhập tiêu đề sự kiện") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(18.dp)
-                        )
-
-                        // 2) Thời gian
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(EvField)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Cả ngày", color = EvText, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                                Switch(checked = allDay, onCheckedChange = { allDay = it })
-                            }
-                            DateTimeRow(
-                                label = "Bắt đầu",
-                                millis = start,
-                                showTime = !allDay,
-                                onDate = { pickDate(ctx, start) { y, m, d -> shiftStart(withDate(start, y, m, d)) } },
-                                onTime = { pickTime(ctx, start) { h, mi -> shiftStart(withTime(start, h, mi)) } }
-                            )
-                            DateTimeRow(
-                                label = "Kết thúc",
-                                millis = end,
-                                showTime = !allDay,
-                                onDate = { pickDate(ctx, end) { y, m, d -> tryEnd(withDate(end, y, m, d)) } },
-                                onTime = { pickTime(ctx, end) { h, mi -> tryEnd(withTime(end, h, mi)) } }
-                            )
-                        }
-
-                        // 3) Nội dung sự kiện
-                        OutlinedTextField(
-                            value = desc,
-                            onValueChange = { desc = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Nội dung sự kiện") },
-                            minLines = 3,
-                            maxLines = 6,
-                            shape = RoundedCornerShape(18.dp)
-                        )
-
-                        // 4) Nhắc nhở
-                        SelectRow("Nhắc nhở", ManualEventHelper.reminderLabel(reminder)) {
-                            showReminderPicker = true
-                        }
-
-                        // 5) Lặp lại
-                        SelectRow("Lặp lại", repeat.label) { showRepeatPicker = true }
-                        if (repeat == EventRepeat.NEVER) {
-                            Text(
-                                "Sự kiện không lặp lại sẽ tự xóa sau khi kết thúc.",
-                                color = EvSub,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 6.dp)
-                            )
-                        }
-                        Spacer(Modifier.size(4.dp))
-                    }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Đóng", tint = palette.popupTextPrimary)
+                }
+                Text(
+                    "Thêm sự kiện",
+                    modifier = Modifier.weight(1f),
+                    color = palette.popupTextPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                IconButton(onClick = { save() }) {
+                    Icon(Icons.Default.Check, contentDescription = "Lưu", tint = accent)
                 }
             }
-        }
 
-        if (showReminderPicker) {
-            val presets = ManualEventHelper.REMINDER_PRESETS
-            val isCustom = reminder !in presets
-            OptionPickerDialog(
-                title = "Nhắc nhở",
-                options = presets.map { it to (it == reminder) }
-                    .map { ManualEventHelper.reminderLabel(it.first) to it.second } +
-                    ("Tùy chọn…" to isCustom),
-                onPick = { i ->
-                    showReminderPicker = false
-                    if (i < presets.size) reminder = presets[i] else showCustomReminder = true
-                },
-                onDismiss = { showReminderPicker = false }
-            )
-        }
+            Column(
+                Modifier
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 1) Tên sự kiện
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Nhập tiêu đề sự kiện") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp)
+                )
 
-        if (showCustomReminder) {
-            CustomReminderDialog(
-                onDismiss = { showCustomReminder = false },
-                onConfirm = { minutes ->
-                    reminder = minutes
-                    showCustomReminder = false
+                // 2) Thời gian
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(palette.popupBoxBg)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Cả ngày", color = palette.popupTextPrimary, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        Switch(checked = allDay, onCheckedChange = { allDay = it })
+                    }
+                    DateTimeRow(
+                        label = "Bắt đầu",
+                        millis = start,
+                        showTime = !allDay,
+                        palette = palette,
+                        accent = accent,
+                        onDate = { datePick = 0 },
+                        onTime = { timePick = 0 }
+                    )
+                    DateTimeRow(
+                        label = "Kết thúc",
+                        millis = end,
+                        showTime = !allDay,
+                        palette = palette,
+                        accent = accent,
+                        onDate = { datePick = 1 },
+                        onTime = { timePick = 1 }
+                    )
+                }
+
+                // 3) Nội dung sự kiện
+                OutlinedTextField(
+                    value = desc,
+                    onValueChange = { desc = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Nội dung sự kiện") },
+                    minLines = 3,
+                    maxLines = 6,
+                    shape = RoundedCornerShape(18.dp)
+                )
+
+                // 4) Nhắc nhở
+                SelectRow("Nhắc nhở", ManualEventHelper.reminderLabel(reminder), palette) {
+                    showReminderPicker = true
+                }
+
+                // 5) Lặp lại
+                SelectRow("Lặp lại", repeat.label, palette) { showRepeatPicker = true }
+                if (repeat == EventRepeat.NEVER) {
+                    Text(
+                        "Sự kiện không lặp lại sẽ tự xóa sau khi kết thúc.",
+                        color = palette.popupTextSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                }
+                Spacer(Modifier.size(4.dp))
+            }
+        }
+    }
+
+    // Chọn ngày (kiểu kính, thay cho DatePickerDialog của hệ thống)
+    datePick?.let { which ->
+        val c = calOf(if (which == 0) start else end)
+        LiquidGlassDialog(palette = palette, onDismissRequest = { datePick = null }) {
+            GlassDatePickerContent(
+                palette = palette,
+                accent = accent,
+                year = c.get(Calendar.YEAR),
+                month = c.get(Calendar.MONTH) + 1,
+                day = c.get(Calendar.DAY_OF_MONTH),
+                title = if (which == 0) "📅 Ngày bắt đầu" else "📅 Ngày kết thúc",
+                onCancel = { datePick = null },
+                onConfirm = { y, m, d ->
+                    datePick = null
+                    if (which == 0) shiftStart(withDate(start, y, m - 1, d))
+                    else tryEnd(withDate(end, y, m - 1, d))
                 }
             )
         }
+    }
 
-        if (showRepeatPicker) {
-            val all = EventRepeat.values().toList()
-            OptionPickerDialog(
-                title = "Lặp lại",
-                options = all.map { it.label to (it == repeat) },
-                onPick = { i ->
-                    repeat = all[i]
-                    showRepeatPicker = false
-                },
-                onDismiss = { showRepeatPicker = false }
+    // Chọn giờ (kiểu kính, thay cho TimePickerDialog của hệ thống)
+    timePick?.let { which ->
+        val c = calOf(if (which == 0) start else end)
+        LiquidGlassDialog(palette = palette, onDismissRequest = { timePick = null }) {
+            GlassTimePickerContent(
+                palette = palette,
+                accent = accent,
+                hour = c.get(Calendar.HOUR_OF_DAY),
+                minute = c.get(Calendar.MINUTE),
+                title = if (which == 0) "⏰ Giờ bắt đầu" else "⏰ Giờ kết thúc",
+                onCancel = { timePick = null },
+                onConfirm = { h, mi ->
+                    timePick = null
+                    if (which == 0) shiftStart(withTime(start, h, mi))
+                    else tryEnd(withTime(end, h, mi))
+                }
             )
         }
+    }
+
+    if (showReminderPicker) {
+        val presets = ManualEventHelper.REMINDER_PRESETS
+        val isCustom = reminder !in presets
+        OptionPickerDialog(
+            title = "Nhắc nhở",
+            options = presets.map { it to (it == reminder) }
+                .map { ManualEventHelper.reminderLabel(it.first) to it.second } +
+                ("Tùy chọn…" to isCustom),
+            palette = palette,
+            accent = accent,
+            onPick = { i ->
+                showReminderPicker = false
+                if (i < presets.size) reminder = presets[i] else showCustomReminder = true
+            },
+            onDismiss = { showReminderPicker = false }
+        )
+    }
+
+    if (showCustomReminder) {
+        CustomReminderDialog(
+            palette = palette,
+            accent = accent,
+            onDismiss = { showCustomReminder = false },
+            onConfirm = { minutes ->
+                reminder = minutes
+                showCustomReminder = false
+            }
+        )
+    }
+
+    if (showRepeatPicker) {
+        val all = EventRepeat.values().toList()
+        OptionPickerDialog(
+            title = "Lặp lại",
+            options = all.map { it.label to (it == repeat) },
+            palette = palette,
+            accent = accent,
+            onPick = { i ->
+                repeat = all[i]
+                showRepeatPicker = false
+            },
+            onDismiss = { showRepeatPicker = false }
+        )
     }
 }
 
@@ -443,6 +468,8 @@ private fun DateTimeRow(
     label: String,
     millis: Long,
     showTime: Boolean,
+    palette: AdaptivePalette,
+    accent: Color,
     onDate: () -> Unit,
     onTime: () -> Unit
 ) {
@@ -452,42 +479,43 @@ private fun DateTimeRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = EvText, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Pill(fmtDate(millis), onDate)
+        Text(label, color = palette.popupTextPrimary, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Pill(fmtDate(millis), palette, accent, onDate)
         if (showTime) {
             Spacer(Modifier.size(8.dp))
-            Pill(fmtTime(millis), onTime)
+            Pill(fmtTime(millis), palette, accent, onTime)
         }
     }
 }
 
 @Composable
-private fun Pill(text: String, onClick: () -> Unit) {
+private fun Pill(text: String, palette: AdaptivePalette, accent: Color, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF3A404E))
+            .background(accent.copy(alpha = 0.18f))
+            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
-        Text(text, color = EvText, fontSize = 15.sp)
+        Text(text, color = palette.popupTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-private fun SelectRow(label: String, value: String, onClick: () -> Unit) {
+private fun SelectRow(label: String, value: String, palette: AdaptivePalette, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(EvField)
+            .background(palette.popupBoxBg)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = EvText, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Text(value, color = EvSub, fontSize = 14.sp)
-        Text("  ›", color = EvSub, fontSize = 18.sp)
+        Text(label, color = palette.popupTextPrimary, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(value, color = palette.popupTextSecondary, fontSize = 14.sp)
+        Text("  ›", color = palette.popupTextSecondary, fontSize = 18.sp)
     }
 }
 
@@ -495,95 +523,127 @@ private fun SelectRow(label: String, value: String, onClick: () -> Unit) {
 private fun OptionPickerDialog(
     title: String,
     options: List<Pair<String, Boolean>>,
+    palette: AdaptivePalette,
+    accent: Color,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = EvBg,
-        title = { Text(title, color = EvText) },
-        text = {
-            Column {
+    LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp)) {
+            Text(
+                title,
+                color = palette.popupTextPrimary,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Column(
+                Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 options.forEachIndexed { i, (label, selected) ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) accent.copy(alpha = 0.16f) else Color.Transparent)
                             .clickable { onPick(i) }
-                            .padding(horizontal = 8.dp, vertical = 14.dp),
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             label,
-                            color = if (selected) EvAccent else EvText,
+                            color = if (selected) accent else palette.popupTextPrimary,
                             fontSize = 16.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             modifier = Modifier.weight(1f)
                         )
                         if (selected) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = EvAccent)
+                            Icon(Icons.Default.Check, contentDescription = null, tint = accent)
                         }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Đóng", color = EvAccent) } }
-    )
+            Spacer(Modifier.height(16.dp))
+            GlassPopupButton("Đóng", onDismiss, palette, accent, Modifier.fillMaxWidth(), filled = false)
+        }
+    }
 }
 
 @Composable
-private fun CustomReminderDialog(onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+private fun CustomReminderDialog(
+    palette: AdaptivePalette,
+    accent: Color,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
     val ctx = LocalContext.current
     var text by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf(0) } // 0 = phút, 1 = giờ, 2 = ngày
     val units = listOf("phút" to 1, "giờ" to 60, "ngày" to 1440)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = EvBg,
-        title = { Text("Nhắc trước sự kiện", color = EvText) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.filter(Char::isDigit).take(4) },
-                    singleLine = true,
-                    placeholder = { Text("Nhập số") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(16.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    units.forEachIndexed { i, (name, _) ->
-                        val sel = i == unit
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (sel) EvAccent else Color(0xFF3A404E))
-                                .clickable { unit = i }
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                name,
-                                color = if (sel) Color(0xFF14210A) else EvText,
-                                fontSize = 15.sp
-                            )
-                        }
+    LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp)) {
+            Text(
+                "Nhắc trước sự kiện",
+                color = palette.popupTextPrimary,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(14.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.filter(Char::isDigit).take(4) },
+                singleLine = true,
+                placeholder = { Text("Nhập số") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                units.forEachIndexed { i, (name, _) ->
+                    val sel = i == unit
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (sel) accent else palette.popupBoxBg)
+                            .clickable { unit = i }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            name,
+                            color = if (sel) palette.onAccentText else palette.popupTextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val n = text.toIntOrNull()
-                val minutes = if (n == null) 0 else n * units[unit].second
-                if (minutes in 1..43_200) {
-                    onConfirm(minutes)
-                } else {
-                    Toast.makeText(ctx, "Nhập từ 1 phút đến tối đa 30 ngày", Toast.LENGTH_SHORT).show()
-                }
-            }) { Text("Xong", color = EvAccent) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy", color = EvSub) } }
-    )
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                GlassPopupButton("Hủy", onDismiss, palette, accent, Modifier.weight(1f), filled = false)
+                GlassPopupButton(
+                    "Xong",
+                    {
+                        val n = text.toIntOrNull()
+                        val minutes = if (n == null) 0 else n * units[unit].second
+                        if (minutes in 1..43_200) {
+                            onConfirm(minutes)
+                        } else {
+                            Toast.makeText(ctx, "Nhập từ 1 phút đến tối đa 30 ngày", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    palette, accent, Modifier.weight(1f)
+                )
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------- list UI
@@ -641,7 +701,12 @@ fun ManualEventRow(occ: EventOccurrence, onDelete: () -> Unit) {
 
 /** Danh sách sự kiện thủ công của tháng, kèm hộp thoại xác nhận xóa. */
 @Composable
-fun ManualEventsList(occurrences: List<EventOccurrence>, onChanged: () -> Unit) {
+internal fun ManualEventsList(
+    occurrences: List<EventOccurrence>,
+    palette: AdaptivePalette,
+    accent: Color,
+    onChanged: () -> Unit
+) {
     val ctx = LocalContext.current
     var pending by remember { mutableStateOf<ManualEvent?>(null) }
 
@@ -654,29 +719,51 @@ fun ManualEventsList(occurrences: List<EventOccurrence>, onChanged: () -> Unit) 
     }
 
     pending?.let { ev ->
-        EventTheme {
-            AlertDialog(
-                onDismissRequest = { pending = null },
-                containerColor = EvBg,
-                title = { Text("Xóa sự kiện?", color = EvText) },
-                text = {
-                    Text(
-                        if (ev.repeat == EventRepeat.NEVER) "“${ev.title}” sẽ bị xóa."
-                        else "“${ev.title}” là sự kiện lặp lại, tất cả các lần lặp sẽ bị xóa.",
-                        color = EvSub
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        ManualEventHelper.delete(ctx, ev.id)
-                        pending = null
-                        onChanged()
-                    }) { Text("Xóa", color = EvDanger) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { pending = null }) { Text("Hủy", color = EvSub) }
+        LiquidGlassDialog(palette = palette, onDismissRequest = { pending = null }) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(EvDanger.copy(alpha = 0.18f))
+                        .border(1.5.dp, EvDanger.copy(alpha = 0.7f), CircleShape)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = EvDanger, modifier = Modifier.size(32.dp))
                 }
-            )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Xóa sự kiện?",
+                    color = palette.popupTextPrimary,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (ev.repeat == EventRepeat.NEVER) "“${ev.title}” sẽ bị xóa."
+                    else "“${ev.title}” là sự kiện lặp lại, tất cả các lần lặp sẽ bị xóa.",
+                    color = palette.popupTextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(22.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    GlassPopupButton("Hủy", { pending = null }, palette, accent, Modifier.weight(1f), filled = false)
+                    GlassPopupButton(
+                        "Xóa",
+                        {
+                            ManualEventHelper.delete(ctx, ev.id)
+                            pending = null
+                            onChanged()
+                        },
+                        palette, EvDanger, Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
 }

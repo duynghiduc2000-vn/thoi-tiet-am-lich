@@ -389,21 +389,32 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { if (!state.loaded) state.load() }
 
+    var showDatePicker by remember { mutableStateOf(false) }
     fun pickDate() {
-        val (y, m, d) = DiaryStore.parseKey(state.selectedDate) ?: return
-        val dlg = android.app.DatePickerDialog(
-            context,
-            { _, yy, mm, dd ->
-                state.selectedDate = DiaryStore.keyOf(yy, mm + 1, dd)
-                state.closeSwipeTick++
-            },
-            y,
-            m - 1,
-            d
-        )
-        // Không cho chọn ngày trong tương lai
-        dlg.datePicker.maxDate = TrueTime.now()
-        dlg.show()
+        if (DiaryStore.parseKey(state.selectedDate) == null) return
+        showDatePicker = true
+    }
+
+    // Chọn ngày kiểu kính (không cho chọn ngày trong tương lai), thay cho DatePickerDialog của hệ thống
+    if (showDatePicker) {
+        val (y, m, d) = DiaryStore.parseKey(state.selectedDate) ?: Triple(2000, 1, 1)
+        LiquidGlassDialog(palette = palette, onDismissRequest = { showDatePicker = false }) {
+            GlassDatePickerContent(
+                palette = palette,
+                accent = accent,
+                year = y,
+                month = m,
+                day = d,
+                title = "📅 Chọn ngày",
+                maxDate = DiaryStore.parseKey(DiaryStore.todayKey()),
+                onCancel = { showDatePicker = false },
+                onConfirm = { yy, mm, dd ->
+                    showDatePicker = false
+                    state.selectedDate = DiaryStore.keyOf(yy, mm, dd)
+                    state.closeSwipeTick++
+                }
+            )
+        }
     }
 
     Column(
