@@ -536,6 +536,7 @@ internal object TarotStore {
     const val PREFS = "tarot_prefs"
     const val KEY_HISTORY = "history"
     private const val KEY_SALT = "device_salt"
+    private const val KEY_PROMPT_DAY = "prompt_day"
     const val MAX_HISTORY = 60
 
     /** Muối riêng của máy: để mỗi người một lá khác nhau trong cùng ngày (vẫn cố định trong ngày). */
@@ -546,6 +547,22 @@ internal object TarotStore {
             p.getInt(KEY_SALT, 0)
         } catch (_: Exception) {
             0
+        }
+    }
+
+    /** Ngày (dayKey) mà pop-up "Hãy thành tâm..." đã hiện gần nhất. */
+    fun promptShownToday(context: Context, dayKey: Int): Boolean {
+        return try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_PROMPT_DAY, 0) == dayKey
+        } catch (_: Exception) {
+            true // lỗi đọc thì bỏ qua pop-up, không chặn người dùng
+        }
+    }
+
+    fun markPromptShown(context: Context, dayKey: Int) {
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_PROMPT_DAY, dayKey).apply()
+        } catch (_: Exception) {
         }
     }
 
