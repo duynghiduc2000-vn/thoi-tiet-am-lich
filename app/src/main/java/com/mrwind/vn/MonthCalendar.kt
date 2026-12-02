@@ -849,8 +849,19 @@ internal fun MonthCalendarSection(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .width(50.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(accent.copy(alpha = 0.14f))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.60f else 0.40f))
+                                .background(palette.liquidGlassBrush)
+                                .background(accent.copy(alpha = 0.10f))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.30f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                                .border(1.dp, palette.liquidGlassBorder, RoundedCornerShape(12.dp))
                                 .padding(vertical = 4.dp)
                         ) {
                             Text(
