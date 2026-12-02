@@ -11503,8 +11503,10 @@ fun ThoiTietAmLichApp() {
 
                                 if (!autoLocation) {
                                     Spacer(modifier = Modifier.height(10.dp))
+                                    // Align.Bottom: ô nhập chừa 8dp phía trên cho nhãn nổi, nên canh theo đáy
+                                    // để nút Tìm (cao 56dp) nằm đúng ngang phần khung của ô nhập.
                                     Row(
-                                        verticalAlignment = Alignment.CenterVertically,
+                                        verticalAlignment = Alignment.Bottom,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
@@ -11514,12 +11516,14 @@ fun ThoiTietAmLichApp() {
                                                 locationQuery = it
                                                 locationSearchMsg = null
                                             },
-                                            label = "Nhập tên địa điểm (VD: Nghi Đức, Đà Lạt...)",
+                                            label = "Nhập địa điểm (Ví dụ: Nghi Đức, Đà Lạt...)",
                                             accentColor = accentCompose,
                                             palette = palette,
+                                            marqueeLabel = true,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Button(
+                                        GlassPopupFilledButton(
+                                            palette = palette,
                                             onClick = {
                                                 scope.launch {
                                                     isSearchingLocation = true
@@ -11533,11 +11537,10 @@ fun ThoiTietAmLichApp() {
                                                 }
                                             },
                                             enabled = !isSearchingLocation,
-                                            shape = RoundedCornerShape(14.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = accentCompose,
-                                                contentColor = palette.onAccentText
-                                            )
+                                            cornerRadius = 14.dp,
+                                            containerColor = accentCompose,
+                                            contentColor = palette.onAccentText,
+                                            modifier = Modifier.height(56.dp)
                                         ) {
                                             Icon(Icons.Default.Search, contentDescription = null)
                                             Spacer(modifier = Modifier.width(4.dp))
@@ -13243,12 +13246,13 @@ fun ThoiTietAmLichApp() {
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
-                                    Button(
+                                    GlassPopupFilledButton(
+                                        palette = palette,
                                         onClick = {
                                             val trimmed = feedbackMessageInput.trim()
                                             if (trimmed.isEmpty()) {
                                                 feedbackError = "Vui lòng nhập nội dung trước khi gửi."
-                                                return@Button
+                                                return@GlassPopupFilledButton
                                             }
                                             feedbackError = null
                                             sendFeedbackViaMail(
@@ -13259,11 +13263,9 @@ fun ThoiTietAmLichApp() {
                                                 isDark = palette.isDark
                                             )
                                         },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCompose,
-                                            contentColor = palette.onAccentText
-                                        ),
+                                        cornerRadius = 16.dp,
+                                        containerColor = accentCompose,
+                                        contentColor = palette.onAccentText,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(46.dp)
