@@ -21,6 +21,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -29,6 +30,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +76,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -90,6 +95,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -2237,43 +2243,26 @@ private fun BadgeCollectionScreen(
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth()
     )
-    Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(2.dp))
 
     // Hàng ô bo góc: mỗi loại huy hiệu 1 ô, vuốt ngang để xem thêm.
     // Chạm nhanh = mở loại đó. Ấn giữ = hiện thẻ tên loại (dùng chung kiểu thẻ của menu ba gạch).
+    // Padding đủ rộng để bóng đổ của ô nổi khối không bị LazyRow cắt mất.
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         items(BadgeTrack.entries) { track ->
             val selected = openTrack == track
-            val borderColor by animateColorAsState(
-                if (selected) accent else palette.popupTextSecondary.copy(alpha = 0.25f),
-                tween(250), label = "track_border"
-            )
-            val bgColor by animateColorAsState(
-                if (selected) accent.copy(alpha = 0.18f) else Color.Transparent,
-                tween(250), label = "track_bg"
-            )
-            CircleActionTooltipWrapper(
-                tooltipText = track.title,
+            BadgeTrackTile(
+                track = track,
+                selected = selected,
                 palette = palette,
-                accentColor = accent,
+                accent = accent,
                 // Ô đang mở thì bấm không làm gì (không thu lại, không chạy lại hiệu ứng)
-                onClick = { if (!selected) onSelectTrack(track) },
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(bgColor)
-                    .border(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = borderColor,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-            ) {
-                Text(text = track.emoji, fontSize = 26.sp)
-            }
+                onSelect = { if (!selected) onSelectTrack(track) }
+            )
         }
     }
 
@@ -2313,6 +2302,134 @@ private fun BadgeCollectionScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Quan sát việc đang chạm hay không, KHÔNG tiêu thụ sự kiện (chạy ở pass Initial) nên không phá chạm nhanh / ấn giữ. */
+private fun Modifier.trackPress(onPressedChange: (Boolean) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onPressedChange(true)
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val moved = event.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }
+            } while (event.changes.any { it.pressed } && !moved)
+            onPressedChange(false)
+        }
+    }
+
+private fun tileMix(a: Color, b: Color, t: Float): Color = Color(
+    red = a.red + (b.red - a.red) * t,
+    green = a.green + (b.green - a.green) * t,
+    blue = a.blue + (b.blue - a.blue) * t,
+    alpha = a.alpha + (b.alpha - a.alpha) * t
+)
+
+/**
+ * Ô vuông bo góc chứa icon loại huy hiệu, kiểu Liquid Glass NỔI KHỐI (cùng phong cách phím số PIN):
+ * kính trong, vệt sáng phản chiếu phía trên, bóng tối ở đáy, viền sáng chéo, đổ bóng ra ngoài.
+ * Ô đang chọn ngả sang màu nhấn; khi chạm thì lún xuống rồi bật lại.
+ * Chạm nhanh = mở loại, ấn giữ = hiện thẻ tên (do CircleActionTooltipWrapper xử lý).
+ */
+@Composable
+private fun BadgeTrackTile(
+    track: BadgeTrack,
+    selected: Boolean,
+    palette: AdaptivePalette,
+    accent: Color,
+    onSelect: () -> Unit
+) {
+    var pressed by remember { mutableStateOf(false) }
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f),
+        label = "track_press"
+    )
+    val sel by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(250),
+        label = "track_sel"
+    )
+    val shape = RoundedCornerShape(16.dp)
+    val dark = palette.isDark
+    val baseTop = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.96f)
+    val baseBottom = if (dark) Color.White.copy(alpha = 0.04f) else Color(0xFFD9E0EC).copy(alpha = 0.80f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.85f else 0.40f)
+    val rimStart = tileMix(Color.White.copy(alpha = if (dark) 0.55f else 1f), accent.copy(alpha = 0.95f), sel)
+    val rimEnd = tileMix(
+        if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.12f),
+        accent.copy(alpha = 0.55f),
+        sel
+    )
+    val rim = Brush.linearGradient(listOf(rimStart, Color.White.copy(alpha = 0.04f), rimEnd))
+
+    CircleActionTooltipWrapper(
+        tooltipText = track.title,
+        palette = palette,
+        accentColor = accent,
+        onClick = onSelect,
+        // Vùng chạm giữ nguyên kích thước 56dp; hiệu ứng lún chỉ áp lên lớp vẽ bên trong
+        modifier = Modifier
+            .size(56.dp)
+            .trackPress { pressed = it }
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val sc = 1f - 0.08f * press
+                    scaleX = sc
+                    scaleY = sc
+                }
+                .shadow(
+                    elevation = (8f - 6f * press).dp,
+                    shape = shape,
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor
+                )
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(baseTop, baseBottom)))
+                .background(accent.copy(alpha = 0.03f + 0.20f * sel + 0.16f * press))
+                .drawBehind {
+                    val w = size.width
+                    val h = size.height
+                    // Bóng tối mỏng ở đáy -> tạo độ dày
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.32f else 0.11f)),
+                            startY = h * 0.50f,
+                            endY = h
+                        )
+                    )
+                    // Ánh màu nhấn hắt lên từ đáy (mạnh hơn khi đang chọn / đang nhấn)
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.18f + 0.22f * sel + 0.16f * press),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.5f, h * 1.02f),
+                            radius = w * 0.85f
+                        )
+                    )
+                    // Vệt sáng phản chiếu phía trên
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.White.copy(alpha = if (dark) 0.38f else 0.90f), Color.Transparent),
+                            startY = h * 0.04f,
+                            endY = h * 0.50f
+                        ),
+                        topLeft = Offset(w * 0.10f, h * 0.04f),
+                        size = Size(w * 0.80f, h * 0.46f),
+                        cornerRadius = CornerRadius(12.dp.toPx())
+                    )
+                }
+                .border(width = (1f + 0.8f * sel).dp, brush = rim, shape = shape)
+        ) {
+            Text(text = track.emoji, fontSize = 26.sp)
         }
     }
 }
