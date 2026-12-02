@@ -18920,10 +18920,7 @@ private fun LunarCustomEventsManagerCard(
     snackbarHostState: SnackbarHostState,
     onPersist: (List<LunarCustomEventItem>) -> Unit
 ) {
-    Surface(
-        color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(vertical = 4.dp)

@@ -302,7 +302,8 @@ internal fun ManualEventDialog(
             Column(
                 Modifier
                     .heightIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // 1) Tên sự kiện (ô kính dùng chung, các khối trong pop-up lần lượt "bật lên")
