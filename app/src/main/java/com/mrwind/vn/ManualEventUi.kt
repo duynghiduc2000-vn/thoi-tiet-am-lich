@@ -2,7 +2,9 @@ package com.mrwind.vn
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,11 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
@@ -650,56 +654,91 @@ private fun CustomReminderDialog(
 
 /**
  * Một dòng sự kiện thủ công (có nút xóa) – dùng trong mục sự kiện của tháng.
- * Nền dùng chung kiểu kính với các pop-up của app ([LiquidGlassPopupSurface]) nên tự đổi theo chế độ sáng/tối.
+ * Nền kính giống pop-up ([LiquidGlassPopupSurface]), dạng "viên thuốc" gọn: mỗi dòng chữ chỉ chiếm 1 hàng,
+ * dòng nào dài quá thì tự chạy chữ (không xuống dòng, không dấu "...").
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ManualEventRow(occ: EventOccurrence, palette: AdaptivePalette, onDelete: () -> Unit) {
     val e = occ.event
     EventTheme {
         LiquidGlassPopupSurface(
             palette = palette,
-            cornerRadius = 16.dp,
+            cornerRadius = 30.dp,
             shadowElevation = 6.dp
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                    .padding(start = 18.dp, top = 6.dp, bottom = 6.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     Modifier
-                        .size(10.dp)
+                        .size(9.dp)
                         .clip(CircleShape)
                         .background(EvPurple)
                 )
                 Column(
                     Modifier
                         .weight(1f)
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 10.dp)
                 ) {
+                    val marquee = Modifier
+                        .fillMaxWidth()
+                        .clipToBounds()
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            repeatDelayMillis = 1200,
+                            velocity = 24.dp
+                        )
                     Text(
                         e.title.ifBlank { "Sự kiện" },
                         color = palette.popupTextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = marquee
                     )
                     Text(
                         ManualEventHelper.describeWhen(occ.startMillis, occ.endMillis, e.allDay),
                         color = palette.popupTextSecondary,
-                        fontSize = 13.sp
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = marquee
                     )
                     if (e.description.isNotBlank()) {
-                        Text(e.description, color = palette.popupTextSecondary, fontSize = 13.sp, maxLines = 2)
+                        Text(
+                            e.description,
+                            color = palette.popupTextSecondary,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = marquee
+                        )
                     }
                     Text(
                         "Nhắc: ${ManualEventHelper.reminderLabel(e.reminderMinutes)} • Lặp: ${e.repeat.label}",
                         color = palette.popupTextSecondary.copy(alpha = 0.8f),
-                        fontSize = 12.sp
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = marquee
                     )
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Xóa sự kiện", tint = EvDanger)
+                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Xóa sự kiện",
+                        tint = EvDanger,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
