@@ -411,17 +411,24 @@ internal fun TarotSection(
 
             when (phase) {
                 TarotPhase.IDLE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    GlassPillButton(
                         onClick = { requestDraw() },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = palette.onAccentText),
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
+                        cornerRadius = 16.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                     ) {
-                        TarotBackIcon(Modifier.size(19.dp, 32.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text("Rút bài hôm nay", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            TarotBackIcon(Modifier.size(19.dp, 32.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text("Rút bài hôm nay", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        }
                     }
                     if (canShake) TarotStatus("📳 Hoặc lắc điện thoại để rút bài", palette)
                 }

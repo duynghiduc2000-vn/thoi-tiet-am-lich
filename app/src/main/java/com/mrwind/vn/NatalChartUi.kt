@@ -805,7 +805,7 @@ private fun NatalProfileForm(
             if (canCancel) {
                 TextButton(onClick = onCancel) { Text("Hủy", color = palette.textSecondary) }
             }
-            Button(
+            GlassPillButton(
                 onClick = {
                     val d = dayText.toIntOrNull() ?: 0
                     val m = monthText.toIntOrNull() ?: 0
@@ -813,7 +813,7 @@ private fun NatalProfileForm(
                     val curYear = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.YEAR)
                     if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
                         error = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
-                        return@Button
+                        return@GlassPillButton
                     }
                     try {
                         val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
@@ -823,11 +823,11 @@ private fun NatalProfileForm(
                         }
                         if (cal.timeInMillis > TrueTime.now()) {
                             error = "Ngày sinh không thể ở tương lai."
-                            return@Button
+                            return@GlassPillButton
                         }
                     } catch (_: Exception) {
                         error = "Ngày ${d}/${m}/${y} không tồn tại."
-                        return@Button
+                        return@GlassPillButton
                     }
                     var hour = 12
                     var minute = 0
@@ -837,7 +837,7 @@ private fun NatalProfileForm(
                         minute = if (minuteText.isBlank()) 0 else (minuteText.toIntOrNull() ?: -1)
                         if (hour !in 0..23 || minute !in 0..59) {
                             error = "Giờ sinh không hợp lệ (giờ 0–23, phút 0–59)."
-                            return@Button
+                            return@GlassPillButton
                         }
                     }
                     val lat: Double
@@ -848,14 +848,14 @@ private fun NatalProfileForm(
                         lon = lonText.trim().replace(',', '.').toDoubleOrNull() ?: Double.NaN
                         if (lat.isNaN() || lon.isNaN() || abs(lat) > 90.0 || abs(lon) > 180.0) {
                             error = "Tọa độ không hợp lệ (vĩ độ -90..90, kinh độ -180..180)."
-                            return@Button
+                            return@GlassPillButton
                         }
                         placeName = String.format(Locale.US, "%.2f, %.2f", lat, lon)
                     } else {
                         val p = picked
                         if (p == null) {
                             error = "Vui lòng chọn nơi sinh trong danh sách gợi ý."
-                            return@Button
+                            return@GlassPillButton
                         }
                         lat = p.lat
                         lon = p.lon
@@ -864,7 +864,7 @@ private fun NatalProfileForm(
                     val utc = utcText.trim().replace(',', '.').toDoubleOrNull()
                     if (utc == null || utc < -12.0 || utc > 14.0) {
                         error = "Múi giờ không hợp lệ (từ -12 đến 14)."
-                        return@Button
+                        return@GlassPillButton
                     }
                     onSave(
                         NatalProfile(
@@ -875,11 +875,14 @@ private fun NatalProfileForm(
                         )
                     )
                 },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = palette.onAccentText
-                ),
-                modifier = Modifier.weight(1f)
+                accentColor = accentColor,
+                palette = palette,
+                style = GlassPillStyle.SOLID,
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
             ) {
                 Text("Xem bản đồ sao", fontWeight = FontWeight.SemiBold)
             }

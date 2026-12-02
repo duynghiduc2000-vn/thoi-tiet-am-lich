@@ -7195,7 +7195,7 @@ private fun TuViCanChiSection(
                     )
                 }
 
-                Button(
+                GlassPillButton(
                     onClick = {
                         val d = dayText.toIntOrNull() ?: 0
                         val m = monthText.toIntOrNull() ?: 0
@@ -7204,12 +7204,12 @@ private fun TuViCanChiSection(
                         val curYear = trueCalendar(tz).get(Calendar.YEAR)
                         if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
                             formError = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
-                            return@Button
+                            return@GlassPillButton
                         }
                         val chosenGender = genderChoice
                         if (chosenGender == null) {
                             formError = "Vui lòng chọn giới tính."
-                            return@Button
+                            return@GlassPillButton
                         }
                         try {
                             val cal = trueCalendar(tz).apply {
@@ -7220,7 +7220,7 @@ private fun TuViCanChiSection(
                             }
                             if (cal.timeInMillis > TrueTime.now()) {
                                 formError = "Ngày sinh không thể ở tương lai."
-                                return@Button
+                                return@GlassPillButton
                             }
                             val newBirth = TuViBirth(d, m, y, chosenGender == AuspiciousGender.MALE)
                             TuViCanChiStore.save(context, newBirth)
@@ -7230,11 +7230,10 @@ private fun TuViCanChiSection(
                             formError = "Ngày tháng năm sinh không tồn tại."
                         }
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = palette.onAccentText
-                    ),
+                    accentColor = accentColor,
+                    palette = palette,
+                    style = GlassPillStyle.SOLID,
+                    cornerRadius = 16.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -11415,23 +11414,23 @@ fun ThoiTietAmLichApp() {
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
-                                    Button(
+                                    GlassPillButton(
                                         onClick = {
                                             val currentList = TodoHelper.ensureCurrentDayOrReset(context)
                                             if (currentList.size >= TodoHelper.MAX_TASKS_PER_DAY) {
                                                 todoError = "Mỗi ngày chỉ được thêm tối đa ${TodoHelper.MAX_TASKS_PER_DAY} việc cần làm."
-                                                return@Button
+                                                return@GlassPillButton
                                             }
                                             val h = todoHourInput.toIntOrNull() ?: -1
                                             val m = todoMinuteInput.toIntOrNull() ?: -1
                                             val titleTrim = todoTitleInput.trim()
                                             if (h !in 0..23 || m !in 0..59) {
                                                 todoError = "Vui lòng nhập giờ từ 0–23 và phút từ 0–59."
-                                                return@Button
+                                                return@GlassPillButton
                                             }
                                             if (titleTrim.isEmpty()) {
                                                 todoError = "Vui lòng nhập nội dung việc cần làm."
-                                                return@Button
+                                                return@GlassPillButton
                                             }
                                             val newTask = TodoTaskItem(
                                                 id = UUID.randomUUID().toString(),
@@ -11448,18 +11447,22 @@ fun ThoiTietAmLichApp() {
                                             todoTitleInput = ""
                                             todoError = null
                                         },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCompose,
-                                            contentColor = palette.onAccentText
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        style = GlassPillStyle.SOLID,
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(46.dp)
                                     ) {
-                                        Icon(Icons.Default.AddTask, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Thêm việc cần làm", fontWeight = FontWeight.Bold)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(Icons.Default.AddTask, contentDescription = null)
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Thêm việc cần làm", fontWeight = FontWeight.Bold)
+                                        }
                                     }
 
                                     Spacer(modifier = Modifier.height(12.dp))
@@ -11640,14 +11643,14 @@ fun ThoiTietAmLichApp() {
 
                                             Spacer(modifier = Modifier.height(10.dp))
 
-                                            Button(
+                                            GlassPillButton(
                                                 onClick = {
                                                     val d = lookupDayInput.toIntOrNull() ?: 0
                                                     val m = lookupMonthInput.toIntOrNull() ?: 0
                                                     val y = lookupYearInput.toIntOrNull() ?: 0
                                                     if (y !in 1900..2100 || m !in 1..12 || d !in 1..31) {
                                                         lookupError = "Vui lòng nhập ngày (1–31), tháng (1–12), năm (1900–2100) hợp lệ."
-                                                        return@Button
+                                                        return@GlassPillButton
                                                     }
                                                     try {
                                                         performLunarLookup(d, m, y)
@@ -11656,18 +11659,22 @@ fun ThoiTietAmLichApp() {
                                                         lookupError = "Ngày dương lịch không tồn tại (ví dụ 30/02 hoặc 31/04)."
                                                     }
                                                 },
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = accentCompose,
-                                                    contentColor = palette.onAccentText
-                                                ),
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                style = GlassPillStyle.SOLID,
+                                                cornerRadius = 16.dp,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(46.dp)
                                             ) {
-                                                Icon(Icons.Default.Search, contentDescription = null)
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Tìm kiếm", fontWeight = FontWeight.Bold)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center
+                                                ) {
+                                                    Icon(Icons.Default.Search, contentDescription = null)
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Tìm kiếm", fontWeight = FontWeight.Bold)
+                                                }
                                             }
 
                                             Spacer(modifier = Modifier.height(14.dp))
@@ -11886,7 +11893,7 @@ fun ThoiTietAmLichApp() {
 
                                             Spacer(modifier = Modifier.height(10.dp))
 
-                                            Button(
+                                            GlassPillButton(
                                                 onClick = {
                                                     val d = ageDayInput.toIntOrNull() ?: 0
                                                     val m = ageMonthInput.toIntOrNull() ?: 0
@@ -11895,7 +11902,7 @@ fun ThoiTietAmLichApp() {
                                                         .get(Calendar.YEAR)
                                                     if (y !in 1900..currentYear || m !in 1..12 || d !in 1..31) {
                                                         ageError = "Vui lòng nhập ngày (1–31), tháng (1–12), năm sinh (1900–$currentYear) hợp lệ."
-                                                        return@Button
+                                                        return@GlassPillButton
                                                     }
                                                     try {
                                                         performAgeCalculation(d, m, y)
@@ -11906,18 +11913,22 @@ fun ThoiTietAmLichApp() {
                                                         ageError = "Ngày sinh không tồn tại trên lịch dương."
                                                     }
                                                 },
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = accentCompose,
-                                                    contentColor = palette.onAccentText
-                                                ),
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                style = GlassPillStyle.SOLID,
+                                                cornerRadius = 16.dp,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(46.dp)
                                             ) {
-                                                Icon(Icons.Default.PersonSearch, contentDescription = null)
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Tính tuổi", fontWeight = FontWeight.Bold)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center
+                                                ) {
+                                                    Icon(Icons.Default.PersonSearch, contentDescription = null)
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Tính tuổi", fontWeight = FontWeight.Bold)
+                                                }
                                             }
 
                                             Spacer(modifier = Modifier.height(14.dp))
@@ -12197,22 +12208,22 @@ fun ThoiTietAmLichApp() {
 
                                             Spacer(modifier = Modifier.height(10.dp))
 
-                                            OutlinedButton(
+                                            GlassPillButton(
                                                 onClick = {
                                                     if (birthdays.size >= 10) {
                                                         bdayError = "Đã đạt giới hạn tối đa 10 ngày sinh nhật."
-                                                        return@OutlinedButton
+                                                        return@GlassPillButton
                                                     }
                                                     val nameTrim = bdayNameInput.trim()
                                                     val d = bdayDayInput.toIntOrNull() ?: 0
                                                     val m = bdayMonthInput.toIntOrNull() ?: 0
                                                     if (nameTrim.isEmpty()) {
                                                         bdayError = "Vui lòng nhập tên."
-                                                        return@OutlinedButton
+                                                        return@GlassPillButton
                                                     }
                                                     if (d !in 1..31 || m !in 1..12) {
                                                         bdayError = "Ngày phải từ 1–31 và tháng từ 1–12."
-                                                        return@OutlinedButton
+                                                        return@GlassPillButton
                                                     }
                                                     val updated = birthdays + BirthdayItem(
                                                         id = UUID.randomUUID().toString(),
@@ -12233,12 +12244,15 @@ fun ThoiTietAmLichApp() {
                                                         showBirthdayPopup = true
                                                     }
                                                 },
-                                                shape = RoundedCornerShape(16.dp),
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                style = GlassPillStyle.SOLID,
+                                                cornerRadius = 16.dp,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(46.dp)
                                             ) {
-                                                Text("Thêm ngày sinh nhật", color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
+                                                Text("Thêm ngày sinh nhật", fontWeight = FontWeight.Bold)
                                             }
 
                                             if (birthdays.isNotEmpty()) {
@@ -18710,7 +18724,7 @@ private fun GoodBadDayExpandableSection(
                     )
                 }
 
-                Button(
+                GlassPillButton(
                     onClick = {
                         val d = birthDayText.toIntOrNull() ?: 0
                         val m = birthMonthText.toIntOrNull() ?: 0
@@ -18719,7 +18733,7 @@ private fun GoodBadDayExpandableSection(
                             .get(Calendar.YEAR)
                         if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
                             formError = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
-                            return@Button
+                            return@GlassPillButton
                         }
                         try {
                             val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
@@ -18756,11 +18770,10 @@ private fun GoodBadDayExpandableSection(
                             formError = "Ngày tháng năm sinh không tồn tại."
                         }
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = palette.onAccentText
-                    ),
+                    accentColor = accentColor,
+                    palette = palette,
+                    style = GlassPillStyle.SOLID,
+                    cornerRadius = 16.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -19117,18 +19130,18 @@ private fun LunarCustomEventsManagerCard(
                     marqueeLabel = true,
                     labelFontSize = 12.sp
                 )
-                Button(
+                GlassPillButton(
                     onClick = {
                         val title = titleInput.trim()
                         val d = dayInput.toIntOrNull() ?: 0
                         val m = monthInput.toIntOrNull() ?: 0
                         if (title.isEmpty()) {
                             onErrorChange("Vui lòng nhập tên ngày giỗ hoặc sự kiện.")
-                            return@Button
+                            return@GlassPillButton
                         }
                         if (d !in 1..30 || m !in 1..12) {
                             onErrorChange("Ngày âm (1–30) và tháng âm (1–12) chưa hợp lệ.")
-                            return@Button
+                            return@GlassPillButton
                         }
                         val newItem = LunarCustomEventItem(
                             id = TrueTime.now().toString(),
@@ -19149,11 +19162,10 @@ private fun LunarCustomEventsManagerCard(
                             snackbarHostState.showSnackbar("Đã thêm sự kiện Âm lịch: $title ($d/$m ÂL)")
                         }
                     },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = palette.onAccentText
-                    ),
+                    accentColor = accentColor,
+                    palette = palette,
+                    style = GlassPillStyle.SOLID,
+                    cornerRadius = 14.dp,
                     // Ô nhập có 8dp chừa cho nhãn nổi phía trên -> nút lùi xuống 8dp rồi kéo dãn bằng đúng chiều cao ô
                     modifier = Modifier
                         .padding(top = 8.dp)
