@@ -629,9 +629,10 @@ private fun DiaryWeatherBlock(header: String, palette: AdaptivePalette, modifier
 }
 
 /**
- * Thanh tab mỏng chứa nút chữ T, chỉ hiện khi bàn phím đang mở. Gồm 6 ô đều nhau: 2 ô trống bên trái, nút thời tiết,
- * (để dành thêm tính năng sau), nút chèn ảnh và chữ T ở ô cuối. Bấm T thì [DiaryFormatToolbar] sổ ra che kín thanh này.
- * Muốn thêm tính năng: đặt một [DiaryFormatButton] trong `Box(Modifier.weight(1f))` thay cho một ô trống.
+ * Thanh tab mỏng chứa nút chữ T, chỉ hiện khi bàn phím đang mở. Gồm 4 ô đều nhau trải kín thanh: thời tiết, ghi âm,
+ * chèn ảnh và chữ T ở ô cuối. Bấm T thì [DiaryFormatToolbar] sổ ra che kín thanh này.
+ * Muốn thêm tính năng: thêm một `Box(Modifier.weight(1f))` chứa [DiaryFormatButton] (các ô tự chia đều lại).
+ * Nếu muốn thu các nút lại gần nhau: bỏ `weight` và dùng `Arrangement.spacedBy(...)` / `Arrangement.End` cho Row.
  */
 @Composable
 private fun DiaryTextTabBar(
@@ -658,9 +659,7 @@ private fun DiaryTextTabBar(
             .diaryRaisedBar(palette, capsule)
             .padding(horizontal = 8.dp)
     ) {
-        // Ô 1..2: còn trống
-        repeat(2) { Spacer(Modifier.weight(1f)) }
-        // Ô 3: chèn khối thời tiết ở đầu bài. Đang chèn thì biểu tượng đổi sang màu chủ đề (nền nút giữ nguyên); bấm lần nữa để bỏ khối
+        // Ô 1: chèn khối thời tiết ở đầu bài. Đang chèn thì biểu tượng đổi sang màu chủ đề (nền nút giữ nguyên); bấm lần nữa để bỏ khối
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(
                 active = false,
@@ -684,7 +683,7 @@ private fun DiaryTextTabBar(
                 }
             }
         }
-        // Ô 4: ghi âm. Bấm để bắt đầu; trong lúc ghi âm biểu tượng nháy đỏ <-> trắng và nút này không còn dừng được nữa
+        // Ô 2: ghi âm. Bấm để bắt đầu; trong lúc ghi âm biểu tượng nháy đỏ <-> trắng và nút này không còn dừng được nữa
         // (chỉ dừng bằng nút ở thanh ghi âm phía trên khung nhập)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(
@@ -701,14 +700,14 @@ private fun DiaryTextTabBar(
                 )
             }
         }
-        // Ô 5: chèn ảnh vào khung nhập (kế bên chữ T)
+        // Ô 3: chèn ảnh vào khung nhập (kế bên chữ T)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
                 onClick = onPickImage) {
                 Icon(Icons.Default.PhotoLibrary, contentDescription = "Chèn ảnh vào nhật kí", tint = palette.textPrimary, modifier = Modifier.requiredSize(DiaryIconPhoto))
             }
         }
-        // Ô 6: chữ T (luôn ở cuối thanh)
+        // Ô 4: chữ T (luôn ở cuối thanh)
         Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
             DiaryFormatButton(active = false, accent = accent, size = DiaryTextBarButton,
                 onClick = onOpenFormat) {
