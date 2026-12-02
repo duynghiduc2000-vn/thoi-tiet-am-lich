@@ -65,6 +65,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -188,6 +189,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -10726,9 +10728,10 @@ fun ThoiTietAmLichApp() {
                                                         )
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
-                                                Switch(
+                                                GlassSwitch(
                                                     checked = cardBounceEnabled,
-                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
+                                                    accentColor = accentCompose,
+                                                    palette = palette,
                                                     onCheckedChange = { checked ->
                                                         if (checked) {
                                                             pendingBatteryWarningTarget = BatteryWarningTarget.CARD_BOUNCE
@@ -10767,9 +10770,10 @@ fun ThoiTietAmLichApp() {
                                                         )
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
-                                                Switch(
+                                                GlassSwitch(
                                                     checked = topWeatherBgEnabled,
-                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
+                                                    accentColor = accentCompose,
+                                                    palette = palette,
                                                     onCheckedChange = { checked ->
                                                         if (checked) {
                                                             pendingBatteryWarningTarget = BatteryWarningTarget.TOP_WEATHER_BG
@@ -10802,9 +10806,10 @@ fun ThoiTietAmLichApp() {
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
-                                                Switch(
+                                                GlassSwitch(
                                                     checked = bgMusicEnabled,
-                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
+                                                    accentColor = accentCompose,
+                                                    palette = palette,
                                                     onCheckedChange = { checked ->
                                                         if (checked) {
                                                             pendingBatteryWarningTarget = BatteryWarningTarget.BG_MUSIC
@@ -10853,9 +10858,10 @@ fun ThoiTietAmLichApp() {
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
-                                                Switch(
+                                                GlassSwitch(
                                                     checked = reminderEnabled,
-                                                    colors = SwitchDefaults.colors(checkedTrackColor = accentCompose),
+                                                    accentColor = accentCompose,
+                                                    palette = palette,
                                                     onCheckedChange = { checked -> onReminderToggle(checked) }
                                                 )
                                             }
@@ -12581,10 +12587,11 @@ fun ThoiTietAmLichApp() {
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Switch(
+                                    GlassSwitch(
                                         checked = weatherAlertEnabled,
                                         onCheckedChange = onWeatherAlertToggle,
-                                        colors = SwitchDefaults.colors(checkedTrackColor = accentCompose)
+                                        accentColor = accentCompose,
+                                        palette = palette
                                     )
                                 }
                             }
@@ -17731,10 +17738,11 @@ private fun FlatSwitchRow(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Switch(
+        GlassSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = accentColor)
+            accentColor = accentColor,
+            palette = palette
         )
     }
 }
@@ -18129,6 +18137,109 @@ internal fun GlassPillButton(
                 content()
             }
         }
+    }
+}
+
+/**
+ * Công tắc gạt kiểu kính dùng chung (thay cho Switch của Material): cùng cỡ 52x32dp.
+ * - Rãnh: kính trong mờ + viền kính khi tắt; chuyển dần sang màu nhấn có vệt sáng góc trên khi bật.
+ * - Núm: tròn có vệt sáng phản chiếu, bật thì to ra, khi chạm giữ thì "phồng" ngang rồi bật về (lò xo).
+ * - [onCheckedChange] = null: chỉ hiển thị, không bấm được. [enabled] = false: mờ đi và không bấm được.
+ */
+@Composable
+internal fun GlassSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    checkedThumbColor: Color = MaterialTheme.colorScheme.onPrimary
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val dark = palette.isDark
+    val trackShape = RoundedCornerShape(50)
+    val offThumbColor = MaterialTheme.colorScheme.outline
+
+    val thumbW by animateFloatAsState(
+        targetValue = (if (checked) 24f else 18f) + if (pressed && enabled) 5f else 0f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 700f),
+        label = "glassSwitchThumbW"
+    )
+    val thumbH by animateFloatAsState(
+        targetValue = if (checked) 24f else 18f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 700f),
+        label = "glassSwitchThumbH"
+    )
+    val center by animateFloatAsState(
+        targetValue = if (checked) 36f else 16f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 500f),
+        label = "glassSwitchCenter"
+    )
+    val on by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "glassSwitchOn"
+    )
+
+    val offBase = if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
+    val trackBase = androidx.compose.ui.graphics.lerp(offBase, accentColor, on)
+    val topShine = Color.White.copy(alpha = 0.08f + 0.16f * on)
+    val trackBorder: Brush = if (on < 0.5f) palette.liquidGlassBorder else SolidColor(accentColor.copy(alpha = 0.9f))
+    val thumbColor = androidx.compose.ui.graphics.lerp(offThumbColor, checkedThumbColor, on)
+
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = modifier
+            .width(52.dp)
+            .height(32.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .clip(trackShape)
+            .background(trackBase)
+            .background(Brush.verticalGradient(listOf(topShine, Color.Transparent)))
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = if (dark) 0.10f else 0.30f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, 0f),
+                        radius = size.width * 0.8f
+                    )
+                )
+            }
+            .border(1.dp, trackBorder, trackShape)
+            .then(
+                if (onCheckedChange != null) {
+                    Modifier.toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = androidx.compose.ui.semantics.Role.Switch,
+                        interactionSource = interaction,
+                        indication = null,
+                        onValueChange = onCheckedChange
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((center - thumbW / 2f).dp.roundToPx(), 0) }
+                .size(width = thumbW.dp, height = thumbH.dp)
+                .clip(CircleShape)
+                .background(thumbColor)
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.38f), Color.Transparent),
+                            center = Offset(size.width * 0.30f, size.height * 0.12f),
+                            radius = size.width * 0.9f
+                        )
+                    )
+                }
+                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+        )
     }
 }
 
@@ -19222,13 +19333,12 @@ private fun LunarCustomEventsManagerCard(
                     fontSize = 13.sp,
                     color = palette.textSecondary
                 )
-                Switch(
+                GlassSwitch(
                     checked = isLeapMonth,
                     onCheckedChange = onLeapMonthChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = palette.onAccentText,
-                        checkedTrackColor = accentColor
-                    )
+                    accentColor = accentColor,
+                    palette = palette,
+                    checkedThumbColor = palette.onAccentText
                 )
             }
 
