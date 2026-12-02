@@ -820,9 +820,12 @@ internal fun DiarySearchCard(
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary
                 )
-                OutlinedTextField(
+                // Ô nhập kính giống ô "Tìm tính năng" (kính lúp): nền kính trong mờ + vầng sáng khi đang nhập
+                GlassInputField(
                     value = state.searchQuery,
                     onValueChange = { state.searchQuery = it.take(100) },
+                    accentColor = accent,
+                    palette = palette,
                     singleLine = true,
                     placeholder = {
                         Text(
@@ -844,16 +847,6 @@ internal fun DiarySearchCard(
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = palette.textPrimary,
-                        unfocusedTextColor = palette.textPrimary,
-                        focusedBorderColor = accent,
-                        unfocusedBorderColor = palette.border,
-                        cursorColor = accent,
-                        unfocusedContainerColor = palette.subtleBg,
-                        focusedContainerColor = palette.subtleBg
-                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)

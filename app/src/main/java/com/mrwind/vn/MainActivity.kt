@@ -3930,13 +3930,22 @@ private fun FeatureSearchCard(
                             .heightIn(max = 260.dp)
                     ) {
                         items(results, key = { it.label }) { target ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = palette.subtleBg,
+                            val resultShape = RoundedCornerShape(16.dp)
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(0.8.dp, palette.border, RoundedCornerShape(12.dp))
+                                    .clip(resultShape)
+                                    .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.60f else 0.40f))
+                                    .background(palette.liquidGlassBrush)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.30f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                                    .border(1.1.dp, palette.liquidGlassBorder, resultShape)
                                     .clickable { onPick(target) }
                             ) {
                                 Row(
