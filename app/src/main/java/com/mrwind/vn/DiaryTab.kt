@@ -1201,6 +1201,7 @@ private fun DiaryGlassPinSurface(
     val glowTop = Color.White.copy(alpha = if (dark) 0.12f else 0.60f)
     val shadowColor = Color.Black.copy(alpha = if (dark) 0.80f else 0.38f)
     Box(
+        contentAlignment = Alignment.TopCenter,
         modifier = Modifier
             .fillMaxWidth()
             .shadow(30.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
@@ -1599,7 +1600,9 @@ private fun DiaryPinOverlay(state: DiaryUiState, palette: AdaptivePalette, accen
         DiaryGlassPinSurface(palette = palette, accent = accent) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 20.dp)
             ) {
                 // Bàn phím PIN dùng chung màu của pop-up
                 val popupPalette = palette.copy(
