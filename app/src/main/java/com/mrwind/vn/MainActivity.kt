@@ -10546,21 +10546,25 @@ fun ThoiTietAmLichApp() {
                                         )
                                     }
 
+                                    val previewFrameShape = RoundedCornerShape(34.dp)
+                                    val previewWellShape = RoundedCornerShape(32.dp)
+                                    val previewWidgetShape = RoundedCornerShape(28.dp)
+
                                     Surface(
-                                        shape = RoundedCornerShape(24.dp),
-                                        color = palette.cardBg,
+                                        shape = previewFrameShape,
+                                        color = Color.Transparent,
                                         contentColor = palette.textPrimary,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .border(1.dp, palette.border, RoundedCornerShape(24.dp))
+                                            .glassHeaderSurface(palette, accentCompose, false, previewFrameShape)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp)) {
+                                        Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 14.dp)) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(bottom = 10.dp)
+                                                    .padding(start = 8.dp, end = 8.dp, bottom = 12.dp)
                                             ) {
                                                 Text(
                                                     "XEM TRƯỚC WIDGET",
@@ -10578,28 +10582,56 @@ fun ThoiTietAmLichApp() {
                                                 )
                                             }
 
-                                            WidgetPreviewBox(
-                                                weather = weather,
-                                                solarToday = solarToday,
-                                                lunarSummary = lunarTodaySummary,
-                                                widgetBgMode = widgetBgMode,
-                                                accentColor = accentCompose,
-                                                showSeconds = showSeconds,
-                                                isClockActive = canAnimateVisuals,
-                                                showWeatherEffect = showWeatherEffect,
-                                                showLunarDate = showLunarDate,
-                                                showSolarDate = showSolarDate,
-                                                showLocationName = showLocationName,
-                                                showSevenDayForecast = showSevenDayForecast,
-                                                sevenDayChips = previewSevenDays,
-                                                showSignature = showSignature,
-                                                signature = signature,
-                                                clockScale = clockScale,
-                                                lunarScale = lunarScale,
-                                                solarScale = solarScale,
-                                                sigScale = sigScale,
-                                                isDarkApp = palette.isDark
-                                            )
+                                            // "Giếng lõm": một lớp tối + viền ngược (tối ở trên, sáng ở dưới) tạo cảm giác widget
+                                            // đang nằm TRONG khung chứ không hoà vào lớp kính của khung.
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(previewWellShape)
+                                                    .background(Color.Black.copy(alpha = if (palette.isDark) 0.42f else 0.07f))
+                                                    .border(
+                                                        1.dp,
+                                                        Brush.verticalGradient(
+                                                            listOf(
+                                                                Color.Black.copy(alpha = if (palette.isDark) 0.55f else 0.14f),
+                                                                Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.70f)
+                                                            )
+                                                        ),
+                                                        previewWellShape
+                                                    )
+                                                    .padding(4.dp)
+                                            ) {
+                                                WidgetPreviewBox(
+                                                    weather = weather,
+                                                    solarToday = solarToday,
+                                                    lunarSummary = lunarTodaySummary,
+                                                    widgetBgMode = widgetBgMode,
+                                                    accentColor = accentCompose,
+                                                    showSeconds = showSeconds,
+                                                    isClockActive = canAnimateVisuals,
+                                                    showWeatherEffect = showWeatherEffect,
+                                                    showLunarDate = showLunarDate,
+                                                    showSolarDate = showSolarDate,
+                                                    showLocationName = showLocationName,
+                                                    showSevenDayForecast = showSevenDayForecast,
+                                                    sevenDayChips = previewSevenDays,
+                                                    showSignature = showSignature,
+                                                    signature = signature,
+                                                    clockScale = clockScale,
+                                                    lunarScale = lunarScale,
+                                                    solarScale = solarScale,
+                                                    sigScale = sigScale,
+                                                    isDarkApp = palette.isDark,
+                                                    // Đổ bóng nhẹ để widget "nổi" lên khỏi giếng. WidgetPreviewBox tự clip 28dp bên trong.
+                                                    modifier = Modifier.shadow(
+                                                        elevation = 10.dp,
+                                                        shape = previewWidgetShape,
+                                                        clip = false,
+                                                        ambientColor = Color.Black,
+                                                        spotColor = Color.Black
+                                                    )
+                                                )
+                                            }
                                         }
                                     }
 
