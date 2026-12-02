@@ -166,6 +166,28 @@ object ManualEventHelper {
         }
     }
 
+    /**
+     * Sửa một sự kiện đã có (khớp theo id): giữ nguyên vị trí trong danh sách, hủy báo thức cũ
+     * (kể cả báo thức tự xóa nếu trước đây là sự kiện không lặp) rồi đặt báo thức mới theo thông tin mới.
+     * Nếu không còn bản cũ (ví dụ đã tự xóa) thì thêm như sự kiện mới.
+     */
+    @Synchronized
+    fun update(context: Context, event: ManualEvent) {
+        val all = loadAll(context)
+        val old = all.firstOrNull { it.id == event.id }
+        if (old == null) {
+            add(context, event)
+            return
+        }
+        saveAll(context, all.map { if (it.id == event.id) event else it })
+        cancelEvent(context, old)
+        try {
+            NotificationManagerCompat.from(context).cancel(event.id.hashCode())
+        } catch (_: SecurityException) {
+        }
+        scheduleEvent(context, event)
+    }
+
     /** Sự kiện "không lặp lại" đã kết thúc thì tự xóa. Trả về true nếu có xóa. */
     @Synchronized
     fun purgeExpired(context: Context): Boolean {

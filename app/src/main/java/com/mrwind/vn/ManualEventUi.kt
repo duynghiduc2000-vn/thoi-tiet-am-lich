@@ -206,19 +206,23 @@ internal fun ManualEventDialog(
     palette: AdaptivePalette,
     accent: Color,
     initialDateMillis: Long = System.currentTimeMillis(),
+    /** null = thêm sự kiện mới; khác null = sửa sự kiện này (điền sẵn thông tin cũ, lưu đè lên cùng id). */
+    editing: ManualEvent? = null,
     onDismiss: () -> Unit,
     onSaved: () -> Unit
 ) {
     val ctx = LocalContext.current
-    val initialStart = remember { defaultStart(initialDateMillis) }
+    val initialStart = remember { editing?.startMillis ?: defaultStart(initialDateMillis) }
 
-    var title by remember { mutableStateOf("") }
-    var desc by remember { mutableStateOf("") }
-    var allDay by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf(editing?.title ?: "") }
+    var desc by remember { mutableStateOf(editing?.description ?: "") }
+    var allDay by remember { mutableStateOf(editing?.allDay ?: false) }
     var start by remember { mutableStateOf(initialStart) }
-    var end by remember { mutableStateOf(initialStart + 3_600_000L) }
-    var reminder by remember { mutableStateOf(ManualEventHelper.DEFAULT_REMINDER_MINUTES) }
-    var repeat by remember { mutableStateOf(EventRepeat.NEVER) }
+    var end by remember { mutableStateOf(editing?.endMillis ?: (initialStart + 3_600_000L)) }
+    var reminder by remember {
+        mutableStateOf(editing?.reminderMinutes ?: ManualEventHelper.DEFAULT_REMINDER_MINUTES)
+    }
+    var repeat by remember { mutableStateOf(editing?.repeat ?: EventRepeat.NEVER) }
 
     var showReminderPicker by remember { mutableStateOf(false) }
     var showCustomReminder by remember { mutableStateOf(false) }
@@ -254,19 +258,18 @@ internal fun ManualEventDialog(
         if (repeat == EventRepeat.NEVER && e < System.currentTimeMillis()) {
             toast("Sự kiện không lặp lại phải kết thúc trong tương lai (qua sự kiện sẽ tự xóa)"); return
         }
-        ManualEventHelper.add(
-            ctx,
-            ManualEvent(
-                id = ManualEventHelper.newId(),
-                title = title.trim(),
-                description = desc.trim(),
-                allDay = allDay,
-                startMillis = s,
-                endMillis = e,
-                reminderMinutes = reminder,
-                repeat = repeat
-            )
+        val saved = ManualEvent(
+            id = editing?.id ?: ManualEventHelper.newId(),
+            title = title.trim(),
+            description = desc.trim(),
+            allDay = allDay,
+            startMillis = s,
+            endMillis = e,
+            reminderMinutes = reminder,
+            repeat = repeat
         )
+        // Sửa: cập nhật đúng sự kiện cũ (cùng id, hủy & đặt lại báo thức); thêm mới: thêm vào danh sách
+        if (editing != null) ManualEventHelper.update(ctx, saved) else ManualEventHelper.add(ctx, saved)
         onSaved()
     }
 
@@ -284,7 +287,7 @@ internal fun ManualEventDialog(
                     Icon(Icons.Default.Close, contentDescription = "Đóng", tint = palette.popupTextPrimary)
                 }
                 Text(
-                    "Thêm sự kiện",
+                    if (editing != null) "Sửa sự kiện" else "Thêm sự kiện",
                     modifier = Modifier.weight(1f),
                     color = palette.popupTextPrimary,
                     fontSize = 18.sp,
@@ -659,7 +662,12 @@ private fun CustomReminderDialog(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ManualEventRow(occ: EventOccurrence, palette: AdaptivePalette, onDelete: () -> Unit) {
+internal fun ManualEventRow(
+    occ: EventOccurrence,
+    palette: AdaptivePalette,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     val e = occ.event
     EventTheme {
         LiquidGlassPopupSurface(
@@ -670,6 +678,7 @@ internal fun ManualEventRow(occ: EventOccurrence, palette: AdaptivePalette, onDe
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .clickable(onClick = onEdit) // bấm vào dòng sự kiện -> mở pop-up sửa
                     .padding(start = 18.dp, top = 6.dp, bottom = 6.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -755,13 +764,34 @@ internal fun ManualEventsList(
 ) {
     val ctx = LocalContext.current
     var pending by remember { mutableStateOf<ManualEvent?>(null) }
+    var editing by remember { mutableStateOf<ManualEvent?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         occurrences.forEach { occ ->
             key(occ.event.id, occ.startMillis) {
-                ManualEventRow(occ, palette) { pending = occ.event }
+                ManualEventRow(
+                    occ = occ,
+                    palette = palette,
+                    onEdit = { editing = occ.event },
+                    onDelete = { pending = occ.event }
+                )
             }
         }
+    }
+
+    // Pop-up sửa sự kiện: dùng chung LiquidGlassDialog với pop-up thêm -> cùng nền kính,
+    // Back / bấm ra ngoài chỉ đóng lớp trên cùng (bộ chọn ngày/giờ/nhắc nhở -> pop-up sửa -> mới tới màn hình chính).
+    editing?.let { ev ->
+        ManualEventDialog(
+            palette = palette,
+            accent = accent,
+            editing = ev,
+            onDismiss = { editing = null },
+            onSaved = {
+                editing = null
+                onChanged()
+            }
+        )
     }
 
     pending?.let { ev ->

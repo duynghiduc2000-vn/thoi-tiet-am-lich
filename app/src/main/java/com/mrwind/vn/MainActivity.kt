@@ -228,6 +228,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -17745,7 +17746,9 @@ private fun ModernTextField(
     palette: AdaptivePalette,
     modifier: Modifier = Modifier,
     /** true: nhãn luôn 1 dòng, nếu dài hơn ô thì tự chạy chữ (giúp các ô cạnh nhau luôn cao bằng nhau). */
-    marqueeLabel: Boolean = false
+    marqueeLabel: Boolean = false,
+    /** Cỡ chữ của nhãn/mô tả trong ô. Mặc định (Unspecified) = giữ nguyên như cũ. */
+    labelFontSize: TextUnit = TextUnit.Unspecified
 ) {
     OutlinedTextField(
         value = value,
@@ -17755,6 +17758,7 @@ private fun ModernTextField(
                 Text(
                     label,
                     color = palette.textSecondary,
+                    fontSize = labelFontSize,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Clip,
@@ -17767,7 +17771,7 @@ private fun ModernTextField(
                         )
                 )
             } else {
-                Text(label, color = palette.textSecondary)
+                Text(label, color = palette.textSecondary, fontSize = labelFontSize)
             }
         },
         singleLine = true,
@@ -18750,7 +18754,9 @@ private fun LunarCustomEventsManagerCard(
                 label = "Tên sự kiện (VD: Giỗ Ông Nội, Kỷ niệm...)",
                 accentColor = accentColor,
                 palette = palette,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                marqueeLabel = true,
+                labelFontSize = 12.sp
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -18766,7 +18772,9 @@ private fun LunarCustomEventsManagerCard(
                     label = "Ngày (Âm)",
                     accentColor = accentColor,
                     palette = palette,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    marqueeLabel = true,
+                    labelFontSize = 12.sp
                 )
                 ModernTextField(
                     value = monthInput,
@@ -18777,7 +18785,9 @@ private fun LunarCustomEventsManagerCard(
                     label = "Tháng (Âm)",
                     accentColor = accentColor,
                     palette = palette,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    marqueeLabel = true,
+                    labelFontSize = 12.sp
                 )
                 Button(
                     onClick = {

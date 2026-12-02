@@ -844,7 +844,8 @@ private fun NatalProfileForm(
                     var minute = 0
                     if (timeKnown) {
                         hour = hourText.toIntOrNull() ?: -1
-                        minute = minuteText.toIntOrNull() ?: -1
+                        // Chỉ nhập giờ, bỏ trống phút -> mặc định phút = 00
+                        minute = if (minuteText.isBlank()) 0 else (minuteText.toIntOrNull() ?: -1)
                         if (hour !in 0..23 || minute !in 0..59) {
                             error = "Giờ sinh không hợp lệ (giờ 0–23, phút 0–59)."
                             return@Button
