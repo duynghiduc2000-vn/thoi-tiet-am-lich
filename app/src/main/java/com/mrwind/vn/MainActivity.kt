@@ -5399,7 +5399,10 @@ private fun DrawScope.fxDustMotes(t: Float, accent: Color, isDark: Boolean) {
 private fun DrawScope.fxMoon(t: Float, isDark: Boolean) {
     val w = size.width
     val r = minOf(w * 0.075f, size.height * 0.3f)
-    val c = Offset(w * 0.80f, r * 2.2f)
+    // Hạ mặt trăng xuống dưới hàng nút trên đầu để nhìn rõ hơn, nhưng vẫn nằm trên dòng chữ lời chào
+    // (đáy mặt trăng cách chữ ~30px). Khung nhỏ (thẻ xem trước) thì kẹp lại để không tràn khỏi khung.
+    val cy = (r * 3.9f).coerceAtMost(size.height - r * 1.2f).coerceAtLeast(r)
+    val c = Offset(w * 0.80f, cy)
 
     // Nháy sáng 1 lần rồi nghỉ: vòng lặp 60s chia 4 chu kỳ (mỗi 15s), chỉ ~0,6s đầu mỗi chu kỳ là sáng.
     // Dùng chung đồng hồ animation sẵn có của hiệu ứng nền -> không thêm vòng lặp nào mới.
