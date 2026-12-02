@@ -9,6 +9,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -20,6 +22,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1174,11 +1178,25 @@ private fun McNumberField(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    // Cùng kiểu ô nhập kính của app (GlassInputField): nền kính nhẹ, viền mờ,
+    // khi nhập thì viền sang màu nhấn + vầng sáng + phóng to nhẹ.
+    val shape = RoundedCornerShape(14.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val focus by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 450f),
+        label = "mc_field_focus"
+    )
+    val dark = palette.isDark
+    val restBorder = if (dark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f)
+    val fillTop = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.03f)
+    val fillBottom = accent.copy(alpha = if (dark) 0.07f else 0.08f)
     BasicTextField(
         value = value,
         onValueChange = { v -> if (v.length <= maxLen && v.all { it.isDigit() }) onValueChange(v) },
         singleLine = true,
+        interactionSource = interaction,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         textStyle = TextStyle(
             color = palette.textPrimary,
@@ -1192,9 +1210,26 @@ private fun McNumberField(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        val sc = 1f + 0.012f * focus
+                        scaleX = sc
+                        scaleY = sc
+                    }
+                    .drawBehind {
+                        if (focus > 0.01f) {
+                            // Vầng sáng màu nhấn quanh ô khi đang nhập
+                            drawRoundRect(
+                                color = accent.copy(alpha = 0.22f * focus),
+                                topLeft = Offset(-2.dp.toPx(), -2.dp.toPx()),
+                                size = Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()),
+                                cornerRadius = CornerRadius(14.dp.toPx() + 2.dp.toPx()),
+                                style = Stroke(width = 5.dp.toPx())
+                            )
+                        }
+                    }
                     .clip(shape)
-                    .background(palette.subtleBg)
-                    .border(1.dp, accent.copy(alpha = 0.45f), shape)
+                    .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
+                    .border((1f + focus).dp, lerp(restBorder, accent, focus), shape)
                     .padding(horizontal = 6.dp, vertical = 9.dp)
             ) {
                 if (value.isEmpty()) {
@@ -1205,6 +1240,59 @@ private fun McNumberField(
         },
         modifier = modifier
     )
+}
+
+/**
+ * Nút chọn Nam / Nữ: ô chưa chọn dùng nền kính + viền mờ giống ô nhập; ô đang chọn vẫn là màu nhấn đặc.
+ * Chạm thì nhún nhẹ rồi bật lại.
+ */
+@Composable
+private fun McGlassChoice(
+    text: String,
+    selected: Boolean,
+    accent: Color,
+    palette: AdaptivePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(50)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f),
+        label = "mc_choice_press"
+    )
+    val dark = palette.isDark
+    val restBorder = if (dark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f)
+    val fillTop = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.03f)
+    val fillBottom = accent.copy(alpha = if (dark) 0.07f else 0.08f)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .graphicsLayer {
+                val sc = 1f - 0.03f * press
+                scaleX = sc
+                scaleY = sc
+            }
+            .clip(shape)
+            .then(
+                if (selected) Modifier.background(accent)
+                else Modifier.background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
+            )
+            .border(1.dp, if (selected) Color.Transparent else restBorder, shape)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text,
+            color = if (selected) palette.onAccentText else palette.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
 }
 
 /** Thẻ "Tìm ngày tốt": chọn việc, nhập ngày sinh một lần, lưới tháng sẽ tô sáng ngày phù hợp. */
@@ -1288,7 +1376,7 @@ private fun McFinderCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "Đã lưu: sinh ${birth.day}/${birth.month}/${birth.year} • ${if (birth.isMale) "Nam" else "Nữ"}",
+                        "Đã tìm: sinh ${birth.day}/${birth.month}/${birth.year} • ${if (birth.isMale) "Nam" else "Nữ"}",
                         fontSize = 12.sp,
                         color = palette.textSecondary,
                         modifier = Modifier.weight(1f)
@@ -1309,15 +1397,13 @@ private fun McFinderCard(
                 McNumberField(yText, { yText = it }, "Năm", 4, palette, accent, Modifier.weight(1.4f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                McPill("Nam", accent, male, if (male) palette.onAccentText else palette.textPrimary,
-                    { male = true }, Modifier.weight(1f))
-                McPill("Nữ", accent, !male, if (!male) palette.onAccentText else palette.textPrimary,
-                    { male = false }, Modifier.weight(1f))
+                McGlassChoice("Nam", male, accent, palette, { male = true }, Modifier.weight(1f))
+                McGlassChoice("Nữ", !male, accent, palette, { male = false }, Modifier.weight(1f))
             }
             error?.let { Text(it, fontSize = 11.5.sp, color = MC_RED) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             McPill(
-                text = "Lưu",
+                text = "Tìm",
                 color = accent,
                 filled = true,
                 textColor = palette.onAccentText,
