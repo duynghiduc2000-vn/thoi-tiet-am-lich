@@ -919,10 +919,10 @@ private fun McMonthGrid(
     val scores = remember(year, month, scorer) {
         if (scorer == null) null else cells.associateWith { scorer.score(it) }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         for (r in 0 until cells.size / 7) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 for (c in 0 until 7) {
@@ -1002,6 +1002,19 @@ private fun McDayCell(
                     else -> 1f
                 }
             }
+            // Chỉ ô "hôm nay" có bóng đổ (ánh màu nhấn); các ô thường KHÔNG đổ bóng để không dính nhau
+            .then(
+                if (isToday) {
+                    Modifier.shadow(
+                        elevation = 6.dp,
+                        shape = shape,
+                        ambientColor = accent.copy(alpha = 0.55f),
+                        spotColor = accent.copy(alpha = 0.55f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clip(shape)
             .background(
                 when {
@@ -1011,11 +1024,59 @@ private fun McDayCell(
                     else -> palette.subtleBg.copy(alpha = 0.55f)
                 }
             )
+            // Lớp kính: sáng ở trên, tối dần xuống đáy
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        if (isToday) Color.White.copy(alpha = 0.30f)
+                        else Color.White.copy(alpha = if (palette.isDark) 0.09f else 0.65f),
+                        if (isToday) Color.Black.copy(alpha = 0.10f)
+                        else Color.White.copy(alpha = if (palette.isDark) 0.01f else 0.05f)
+                    )
+                )
+            )
+            .drawBehind {
+                val h = size.height
+                // Bóng tối mỏng ở đáy ô -> tách các ô khỏi nhau, tạo độ dày
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = if (palette.isDark) 0.22f else 0.07f)
+                        ),
+                        startY = h * 0.55f,
+                        endY = h
+                    )
+                )
+                // Vệt sáng phản chiếu mảnh phía trên
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isToday) 0.28f else if (palette.isDark) 0.07f else 0.40f),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = h * 0.42f
+                    )
+                )
+            }
             .then(
                 if (level > 0) {
                     Modifier.border(if (level == 2) 1.8.dp else 1.dp, MC_GOOD.copy(alpha = if (level == 2) 1f else 0.6f), shape)
                 } else {
-                    Modifier
+                    Modifier.border(
+                        width = 0.9.dp,
+                        brush = Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (isToday) 0.70f else if (palette.isDark) 0.24f else 0.90f),
+                                Color.White.copy(alpha = 0.03f),
+                                if (isToday) accent.copy(alpha = 0.60f)
+                                else if (palette.isDark) Color.White.copy(alpha = 0.08f)
+                                else Color.Black.copy(alpha = 0.07f)
+                            )
+                        ),
+                        shape = shape
+                    )
                 }
             )
             .clickable(onClick = onClick)

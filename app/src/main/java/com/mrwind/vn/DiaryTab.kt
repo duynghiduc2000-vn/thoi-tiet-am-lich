@@ -1102,7 +1102,7 @@ private fun PinKey(
     palette: AdaptivePalette,
     accent: Color,
     onClick: () -> Unit,
-    size: Dp = 62.dp,
+    keySize: Dp = 62.dp,
     tint: Float = 0f,
     content: @Composable () -> Unit
 ) {
@@ -1127,7 +1127,7 @@ private fun PinKey(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(size)
+            .size(keySize)
             .graphicsLayer {
                 val s = 1f - 0.08f * press
                 scaleX = s
@@ -1335,7 +1335,7 @@ internal fun DiaryAddButton(
             palette = palette,
             accent = accent,
             onClick = { state.openNew() },
-            size = 58.dp,
+            keySize = 58.dp,
             tint = 0.30f
         ) {
             Icon(
