@@ -27,6 +27,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -640,17 +641,28 @@ internal fun MonthCalendarSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    McPill(
-                        text = "Hôm nay",
-                        color = accent,
-                        filled = false,
-                        textColor = accent,
+                    GlassPillButton(
                         onClick = {
                             viewYear = today.year
                             viewMonth = today.month
-                        }
-                    )
-                    AddEventButton(size = 32, accent = accent) {
+                        },
+                        accentColor = accent,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 50.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                        labelTextStyle = false
+                    ) {
+                        Text(
+                            "Hôm nay",
+                            color = accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    McAddButton(palette, accent) {
                         onAddManualEvent(
                             if (viewYear == today.year && viewMonth == today.month) today
                             else McDate(viewYear, viewMonth, 1)
@@ -1518,14 +1530,15 @@ private fun McArrowButton(
     accent: Color,
     onClick: () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(palette.subtleBg)
-            .border(1.dp, accent.copy(alpha = 0.45f), CircleShape)
-            .clickable(onClick = onClick)
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        modifier = Modifier.size(38.dp),
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 19.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false
     ) {
         Text(
             symbol,
@@ -1533,6 +1546,41 @@ private fun McArrowButton(
             fontWeight = FontWeight.Bold,
             color = palette.textPrimary
         )
+    }
+}
+
+/** Nút "+" thêm sự kiện: kính tròn, dấu cộng vẽ bằng Canvas theo màu nhấn. */
+@Composable
+private fun McAddButton(
+    palette: AdaptivePalette,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        modifier = Modifier.size(34.dp),
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 17.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false
+    ) {
+        Canvas(modifier = Modifier.size(16.dp)) {
+            val w = size.width
+            val h = size.height
+            val path = Path().apply {
+                moveTo(w * 0.5f, h * 0.06f)
+                lineTo(w * 0.5f, h * 0.94f)
+                moveTo(w * 0.06f, h * 0.5f)
+                lineTo(w * 0.94f, h * 0.5f)
+            }
+            drawPath(
+                path = path,
+                color = accent,
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
     }
 }
 

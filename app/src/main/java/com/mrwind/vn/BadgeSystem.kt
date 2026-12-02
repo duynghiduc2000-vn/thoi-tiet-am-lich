@@ -1743,13 +1743,14 @@ private fun CheckInHeader(
         if (showReset) {
             val red = if (palette.isDark) Color(0xFFFF8A80) else Color(0xFFC62828)
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(red.copy(alpha = 0.14f))
-                        .border(1.dp, red.copy(alpha = 0.5f), RoundedCornerShape(50))
-                        .clickable(onClick = onReset)
-                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                GlassPillButton(
+                    onClick = onReset,
+                    accentColor = red,
+                    palette = palette,
+                    style = GlassPillStyle.SOFT,
+                    cornerRadius = 50.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                    labelTextStyle = false
                 ) {
                     Text(
                         text = "↺ Reset chuỗi",
@@ -1800,14 +1801,15 @@ private fun CheckInBackButton(
     accent: Color,
     onClick: () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(palette.popupBoxBg)
-            .border(1.dp, accent.copy(alpha = 0.45f), CircleShape)
-            .clickable(onClick = onClick)
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        modifier = Modifier.size(34.dp),
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 17.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false
     ) {
         val arrowColor = palette.popupTextPrimary
         Canvas(modifier = Modifier.size(16.dp)) {
@@ -1837,20 +1839,22 @@ private fun CheckInArrow(
     accent: Color,
     onClick: () -> Unit
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(palette.popupBoxBg)
-            .border(1.dp, accent.copy(alpha = if (enabled) 0.45f else 0.15f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        modifier = Modifier.size(34.dp),
+        style = GlassPillStyle.GLASS,
+        enabled = enabled,
+        cornerRadius = 17.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false
     ) {
         Text(
             text = symbol,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            color = palette.popupTextPrimary.copy(alpha = if (enabled) 1f else 0.3f)
+            color = palette.popupTextPrimary
         )
     }
 }
@@ -1948,9 +1952,8 @@ private fun CheckInCalendarScreen(
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(accent.copy(alpha = 0.18f))
-            .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(50))
+            .glassSurface(palette, accent, 50.dp, accent.copy(alpha = 0.5f))
+            .background(accent.copy(alpha = 0.12f))
             .padding(horizontal = 14.dp, vertical = 5.dp)
     ) {
         Text(
@@ -2061,15 +2064,19 @@ private fun CheckInCalendarScreen(
 
     Spacer(modifier = Modifier.height(14.dp))
     val unlockedCount = state.unlocked.size
+    GlassPillButton(
+        onClick = onOpenBadges,
+        accentColor = accent,
+        palette = palette,
+        modifier = Modifier.fillMaxWidth(),
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 16.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        labelTextStyle = false
+    ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.popupBoxBg)
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpenBadges)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Text("🏅", fontSize = 20.sp)
         Spacer(modifier = Modifier.width(10.dp))
@@ -2089,18 +2096,23 @@ private fun CheckInCalendarScreen(
         Spacer(modifier = Modifier.width(8.dp))
         Text("›", fontSize = 22.sp, color = palette.popupTextSecondary)
     }
+    }
 
     Spacer(modifier = Modifier.height(10.dp))
     val repairableNow = BadgeTrack.entries.count { state.canRepair(it, today) }
+    GlassPillButton(
+        onClick = onOpenRepair,
+        accentColor = accent,
+        palette = palette,
+        modifier = Modifier.fillMaxWidth(),
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 16.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        labelTextStyle = false
+    ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.popupBoxBg)
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpenRepair)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
         Text("🔗", fontSize = 20.sp)
         Spacer(modifier = Modifier.width(10.dp))
@@ -2121,6 +2133,7 @@ private fun CheckInCalendarScreen(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text("›", fontSize = 22.sp, color = palette.popupTextSecondary)
+    }
     }
 
     Spacer(modifier = Modifier.height(12.dp))
