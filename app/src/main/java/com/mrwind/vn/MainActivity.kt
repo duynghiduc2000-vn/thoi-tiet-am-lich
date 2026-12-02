@@ -170,6 +170,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -10017,7 +10018,10 @@ fun ThoiTietAmLichApp() {
                                         overflow = TextOverflow.Clip,
                                         modifier = Modifier
                                             .weight(1f)
+                                            // Chừa khoảng trống với cụm nút bên phải; chữ mờ dần ở mép phải
+                                            .padding(end = 10.dp)
                                             .clipToBounds()
+                                            .fadeEndEdge(16.dp)
                                             .basicMarquee(
                                                 iterations = Int.MAX_VALUE,
                                                 repeatDelayMillis = 1500,
@@ -17978,6 +17982,24 @@ internal fun Modifier.glassSurface(
             else Modifier.border(1.dp, palette.liquidGlassBorder, shape)
         )
 }
+
+/**
+ * Làm mờ dần mép phải của nội dung. Dùng cho chữ chạy (marquee) để chữ không "chui ra" đột ngột
+ * từ sát nút bên cạnh. Đặt Modifier này TRƯỚC basicMarquee để mặt nạ phủ lên phần chữ đang chạy.
+ */
+internal fun Modifier.fadeEndEdge(fade: Dp = 16.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val f = fade.toPx().coerceIn(1f, size.width.coerceAtLeast(1f))
+        val start = ((size.width - f) / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colorStops = arrayOf(0f to Color.Black, start to Color.Black, 1f to Color.Transparent)
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+        )
+    }
 
 /** Kiểu nền của [GlassPillButton]. */
 internal enum class GlassPillStyle {
