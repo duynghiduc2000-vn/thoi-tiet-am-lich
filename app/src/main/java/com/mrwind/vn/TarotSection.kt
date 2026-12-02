@@ -51,12 +51,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -330,26 +327,49 @@ internal fun TarotSection(
     }
 
     if (showReadyDialog) {
-        AlertDialog(
+        LiquidGlassDialog(
+            palette = palette,
             onDismissRequest = { showReadyDialog = false },
-            properties = DialogProperties(dismissOnClickOutside = false),
-            containerColor = palette.cardBg,
-            title = {
-                Text("Tarot hôm nay", color = palette.textPrimary, fontWeight = FontWeight.ExtraBold)
-            },
-            text = {
+            dismissOnClickOutside = false
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(accentColor.copy(alpha = 0.18f))
+                ) {
+                    Text("🔮", fontSize = 30.sp)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Tarot hôm nay",
+                    color = palette.popupTextPrimary,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "Hãy thành tâm và tập trung năng lượng cho điều bạn nghĩ đến!\nBấm OK nếu bạn đã sẵn sàng!",
-                    color = palette.textPrimary,
-                    style = MaterialTheme.typography.bodyMedium
+                    color = palette.popupTextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = { showReadyDialog = false }) {
-                    Text("OK", color = accentColor, fontWeight = FontWeight.ExtraBold)
-                }
+                Spacer(Modifier.height(22.dp))
+                GlassPopupButton(
+                    text = "OK",
+                    onClick = { showReadyDialog = false },
+                    palette = palette,
+                    accent = accentColor,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-        )
+        }
     }
 
     CollapsibleSectionCard(

@@ -1278,7 +1278,7 @@ private fun DiaryCropOverlay(
     onCancel: () -> Unit,
     onDone: (Bitmap) -> Unit
 ) {
-    AnimatedPopupOverlay(visible = src != null, onDismiss = {}, dismissOnBackdropClick = false) {
+    AnimatedPopupOverlay(handleBack = false,visible = src != null, onDismiss = {}, dismissOnBackdropClick = false) {
         if (src != null) {
             var zoom by remember(src) { mutableStateOf(1f) }
             var offX by remember(src) { mutableStateOf(0f) }
@@ -2307,7 +2307,7 @@ private fun DiaryEditorScreen(
         }
 
         // Cảnh báo chưa lưu khi bấm Trở về
-        AnimatedPopupOverlay(
+        AnimatedPopupOverlay(handleBack = false,
             visible = s.showUnsaved,
             onDismiss = { s.showUnsaved = false },
             dismissOnBackdropClick = true
@@ -2358,7 +2358,7 @@ private fun DiaryEditorScreen(
             var lastTarget by remember { mutableStateOf<DiaryFontInfo?>(null) }
             if (target != null) lastTarget = target
             val shown = target ?: lastTarget
-            AnimatedPopupOverlay(
+            AnimatedPopupOverlay(handleBack = false,
                 visible = target != null,
                 onDismiss = { fontToDelete = null },
                 dismissOnBackdropClick = false
@@ -2410,7 +2410,7 @@ private fun DiaryEditorScreen(
         }
 
         // Quá 5 font: hỏi có xóa font cũ nhất không
-        AnimatedPopupOverlay(
+        AnimatedPopupOverlay(handleBack = false,
             visible = showFontFull,
             onDismiss = { showFontFull = false },
             dismissOnBackdropClick = false
@@ -2456,7 +2456,7 @@ private fun DiaryEditorScreen(
         }
 
         // Sau khi lưu: hỏi có muốn nhập tiếp không
-        AnimatedPopupOverlay(
+        AnimatedPopupOverlay(handleBack = false,
             visible = s.showSavedAsk,
             onDismiss = { },
             dismissOnBackdropClick = false

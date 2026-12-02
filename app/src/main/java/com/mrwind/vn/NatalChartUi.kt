@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.widget.Toast
@@ -207,6 +208,8 @@ internal fun NatalChartSection(
         mutableStateOf(NatalProfileStore.loadActive(context).coerceIn(0, max(0, profiles.size - 1)))
     }
     var mode by remember { mutableStateOf(if (profiles.isEmpty()) NatalMode.NEW else NatalMode.VIEW) }
+    // Back của hệ thống: đang sửa / thêm lá số (mà đã có lá số) thì quay về màn xem, giống nút Hủy
+    BackHandler(enabled = mode != NatalMode.VIEW && profiles.isNotEmpty()) { mode = NatalMode.VIEW }
 
     val profile = profiles.getOrNull(active)
     val chart = remember(profile) {

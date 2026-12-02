@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -1625,6 +1626,8 @@ internal fun CheckInPopupContent(
     val showDetail = screen == 2 && detail != null
     val showCollection = !showDetail && screen == 1
     val showRepair = screen == 3
+    // Back của hệ thống: từ màn con (sưu tập / chi tiết / nối chuỗi) quay về màn trước, giống nút Trở về
+    BackHandler(enabled = screen != 0) { screen = if (showDetail) 1 else 0 }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

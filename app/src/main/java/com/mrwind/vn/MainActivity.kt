@@ -21,6 +21,7 @@ import android.provider.MediaStore
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
@@ -8202,8 +8203,16 @@ internal fun AnimatedPopupOverlay(
     visible: Boolean,
     onDismiss: () -> Unit,
     dismissOnBackdropClick: Boolean = false,
+    /** Việc làm khi bấm / vuốt Back của hệ thống. Mặc định = [onDismiss]; pop-up đang hiện luôn "nuốt" Back để không thoát app. */
+    onBack: (() -> Unit)? = null,
+    /** Đặt false nếu nơi gọi đã tự có BackHandler riêng (ví dụ trình soạn nhật kí). */
+    handleBack: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    // Chỉ đăng ký khi pop-up đang hiện -> pop-up mở sau cùng sẽ nhận Back trước (xếp chồng đúng thứ tự)
+    if (visible && handleBack) {
+        BackHandler { (onBack ?: onDismiss).invoke() }
+    }
     // Báo cho màn hình gốc biết đang có pop-up để làm mờ nền
     DisposableEffect(visible) {
         if (visible) {
@@ -8682,6 +8691,27 @@ fun ThoiTietAmLichApp() {
     val focusManager = LocalFocusManager.current
     var showFeatureSearch by remember { mutableStateOf(false) }
     var featureSearchQuery by remember { mutableStateOf("") }
+
+    // Back của hệ thống ở màn hình chính (đăng ký sớm nên có độ ưu tiên thấp nhất: pop-up / trình soạn mở sau sẽ nhận Back trước).
+    // Thứ tự: đóng ô tìm kiếm -> thu gọn thẻ đang mở -> về tab Trang chủ. Chỉ khi ở Trang chủ và không mở gì nữa thì Back mới thoát app.
+    BackHandler(
+        enabled = showFeatureSearch || diaryState.searchOpen || expandedSection != null ||
+            selectedMainTab != MainTab.WEATHER
+    ) {
+        when {
+            showFeatureSearch -> {
+                focusManager.clearFocus()
+                showFeatureSearch = false
+                featureSearchQuery = ""
+            }
+            diaryState.searchOpen -> {
+                focusManager.clearFocus()
+                diaryState.searchOpen = false
+            }
+            expandedSection != null -> expandedSection = null
+            else -> selectedMainTab = MainTab.WEATHER
+        }
+    }
     var searchCardBounds by remember { mutableStateOf(Rect.Zero) }
     var searchButtonBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingSearchTarget by remember { mutableStateOf<FeatureSearchTarget?>(null) }
@@ -13020,6 +13050,14 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = updateInfo != null,
                     onDismiss = {},
+                    onBack = {
+            // Đang tải thì Back = hủy tải (giống nút Hủy tải); còn lại = Để sau
+            if (updateStage == 1) {
+                updateJob?.cancel()
+                updateJob = null
+            }
+            updateInfo = null
+        },
                     dismissOnBackdropClick = false
                 ) {
                     val shownUpdate = updateInfo ?: lastUpdateInfoHolder[0]
@@ -13050,6 +13088,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showDownloadPopup,
                     onDismiss = {},
+                    onBack = { if (manualCheckStage != 0) showDownloadPopup = false },
                     dismissOnBackdropClick = false
                 ) {
                     val dlTransition = rememberInfiniteTransition(label = "download_popup_anim")
@@ -13268,6 +13307,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showGreetingPopup,
                     onDismiss = {},
+                    onBack = { showGreetingPopup = false },
                     dismissOnBackdropClick = false
                 ) {
                     LiquidGlassPopupSurface(palette = palette) {
@@ -13309,6 +13349,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = liXiStage == 1 || liXiStage == 2,
                     onDismiss = {},
+                    onBack = { if (liXiStage == 1) liXiStage = 0 },
                     dismissOnBackdropClick = false
                 ) {
                     val shaking = liXiStage == 2
@@ -13430,6 +13471,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = liXiStage == 3,
                     onDismiss = {},
+                    onBack = { liXiStage = 0 },
                     dismissOnBackdropClick = false
                 ) {
                     val result = liXiResult
@@ -13527,6 +13569,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = xamStage == 1 || xamStage == 2,
                     onDismiss = {},
+                    onBack = { if (xamStage == 1) xamStage = 0 },
                     dismissOnBackdropClick = false
                 ) {
                     val shaking = xamStage == 2
@@ -13648,6 +13691,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = xamStage == 3,
                     onDismiss = {},
+                    onBack = { xamStage = 0 },
                     dismissOnBackdropClick = false
                 ) {
                     val result = xamResult
@@ -13931,6 +13975,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = coinOutcomePopup != null,
                     onDismiss = {},
+                    onBack = { coinOutcomePopup = null },
                     dismissOnBackdropClick = false
                 ) {
                     val outcome = coinOutcomePopup
@@ -14207,6 +14252,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = moodJournalScreen != 0,
                     onDismiss = { moodJournalScreen = 0 },
+                    onBack = { moodJournalScreen = if (moodJournalScreen == 2 || moodJournalScreen == 3) 1 else 0 },
                     dismissOnBackdropClick = false
                 ) {
                     MoodJournalPopupContent(
@@ -14303,6 +14349,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = foodResultPopup != null,
                     onDismiss = {},
+                    onBack = { foodResultPopup = null },
                     dismissOnBackdropClick = false
                 ) {
                     val foodData = foodResultPopup
@@ -14751,6 +14798,10 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = luckyResultPopup != null,
                     onDismiss = {},
+                    onBack = {
+                        luckyResultPopup = null
+                        showLuckyDisclaimerPopup = true
+                    },
                     dismissOnBackdropClick = false
                 ) {
                     val luckyData = luckyResultPopup
@@ -14890,6 +14941,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showLuckyDisclaimerPopup,
                     onDismiss = {},
+                    onBack = { showLuckyDisclaimerPopup = false },
                     dismissOnBackdropClick = false
                 ) {
                     LiquidGlassPopupSurface(palette = palette) {
@@ -15277,6 +15329,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showShareCardPopup,
                     onDismiss = {},
+                    onBack = { if (!isSavingShareCard) showShareCardPopup = false },
                     dismissOnBackdropClick = false
                 ) {
                     LiquidGlassPopupSurface(palette = palette) {
@@ -15506,6 +15559,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = cropSourceBitmap != null,
                     onDismiss = {},
+                    onBack = { cropSourceBitmap = null },
                     dismissOnBackdropClick = false
                 ) {
                     val cropSrc = cropSourceBitmap
@@ -15650,6 +15704,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showGreetingInput,
                     onDismiss = {},
+                    onBack = { showGreetingInput = false },
                     dismissOnBackdropClick = false
                 ) {
                     var draft by remember(showGreetingInput) { mutableStateOf(shareCardCustomGreeting ?: "") }
@@ -15861,6 +15916,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = newBadgeNow != null,
                     onDismiss = {},
+                    onBack = { badgeUnlockQueue = badgeUnlockQueue.drop(1) },
                     dismissOnBackdropClick = false
                 ) {
                     val shownBadge = lastNewBadgeHolder[0]
@@ -15881,6 +15937,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showRestoreConfirm,
                     onDismiss = {},
+                    onBack = { showRestoreConfirm = false },
                     dismissOnBackdropClick = false
                 ) {
                     val restoreData = pendingRestore
@@ -17151,6 +17208,7 @@ fun ThoiTietAmLichApp() {
                 AnimatedPopupOverlay(
                     visible = showBdayWishInput && bdayCardName != null,
                     onDismiss = {},
+                    onBack = { showBdayWishInput = false },
                     dismissOnBackdropClick = false
                 ) {
                     var draft by remember(showBdayWishInput) { mutableStateOf(bdayCardWish) }
@@ -18458,6 +18516,7 @@ private fun GoodBadDayDualPopups(
     AnimatedPopupOverlay(
         visible = advicePopup != null,
         onDismiss = {},
+        onBack = onCloseAdviceAndOpenDisclaimer,
         dismissOnBackdropClick = false
     ) {
         LiquidGlassPopupSurface(palette = palette) {
@@ -18539,6 +18598,7 @@ private fun GoodBadDayDualPopups(
     AnimatedPopupOverlay(
         visible = showDisclaimerPopup,
         onDismiss = {},
+        onBack = onCloseDisclaimer,
         dismissOnBackdropClick = false
     ) {
         LiquidGlassPopupSurface(palette = palette) {
