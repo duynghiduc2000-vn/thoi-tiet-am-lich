@@ -648,52 +648,59 @@ private fun CustomReminderDialog(
 
 // ------------------------------------------------------------------- list UI
 
-/** Một dòng sự kiện thủ công (có nút xóa) – dùng trong mục sự kiện của tháng. */
+/**
+ * Một dòng sự kiện thủ công (có nút xóa) – dùng trong mục sự kiện của tháng.
+ * Nền dùng chung kiểu kính với các pop-up của app ([LiquidGlassPopupSurface]) nên tự đổi theo chế độ sáng/tối.
+ */
 @Composable
-fun ManualEventRow(occ: EventOccurrence, onDelete: () -> Unit) {
+internal fun ManualEventRow(occ: EventOccurrence, palette: AdaptivePalette, onDelete: () -> Unit) {
     val e = occ.event
     EventTheme {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(EvField)
-                .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+        LiquidGlassPopupSurface(
+            palette = palette,
+            cornerRadius = 16.dp,
+            shadowElevation = 6.dp
         ) {
-            Box(
+            Row(
                 Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(EvPurple)
-            )
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    e.title.ifBlank { "Sự kiện" },
-                    color = EvText,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(EvPurple)
                 )
-                Text(
-                    ManualEventHelper.describeWhen(occ.startMillis, occ.endMillis, e.allDay),
-                    color = EvSub,
-                    fontSize = 13.sp
-                )
-                if (e.description.isNotBlank()) {
-                    Text(e.description, color = EvSub, fontSize = 13.sp, maxLines = 2)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Text(
+                        e.title.ifBlank { "Sự kiện" },
+                        color = palette.popupTextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        ManualEventHelper.describeWhen(occ.startMillis, occ.endMillis, e.allDay),
+                        color = palette.popupTextSecondary,
+                        fontSize = 13.sp
+                    )
+                    if (e.description.isNotBlank()) {
+                        Text(e.description, color = palette.popupTextSecondary, fontSize = 13.sp, maxLines = 2)
+                    }
+                    Text(
+                        "Nhắc: ${ManualEventHelper.reminderLabel(e.reminderMinutes)} • Lặp: ${e.repeat.label}",
+                        color = palette.popupTextSecondary.copy(alpha = 0.8f),
+                        fontSize = 12.sp
+                    )
                 }
-                Text(
-                    "Nhắc: ${ManualEventHelper.reminderLabel(e.reminderMinutes)} • Lặp: ${e.repeat.label}",
-                    color = EvSub.copy(alpha = 0.8f),
-                    fontSize = 12.sp
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Xóa sự kiện", tint = EvDanger)
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Default.Delete, contentDescription = "Xóa sự kiện", tint = EvDanger)
+                }
             }
         }
     }
@@ -713,7 +720,7 @@ internal fun ManualEventsList(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         occurrences.forEach { occ ->
             key(occ.event.id, occ.startMillis) {
-                ManualEventRow(occ) { pending = occ.event }
+                ManualEventRow(occ, palette) { pending = occ.event }
             }
         }
     }
