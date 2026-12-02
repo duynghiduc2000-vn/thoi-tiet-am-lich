@@ -11036,7 +11036,7 @@ fun ThoiTietAmLichApp() {
                                                         },
                                                         accentColor = accentCompose,
                                                         palette = palette,
-                                                        style = if (selected) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                                                        style = if (selected) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                                                         cornerRadius = 12.dp,
                                                         contentPadding = PaddingValues(horizontal = 17.dp),
                                                         modifier = Modifier.height(34.dp)
@@ -11046,7 +11046,7 @@ fun ThoiTietAmLichApp() {
                                                             fontSize = 14.sp,
                                                             maxLines = 1,
                                                             softWrap = false,
-                                                            fontWeight = FontWeight.SemiBold
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                                         )
                                                     }
                                                 }
