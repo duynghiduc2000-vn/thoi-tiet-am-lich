@@ -605,30 +605,19 @@ private fun NatalField(
     keyboardType: KeyboardType = KeyboardType.Number,
     enabled: Boolean = true
 ) {
-    OutlinedTextField(
+    // Ô nhập kiểu kính dùng chung của app (GlassInputField trong MainActivity.kt)
+    GlassInputField(
         value = value,
         onValueChange = onValueChange,
+        accentColor = accentColor,
+        palette = palette,
+        modifier = modifier,
         enabled = enabled,
-        label = {
-            Text(label, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary,
-            disabledTextColor = palette.textSecondary,
-            focusedBorderColor = accentColor,
-            unfocusedBorderColor = palette.border,
-            disabledBorderColor = palette.border.copy(alpha = 0.4f),
-            focusedLabelColor = accentColor,
-            unfocusedLabelColor = palette.textSecondary,
-            unfocusedContainerColor = palette.subtleBg,
-            focusedContainerColor = palette.subtleBg,
-            disabledContainerColor = palette.subtleBg
-        ),
-        modifier = modifier
+        label = {
+            Text(label, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     )
 }
 

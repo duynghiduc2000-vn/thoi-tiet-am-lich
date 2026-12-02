@@ -63,6 +63,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -3867,9 +3869,11 @@ private fun FeatureSearchCard(
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary
                 )
-                OutlinedTextField(
+                GlassInputField(
                     value = query,
                     onValueChange = onQueryChange,
+                    accentColor = accentColor,
+                    palette = palette,
                     singleLine = true,
                     placeholder = {
                         Text(
@@ -3891,16 +3895,6 @@ private fun FeatureSearchCard(
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = palette.textPrimary,
-                        unfocusedTextColor = palette.textPrimary,
-                        focusedBorderColor = accentColor,
-                        unfocusedBorderColor = palette.border,
-                        cursorColor = accentColor,
-                        unfocusedContainerColor = palette.subtleBg,
-                        focusedContainerColor = palette.subtleBg
-                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
@@ -12807,7 +12801,9 @@ fun ThoiTietAmLichApp() {
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
-                                    OutlinedTextField(
+                                    GlassInputField(
+                                        accentColor = accentCompose,
+                                        palette = palette,
                                         value = feedbackMessageInput,
                                         onValueChange = {
                                             feedbackMessageInput = it
@@ -12824,17 +12820,6 @@ fun ThoiTietAmLichApp() {
                                         },
                                         minLines = 3,
                                         maxLines = 6,
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedTextColor = palette.textPrimary,
-                                            unfocusedTextColor = palette.textPrimary,
-                                            focusedBorderColor = accentCompose,
-                                            unfocusedBorderColor = palette.border,
-                                            focusedLabelColor = accentCompose,
-                                            unfocusedLabelColor = palette.textSecondary,
-                                            unfocusedContainerColor = palette.subtleBg,
-                                            focusedContainerColor = palette.subtleBg
-                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .onFocusChanged { focusState ->
@@ -15701,24 +15686,24 @@ fun ThoiTietAmLichApp() {
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
+                            GlassInputField(
                                 value = draft,
                                 onValueChange = { draft = it.take(120) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                inPopup = true,
                                 placeholder = { Text("Ví dụ: Chúc bạn một ngày thật vui!", color = palette.popupTextSecondary) },
-                                supportingText = {
-                                    Text("${draft.length}/120", color = palette.popupTextSecondary)
-                                },
                                 minLines = 2,
                                 maxLines = 4,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = palette.popupTextPrimary,
-                                    unfocusedTextColor = palette.popupTextPrimary,
-                                    focusedBorderColor = accentCompose,
-                                    unfocusedBorderColor = palette.border,
-                                    cursorColor = accentCompose
-                                ),
                                 modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "${draft.length}/120",
+                                color = palette.popupTextSecondary,
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .padding(top = 4.dp, end = 4.dp)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedButton(
@@ -17209,26 +17194,26 @@ fun ThoiTietAmLichApp() {
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
+                            GlassInputField(
                                 value = draft,
                                 onValueChange = { draft = it.take(150) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                inPopup = true,
                                 placeholder = {
                                     Text("Ví dụ: Chúc mừng sinh nhật, chúc bạn luôn vui khỏe!", color = palette.popupTextSecondary)
                                 },
-                                supportingText = {
-                                    Text("${draft.length}/150", color = palette.popupTextSecondary)
-                                },
                                 minLines = 3,
                                 maxLines = 5,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = palette.popupTextPrimary,
-                                    unfocusedTextColor = palette.popupTextPrimary,
-                                    focusedBorderColor = accentCompose,
-                                    unfocusedBorderColor = palette.border,
-                                    cursorColor = accentCompose
-                                ),
                                 modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "${draft.length}/150",
+                                color = palette.popupTextSecondary,
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .padding(top = 4.dp, end = 4.dp)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Row(
@@ -17736,6 +17721,224 @@ private fun FlatSwitchRow(
     }
 }
 
+// ============================================================================================
+// Ô NHẬP / CỤM CHỌN KIỂU "KÍNH" DÙNG CHUNG (MainActivity, ManualEventUi, NatalChartUi)
+// ============================================================================================
+
+/**
+ * Hiệu ứng "bật lên" (pop-in) khi một khối vừa xuất hiện: phóng nhẹ từ 92% lên 100% + hiện dần,
+ * có chút nảy. [delayMs] dùng để các khối lần lượt bật lên (so le nhau).
+ */
+@Composable
+internal fun Modifier.popInEffect(delayMs: Int = 0): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMs > 0) delay(delayMs.toLong())
+        progress.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 380f))
+    }
+    return this.graphicsLayer {
+        val p = progress.value
+        val sc = 0.92f + 0.08f * p
+        scaleX = sc
+        scaleY = sc
+        alpha = p.coerceIn(0f, 1f)
+    }
+}
+
+/** Bấm được + hiệu ứng "nhún" (co lại rồi bật về) khi chạm. Không dùng ripple. */
+@Composable
+internal fun Modifier.popPressClickable(pressedScale: Float = 0.94f, onClick: () -> Unit): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 650f),
+        label = "popPressClickable"
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+}
+
+/**
+ * Ô nhập chữ kiểu kính dùng chung cho toàn app:
+ * - nền kính trong mờ (sáng ở trên, ánh màu nhấn ở dưới) + viền sáng;
+ * - khi chạm vào để nhập: viền chuyển sang màu nhấn, có vầng sáng và ô "nảy" lên nhẹ;
+ * - [inPopup] = true khi ô nằm trong pop-up (dùng màu chữ của pop-up).
+ */
+@Composable
+internal fun GlassInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    inPopup: Boolean = false,
+    cornerRadius: Dp = 14.dp,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val focus by animateFloatAsState(
+        targetValue = if (focused && enabled) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 450f),
+        label = "glassInputFocus"
+    )
+    val dark = palette.isDark
+    val textPrimary = if (inPopup) palette.popupTextPrimary else palette.textPrimary
+    val textSecondary = if (inPopup) palette.popupTextSecondary else palette.textSecondary
+    val restBorder = if (dark) {
+        Color.White.copy(alpha = if (inPopup) 0.34f else 0.20f)
+    } else {
+        Color.Black.copy(alpha = if (inPopup) 0.24f else 0.14f)
+    }
+    val fillTop = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.03f)
+    val fillBottom = accentColor.copy(alpha = if (dark) 0.07f else 0.08f)
+    val fillScale = if (enabled) 1f else 0.5f
+    // Khi có nhãn, OutlinedTextField chừa 8dp phía trên cho nhãn nổi -> nền kính phải bắt đầu từ viền
+    val topInsetDp = if (label != null) 8.dp else 0.dp
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .graphicsLayer {
+                val sc = 1f + 0.012f * focus
+                scaleX = sc
+                scaleY = sc
+            }
+            .drawBehind {
+                val top = topInsetDp.toPx()
+                val w = size.width
+                val h = size.height - top
+                if (w > 0f && h > 0f) {
+                    val r = cornerRadius.toPx()
+                    val f = focus.coerceIn(0f, 1f)
+                    if (f > 0.01f) {
+                        // Vầng sáng màu nhấn quanh ô khi đang nhập
+                        drawRoundRect(
+                            color = accentColor.copy(alpha = 0.22f * f),
+                            topLeft = Offset(-2.dp.toPx(), top - 2.dp.toPx()),
+                            size = Size(w + 4.dp.toPx(), h + 4.dp.toPx()),
+                            cornerRadius = CornerRadius(r + 2.dp.toPx()),
+                            style = Stroke(width = 5.dp.toPx())
+                        )
+                    }
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                fillTop.copy(alpha = fillTop.alpha * fillScale),
+                                fillBottom.copy(alpha = fillBottom.alpha * fillScale)
+                            ),
+                            startY = top,
+                            endY = top + h
+                        ),
+                        topLeft = Offset(0f, top),
+                        size = Size(w, h),
+                        cornerRadius = CornerRadius(r)
+                    )
+                }
+            },
+        enabled = enabled,
+        label = label,
+        placeholder = placeholder,
+        trailingIcon = trailingIcon,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        shape = RoundedCornerShape(cornerRadius),
+        interactionSource = interaction,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = textPrimary,
+            unfocusedTextColor = textPrimary,
+            disabledTextColor = textSecondary,
+            focusedBorderColor = accentColor,
+            unfocusedBorderColor = restBorder,
+            disabledBorderColor = restBorder.copy(alpha = restBorder.alpha * 0.5f),
+            focusedLabelColor = accentColor,
+            unfocusedLabelColor = textSecondary,
+            cursorColor = accentColor,
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent
+        )
+    )
+}
+
+/**
+ * Cụm / hàng chọn kiểu kính (chọn thời gian, nhắc nhở, lặp lại...): nền kính + vệt sáng góc trên +
+ * viền kính của app. Nếu có [onClick] thì bấm vào sẽ "nhún" xuống rồi bật về.
+ */
+@Composable
+internal fun GlassInputCard(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 18.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 600f),
+        label = "glassInputCardPress"
+    )
+    val dark = palette.isDark
+    val fillTop = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.03f)
+    val fillBottom = accentColor.copy(alpha = if (dark) 0.06f else 0.08f)
+    val glow = Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
+    val pressTint = if (dark) Color.White else Color.Black
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                val sc = 1f - 0.03f * press
+                scaleX = sc
+                scaleY = sc
+            }
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(fillTop, fillBottom)))
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glow, Color.Transparent),
+                        center = Offset(size.width * 0.10f, 0f),
+                        radius = size.width * 0.8f
+                    )
+                )
+                if (press > 0.01f) {
+                    drawRect(color = pressTint.copy(alpha = 0.07f * press))
+                }
+            }
+            .border(1.dp, palette.liquidGlassBorder, shape)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        content()
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ModernTextField(
@@ -17750,9 +17953,13 @@ private fun ModernTextField(
     /** Cỡ chữ của nhãn/mô tả trong ô. Mặc định (Unspecified) = giữ nguyên như cũ. */
     labelFontSize: TextUnit = TextUnit.Unspecified
 ) {
-    OutlinedTextField(
+    GlassInputField(
         value = value,
         onValueChange = onValueChange,
+        accentColor = accentColor,
+        palette = palette,
+        modifier = modifier,
+        singleLine = true,
         label = {
             if (marqueeLabel) {
                 Text(
@@ -17773,20 +17980,7 @@ private fun ModernTextField(
             } else {
                 Text(label, color = palette.textSecondary, fontSize = labelFontSize)
             }
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.textPrimary,
-            unfocusedTextColor = palette.textPrimary,
-            focusedBorderColor = accentColor,
-            unfocusedBorderColor = palette.border,
-            focusedLabelColor = accentColor,
-            unfocusedLabelColor = palette.textSecondary,
-            unfocusedContainerColor = palette.subtleBg,
-            focusedContainerColor = palette.subtleBg
-        ),
-        modifier = modifier
+        }
     )
 }
 

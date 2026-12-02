@@ -305,22 +305,29 @@ internal fun ManualEventDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1) Tên sự kiện
-                OutlinedTextField(
+                // 1) Tên sự kiện (ô kính dùng chung, các khối trong pop-up lần lượt "bật lên")
+                GlassInputField(
                     value = title,
                     onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Nhập tiêu đề sự kiện") },
+                    accentColor = accent,
+                    palette = palette,
+                    inPopup = true,
+                    cornerRadius = 18.dp,
                     singleLine = true,
-                    shape = RoundedCornerShape(18.dp)
+                    placeholder = { Text("Nhập tiêu đề sự kiện", color = palette.popupTextSecondary) },
+                    modifier = Modifier.fillMaxWidth().popInEffect(0)
                 )
 
                 // 2) Thời gian
+                GlassInputCard(
+                    palette = palette,
+                    accentColor = accent,
+                    cornerRadius = 18.dp,
+                    modifier = Modifier.fillMaxWidth().popInEffect(70)
+                ) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(palette.popupBoxBg)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Row(
@@ -351,31 +358,40 @@ internal fun ManualEventDialog(
                         onTime = { timePick = 1 }
                     )
                 }
+                }
 
                 // 3) Nội dung sự kiện
-                OutlinedTextField(
+                GlassInputField(
                     value = desc,
                     onValueChange = { desc = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Nội dung sự kiện") },
+                    accentColor = accent,
+                    palette = palette,
+                    inPopup = true,
+                    cornerRadius = 18.dp,
+                    placeholder = { Text("Nội dung sự kiện", color = palette.popupTextSecondary) },
                     minLines = 3,
                     maxLines = 6,
-                    shape = RoundedCornerShape(18.dp)
+                    modifier = Modifier.fillMaxWidth().popInEffect(140)
                 )
 
                 // 4) Nhắc nhở
-                SelectRow("Nhắc nhở", ManualEventHelper.reminderLabel(reminder), palette) {
+                SelectRow(
+                    "Nhắc nhở", ManualEventHelper.reminderLabel(reminder), palette, accent,
+                    Modifier.popInEffect(210)
+                ) {
                     showReminderPicker = true
                 }
 
                 // 5) Lặp lại
-                SelectRow("Lặp lại", repeat.label, palette) { showRepeatPicker = true }
+                SelectRow("Lặp lại", repeat.label, palette, accent, Modifier.popInEffect(280)) {
+                    showRepeatPicker = true
+                }
                 if (repeat == EventRepeat.NEVER) {
                     Text(
                         "Sự kiện không lặp lại sẽ tự xóa sau khi kết thúc.",
                         color = palette.popupTextSecondary,
                         fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 6.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp).popInEffect(340)
                     )
                 }
                 Spacer(Modifier.size(4.dp))
@@ -499,10 +515,10 @@ private fun DateTimeRow(
 private fun Pill(text: String, palette: AdaptivePalette, accent: Color, onClick: () -> Unit) {
     Box(
         Modifier
+            .popPressClickable(onClick = onClick)
             .clip(RoundedCornerShape(50))
             .background(accent.copy(alpha = 0.18f))
             .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(50))
-            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(text, color = palette.popupTextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -510,19 +526,31 @@ private fun Pill(text: String, palette: AdaptivePalette, accent: Color, onClick:
 }
 
 @Composable
-private fun SelectRow(label: String, value: String, palette: AdaptivePalette, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(palette.popupBoxBg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun SelectRow(
+    label: String,
+    value: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    GlassInputCard(
+        palette = palette,
+        accentColor = accent,
+        cornerRadius = 18.dp,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Text(label, color = palette.popupTextPrimary, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Text(value, color = palette.popupTextSecondary, fontSize = 14.sp)
-        Text("  ›", color = palette.popupTextSecondary, fontSize = 18.sp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = palette.popupTextPrimary, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(value, color = palette.popupTextSecondary, fontSize = 14.sp)
+            Text("  ›", color = palette.popupTextSecondary, fontSize = 18.sp)
+        }
     }
 }
 
@@ -603,13 +631,16 @@ private fun CustomReminderDialog(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(14.dp))
-            OutlinedTextField(
+            GlassInputField(
                 value = text,
                 onValueChange = { text = it.filter(Char::isDigit).take(4) },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                cornerRadius = 16.dp,
                 singleLine = true,
-                placeholder = { Text("Nhập số") },
+                placeholder = { Text("Nhập số", color = palette.popupTextSecondary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
