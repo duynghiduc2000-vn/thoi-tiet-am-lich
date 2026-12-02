@@ -10401,80 +10401,37 @@ fun ThoiTietAmLichApp() {
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(20.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(palette.liquidGlassBrush)
-                                                .border(1.dp, palette.liquidGlassBorder, RoundedCornerShape(20.dp))
-                                                .clickable(enabled = !isSyncing) {
-                                                    triggerManualWeatherSync()
-                                                }
-                                        ) {
-                                            Column(modifier = Modifier.padding(14.dp)) {
-                                                Icon(
-                                                    Icons.Default.Refresh,
-                                                    contentDescription = null,
-                                                    tint = accentCompose,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                Text(
-                                                    if (isSyncing) "Đang tải..." else "Cập nhật",
-                                                    color = palette.textPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp
-                                                )
-                                                Text(
-                                                    "Đồng bộ thời tiết",
-                                                    color = palette.textSecondary,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
+                                        GlassActionCard(
+                                            icon = Icons.Default.Refresh,
+                                            title = if (isSyncing) "Đang tải..." else "Cập nhật",
+                                            subtitle = "Đồng bộ thời tiết",
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            bounceEnabled = cardBounceEnabled,
+                                            enabled = !isSyncing,
+                                            onClick = { triggerManualWeatherSync() },
+                                            modifier = Modifier.weight(1f)
+                                        )
 
-                                        Surface(
-                                            shape = RoundedCornerShape(20.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .background(palette.liquidGlassBrush)
-                                                .border(1.dp, palette.liquidGlassBorder, RoundedCornerShape(20.dp))
-                                                .clickable {
-                                                    val pinned = WeatherLunarWidget.requestPinWidget(context)
-                                                    if (!pinned) {
-                                                        Toast.makeText(
-                                                            context,
-                                                            "Launcher hiện tại không hỗ trợ ghim tự động. Bạn nhấn giữ màn hình chính -> Tiện ích để thêm nhé.",
-                                                            Toast.LENGTH_LONG
-                                                        ).show()
-                                                    }
+                                        GlassActionCard(
+                                            icon = Icons.Default.AddToHomeScreen,
+                                            title = "Ghim Widget",
+                                            subtitle = "Ra màn hình chính",
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            bounceEnabled = cardBounceEnabled,
+                                            onClick = {
+                                                val pinned = WeatherLunarWidget.requestPinWidget(context)
+                                                if (!pinned) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Launcher hiện tại không hỗ trợ ghim tự động. Bạn nhấn giữ màn hình chính -> Tiện ích để thêm nhé.",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
                                                 }
-                                        ) {
-                                            Column(modifier = Modifier.padding(14.dp)) {
-                                                Icon(
-                                                    Icons.Default.AddToHomeScreen,
-                                                    contentDescription = null,
-                                                    tint = accentCompose,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                Text(
-                                                    "Ghim Widget",
-                                                    color = palette.textPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp
-                                                )
-                                                Text(
-                                                    "Ra màn hình chính",
-                                                    color = palette.textSecondary,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
 
                                     CollapsibleSectionCard(
@@ -17614,6 +17571,92 @@ internal fun CollapsibleSectionCard(
                     content()
                 }
             }
+        }
+    }
+}
+
+/**
+ * Nút dạng thẻ (Cập nhật, Ghim Widget) dùng chung phong cách với thẻ "Hôm nay cần biết":
+ * nền kính + vệt sáng phía trên + viền gradient, và hiệu ứng nảy nhẹ khi bấm
+ * (chỉ chạy khi người dùng bật "Hiệu ứng nảy khi bấm vào thẻ" trong Cài đặt).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GlassActionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    bounceEnabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    var tapCount by remember { mutableIntStateOf(0) }
+    val cardScale = rememberCardBounceScale(
+        bounceEnabled = bounceEnabled,
+        pulseKey = tapCount,
+        label = "glass_action_card_bounce"
+    )
+    val shape = RoundedCornerShape(20.dp)
+
+    Surface(
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = palette.textPrimary,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .glassHeaderSurface(palette, accentColor, false, shape)
+            .clickable(enabled = enabled) {
+                tapCount += 1
+                onClick()
+            }
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                title,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipToBounds()
+                    .basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        repeatDelayMillis = 1200,
+                        velocity = 24.dp
+                    )
+            )
+            Text(
+                subtitle,
+                color = palette.textSecondary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipToBounds()
+                    .basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        repeatDelayMillis = 1200,
+                        velocity = 24.dp
+                    )
+            )
         }
     }
 }
