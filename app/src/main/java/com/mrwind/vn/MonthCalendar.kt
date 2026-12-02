@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1365,11 +1366,11 @@ private fun McFinderCard(
         ) {
             AuspiciousActivity.entries.forEach { a ->
                 val on = a == selected
-                McPill(
+                McGlassActionButton(
                     text = a.label.substringBefore(" /"),
-                    color = accent,
-                    filled = on,
-                    textColor = if (on) palette.onAccentText else palette.textPrimary,
+                    accent = accent,
+                    palette = palette,
+                    style = if (on) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                     onClick = { onSelect(if (on) null else a) }
                 )
             }
@@ -1414,11 +1415,11 @@ private fun McFinderCard(
             }
             error?.let { Text(it, fontSize = 11.5.sp, color = MC_RED) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            McPill(
+            McGlassActionButton(
                 text = "Tìm",
-                color = accent,
-                filled = true,
-                textColor = palette.onAccentText,
+                accent = accent,
+                palette = palette,
+                style = GlassPillStyle.SOLID,
                 onClick = {
                     val parsed = mcParseBirth(dText, mText, yText, male)
                     if (parsed == null) {
@@ -1431,10 +1432,11 @@ private fun McFinderCard(
                 },
                 modifier = Modifier.weight(1f)
             )
-            McPill(
+            McGlassActionButton(
                 text = "Xóa",
-                color = MC_RED,
-                filled = false,
+                accent = MC_RED,
+                palette = palette,
+                style = GlassPillStyle.GLASS,
                 textColor = MC_RED,
                 onClick = clearAll,
                 modifier = Modifier.weight(1f)
@@ -1581,6 +1583,42 @@ private fun McAddButton(
                 style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
             )
         }
+    }
+}
+
+/**
+ * Nút hành động kiểu kính (Tìm / Xóa trong thẻ "Tìm ngày tốt"): dùng chung GlassPillButton của app,
+ * giữ nguyên cỡ chữ 12sp và đệm 14x7dp như McPill cũ nên kích thước nút không đổi.
+ * [textColor] = null thì để GlassPillButton tự chọn màu chữ theo [style].
+ */
+@Composable
+private fun McGlassActionButton(
+    text: String,
+    accent: Color,
+    palette: AdaptivePalette,
+    style: GlassPillStyle,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    textColor: Color? = null
+) {
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        modifier = modifier,
+        style = style,
+        cornerRadius = 50.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+        labelTextStyle = false
+    ) {
+        Text(
+            text,
+            color = textColor ?: LocalContentColor.current,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

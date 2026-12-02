@@ -7586,61 +7586,69 @@ private fun TuViCanChiSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Button(
+                    GlassPillButton(
                         onClick = { saveTuViCard() },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
                         enabled = !isSavingCard,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = palette.onAccentText
-                        ),
+                        cornerRadius = 16.dp,
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            if (isSavingCard) "Đang tạo..." else "Tải ảnh",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (isSavingCard) "Đang tạo..." else "Tải ảnh",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
-                    Button(
+                    GlassPillButton(
                         onClick = { shareTuViCard() },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
                         enabled = !isSavingCard,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = palette.onAccentText
-                        ),
+                        cornerRadius = 16.dp,
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            "Chia sẻ",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                "Chia sẻ",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
-                OutlinedButton(
+                GlassPillButton(
                     onClick = {
                         TuViCanChiStore.clear(context)
                         birth = null
@@ -7650,21 +7658,28 @@ private fun TuViCanChiSection(
                         genderChoice = null
                         formError = null
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    accentColor = accentColor,
+                    palette = palette,
+                    style = GlassPillStyle.GLASS,
+                    cornerRadius = 14.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = null,
-                        tint = palette.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "Xóa ngày sinh để nhập lại",
-                        color = palette.textPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Xóa ngày sinh để nhập lại",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -8273,32 +8288,21 @@ internal fun GlassPopupButton(
     }
 }
 
-/** Nút tăng / giảm của bộ chọn giờ; giữ ngón tay thì tự lặp. */
+/** Nút tăng / giảm của bộ chọn giờ (kính); giữ ngón tay thì tự lặp. */
 @Composable
-private fun GlassTimeStepButton(label: String, palette: AdaptivePalette, onStep: () -> Unit) {
-    val current by rememberUpdatedState(onStep)
-    val scope = rememberCoroutineScope()
-    Box(
-        contentAlignment = Alignment.Center,
+private fun GlassTimeStepButton(label: String, palette: AdaptivePalette, accent: Color, onStep: () -> Unit) {
+    GlassPillButton(
+        onClick = onStep,
+        accentColor = accent,
+        palette = palette,
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 16.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false,
+        repeatWhilePressed = true,
         modifier = Modifier
             .width(72.dp)
             .height(40.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.popupBoxBg)
-            .pointerInput(Unit) {
-                detectTapGestures(onPress = {
-                    current()
-                    val job = scope.launch {
-                        delay(420)
-                        while (true) {
-                            current()
-                            delay(90)
-                        }
-                    }
-                    tryAwaitRelease()
-                    job.cancel()
-                })
-            }
     ) {
         Text(label, color = palette.popupTextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
@@ -8307,15 +8311,19 @@ private fun GlassTimeStepButton(label: String, palette: AdaptivePalette, onStep:
 @Composable
 private fun GlassTimeColumn(value: Int, unit: String, palette: AdaptivePalette, accent: Color, onChange: (Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassTimeStepButton("▲", palette) { onChange(value + 1) }
-        Box(
-            contentAlignment = Alignment.Center,
+        GlassTimeStepButton("▲", palette, accent) { onChange(value + 1) }
+        GlassPillButton(
+            onClick = {},
+            accentColor = accent,
+            palette = palette,
+            style = GlassPillStyle.SOFT,
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(0.dp),
+            labelTextStyle = false,
+            interactive = false,
             modifier = Modifier
                 .width(86.dp)
                 .height(72.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(accent.copy(alpha = 0.16f))
-                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
         ) {
             Text(
                 String.format(Locale.US, "%02d", value),
@@ -8324,7 +8332,7 @@ private fun GlassTimeColumn(value: Int, unit: String, palette: AdaptivePalette, 
                 fontWeight = FontWeight.ExtraBold
             )
         }
-        GlassTimeStepButton("▼", palette) { onChange(value - 1) }
+        GlassTimeStepButton("▼", palette, accent) { onChange(value - 1) }
         Text(unit, color = palette.popupTextSecondary, fontSize = 12.sp)
     }
 }
@@ -8361,8 +8369,32 @@ internal fun GlassTimePickerContent(
         }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            GlassPopupButton("Hủy", onCancel, palette, accent, Modifier.weight(1f), filled = false)
-            GlassPopupButton("Ok", { onConfirm(h, m) }, palette, accent, Modifier.weight(1f))
+            GlassPillButton(
+                onClick = onCancel,
+                accentColor = accent,
+                palette = palette,
+                style = GlassPillStyle.GLASS,
+                cornerRadius = 50.dp,
+                labelTextStyle = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+            GlassPillButton(
+                onClick = { onConfirm(h, m) },
+                accentColor = accent,
+                palette = palette,
+                style = GlassPillStyle.SOLID,
+                cornerRadius = 50.dp,
+                labelTextStyle = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Text("Ok", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            }
         }
     }
 }
@@ -10662,41 +10694,50 @@ fun ThoiTietAmLichApp() {
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            OutlinedButton(
+                                            GlassPillButton(
                                                 onClick = { shareTodayCard() },
+                                                accentColor = accentCompose,
+                                                palette = palette,
                                                 enabled = !isSharingCard,
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                                                style = GlassPillStyle.GLASS,
+                                                cornerRadius = 16.dp,
                                                 contentPadding = PaddingValues(horizontal = 8.dp),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(46.dp)
                                             ) {
-                                                Icon(
-                                                    Icons.Default.Share,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Chia sẻ thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(
+                                                        Icons.Default.Share,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Chia sẻ thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                                }
                                             }
-                                            OutlinedButton(
+                                            // Nút chính: nền màu chủ đề của app (SOLID), chữ/icon tự đổi sang onAccentText
+                                            GlassPillButton(
                                                 onClick = { saveTodayCard() },
+                                                accentColor = accentCompose,
+                                                palette = palette,
                                                 enabled = !isSharingCard,
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                                                style = GlassPillStyle.SOLID,
+                                                cornerRadius = 16.dp,
                                                 contentPadding = PaddingValues(horizontal = 8.dp),
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(46.dp)
                                             ) {
-                                                Icon(
-                                                    Icons.Default.Download,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Lưu thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(
+                                                        Icons.Default.Download,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Lưu thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                                                }
                                             }
                                         }
                                     }
@@ -11098,13 +11139,14 @@ fun ThoiTietAmLichApp() {
                                                         fontWeight = FontWeight.Medium,
                                                         modifier = Modifier.weight(1f)
                                                     )
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(50))
-                                                            .background(accentCompose.copy(alpha = 0.18f))
-                                                            .border(1.dp, accentCompose.copy(alpha = 0.5f), RoundedCornerShape(50))
-                                                            .clickable { pickReminderTime() }
-                                                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                                                    GlassPillButton(
+                                                        onClick = { pickReminderTime() },
+                                                        accentColor = accentCompose,
+                                                        palette = palette,
+                                                        style = GlassPillStyle.GLASS,
+                                                        cornerRadius = 50.dp,
+                                                        labelTextStyle = false,
+                                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                                                     ) {
                                                         Text(
                                                             "⏰ " + CheckInReminder.timeLabel(reminderHour, reminderMinute),
@@ -12193,23 +12235,27 @@ fun ThoiTietAmLichApp() {
                                                 }
 
                                                 if (ageHistory.isNotEmpty()) {
-                                                    OutlinedButton(
+                                                    GlassPillButton(
                                                         onClick = {
                                                             AppPrefs.clearAgeHistory(context)
                                                             ageHistory = emptyList()
                                                             showAgeHistoryClearedPopup = true
                                                         },
-                                                        shape = RoundedCornerShape(12.dp),
+                                                        accentColor = accentCompose,
+                                                        palette = palette,
+                                                        style = GlassPillStyle.GLASS,
+                                                        cornerRadius = 12.dp,
                                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                                     ) {
-                                                        Icon(
-                                                            Icons.Default.DeleteSweep,
-                                                            contentDescription = null,
-                                                            tint = palette.textPrimary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("Xóa lịch sử", color = palette.textPrimary, fontSize = 12.sp)
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            Icon(
+                                                                Icons.Default.DeleteSweep,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text("Xóa lịch sử", fontSize = 12.sp)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -15557,26 +15603,39 @@ fun ThoiTietAmLichApp() {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
+                                    // Hai ô vuông bo góc phủ hiệu ứng liquid glass
+                                    GlassPillButton(
                                         onClick = { shareCardImage(shareCardBitmap, "TheThoiTiet") },
+                                        accentColor = accentCompose,
+                                        palette = palette,
                                         enabled = shareCardBitmap != null && !isSavingShareCard && !isSharingCard,
-                                        modifier = Modifier.size(32.dp)
+                                        cornerRadius = 12.dp,
+                                        contentPadding = PaddingValues(0.dp),
+                                        labelTextStyle = false,
+                                        modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
                                             Icons.Default.Share,
                                             contentDescription = "Chia sẻ",
-                                            tint = palette.popupTextSecondary
+                                            tint = palette.popupTextSecondary,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    IconButton(
+                                    GlassPillButton(
                                         onClick = { showShareCardPopup = false },
-                                        modifier = Modifier.size(32.dp)
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        cornerRadius = 12.dp,
+                                        contentPadding = PaddingValues(0.dp),
+                                        labelTextStyle = false,
+                                        modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
                                             Icons.Default.Close,
                                             contentDescription = "Đóng",
-                                            tint = palette.popupTextSecondary
+                                            tint = palette.popupTextSecondary,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
@@ -15619,90 +15678,93 @@ fun ThoiTietAmLichApp() {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassPillButton(
                                     onClick = {
                                         sharePhotoPickerLauncher.launch(
                                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                         )
                                     },
+                                    accentColor = accentCompose,
+                                    palette = palette,
                                     enabled = !isSavingShareCard,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.popupTextPrimary
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                ) {
-                                    Text(if (shareCardPhoto == null) "📷 Ảnh của bạn" else "📷 Chọn ảnh khác", fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { showGreetingInput = true },
-                                    enabled = !isSavingShareCard,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.popupTextPrimary
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                ) {
-                                    Text(if (shareCardCustomGreeting == null) "✍️ Nhập câu chúc" else "✍️ Sửa câu chúc", fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                            }
-
-                            if (shareCardPhoto != null) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                OutlinedButton(
-                                    onClick = { cropSourceBitmap = shareCardPhotoOriginal },
-                                    enabled = !isSavingShareCard && shareCardPhotoOriginal != null,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.popupTextPrimary
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                ) {
-                                    Text("✂️ Cắt / căn lại", fontWeight = FontWeight.Bold, maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                            shareCardPhoto = null
-                                            shareCardPhotoOriginal = null
-                                            regenerateShareCard(keepGreeting = true)
-                                        },
-                                    enabled = !isSavingShareCard,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.popupTextPrimary
-                                    ),
                                     contentPadding = PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(44.dp)
                                 ) {
                                     Text(
-                                        "🎨 Dùng nền ngẫu nhiên",
+                                        if (shareCardPhoto == null) "📷 Ảnh của bạn" else "📷 Chọn ảnh khác",
+                                        color = palette.popupTextPrimary,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier
-                                            .clipToBounds()
-                                            .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                repeatDelayMillis = 1200,
-                                                velocity = 24.dp
-                                            )
+                                        maxLines = 1
                                     )
                                 }
+                                GlassPillButton(
+                                    onClick = { showGreetingInput = true },
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    enabled = !isSavingShareCard,
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                ) {
+                                    Text(
+                                        if (shareCardCustomGreeting == null) "✍️ Nhập câu chúc" else "✍️ Sửa câu chúc",
+                                        color = palette.popupTextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            if (shareCardPhoto != null) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    GlassPillButton(
+                                        onClick = { cropSourceBitmap = shareCardPhotoOriginal },
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        enabled = !isSavingShareCard && shareCardPhotoOriginal != null,
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                    ) {
+                                        Text("✂️ Cắt / căn lại", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    GlassPillButton(
+                                        onClick = {
+                                            shareCardPhoto = null
+                                            shareCardPhotoOriginal = null
+                                            regenerateShareCard(keepGreeting = true)
+                                        },
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        enabled = !isSavingShareCard,
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                    ) {
+                                        Text(
+                                            "🎨 Dùng nền ngẫu nhiên",
+                                            color = palette.popupTextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier
+                                                .clipToBounds()
+                                                .basicMarquee(
+                                                    iterations = Int.MAX_VALUE,
+                                                    repeatDelayMillis = 1200,
+                                                    velocity = 24.dp
+                                                )
+                                        )
+                                    }
                                 }
                             }
 
@@ -15712,51 +15774,58 @@ fun ThoiTietAmLichApp() {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassPillButton(
                                     onClick = { regenerateShareCard(keepBackground = shareCardPhoto != null, keepGreeting = shareCardPhoto == null) },
+                                    accentColor = accentCompose,
+                                    palette = palette,
                                     enabled = cardBmp != null && !isSavingShareCard &&
                                         !(shareCardPhoto != null && shareCardCustomGreeting != null),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.popupTextPrimary
-                                    ),
                                     contentPadding = PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (shareCardPhoto == null) "Đổi nền" else "Đổi câu chúc", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Refresh,
+                                            contentDescription = null,
+                                            tint = palette.popupTextPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            if (shareCardPhoto == null) "Đổi nền" else "Đổi câu chúc",
+                                            color = palette.popupTextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
-                                Button(
+                                // Nút chính: kính màu nhấn đặc (SOLID) giữ nổi bật như trước
+                                GlassPillButton(
                                     onClick = { saveShareCard() },
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    style = GlassPillStyle.SOLID,
                                     enabled = cardBmp != null && !isSavingShareCard,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
                                     contentPadding = PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Default.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        if (isSavingShareCard) "Đang lưu..." else "Tải về",
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Download,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            if (isSavingShareCard) "Đang lưu..." else "Tải về",
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -15845,35 +15914,31 @@ fun ThoiTietAmLichApp() {
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    OutlinedButton(
+                                    GlassPillButton(
                                         onClick = { cropSourceBitmap = null },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = palette.popupTextPrimary
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
-                                    OutlinedButton(
+                                    GlassPillButton(
                                         onClick = {
                                             zoom = 1f
                                             offX = 0f
                                             offY = 0f
                                         },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = palette.popupTextPrimary
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("Đặt lại", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("Đặt lại", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
-                                    Button(
+                                    GlassPillButton(
                                         onClick = {
                                             // Quy khung hiển thị về vùng cắt trên ảnh gốc (đơn vị điểm ảnh)
                                             val sc = baseScale() * zoom
@@ -15891,11 +15956,9 @@ fun ThoiTietAmLichApp() {
                                                 regenerateShareCard(keepGreeting = true)
                                             }
                                         },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCompose,
-                                            contentColor = palette.onAccentText
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        style = GlassPillStyle.SOLID,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
@@ -15948,52 +16011,46 @@ fun ThoiTietAmLichApp() {
                                     .padding(top = 4.dp, end = 4.dp)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
+                            GlassPillButton(
                                 onClick = {
                                     shareCardCustomGreeting = null
                                     showGreetingInput = false
                                     // Chỉ random câu chúc, KHÔNG đổi nền
                                     if (shareCardBitmap != null) regenerateShareCard(keepBackground = true)
                                 },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = palette.popupTextPrimary
-                                ),
+                                accentColor = accentCompose,
+                                palette = palette,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(44.dp)
                             ) {
-                                Text("🎲 Dùng câu chúc ngẫu nhiên", fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("🎲 Dùng câu chúc ngẫu nhiên", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassPillButton(
                                     onClick = { showGreetingInput = false },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = palette.popupTextPrimary
-                                    ),
+                                    accentColor = accentCompose,
+                                    palette = palette,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                 ) {
-                                    Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
-                                Button(
+                                GlassPillButton(
                                     onClick = {
                                         val text = draft.trim()
                                         shareCardCustomGreeting = text.ifEmpty { null }
                                         showGreetingInput = false
                                         if (shareCardBitmap != null) regenerateShareCard(keepBackground = true)
                                     },
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCompose,
-                                        contentColor = palette.onAccentText
-                                    ),
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    style = GlassPillStyle.SOLID,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -18269,10 +18326,16 @@ internal fun GlassPillButton(
     cornerRadius: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     labelTextStyle: Boolean = true,
+    /** false = chỉ là ô kính hiển thị (không bấm, không nhún). */
+    interactive: Boolean = true,
+    /** true = giữ ngón tay thì tự gọi [onClick] lặp lại (dùng cho nút tăng/giảm). */
+    repeatWhilePressed: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val interaction = remember { MutableInteractionSource() }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val holdScope = rememberCoroutineScope()
     val pressed by interaction.collectIsPressedAsState()
     val press by animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
@@ -18335,12 +18398,40 @@ internal fun GlassPillButton(
                     )
                 }
             )
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = androidx.compose.ui.semantics.Role.Button,
-                onClick = onClick
+            .then(
+                if (!interactive) {
+                    Modifier
+                } else if (repeatWhilePressed) {
+                    Modifier.pointerInput(enabled) {
+                        if (!enabled) return@pointerInput
+                        detectTapGestures(onPress = { offset ->
+                            val press = androidx.compose.foundation.interaction.PressInteraction.Press(offset)
+                            interaction.emit(press)
+                            currentOnClick()
+                            val job = holdScope.launch {
+                                delay(420)
+                                while (true) {
+                                    currentOnClick()
+                                    delay(90)
+                                }
+                            }
+                            val released = tryAwaitRelease()
+                            job.cancel()
+                            interaction.emit(
+                                if (released) androidx.compose.foundation.interaction.PressInteraction.Release(press)
+                                else androidx.compose.foundation.interaction.PressInteraction.Cancel(press)
+                            )
+                        })
+                    }
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        role = androidx.compose.ui.semantics.Role.Button,
+                        onClick = onClick
+                    )
+                }
             )
             .padding(contentPadding)
     ) {

@@ -2137,16 +2137,21 @@ private fun CheckInCalendarScreen(
     }
 
     Spacer(modifier = Modifier.height(12.dp))
-    OutlinedButton(
+    // Nút kính giống "Huy hiệu"/"Nối chuỗi". Giữ nguyên cao 46dp (hiệu ứng nhún chỉ thu nhỏ nút,
+    // không làm nút phình ra), thêm đệm dưới để nút không sát mép dưới của pop-up.
+    GlassPillButton(
         onClick = onClose,
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+        accentColor = accent,
+        palette = palette,
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .height(46.dp),
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 16.dp
     ) {
-        Text("Đóng", fontWeight = FontWeight.Bold)
+        Text("Đóng", fontWeight = FontWeight.Bold, color = palette.popupTextPrimary)
     }
+    Spacer(modifier = Modifier.height(6.dp))
 }
 
 @Composable

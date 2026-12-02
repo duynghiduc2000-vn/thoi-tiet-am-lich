@@ -37,6 +37,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,13 +52,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -491,35 +489,49 @@ internal fun TarotSection(
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
+                        GlassPillButton(
                             onClick = { saveCard() },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.SOLID,
                             enabled = !isSaving,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = palette.onAccentText),
+                            cornerRadius = 16.dp,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (isSaving) "Đang tạo..." else "Tải ảnh", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (isSaving) "Đang tạo..." else "Tải ảnh", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            }
                         }
-                        OutlinedButton(
+                        GlassPillButton(
                             onClick = { shareCard() },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.GLASS,
                             enabled = !isSharing,
-                            shape = RoundedCornerShape(16.dp),
+                            cornerRadius = 16.dp,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                         ) {
-                            Icon(Icons.Default.Share, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                if (isSharing) "Đang tạo..." else "Chia sẻ",
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isSharing) "Đang tạo..." else "Chia sẻ",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -542,7 +554,7 @@ internal fun TarotSection(
                         )
                     }
                 }
-                OutlinedButton(
+                GlassPillButton(
                     onClick = {
                         TarotStore.clear(context)
                         // Xóa lịch sử không được làm hiện lại pop-up "thành tâm" trong cùng ngày
@@ -557,12 +569,21 @@ internal fun TarotSection(
                             shuffleT.snapTo(0f)
                         }
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    accentColor = accentColor,
+                    palette = palette,
+                    style = GlassPillStyle.GLASS,
+                    cornerRadius = 14.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Delete, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Xóa lịch sử rút bài", color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Xóa lịch sử rút bài", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
