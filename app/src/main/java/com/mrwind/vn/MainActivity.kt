@@ -69,11 +69,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -243,6 +245,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.draw.blur
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.SideEffect
 import android.view.WindowManager
 import kotlinx.coroutines.Dispatchers
@@ -8501,9 +8504,9 @@ fun ThoiTietAmLichApp() {
     var searchResults by remember { mutableStateOf<List<WeatherService.SearchLocationResult>>(emptyList()) }
     var locationSearchMsg by remember { mutableStateOf<String?>(null) }
 
-    var lookupDayInput by remember { mutableStateOf(nowCal.get(Calendar.DAY_OF_MONTH).toString()) }
-    var lookupMonthInput by remember { mutableStateOf((nowCal.get(Calendar.MONTH) + 1).toString()) }
-    var lookupYearInput by remember { mutableStateOf(nowCal.get(Calendar.YEAR).toString()) }
+    var lookupDayInput by remember { mutableStateOf("") }
+    var lookupMonthInput by remember { mutableStateOf("") }
+    var lookupYearInput by remember { mutableStateOf("") }
     var lookupError by remember { mutableStateOf<String?>(null) }
     var lunarHistory by remember { mutableStateOf(AppPrefs.getLunarHistory(context)) }
     var lunarResultPopup by remember { mutableStateOf<LunarResultPopupData?>(null) }
@@ -8512,19 +8515,17 @@ fun ThoiTietAmLichApp() {
     val lunarInsight = remember(context) { BirthdayHelper.getLunarUsefulInsightForToday(context) }
     var dailyNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
 
-    var ageDayInput by remember { mutableStateOf("1") }
-    var ageMonthInput by remember { mutableStateOf("1") }
-    var ageYearInput by remember { mutableStateOf("2000") }
+    var ageDayInput by remember { mutableStateOf("") }
+    var ageMonthInput by remember { mutableStateOf("") }
+    var ageYearInput by remember { mutableStateOf("") }
     var ageError by remember { mutableStateOf<String?>(null) }
     var ageHistory by remember { mutableStateOf(AppPrefs.getAgeHistory(context)) }
     var ageResultPopup by remember { mutableStateOf<AgeResultPopupData?>(null) }
     var showAgeHistoryClearedPopup by remember { mutableStateOf(false) }
 
     var todoTasks by remember { mutableStateOf(TodoHelper.ensureCurrentDayOrReset(context)) }
-    var todoHourInput by remember { mutableStateOf(nowCal.get(Calendar.HOUR_OF_DAY).toString()) }
-    var todoMinuteInput by remember {
-        mutableStateOf(((nowCal.get(Calendar.MINUTE) + 1) % 60).toString())
-    }
+    var todoHourInput by remember { mutableStateOf("") }
+    var todoMinuteInput by remember { mutableStateOf("") }
     var todoTitleInput by remember { mutableStateOf("") }
     var todoError by remember { mutableStateOf<String?>(null) }
     var activeTodoPopup by remember { mutableStateOf<TodoTaskItem?>(null) }
@@ -8537,8 +8538,8 @@ fun ThoiTietAmLichApp() {
         checkInReloadSignal++
     }
     var bdayNameInput by remember { mutableStateOf("") }
-    var bdayDayInput by remember { mutableStateOf("1") }
-    var bdayMonthInput by remember { mutableStateOf("1") }
+    var bdayDayInput by remember { mutableStateOf("") }
+    var bdayMonthInput by remember { mutableStateOf("") }
     var bdayError by remember { mutableStateOf<String?>(null) }
 
     var holidayReminderEnabled by remember { mutableStateOf(AppPrefs.isHolidayReminderEnabled(context)) }
@@ -10667,30 +10668,26 @@ fun ThoiTietAmLichApp() {
                                                 ) {
                                                     themeLabels.forEachIndexed { idx, label ->
                                                         val selected = appThemeMode == idx
-                                                        FilterChip(
-                                                            selected = selected,
-                                                            shape = RoundedCornerShape(12.dp),
-                                                            colors = FilterChipDefaults.filterChipColors(
-                                                                containerColor = palette.subtleBg,
-                                                                labelColor = palette.textPrimary,
-                                                                selectedContainerColor = accentCompose,
-                                                                selectedLabelColor = palette.onAccentText
-                                                            ),
+                                                        GlassPillButton(
                                                             onClick = {
                                                                 appThemeMode = idx
                                                                 AppPrefs.setAppThemeMode(context, idx)
                                                             },
-                                                            label = {
-                                                                Text(
-                                                                    label,
-                                                                    fontSize = 12.sp,
-                                                                    maxLines = 1,
-                                                                    softWrap = false,
-                                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                                )
-                                                            },
+                                                            accentColor = accentCompose,
+                                                            palette = palette,
+                                                            style = if (selected) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                                            cornerRadius = 12.dp,
+                                                            contentPadding = PaddingValues(horizontal = 17.dp),
                                                             modifier = Modifier.height(34.dp)
-                                                        )
+                                                        ) {
+                                                            Text(
+                                                                label,
+                                                                fontSize = 12.sp,
+                                                                maxLines = 1,
+                                                                softWrap = false,
+                                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -11031,22 +11028,27 @@ fun ThoiTietAmLichApp() {
                                             ) {
                                                 items(bgLabels.size) { idx ->
                                                     val selected = widgetBgMode == idx
-                                                    FilterChip(
-                                                        selected = selected,
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = palette.subtleBg,
-                                                            labelColor = palette.textPrimary,
-                                                            selectedContainerColor = accentCompose.copy(alpha = 0.22f),
-                                                            selectedLabelColor = palette.textPrimary
-                                                        ),
+                                                    GlassPillButton(
                                                         onClick = {
                                                             widgetBgMode = idx
                                                             AppPrefs.setWidgetBgMode(context, idx)
                                                             WeatherLunarWidget.updateAllWidgets(context)
                                                         },
-                                                        label = { Text(bgLabels[idx], fontWeight = FontWeight.SemiBold) }
-                                                    )
+                                                        accentColor = accentCompose,
+                                                        palette = palette,
+                                                        style = if (selected) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                                                        cornerRadius = 12.dp,
+                                                        contentPadding = PaddingValues(horizontal = 17.dp),
+                                                        modifier = Modifier.height(34.dp)
+                                                    ) {
+                                                        Text(
+                                                            bgLabels[idx],
+                                                            fontSize = 14.sp,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -11825,7 +11827,7 @@ fun ThoiTietAmLichApp() {
                                                         ageDayInput = it.filter { ch -> ch.isDigit() }.take(2)
                                                         ageError = null
                                                     },
-                                                    label = "Ngày sinh",
+                                                    label = "Ngày",
                                                     accentColor = accentCompose,
                                                     palette = palette,
                                                     modifier = Modifier
@@ -11845,7 +11847,7 @@ fun ThoiTietAmLichApp() {
                                                         ageMonthInput = it.filter { ch -> ch.isDigit() }.take(2)
                                                         ageError = null
                                                     },
-                                                    label = "Tháng sinh",
+                                                    label = "Tháng",
                                                     accentColor = accentCompose,
                                                     palette = palette,
                                                     modifier = Modifier
@@ -11865,7 +11867,7 @@ fun ThoiTietAmLichApp() {
                                                         ageYearInput = it.filter { ch -> ch.isDigit() }.take(4)
                                                         ageError = null
                                                     },
-                                                    label = "Năm sinh",
+                                                    label = "Năm",
                                                     accentColor = accentCompose,
                                                     palette = palette,
                                                     modifier = Modifier
@@ -12590,7 +12592,7 @@ fun ThoiTietAmLichApp() {
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Button(
+                                    GlassPillButton(
                                         onClick = {
                                             backupMessage = null
                                             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -12605,11 +12607,10 @@ fun ThoiTietAmLichApp() {
                                             }
                                         },
                                         enabled = !backupBusy,
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCompose,
-                                            contentColor = palette.onAccentText
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        style = GlassPillStyle.SOLID,
+                                        cornerRadius = 16.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -12617,7 +12618,7 @@ fun ThoiTietAmLichApp() {
                                     ) {
                                         Text("📤 Xuất file", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
-                                    OutlinedButton(
+                                    GlassPillButton(
                                         onClick = {
                                             backupMessage = null
                                             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -12635,10 +12636,10 @@ fun ThoiTietAmLichApp() {
                                             }
                                         },
                                         enabled = !backupBusy,
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = palette.textPrimary
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        style = GlassPillStyle.GLASS,
+                                        cornerRadius = 16.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -12670,7 +12671,7 @@ fun ThoiTietAmLichApp() {
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Button(
+                                    GlassPillButton(
                                         onClick = {
                                             if (diaryState.pinEnabled && !diaryState.unlocked) {
                                                 Toast.makeText(
@@ -12693,11 +12694,10 @@ fun ThoiTietAmLichApp() {
                                             }
                                         },
                                         enabled = !backupBusy,
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCompose,
-                                            contentColor = palette.onAccentText
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        style = GlassPillStyle.SOLID,
+                                        cornerRadius = 16.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -12705,7 +12705,7 @@ fun ThoiTietAmLichApp() {
                                     ) {
                                         Text("📤 Xuất nhật kí", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
-                                    OutlinedButton(
+                                    GlassPillButton(
                                         onClick = {
                                             backupMessage = null
                                             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -12723,10 +12723,10 @@ fun ThoiTietAmLichApp() {
                                             }
                                         },
                                         enabled = !backupBusy,
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            contentColor = palette.textPrimary
-                                        ),
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        style = GlassPillStyle.GLASS,
+                                        cornerRadius = 16.dp,
                                         contentPadding = PaddingValues(horizontal = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
@@ -12776,26 +12776,25 @@ fun ThoiTietAmLichApp() {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FeedbackCategory.entries.forEach { category ->
                                             val selected = feedbackCategory == category
-                                            FilterChip(
-                                                selected = selected,
-                                                shape = RoundedCornerShape(12.dp),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = palette.subtleBg,
-                                                    labelColor = palette.textPrimary,
-                                                    selectedContainerColor = accentCompose,
-                                                    selectedLabelColor = palette.onAccentText
-                                                ),
+                                            GlassPillButton(
                                                 onClick = {
                                                     feedbackCategory = category
                                                     feedbackError = null
                                                 },
-                                                label = {
-                                                    Text(
-                                                        category.label,
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                    )
-                                                }
-                                            )
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                style = if (selected) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                                cornerRadius = 12.dp,
+                                                contentPadding = PaddingValues(horizontal = 17.dp),
+                                                modifier = Modifier.height(34.dp)
+                                            ) {
+                                                Text(
+                                                    category.label,
+                                                    fontSize = 14.sp,
+                                                    maxLines = 1,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            }
                                         }
                                     }
 
@@ -14041,21 +14040,18 @@ fun ThoiTietAmLichApp() {
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        moodRows.forEach { rowItems ->
+                                        moodRows.forEachIndexed { rowIdx, rowItems ->
                                             val moodItem = rowItems.getOrNull(colIdx)
                                             if (moodItem != null) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(16.dp),
-                                                    color = palette.popupBoxBg,
+                                                // Ô kính dùng chung: nền kính + vệt sáng góc + nhún khi chạm, bật lên lần lượt
+                                                GlassInputCard(
+                                                    palette = palette,
+                                                    accentColor = accentCompose,
+                                                    cornerRadius = 16.dp,
                                                     modifier = Modifier
                                                         .width(86.dp)
-                                                        .clip(RoundedCornerShape(16.dp))
-                                                        .border(
-                                                            1.dp,
-                                                            accentCompose.copy(alpha = 0.35f),
-                                                            RoundedCornerShape(16.dp)
-                                                        )
-                                                        .clickable {
+                                                        .popInEffect(((colIdx * moodRows.size + rowIdx) * 35).coerceAtMost(350)),
+                                                    onClick = {
                                                             val freshBeforePick = DailyMoodHelper.loadOrResetToday(context)
                                                             val prevBeforePick = DailyMoodType.fromId(freshBeforePick.selectedMoodId)?.label
                                                             val updatedState = DailyMoodHelper.selectMoodForToday(
@@ -14072,7 +14068,7 @@ fun ThoiTietAmLichApp() {
                                                             showMoodPickerPopup = false
                                                             moodConfirmedPreviousLabel = prevBeforePick
                                                             moodConfirmedPopup = moodItem
-                                                        }
+                                                    }
                                                 ) {
                                                     Column(
                                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -17939,6 +17935,117 @@ internal fun GlassInputCard(
     }
 }
 
+/** Kiểu nền của [GlassPillButton]. */
+internal enum class GlassPillStyle {
+    /** Nền kính trong mờ + viền kính (nút phụ / mục chưa chọn). */
+    GLASS,
+    /** Nền màu nhấn đặc (nút chính / mục đang chọn). */
+    SOLID,
+    /** Nền màu nhấn nhạt + viền màu nhấn (mục đang chọn kiểu nhẹ). */
+    SOFT
+}
+
+/**
+ * Nút / chip kiểu kính dùng chung cho các nút chọn và nút hành động:
+ * - nền kính (hoặc màu nhấn) + vệt sáng góc trên giống [GlassInputCard];
+ * - khi chạm: "nhún" xuống rồi bật về (không dùng ripple);
+ * - [enabled] = false: mờ đi và không bấm được.
+ * Màu chữ mặc định (LocalContentColor) tự đổi theo [style], nơi gọi chỉ cần Text không đặt màu.
+ */
+@Composable
+internal fun GlassPillButton(
+    onClick: () -> Unit,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    modifier: Modifier = Modifier,
+    style: GlassPillStyle = GlassPillStyle.GLASS,
+    enabled: Boolean = true,
+    cornerRadius: Dp = 16.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        targetValue = if (pressed && enabled) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 600f),
+        label = "glassPillPress"
+    )
+    val dark = palette.isDark
+    val fill = when (style) {
+        GlassPillStyle.GLASS -> Brush.verticalGradient(
+            listOf(
+                if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.03f),
+                accentColor.copy(alpha = if (dark) 0.06f else 0.08f)
+            )
+        )
+        GlassPillStyle.SOLID -> Brush.verticalGradient(listOf(accentColor, accentColor))
+        GlassPillStyle.SOFT -> Brush.verticalGradient(
+            listOf(accentColor.copy(alpha = 0.26f), accentColor.copy(alpha = 0.18f))
+        )
+    }
+    val glow = when (style) {
+        GlassPillStyle.SOLID -> Color.White.copy(alpha = if (dark) 0.22f else 0.38f)
+        GlassPillStyle.SOFT -> Color.White.copy(alpha = if (dark) 0.12f else 0.30f)
+        GlassPillStyle.GLASS -> Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
+    }
+    val pressTint = if (dark && style != GlassPillStyle.SOLID) Color.White else Color.Black
+    val pressAlpha = if (style == GlassPillStyle.SOLID) 0.10f else 0.07f
+    val contentColor = if (style == GlassPillStyle.SOLID) palette.onAccentText else palette.textPrimary
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .graphicsLayer {
+                val sc = 1f - 0.04f * press
+                scaleX = sc
+                scaleY = sc
+                alpha = if (enabled) 1f else 0.45f
+            }
+            .clip(shape)
+            .background(fill)
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glow, Color.Transparent),
+                        center = Offset(size.width * 0.10f, 0f),
+                        radius = size.width * 0.8f
+                    )
+                )
+                if (press > 0.01f) {
+                    drawRect(color = pressTint.copy(alpha = pressAlpha * press))
+                }
+            }
+            .then(
+                if (style == GlassPillStyle.GLASS) {
+                    Modifier.border(1.dp, palette.liquidGlassBorder, shape)
+                } else {
+                    Modifier.border(
+                        1.dp,
+                        accentColor.copy(alpha = if (style == GlassPillStyle.SOLID) 0.9f else 0.7f),
+                        shape
+                    )
+                }
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onClick
+            )
+            .padding(contentPadding)
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            // Giữ cỡ chữ như nút Material cũ (labelLarge) để các nhãn không bị to lên
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                content()
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ModernTextField(
@@ -18320,9 +18427,9 @@ private fun GoodBadDayExpandableSection(
     val historyContext = LocalContext.current
     var history by remember { mutableStateOf(GoodBadDayHistoryStore.load(historyContext)) }
 
-    var birthDayText by remember { mutableStateOf("1") }
-    var birthMonthText by remember { mutableStateOf("1") }
-    var birthYearText by remember { mutableStateOf("2000") }
+    var birthDayText by remember { mutableStateOf("") }
+    var birthMonthText by remember { mutableStateOf("") }
+    var birthYearText by remember { mutableStateOf("") }
     var selectedGender by remember { mutableStateOf(AuspiciousGender.MALE) }
     var selectedActivity by remember { mutableStateOf(AuspiciousActivity.BUSINESS) }
     var activityDropdownOpen by remember { mutableStateOf(false) }
@@ -18951,8 +19058,10 @@ private fun LunarCustomEventsManagerCard(
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
             ) {
                 ModernTextField(
                     value = dayInput,
@@ -19017,7 +19126,10 @@ private fun LunarCustomEventsManagerCard(
                         containerColor = accentColor,
                         contentColor = palette.onAccentText
                     ),
-                    modifier = Modifier.height(52.dp)
+                    // Ô nhập có 8dp chừa cho nhãn nổi phía trên -> nút lùi xuống 8dp rồi kéo dãn bằng đúng chiều cao ô
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .fillMaxHeight()
                 ) {
                     Text("Thêm", fontWeight = FontWeight.Bold)
                 }
