@@ -4,6 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -983,7 +991,7 @@ private fun DiaryPinPad(
                     modifier = Modifier
                         .size(15.dp)
                         .clip(CircleShape)
-                        .background(if (i < pin.length) accent else Color.Transparent)
+                        .background(if (i < pin.length) accent else Color.White.copy(alpha = 0.08f))
                         .border(1.5.dp, if (i < pin.length) accent else palette.textSecondary, CircleShape)
                 )
             }
@@ -1000,7 +1008,7 @@ private fun DiaryPinPad(
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 5.dp)) {
                 row.forEach { d ->
-                    PinKey(palette = palette, onClick = { if (pin.length < 4) pin += d }) {
+                    PinKey(palette = palette, accent = accent, onClick = { if (pin.length < 4) pin += d }) {
                         Text(d, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                     }
                 }
@@ -1008,32 +1016,168 @@ private fun DiaryPinPad(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 5.dp)) {
             if (showFingerprint) {
-                PinKey(palette = palette, onClick = onFingerprint) {
+                PinKey(palette = palette, accent = accent, onClick = onFingerprint) {
                     Icon(Icons.Default.Fingerprint, contentDescription = "Vân tay", tint = accent, modifier = Modifier.size(28.dp))
                 }
             } else {
                 Spacer(Modifier.size(62.dp))
             }
-            PinKey(palette = palette, onClick = { if (pin.length < 4) pin += "0" }) {
+            PinKey(palette = palette, accent = accent, onClick = { if (pin.length < 4) pin += "0" }) {
                 Text("0", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
             }
-            PinKey(palette = palette, onClick = { if (pin.isNotEmpty()) pin = pin.dropLast(1) }) {
+            PinKey(palette = palette, accent = accent, onClick = { if (pin.isNotEmpty()) pin = pin.dropLast(1) }) {
                 Icon(Icons.Default.Backspace, contentDescription = "Xóa số", tint = palette.textSecondary, modifier = Modifier.size(24.dp))
             }
         }
     }
 }
 
+/**
+ * Phím số kiểu Liquid Glass NỔI KHỐI: kính trong, vệt sáng phản chiếu phía trên, bóng tối cuối nút,
+ * viền sáng chéo và đổ bóng ra ngoài. Khi nhấn: nút lún xuống (thu nhỏ, bóng co lại) và sáng lên màu nhấn.
+ */
 @Composable
-private fun PinKey(palette: AdaptivePalette, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun PinKey(palette: AdaptivePalette, accent: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f),
+        label = "pin_key_press"
+    )
+    val dark = palette.isDark
+    val baseTop = if (dark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.96f)
+    val baseBottom = if (dark) Color.White.copy(alpha = 0.05f) else Color(0xFFD9E0EC).copy(alpha = 0.80f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.90f else 0.45f)
+    val rim = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = if (dark) 0.65f else 1f),
+            Color.White.copy(alpha = 0.05f),
+            if (dark) accent.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.14f)
+        )
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(62.dp)
+            .graphicsLayer {
+                val s = 1f - 0.08f * press
+                scaleX = s
+                scaleY = s
+            }
+            .shadow(
+                elevation = (12f - 9f * press).dp,
+                shape = CircleShape,
+                ambientColor = shadowColor,
+                spotColor = shadowColor
+            )
             .clip(CircleShape)
-            .background(palette.subtleBg)
-            .border(0.8.dp, palette.border, CircleShape)
-            .clickable(onClick = onClick)
+            .background(Brush.verticalGradient(listOf(baseTop, baseBottom)))
+            .background(accent.copy(alpha = 0.04f + 0.24f * press))
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                // Bóng tối mỏng ở đáy nút -> tạo độ dày, nhìn như khối nổi
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.34f else 0.12f)),
+                        startY = h * 0.50f,
+                        endY = h
+                    )
+                )
+                // Ánh màu nhấn loang từ đáy (kính hắt sáng)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.26f + 0.20f * press), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 1.02f),
+                        radius = w * 0.80f
+                    )
+                )
+                // Vệt sáng phản chiếu phía trên (đặc trưng của kính)
+                drawOval(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = if (dark) 0.42f else 0.95f), Color.Transparent),
+                        startY = h * 0.05f,
+                        endY = h * 0.50f
+                    ),
+                    topLeft = Offset(w * 0.15f, h * 0.045f),
+                    size = Size(w * 0.70f, h * 0.44f)
+                )
+            }
+            .border(1.2.dp, rim, CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+    ) {
+        content()
+    }
+}
+
+/**
+ * Khung pop-up PIN kiểu Liquid Glass: kính TRONG HƠN pop-up thường (nền phía sau đã được làm mờ bởi
+ * PopupBlurState), có ánh sáng loang góc trên, vệt sáng mép trên, ánh màu nhấn ở đáy, viền kép và bóng đổ mềm.
+ */
+@Composable
+private fun DiaryGlassPinSurface(
+    palette: AdaptivePalette,
+    accent: Color,
+    content: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(32.dp)
+    val dark = palette.isDark
+    val tintTop = if (dark) Color(0xFF2B3040).copy(alpha = 0.60f) else Color.White.copy(alpha = 0.72f)
+    val tintBottom = if (dark) Color(0xFF0B0D13).copy(alpha = 0.80f) else Color(0xFFE8EDF6).copy(alpha = 0.82f)
+    val glowCorner = Color.White.copy(alpha = if (dark) 0.20f else 0.75f)
+    val glowTop = Color.White.copy(alpha = if (dark) 0.12f else 0.60f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.80f else 0.38f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(30.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(tintTop, tintBottom)))
+            .drawBehind {
+                // Ánh sáng loang ở góc trên bên trái
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glowCorner, Color.Transparent),
+                        center = Offset(size.width * 0.10f, 0f),
+                        radius = size.width * 0.95f
+                    )
+                )
+                // Vệt sáng mảnh dọc mép trên
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(glowTop, Color.Transparent),
+                        startY = 0f,
+                        endY = size.height * 0.18f
+                    )
+                )
+                // Ánh màu nhấn hắt lên từ đáy
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = if (dark) 0.20f else 0.14f), Color.Transparent),
+                        center = Offset(size.width * 0.5f, size.height * 1.05f),
+                        radius = size.width * 0.9f
+                    )
+                )
+                // Viền trong mảnh -> cảm giác kính có độ dày
+                val inset = 3.dp.toPx()
+                drawRoundRect(
+                    color = Color.White.copy(alpha = if (dark) 0.08f else 0.45f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(32.dp.toPx() - inset),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                )
+            }
+            .border(1.3.dp, palette.popupBorder, shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {}
     ) {
         content()
     }
@@ -1384,7 +1528,7 @@ private fun DiaryPinOverlay(state: DiaryUiState, palette: AdaptivePalette, accen
         onDismiss = { close() },
         dismissOnBackdropClick = flow == DiaryPinFlow.MENU || flow == DiaryPinFlow.FINGERPRINT_OFFER
     ) {
-        LiquidGlassPopupSurface(palette = palette) {
+        DiaryGlassPinSurface(palette = palette, accent = accent) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp)
