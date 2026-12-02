@@ -686,10 +686,17 @@ internal fun CircleActionTooltipWrapper(
     enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    pressFeedback: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    var pressed by remember { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressFeedback && pressed) 0.9f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 650f),
+        label = "circleActionPress"
+    )
     var showTooltip by remember { mutableStateOf(false) }
     var tooltipAnchor by remember { mutableStateOf<IntRect?>(null) }
     var windowSize by remember { mutableStateOf(IntSize.Zero) }
@@ -704,6 +711,7 @@ internal fun CircleActionTooltipWrapper(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
+                        pressed = true
                         kotlinx.coroutines.coroutineScope {
                             // Phân biệt nhấn giữ (hiện thẻ tên) và chạm nhanh (bấm nút)
                             var longPressed = false
@@ -727,6 +735,7 @@ internal fun CircleActionTooltipWrapper(
                                 }
                             }
                             val released = tryAwaitRelease()
+                            pressed = false
                             timerJob.cancel()
                             showTooltip = false
                             if (released && !longPressed && currentEnabled) {
@@ -737,7 +746,20 @@ internal fun CircleActionTooltipWrapper(
                 )
             }
     ) {
-        content()
+        if (pressFeedback) {
+            // Chỉ thu nhỏ phần hiển thị (graphicsLayer), không đổi bố cục và không đẩy nút bên cạnh
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            ) {
+                content()
+            }
+        } else {
+            content()
+        }
 
         val anchor = tooltipAnchor
         if (showTooltip && anchor != null && tooltipText.isNotBlank()) {
@@ -799,18 +821,16 @@ private fun TopBarQuickMenuButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = palette.cardBg,
+    Box(
         modifier = modifier
             .size(35.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(
-                width = 1.dp,
-                color = accentColor.copy(alpha = if (isExpanded) 0.90f else 0.45f),
-                shape = RoundedCornerShape(12.dp)
+            .popPressClickable(onClick = onClick)
+            .glassSurface(
+                palette = palette,
+                accentColor = accentColor,
+                cornerRadius = 12.dp,
+                borderColor = accentColor.copy(alpha = if (isExpanded) 0.90f else 0.45f)
             )
-            .clickable(onClick = onClick)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -865,18 +885,17 @@ private fun TopBarShareCardButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = 0.45f)
                 )
         ) {
             Box(
@@ -939,18 +958,17 @@ private fun TopBarLiXiButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = Color(0xFFE53935).copy(alpha = 0.60f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = Color(0xFFE53935).copy(alpha = 0.60f)
                 )
         ) {
             Box(
@@ -1014,18 +1032,17 @@ private fun TopBarXamButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = Color(0xFFF9A825).copy(alpha = 0.60f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = Color(0xFFF9A825).copy(alpha = 0.60f)
                 )
         ) {
             Box(
@@ -1089,18 +1106,17 @@ private fun TopBarCheckInButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = Color(0xFFFF8A3D).copy(alpha = 0.60f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = Color(0xFFFF8A3D).copy(alpha = 0.60f)
                 )
         ) {
             Box(
@@ -1164,18 +1180,17 @@ private fun TopBarFoodChoiceButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = 0.45f)
                 )
         ) {
             Box(
@@ -1261,18 +1276,17 @@ private fun TopBarLuckyButton(
         accentColor = accentColor,
         enabled = !isRolling,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = if (isRolling) 0.85f else 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = if (isRolling) 0.85f else 0.45f)
                 )
         ) {
             Box(
@@ -2178,23 +2192,22 @@ private fun MoodArrowButton(
     palette: AdaptivePalette,
     accent: Color
 ) {
-    Surface(
-        shape = CircleShape,
-        color = palette.popupBoxBg,
-        modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .border(1.dp, accent.copy(alpha = if (enabled) 0.45f else 0.15f), CircleShape)
-            .clickable(enabled = enabled) { onClick() }
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        enabled = enabled,
+        cornerRadius = 18.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false,
+        modifier = Modifier.size(36.dp)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = symbol,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.popupTextPrimary.copy(alpha = if (enabled) 1f else 0.3f)
-            )
-        }
+        Text(
+            text = symbol,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.popupTextPrimary
+        )
     }
 }
 
@@ -2246,9 +2259,11 @@ private fun MoodMarqueeButton(
     palette: AdaptivePalette,
     modifier: Modifier = Modifier
 ) {
-    OutlinedButton(
+    GlassPillButton(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        accentColor = palette.popupTextPrimary,
+        palette = palette,
+        cornerRadius = 16.dp,
         contentPadding = PaddingValues(horizontal = 10.dp),
         modifier = modifier.height(46.dp)
     ) {
@@ -2281,29 +2296,22 @@ private fun MoodModePill(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) accent.copy(alpha = 0.22f) else palette.popupBoxBg,
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        style = if (selected) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+        cornerRadius = 14.dp,
+        contentPadding = PaddingValues(vertical = 9.dp),
+        labelTextStyle = false,
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(
-                1.dp,
-                accent.copy(alpha = if (selected) 0.8f else 0.3f),
-                RoundedCornerShape(14.dp)
-            )
-            .clickable { onClick() }
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(vertical = 9.dp)
-        ) {
-            Text(
-                text = text,
-                fontSize = 13.sp,
-                color = palette.popupTextPrimary,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
-            )
-        }
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            color = if (selected) palette.onAccentText else palette.popupTextPrimary,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+        )
     }
 }
 
@@ -2464,22 +2472,19 @@ private fun MoodDayScreen(
                     val last = dayEntries.lastOrNull { it.hour == hour }
                     val mood = if (last != null) DailyMoodType.fromId(last.moodId) else null
                     val isSelected = selectedHour == hour
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) accent.copy(alpha = 0.20f) else palette.popupBoxBg,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(
-                                1.dp,
-                                accent.copy(alpha = if (isSelected) 0.85f else 0.25f),
-                                RoundedCornerShape(10.dp)
-                            )
-                            .clickable { selectedHour = if (isSelected) null else hour }
+                    // Ô giờ: chỉ đổi nền/viền (graphicsLayer), không đổi kích thước nên không đẩy ô bên cạnh
+                    GlassPillButton(
+                        onClick = { selectedHour = if (isSelected) null else hour },
+                        accentColor = accent,
+                        palette = palette,
+                        style = if (isSelected) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                        cornerRadius = 10.dp,
+                        contentPadding = PaddingValues(vertical = 6.dp),
+                        labelTextStyle = false,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(vertical = 6.dp)
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 text = String.format(Locale.US, "%02dh", hour),
@@ -2850,13 +2855,11 @@ private fun MoodReviewScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = palette.popupBoxBg,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+            GlassInputCard(
+                palette = palette,
+                accentColor = accent,
+                cornerRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
@@ -3427,18 +3430,17 @@ private fun Row2CoinTossButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = 0.45f)
                 )
         ) {
             Box(
@@ -3486,18 +3488,17 @@ private fun Row2MoodButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = 0.45f)
                 )
         ) {
             Box(
@@ -3778,18 +3779,16 @@ private fun TopBarSearchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = palette.cardBg,
+    Box(
         modifier = modifier
             .size(35.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(
-                width = 1.dp,
-                color = accentColor.copy(alpha = if (isExpanded) 0.90f else 0.45f),
-                shape = RoundedCornerShape(12.dp)
+            .popPressClickable(onClick = onClick)
+            .glassSurface(
+                palette = palette,
+                accentColor = accentColor,
+                cornerRadius = 12.dp,
+                borderColor = accentColor.copy(alpha = if (isExpanded) 0.90f else 0.45f)
             )
-            .clickable(onClick = onClick)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -4751,18 +4750,17 @@ private fun TopBarBatteryOptimizeButton(
         accentColor = accentColor,
         enabled = !isOptimizing,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = if (isOptimizing) 0.80f else 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = if (isOptimizing) 0.80f else 0.45f)
                 )
         ) {
             Box(
@@ -4879,18 +4877,17 @@ private fun TopBarDayNightIndicator(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(35.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = if (isDay) Color(0xFFFFB74D).copy(alpha = 0.45f) else moonGoldColor.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = if (isDay) Color(0xFFFFB74D).copy(alpha = 0.45f) else moonGoldColor.copy(alpha = 0.45f)
                 )
         ) {
         Box(
@@ -4988,18 +4985,17 @@ private fun BottomContactCircleButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(36.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = 0.45f)
                 )
         ) {
             Box(
@@ -5064,18 +5060,17 @@ private fun BottomDownloadCircleButton(
         palette = palette,
         accentColor = accentColor,
         onClick = onClick,
+        pressFeedback = true,
         modifier = modifier.size(36.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = palette.cardBg,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .border(
-                    width = 1.dp,
-                    color = accentColor.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .glassSurface(
+                    palette = palette,
+                    accentColor = accentColor,
+                    cornerRadius = 12.dp,
+                    borderColor = accentColor.copy(alpha = 0.45f)
                 )
         ) {
             Box(
@@ -7169,21 +7164,18 @@ private fun TuViCanChiSection(
                         listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
                             val isSel = genderChoice == g
                             val iconTint = if (isSel) palette.onAccentText else accentColor
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSel) accentColor else palette.subtleBg)
-                                    .border(
-                                        width = 1.2.dp,
-                                        color = if (isSel) accentColor else palette.border,
-                                        shape = RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable {
-                                        genderChoice = g
-                                        formError = null
-                                    }
+                            GlassPillButton(
+                                onClick = {
+                                    genderChoice = g
+                                    formError = null
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                cornerRadius = 14.dp,
+                                contentPadding = PaddingValues(0.dp),
+                                labelTextStyle = false,
+                                modifier = Modifier.size(46.dp)
                             ) {
                                 GenderSymbolIcon(
                                     gender = g,
@@ -17935,6 +17927,44 @@ internal fun GlassInputCard(
     }
 }
 
+/**
+ * Nền kính dùng chung cho các nút nhỏ (icon): gradient kính + vệt sáng góc trên + viền.
+ * [borderColor] = null thì dùng viền kính mặc định của app. Không đổi kích thước/bố cục.
+ */
+@Composable
+internal fun Modifier.glassSurface(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    cornerRadius: Dp,
+    borderColor: Color? = null
+): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    val dark = palette.isDark
+    val fill = Brush.verticalGradient(
+        listOf(
+            if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.03f),
+            accentColor.copy(alpha = if (dark) 0.06f else 0.08f)
+        )
+    )
+    val glow = Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
+    return this
+        .clip(shape)
+        .background(fill)
+        .drawBehind {
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(glow, Color.Transparent),
+                    center = Offset(size.width * 0.10f, 0f),
+                    radius = size.width * 0.8f
+                )
+            )
+        }
+        .then(
+            if (borderColor != null) Modifier.border(1.dp, borderColor, shape)
+            else Modifier.border(1.dp, palette.liquidGlassBorder, shape)
+        )
+}
+
 /** Kiểu nền của [GlassPillButton]. */
 internal enum class GlassPillStyle {
     /** Nền kính trong mờ + viền kính (nút phụ / mục chưa chọn). */
@@ -17962,6 +17992,7 @@ internal fun GlassPillButton(
     enabled: Boolean = true,
     cornerRadius: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    labelTextStyle: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -18039,7 +18070,11 @@ internal fun GlassPillButton(
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             // Giữ cỡ chữ như nút Material cũ (labelLarge) để các nhãn không bị to lên
-            ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+            if (labelTextStyle) {
+                ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                    content()
+                }
+            } else {
                 content()
             }
         }
@@ -18516,21 +18551,18 @@ private fun GoodBadDayExpandableSection(
                         listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
                             val isSel = selectedGender == g
                             val iconTint = if (isSel) palette.onAccentText else accentColor
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSel) accentColor else palette.subtleBg)
-                                    .border(
-                                        width = 1.2.dp,
-                                        color = if (isSel) accentColor else palette.border,
-                                        shape = RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable {
-                                        selectedGender = g
-                                        formError = null
-                                    }
+                            GlassPillButton(
+                                onClick = {
+                                    selectedGender = g
+                                    formError = null
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                cornerRadius = 14.dp,
+                                contentPadding = PaddingValues(0.dp),
+                                labelTextStyle = false,
+                                modifier = Modifier.size(46.dp)
                             ) {
                                 GenderSymbolIcon(
                                     gender = g,
@@ -18549,19 +18581,17 @@ private fun GoodBadDayExpandableSection(
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary
                     )
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = palette.subtleBg,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                            .clickable {
-                                activityDropdownOpen = !activityDropdownOpen
-                                if (activityDropdownOpen) {
-                                    scope.launch { delay(120); bringIntoView.bringIntoView() }
-                                }
+                    GlassInputCard(
+                        palette = palette,
+                        accentColor = accentColor,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            activityDropdownOpen = !activityDropdownOpen
+                            if (activityDropdownOpen) {
+                                scope.launch { delay(120); bringIntoView.bringIntoView() }
                             }
+                        }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -18796,14 +18826,12 @@ private fun GoodBadDayExpandableSection(
                     }
                     history.forEach { item ->
                         val activity = AuspiciousActivity.entries.firstOrNull { it.name == item.activityName }
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = palette.cardBg.copy(alpha = 0.72f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(0.8.dp, palette.border, RoundedCornerShape(14.dp))
-                                .clickable(enabled = activity != null) {
+                        GlassInputCard(
+                            palette = palette,
+                            accentColor = accentColor,
+                            cornerRadius = 14.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
                                     if (activity != null) {
                                         val gender = if (item.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE
                                         birthDayText = item.day.toString()
