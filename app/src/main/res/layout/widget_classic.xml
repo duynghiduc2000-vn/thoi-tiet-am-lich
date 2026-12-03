@@ -27,6 +27,13 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:background="@drawable/bg_w_classic_tile">
+            <!-- Loang màu chủ đề (nhuộm bằng code) -->
+            <ImageView
+                android:id="@+id/w_tile_tint_h"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_w_classic_tint_h" />
             <TextClock
                 android:id="@+id/w_clock_hour"
                 android:layout_width="match_parent"
@@ -48,12 +55,21 @@
                 android:textColor="#F6F0E2"
                 android:textSize="52dp"
                 android:textStyle="bold" />
-            <!-- Khe giữa thẻ -->
-            <FrameLayout
+            <!-- Khe giữa thẻ: vạch tối + vạch sáng bên dưới = mép vát nổi khối -->
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
+                android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
-                android:background="#80000000" />
+                android:orientation="vertical">
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#73000000" />
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#26FFFFFF" />
+            </LinearLayout>
         </FrameLayout>
 
         <TextView
@@ -73,6 +89,13 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:background="@drawable/bg_w_classic_tile">
+            <!-- Loang màu chủ đề (nhuộm bằng code) -->
+            <ImageView
+                android:id="@+id/w_tile_tint_m"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_w_classic_tint_m" />
             <TextClock
                 android:id="@+id/w_clock_min"
                 android:layout_width="match_parent"
@@ -94,11 +117,21 @@
                 android:textColor="#F6F0E2"
                 android:textSize="52dp"
                 android:textStyle="bold" />
-            <FrameLayout
+            <!-- Khe giữa thẻ: vạch tối + vạch sáng bên dưới = mép vát nổi khối -->
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
+                android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
-                android:background="#80000000" />
+                android:orientation="vertical">
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#73000000" />
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#26FFFFFF" />
+            </LinearLayout>
         </FrameLayout>
     </LinearLayout>
 
