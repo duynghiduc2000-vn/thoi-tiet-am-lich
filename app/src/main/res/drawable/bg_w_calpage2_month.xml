@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dải "THÁNG 12" của tờ lịch: cùng kiểu liquid nổi khối như bg_w_calpage2_sheet nhưng loang màu ĐỎ (cố định,
+     không theo màu chủ đề). Chỉ bo hai góc trên để khớp mép trên của tờ lịch (bán kính 22dp).
+     Đổi sắc đỏ: sửa #E5484D / #B3262B ở lớp 1. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Thân kính đỏ -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#CCB3262B"
+                android:startColor="#E6E5484D" />
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="22dp"
+                android:topRightRadius="22dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Phản chiếu phía trên -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#0DFFFFFF"
+                android:centerY="0.5"
+                android:endColor="#00FFFFFF"
+                android:startColor="#44FFFFFF" />
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="22dp"
+                android:topRightRadius="22dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Ánh lỏng ở đáy dải -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="90"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.3"
+                android:endColor="#00FFFFFF"
+                android:startColor="#1FFFFFFF" />
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="22dp"
+                android:topRightRadius="22dp" />
+        </shape>
+    </item>
+
+    <!-- 4. Viền ngoài sáng -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="22dp"
+                android:topRightRadius="22dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#55FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

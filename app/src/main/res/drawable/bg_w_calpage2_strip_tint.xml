@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trên dải 7 ngày. Drawable màu TRẮNG có alpha, CalendarPage2Renderer nhuộm bằng màu chủ đề
+     qua setColorFilter. Tăng/giảm độ đậm: sửa alpha (#55 / #33) bên dưới. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Vệt loang chính ở góc dưới trái -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#1FFFFFFF"
+                android:centerX="0.05"
+                android:centerY="1.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="160%p"
+                android:startColor="#55FFFFFF"
+                android:type="radial" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+
+    <!-- Vệt loang phụ ở góc trên phải -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.97"
+                android:centerY="0.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="120%p"
+                android:startColor="#33FFFFFF"
+                android:type="radial" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</layer-list>
