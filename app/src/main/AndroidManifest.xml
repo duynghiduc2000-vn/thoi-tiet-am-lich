@@ -120,6 +120,18 @@
                 android:resource="@xml/widget_calendar_info" />
         </receiver>
 
+        <!-- Widget kiểu "Lịch tờ 2" -->
+        <receiver
+            android:name=".CalendarPage2Widget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_calendar2_info" />
+        </receiver>
+
         <!-- Widget kiểu "Tối giản" -->
         <receiver
             android:name=".MinimalWidget"
@@ -130,6 +142,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_minimal_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Tối giản 2" -->
+        <receiver
+            android:name=".Minimal2Widget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_minimal2_info" />
         </receiver>
 
         <!-- Widget kiểu "Cổ điển" -->
