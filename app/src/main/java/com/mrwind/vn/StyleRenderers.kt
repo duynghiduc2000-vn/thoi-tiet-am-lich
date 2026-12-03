@@ -255,6 +255,58 @@ object CalendarPageRenderer : StyleRenderer {
 }
 
 // =====================================================================================
+// Kiểu "Lịch tờ 2" (khung 4x3): bên trái là tờ lịch liquid nổi khối loang màu chủ đề, có dải THÁNG liquid nổi khối
+// loang màu đỏ; bên phải là vị trí, giờ lớn (dấu hai chấm màu chủ đề), ngày âm, thời tiết. Phía dưới là câu châm ngôn
+// của ngày (DailyAphorism.kt, mỗi ngày một câu) và dải 7 ngày liquid nổi khối loang màu chủ đề.
+// Nền thẻ = liquid đơn giản. Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+object CalendarPage2Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_calendar2
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, tờ lịch và dải 7 ngày vẫn giữ nguyên
+        applyWidgetBackground(context, views, WidgetStyle.CALENDAR2, R.drawable.bg_w_calpage2_card)
+
+        // Loang màu chủ đề trên tờ lịch và dải 7 ngày (dải THÁNG luôn đỏ, không nhuộm)
+        views.setInt(R.id.w_cp2_sheet_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_cp2_strip_tint, "setColorFilter", accent)
+
+        // Tờ lịch
+        views.setTextViewText(R.id.w_cal_month, "THÁNG ${d.monthNum}")
+        views.setTextViewText(R.id.w_cal_day, d.dayOfMonth)
+        views.setTextViewText(R.id.w_cal_weekday, d.weekdayFull)
+        views.setTextViewText(R.id.w_cal_term, d.solarTerm)
+        views.setTextColor(R.id.w_cal_term, accent)
+
+        // Cột phải: vị trí, giờ, ngày âm, thời tiết
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay} tháng ${d.lunarMonth} ÂL$lunarYear")
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+
+        // Câu châm ngôn của ngày
+        views.setTextViewText(R.id.w_quote, DailyAphorism.today())
+
+        // Dải 7 ngày
+        for (i in 0..6) {
+            views.setTextViewText(labelIds[i], d.week[i].label)
+            views.setTextViewText(iconIds[i], d.week[i].icon)
+        }
+        views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
+    }
+}
+
+// =====================================================================================
 // Kiểu "Tối giản": tất cả căn giữa, đồng hồ mảnh lớn, hai dòng thông tin
 // =====================================================================================
 object MinimalRenderer : StyleRenderer {
@@ -269,6 +321,36 @@ object MinimalRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_emoji, d.emoji)
         views.setTextViewText(R.id.w_line_weather, "${d.temp}  ·  ${d.desc}  ·  ${d.location}")
         views.setInt(R.id.w_accent_bar, "setBackgroundColor", accent)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Tối giản 2" (khung 4x2): giờ serif cỡ rất lớn, nhiệt độ + icon ở góc phải,
+// dòng nhỏ bên dưới: ngày dương · ngày âm (màu chủ đề) ... địa điểm.
+// Nền liquid glass nhẹ + loang màu chủ đề.
+// =====================================================================================
+object Minimal2Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_minimal2
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.MINIMAL2, R.drawable.bg_w_minimal2_card)
+
+        // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.MINIMAL2)
+        views.setViewVisibility(R.id.w_min2_tint, if (transparent) View.GONE else View.VISIBLE)
+        views.setInt(R.id.w_min2_tint, "setColorFilter", accent)
+
+        // Màu chủ đề: dấu hai chấm, nhiệt độ, ngày âm
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_solar, d.solarShort)
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} ÂL")
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
     }
 }
 

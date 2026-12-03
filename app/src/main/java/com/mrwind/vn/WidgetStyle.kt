@@ -29,7 +29,9 @@ enum class WidgetStyle(
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, false, 172),
     CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, false, 250),
     CALENDAR("Lịch tờ", "Tờ lịch ngày lớn, giờ và thời tiết", CalendarPageWidget::class.java, false, 172),
+    CALENDAR2("Lịch tờ 2", "Tờ lịch kính nổi khối, câu châm ngôn, 7 ngày", CalendarPage2Widget::class.java, false, 250),
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 176),
+    MINIMAL2("Tối giản 2", "Giờ cỡ rất lớn, nhiệt độ ở góc phải", Minimal2Widget::class.java, false, 176),
     CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, false, 176),
     AURORA("Aurora", "Kính mờ Aurora, giờ serif và 7 ngày", AuroraWidget::class.java, false, 250),
     LUNAR_BG("Nền âm", "Số ngày âm cỡ lớn mờ phía sau, thông tin xếp chồng", LunarBgWidget::class.java, false, 172),
@@ -43,7 +45,9 @@ enum class WidgetStyle(
             CLOCK -> ClockHeroRenderer
             CLOCK2 -> Clock2Renderer
             CALENDAR -> CalendarPageRenderer
+            CALENDAR2 -> CalendarPage2Renderer
             MINIMAL -> MinimalRenderer
+            MINIMAL2 -> Minimal2Renderer
             CLASSIC -> ClassicRenderer
             AURORA -> AuroraRenderer
             LUNAR_BG -> LunarBgRenderer
@@ -107,7 +111,9 @@ class LunarHeroWidget : StyleWidgetProvider(WidgetStyle.LUNAR_HERO)
 class ClockHeroWidget : StyleWidgetProvider(WidgetStyle.CLOCK)
 class Clock2Widget : StyleWidgetProvider(WidgetStyle.CLOCK2)
 class CalendarPageWidget : StyleWidgetProvider(WidgetStyle.CALENDAR)
+class CalendarPage2Widget : StyleWidgetProvider(WidgetStyle.CALENDAR2)
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
+class Minimal2Widget : StyleWidgetProvider(WidgetStyle.MINIMAL2)
 class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC)
 class AuroraWidget : StyleWidgetProvider(WidgetStyle.AURORA)
 class LunarBgWidget : StyleWidgetProvider(WidgetStyle.LUNAR_BG)

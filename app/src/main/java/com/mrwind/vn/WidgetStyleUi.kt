@@ -77,11 +77,13 @@ internal fun WidgetStyleChips(
  */
 internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MINIMAL -> "Nền"
+    WidgetStyle.MINIMAL2 -> "Nền"
     WidgetStyle.CLASSIC -> "Nền"
     WidgetStyle.LUNAR_HERO -> "Liquid Glass"
     WidgetStyle.CLOCK -> "Nền"
     WidgetStyle.CLOCK2 -> "Nền"
     WidgetStyle.CALENDAR -> "Nền"
+    WidgetStyle.CALENDAR2 -> "Nền"
     WidgetStyle.AURORA -> "Nền"
     WidgetStyle.LUNAR_BG -> "Nền"
     WidgetStyle.BENTO -> "Nền"
