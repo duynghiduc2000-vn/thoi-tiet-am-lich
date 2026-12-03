@@ -11441,6 +11441,22 @@ fun ThoiTietAmLichApp() {
                                                     }
                                                 }
                                             }
+                                            Text(
+                                                "Do HyperOS 4 (hoặc các launcher trên Android 17) vẽ sai nền nên hiện tại trước khi đổi sang nền mới, hãy chuyển sang Trong suốt rồi mới chuyển nhé!",
+                                                color = palette.textSecondary,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier
+                                                    .padding(top = 8.dp)
+                                                    .fillMaxWidth()
+                                                    .clipToBounds()
+                                                    .basicMarquee(
+                                                        iterations = Int.MAX_VALUE,
+                                                        repeatDelayMillis = 900,
+                                                        velocity = 24.dp
+                                                    )
+                                            )
                                         }
                                     }
                                 }
