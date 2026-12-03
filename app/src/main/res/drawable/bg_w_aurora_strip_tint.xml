@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trong dải 7 ngày (nhuộm bằng code): một vệt ở góc dưới trái, một vệt nhạt ở góc trên phải. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#30FFFFFF"
+                android:centerX="0.1"
+                android:centerY="1.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="70%p"
+                android:startColor="#66FFFFFF"
+                android:type="radial" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.95"
+                android:centerY="0.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="45%p"
+                android:startColor="#33FFFFFF"
+                android:type="radial" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</layer-list>
