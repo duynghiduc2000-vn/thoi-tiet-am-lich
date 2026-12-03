@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Đồng bộ lịch: chỉ ĐỌC Lịch hệ thống (tài khoản Google / Mi). Xin quyền khi bấm Kết nối lần đầu -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Mở khóa nhật kí bằng vân tay -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Ghi âm đính kèm trong nhật kí (xin quyền khi bấm nút ghi âm lần đầu) -->
