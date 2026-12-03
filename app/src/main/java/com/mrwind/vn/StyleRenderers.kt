@@ -172,6 +172,7 @@ object ClockHeroRenderer : StyleRenderer {
 // =====================================================================================
 // Kiểu "Đồng hồ 2" (khung 4x3): giờ lớn (dấu hai chấm màu chủ đề) + ngày dương/âm bên dưới; bên phải là vị trí
 // và một thẻ kính thời tiết; hàng dưới là 7 ngày (thứ, số ngày, icon), hôm nay nổi bật trên nền kính.
+// Phía trên cùng là một câu tục ngữ / thành ngữ 4 chữ (DailyQuote.kt) đổi mỗi ngày, căn giữa.
 // Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot nên không cần sửa gì ở đó.
 // =====================================================================================
 object Clock2Renderer : StyleRenderer {
@@ -186,6 +187,9 @@ object Clock2Renderer : StyleRenderer {
         applyWidgetBackground(context, views, WidgetStyle.CLOCK2, R.drawable.bg_w_glass_soft)
 
         views.setTextColor(R.id.w_colon, accent)
+
+        // Câu tục ngữ / thành ngữ 4 chữ của ngày (mỗi ngày một câu, đổi lúc 0h giờ VN)
+        views.setTextViewText(R.id.w_quote, DailyQuote.today())
 
         // Ngày dương + ngày âm
         val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
