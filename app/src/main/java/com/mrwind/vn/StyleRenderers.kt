@@ -132,6 +132,44 @@ object LunarHeroRenderer : StyleRenderer {
 }
 
 // =====================================================================================
+// Kiểu "Đồng hồ": đồng hồ dọc (giờ trên, phút dưới) là tâm điểm; ngày âm + ngày dương + thời tiết bên phải
+// Dùng lại các id của kiểu Âm lịch (w_lunar_day, w_lunar_month, w_lunar_year, w_solar, w_emoji, w_temp,
+// w_desc, w_weather_block, w_divider, w_day_N_label/icon) nên không cần thêm gì vào WidgetSnapshot.
+// =====================================================================================
+object ClockHeroRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_clock_hero
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.CLOCK, R.drawable.bg_w_glass_soft)
+
+        // Đồng hồ dọc: giờ trắng, phút màu chủ đề (giờ/phút là hai TextClock tự chạy, không cần cập nhật)
+        views.setTextColor(R.id.w_clock_m, accent)
+        views.setInt(R.id.w_divider, "setBackgroundColor", (accent and 0x00FFFFFF) or 0x66000000)
+
+        // Lịch âm (dời sang vị trí đồng hồ cũ): "25" + THÁNG 10 ÂL + Bính Ngọ
+        views.setTextViewText(R.id.w_lunar_day, d.lunarDay)
+        views.setTextViewText(R.id.w_lunar_month, "THÁNG ${d.lunarMonth} ÂL")
+        views.setTextViewText(R.id.w_lunar_year, d.lunarYear)
+
+        views.setTextViewText(R.id.w_solar, d.solarLine)
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.location}")
+
+        for (i in 0..6) {
+            views.setTextViewText(labelIds[i], d.week[i].label)
+            views.setTextViewText(iconIds[i], d.week[i].icon)
+        }
+        views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
+    }
+}
+
+// =====================================================================================
 // Kiểu "Tối giản": tất cả căn giữa, đồng hồ mảnh lớn, hai dòng thông tin
 // =====================================================================================
 object MinimalRenderer : StyleRenderer {
