@@ -127,7 +127,7 @@
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="Thứ Năm, 3 Thg 12"
+                    android:text="Thứ 5, 3/12"
                     android:textColor="#F3F4F6"
                     android:textSize="13dp" />
                 <TextView
@@ -137,7 +137,7 @@
                     android:layout_marginTop="2dp"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="Âm lịch 25/10 · Bính Ngọ"
+                    android:text="Âm lịch 25/10"
                     android:textColor="#B4BCCB"
                     android:textSize="11dp" />
             </LinearLayout>
