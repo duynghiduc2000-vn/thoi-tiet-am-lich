@@ -142,7 +142,7 @@ class WeatherLunarWidget : AppWidgetProvider() {
             return spValue * context.resources.displayMetrics.density
         }
 
-        private fun buildClockLaunchIntent(context: Context): Intent {
+        internal fun buildClockLaunchIntent(context: Context): Intent {
             val pm = context.packageManager
             val pkgs = listOf(
                 TARGET_CLOCK_PACKAGE,
@@ -189,6 +189,8 @@ class WeatherLunarWidget : AppWidgetProvider() {
                     updateSingleWidget(context, manager, id)
                 }
             }
+            // Cập nhật luôn các kiểu widget cố định (Âm lịch, Tối giản, ...)
+            WidgetStyles.updateAllFixedStyles(context)
         }
 
         private fun weatherEmojiForCode(code: Int, isDay: Boolean = true): String = when (code) {
