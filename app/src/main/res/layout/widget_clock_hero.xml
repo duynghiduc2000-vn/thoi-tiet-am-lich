@@ -21,7 +21,8 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="20dp">
+        android:paddingEnd="20dp"
+        android:paddingStart="30dp">
 
         <!-- Đồng hồ dọc: id w_clock nằm ở khối bọc để chạm vào mở app đồng hồ (quy ước chung) -->
         <LinearLayout
@@ -45,7 +46,7 @@
                 android:shadowDy="2"
                 android:shadowRadius="6"
                 android:textColor="#FFFFFF"
-                android:textSize="40dp"
+                android:textSize="44dp"
                 android:textStyle="bold" />
             <TextClock
                 android:id="@+id/w_clock_m"
@@ -63,7 +64,7 @@
                 android:shadowDy="2"
                 android:shadowRadius="6"
                 android:textColor="#4FC3F7"
-                android:textSize="40dp"
+                android:textSize="44dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -140,7 +141,7 @@
                 android:maxLines="1"
                 android:text="Thứ Năm, 3 Thg 12"
                 android:textColor="#E5E7EB"
-                android:textSize="12dp" />
+                android:textSize="13dp" />
             <LinearLayout
                 android:id="@+id/w_weather_block"
                 android:layout_width="match_parent"
@@ -148,9 +149,9 @@
                 android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-                <TextView android:id="@+id/w_emoji" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:includeFontPadding="false" android:text="⛅" android:textSize="16dp" />
-                <TextView android:id="@+id/w_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="30°" android:textColor="#4FC3F7" android:textSize="16dp" />
-                <TextView android:id="@+id/w_desc" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end" android:includeFontPadding="false" android:maxLines="1" android:text="Mây rải rác · Nghị Đức" android:textColor="#E5E7EB" android:textSize="11dp" />
+                <TextView android:id="@+id/w_emoji" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:includeFontPadding="false" android:text="⛅" android:textSize="18dp" />
+                <TextView android:id="@+id/w_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="30°" android:textColor="#4FC3F7" android:textSize="18dp" />
+                <TextView android:id="@+id/w_desc" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end" android:includeFontPadding="false" android:maxLines="1" android:text="Mây rải rác · Nghị Đức" android:textColor="#E5E7EB" android:textSize="13dp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
