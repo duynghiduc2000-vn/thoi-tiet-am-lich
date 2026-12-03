@@ -286,6 +286,9 @@ object ClassicRenderer : StyleRenderer {
         // Màu chủ đề: dấu hai chấm, nhiệt độ, hai đường kẻ
         views.setTextColor(R.id.w_colon, accent)
         views.setTextColor(R.id.w_temp, accent)
+        // Loang màu chủ đề trên hai thẻ giờ / phút (giống w_cal_tint của Lịch tờ)
+        views.setInt(R.id.w_tile_tint_h, "setColorFilter", accent)
+        views.setInt(R.id.w_tile_tint_m, "setColorFilter", accent)
         views.setInt(R.id.w_div_1, "setBackgroundColor", line)
         views.setInt(R.id.w_div_2, "setBackgroundColor", line)
 
