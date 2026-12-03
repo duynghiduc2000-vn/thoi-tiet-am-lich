@@ -2,11 +2,6 @@ package com.mrwind.vn
 
 import android.view.MotionEvent
 import android.widget.FrameLayout
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,14 +20,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
- * Hàng chọn kiểu widget: Kính | Sáng | Số lớn | ...
+ * Hàng chọn kiểu widget: Mr.Wind | Âm lịch | Tối giản | ...
  * Tự dài ra khi thêm kiểu mới vào enum WidgetStyle.
+ * Cả ba ô đều phủ liquid glass (GlassPillButton, cùng phong cách các nút khác):
+ * ô đang chọn = kính pha màu nhấn + viền nhấn (SOFT), ô còn lại = kính trong (GLASS).
  */
 @Composable
 fun WidgetStyleChips(
     selected: WidgetStyle,
     accent: Color,
-    textColor: Color,
+    palette: AdaptivePalette,
     onSelect: (WidgetStyle) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -43,20 +40,20 @@ fun WidgetStyleChips(
     ) {
         items(WidgetStyle.values().toList()) { style ->
             val isSel = style == selected
-            val shape = RoundedCornerShape(50)
-            Box(
-                modifier = Modifier
-                    .clip(shape)
-                    .background(if (isSel) accent.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(1.dp, if (isSel) accent else textColor.copy(alpha = 0.25f), shape)
-                    .clickable { onSelect(style) }
+            GlassPillButton(
+                onClick = { onSelect(style) },
+                accentColor = accent,
+                palette = palette,
+                style = if (isSel) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                cornerRadius = 50.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                labelTextStyle = false
             ) {
                 Text(
                     style.title,
                     fontSize = 12.5.sp,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSel) accent else textColor,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    color = if (isSel) accent else palette.textPrimary
                 )
             }
         }

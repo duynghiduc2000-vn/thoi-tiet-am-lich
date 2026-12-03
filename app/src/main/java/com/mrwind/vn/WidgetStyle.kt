@@ -24,7 +24,7 @@ enum class WidgetStyle(
     /** Chiều cao khung xem trước trong app (dp). Chiều rộng luôn là full chiều ngang khung. */
     val previewHeightDp: Int
 ) {
-    GLASS("Kính", "Tùy chỉnh chữ, nền, hiệu ứng", WeatherLunarWidget::class.java, true, 150),
+    GLASS("Mr.Wind", "Tùy chỉnh chữ, nền, hiệu ứng", WeatherLunarWidget::class.java, true, 150),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, false, 172),
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 140);
 

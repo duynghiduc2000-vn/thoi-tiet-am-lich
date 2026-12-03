@@ -10677,7 +10677,7 @@ fun ThoiTietAmLichApp() {
                                             WidgetStyleChips(
                                                 selected = widgetStyle,
                                                 accent = accentCompose,
-                                                textColor = palette.textPrimary,
+                                                palette = palette,
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 modifier = Modifier.padding(bottom = 10.dp)
                                             )
@@ -11339,6 +11339,12 @@ fun ThoiTietAmLichApp() {
                                             .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
+                                            Text(
+                                                "Chỉ áp dụng cho kiểu Mr.Wind",
+                                                fontSize = 12.sp,
+                                                color = palette.textSecondary
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
                                             FlatSwitchRow(
                                                 title = "Hiển thị giây (chạy liên tục)",
                                                 subtitle = "Định dạng HH:mm:ss trên đồng hồ",
@@ -11505,6 +11511,12 @@ fun ThoiTietAmLichApp() {
                                 expanded = expandedSection == ExpandableSection.LOCATION_SIGNATURE,
                                 onToggle = { toggleSection(ExpandableSection.LOCATION_SIGNATURE) }
                             ) {
+                                Text(
+                                    "Chỉ áp dụng cho kiểu Mr.Wind",
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
                                 FlatSwitchRow(
                                     title = "Tự động theo vị trí hiện tại (GPS)",
                                     subtitle = "Tắt để nhập tên tìm địa điểm bất kỳ",
@@ -11699,6 +11711,12 @@ fun ThoiTietAmLichApp() {
                                 expanded = expandedSection == ExpandableSection.FONT_SCALE,
                                 onToggle = { toggleSection(ExpandableSection.FONT_SCALE) }
                             ) {
+                                Text(
+                                    "Chỉ áp dụng cho kiểu Mr.Wind",
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     "Điều chỉnh mức cỡ chữ cho từng thành phần trên Widget (Đồng hồ, Lịch âm: 1–20; Dương lịch + Địa điểm, Chữ ký: 1–10).",
                                     style = MaterialTheme.typography.bodySmall,
