@@ -109,7 +109,7 @@ object LunarHeroRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
-        applyWidgetBackground(context, views, WidgetStyle.LUNAR_HERO, R.drawable.bg_w_glass)
+        applyWidgetBackground(context, views, WidgetStyle.LUNAR_HERO, R.drawable.bg_w_glass_soft)
 
         views.setTextViewText(R.id.w_lunar_day, d.lunarDay)
         views.setTextColor(R.id.w_lunar_day, accent)
