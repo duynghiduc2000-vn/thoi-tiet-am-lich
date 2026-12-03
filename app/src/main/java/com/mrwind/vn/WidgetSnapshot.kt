@@ -16,6 +16,10 @@ data class WidgetSnapshot(
     val lunarDay: String,        // "25"
     val lunarMonth: String,      // "10"
     val lunarYear: String,       // "Bính Ngọ"
+    val weekdayFull: String,     // "Thứ Năm"
+    val dayOfMonth: String,      // "3"
+    val monthNum: String,        // "12"
+    val solarTerm: String,       // "Tiểu Tuyết"
     val solarShort: String,      // "Thứ 5, 3/12" (gọn, dùng cho widget Đồng hồ 2)
     val lunarShort: String,      // "Âm lịch 25/10" (không kèm can chi)
     val emoji: String,
@@ -43,6 +47,10 @@ data class WidgetSnapshot(
                 lunarDay = lunar.first,
                 lunarMonth = lunar.second,
                 lunarYear = lunar.third,
+                weekdayFull = weekdayFull(cal),
+                dayOfMonth = cal.get(Calendar.DAY_OF_MONTH).toString(),
+                monthNum = (cal.get(Calendar.MONTH) + 1).toString(),
+                solarTerm = SolarTerm.of(cal),
                 solarShort = "${weekdayNumber(cal)}, ${cal.get(Calendar.DAY_OF_MONTH)}/${cal.get(Calendar.MONTH) + 1}",
                 lunarShort = "Âm lịch ${lunar.first}/${lunar.second}",
                 emoji = emojiFor(weather.weatherCode, isDay),
@@ -134,5 +142,27 @@ data class WidgetSnapshot(
                 WeekDay(weekdayShort(c), c.get(Calendar.DAY_OF_MONTH).toString(), icon)
             }
         }
+    }
+}
+
+/** 24 tiết khí tính theo kinh độ Mặt Trời (công thức gần đúng, sai số < 0,02° => đúng ngày). */
+object SolarTerm {
+    private val NAMES = listOf(
+        "Xuân Phân", "Thanh Minh", "Cốc Vũ", "Lập Hạ", "Tiểu Mãn", "Mang Chủng",
+        "Hạ Chí", "Tiểu Thử", "Đại Thử", "Lập Thu", "Xử Thử", "Bạch Lộ",
+        "Thu Phân", "Hàn Lộ", "Sương Giáng", "Lập Đông", "Tiểu Tuyết", "Đại Tuyết",
+        "Đông Chí", "Tiểu Hàn", "Đại Hàn", "Lập Xuân", "Vũ Thủy", "Kinh Trập"
+    )
+
+    /** Tiết khí đang diễn ra tại cuối ngày của [cal] (ngày chuyển tiết tính là ngày của tiết mới). */
+    fun of(cal: Calendar): String {
+        val c = (cal.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 0)
+        }
+        val n = c.timeInMillis / 86400000.0 + 2440587.5 - 2451545.0
+        val l = 280.460 + 0.9856474 * n
+        val g = Math.toRadians((357.528 + 0.9856003 * n) % 360.0)
+        val lon = (((l + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) % 360.0) + 360.0) % 360.0
+        return NAMES[(lon / 15.0).toInt().coerceIn(0, 23)]
     }
 }

@@ -81,6 +81,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.LUNAR_HERO -> "Liquid Glass"
     WidgetStyle.CLOCK -> "Nền"
     WidgetStyle.CLOCK2 -> "Nền"
+    WidgetStyle.CALENDAR -> "Nền"
     else -> null
 }
 

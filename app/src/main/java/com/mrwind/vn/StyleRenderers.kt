@@ -218,6 +218,42 @@ object Clock2Renderer : StyleRenderer {
 }
 
 // =====================================================================================
+// Kiểu "Lịch tờ" (khung 4x2): bên trái là tờ lịch kính (THÁNG, số ngày lớn, thứ, tiết khí);
+// bên phải là vị trí, giờ lớn (dấu hai chấm màu chủ đề), ngày âm và một hàng thời tiết.
+// Nền widget = kính như Đồng hồ 2 (bg_w_glass_soft); tờ lịch = kính sáng hơn, nổi khối hơn nền.
+// =====================================================================================
+object CalendarPageRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_calendar
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.CALENDAR, R.drawable.bg_w_glass_soft)
+
+        // Loang màu chủ đề trên nền tờ lịch (drawable trắng trong suốt, nhuộm bằng màu chủ đề)
+        views.setInt(R.id.w_cal_tint, "setColorFilter", accent)
+
+        views.setTextViewText(R.id.w_cal_month, "THÁNG ${d.monthNum}")
+        views.setTextViewText(R.id.w_cal_day, d.dayOfMonth)
+        views.setTextViewText(R.id.w_cal_weekday, d.weekdayFull)
+        views.setTextViewText(R.id.w_cal_term, d.solarTerm)
+
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay} tháng ${d.lunarMonth} ÂL$lunarYear")
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(
+            R.id.w_desc,
+            "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}"
+        )
+    }
+}
+
+// =====================================================================================
 // Kiểu "Tối giản": tất cả căn giữa, đồng hồ mảnh lớn, hai dòng thông tin
 // =====================================================================================
 object MinimalRenderer : StyleRenderer {
