@@ -122,7 +122,7 @@ private val MC_GREEN = Color(0xFF43A047)
 private val MC_TEAL = Color(0xFF00ACC1)
 private val MC_PINK = Color(0xFFEC407A)
 private val MC_GOOD = Color(0xFF00C853)
-/** Chấm của sự kiện đồng bộ (Google / Mi / .ics) — đổi màu ở đây nếu muốn. */
+/** Màu icon nút đồng bộ khi đã có nguồn được gắn (màu chấm từng nguồn nằm ở syncColor() trong CalendarSync.kt). */
 private val MC_SYNC = Color(0xFF536DFE)
 
 /** Ngưỡng điểm trùng với kết luận trong BirthdayHelper.evaluateGoodBadDayForActivity. */
@@ -134,9 +134,27 @@ private val MC_FILTERS = listOf(
     McMarker.MEMORIAL to "Giỗ / Sự kiện",
     McMarker.BIRTHDAY to "Sinh nhật",
     McMarker.HOANG_DAO to "Hoàng đạo",
-    McMarker.TIET_KHI to "Tiết khí",
-    McMarker.SYNC to "Đồng bộ"
+    McMarker.TIET_KHI to "Tiết khí"
 )
+
+/** Chip lọc của từng nguồn đồng bộ: chỉ hiện khi nguồn đó đang được gắn. */
+private val MC_SYNC_FILTERS = listOf(
+    SyncSource.GOOGLE to McMarker.SYNC_GOOGLE,
+    SyncSource.MI to McMarker.SYNC_MI,
+    SyncSource.ICS to McMarker.SYNC_ICS
+)
+
+private fun mcSyncMarker(s: SyncSource): McMarker = when (s) {
+    SyncSource.GOOGLE -> McMarker.SYNC_GOOGLE
+    SyncSource.MI -> McMarker.SYNC_MI
+    SyncSource.ICS -> McMarker.SYNC_ICS
+}
+
+private fun mcSyncChipLabel(s: SyncSource): String = when (s) {
+    SyncSource.GOOGLE -> "Google"
+    SyncSource.MI -> "Mi"
+    SyncSource.ICS -> "File .ics"
+}
 
 // ---------------------------------------------------------------- Model
 
@@ -168,7 +186,7 @@ data class McDate(val year: Int, val month: Int, val day: Int) {
     }
 }
 
-enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY, SYNC }
+enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY, SYNC_GOOGLE, SYNC_MI, SYNC_ICS }
 
 /** Ngày sinh + giới tính dùng để chấm điểm ngày tốt (lưu trong McPrefs). */
 data class McBirthProfile(val day: Int, val month: Int, val year: Int, val isMale: Boolean)
@@ -276,7 +294,9 @@ private fun mcMarkerColor(m: McMarker): Color = when (m) {
     McMarker.HOANG_DAO -> MC_GREEN
     McMarker.TIET_KHI -> MC_TEAL
     McMarker.BIRTHDAY -> MC_PINK
-    McMarker.SYNC -> MC_SYNC
+    McMarker.SYNC_GOOGLE -> syncColor(SyncSource.GOOGLE)
+    McMarker.SYNC_MI -> syncColor(SyncSource.MI)
+    McMarker.SYNC_ICS -> syncColor(SyncSource.ICS)
 }
 
 // ---------------------------------------------------------------- Prefs / âm thanh / chấm điểm
@@ -616,7 +636,8 @@ internal fun MonthCalendarSection(
     }
 
     // Sự kiện đồng bộ (Google / Mi / .ics) của cả lưới tháng, đọc ở luồng nền
-    val syncLinked = remember(syncRefresh) { CalendarSyncPrefs.anyLinked(context) }
+    val linkedSources = remember(syncRefresh) { SyncSource.entries.filter { CalendarSyncPrefs.isLinked(context, it) } }
+    val syncLinked = linkedSources.isNotEmpty()
     val syncMap by produceState(
         initialValue = emptyMap<String, List<SyncOcc>>(),
         viewYear, viewMonth, syncRefresh
@@ -626,6 +647,7 @@ internal fun MonthCalendarSection(
             CalendarSyncHelper.loadRange(context, cells.first(), cells.last())
         }
     }
+    val syncDaySources = remember(syncMap) { syncMap.mapValues { e -> e.value.map { it.source }.toSet() } }
     val syncMonthPrefix = String.format(Locale.US, "%04d-%02d-", viewYear, viewMonth)
     val syncMonthEntries = remember(syncMap, viewYear, viewMonth) {
         syncMap.filterKeys { it.startsWith(syncMonthPrefix) }.toSortedMap()
@@ -779,7 +801,7 @@ internal fun MonthCalendarSection(
                         hidden = hidden,
                         scorer = scorer,
                         manualRefresh = manualRefresh,
-                        syncDays = syncMap.keys,
+                        syncDays = syncDaySources,
                         onDayClick = onDayClick
                     )
                 }
@@ -800,7 +822,10 @@ internal fun MonthCalendarSection(
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
             ) {
-                MC_FILTERS.forEach { (marker, label) ->
+                val chips = MC_FILTERS + MC_SYNC_FILTERS
+                    .filter { (src, _) -> src in linkedSources }
+                    .map { (src, marker) -> marker to mcSyncChipLabel(src) }
+                chips.forEach { (marker, label) ->
                     McFilterChip(
                         color = mcMarkerColor(marker),
                         label = label,
@@ -976,7 +1001,7 @@ internal fun MonthCalendarSection(
                                             .padding(top = 5.dp)
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(MC_SYNC)
+                                            .background(syncColor(o.source))
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
@@ -1016,7 +1041,7 @@ private fun McMonthGrid(
     hidden: Set<McMarker>,
     scorer: McScorer?,
     manualRefresh: Int,
-    syncDays: Set<String>,
+    syncDays: Map<String, Set<SyncSource>>,
     onDayClick: (McDate) -> Unit
 ) {
     val context = LocalContext.current
@@ -1043,7 +1068,7 @@ private fun McMonthGrid(
                         isPast = info.date.isBefore(today),
                         hidden = hidden,
                         hasManual = info.date.key() in manualKeys,
-                        hasSync = info.date.key() in syncDays,
+                        syncSources = syncDays[info.date.key()].orEmpty(),
                         score = scores?.get(info.date),
                         palette = palette,
                         accent = accent,
@@ -1064,7 +1089,7 @@ private fun McDayCell(
     isPast: Boolean,
     hidden: Set<McMarker>,
     hasManual: Boolean,
-    hasSync: Boolean,
+    syncSources: Set<SyncSource>,
     score: Int?,
     palette: AdaptivePalette,
     accent: Color,
@@ -1083,7 +1108,7 @@ private fun McDayCell(
     val shownMarkers = info.markers.filter { it !in hidden }
     // Sự kiện thủ công dùng chấm tím (cùng nhóm "Giỗ / Sự kiện")
     val showManualDot = hasManual && McMarker.MEMORIAL !in hidden && McMarker.MEMORIAL !in info.markers
-    val showSyncDot = hasSync && McMarker.SYNC !in hidden
+    val shownSync = SyncSource.entries.filter { it in syncSources && mcSyncMarker(it) !in hidden }
     val isSunday = info.weekday == Calendar.SUNDAY
     val solarColor = when {
         isToday -> palette.onAccentText
@@ -1231,12 +1256,12 @@ private fun McDayCell(
                         .background(mcMarkerColor(McMarker.MEMORIAL))
                 )
             }
-            if (showSyncDot) {
+            shownSync.forEach { src ->
                 Box(
                     modifier = Modifier
                         .size(5.dp)
                         .clip(CircleShape)
-                        .background(MC_SYNC)
+                        .background(syncColor(src))
                 )
             }
         }
@@ -2348,7 +2373,7 @@ private fun McPaper(
                                     .padding(top = 5.dp)
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(MC_SYNC)
+                                    .background(syncColor(o.source))
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(

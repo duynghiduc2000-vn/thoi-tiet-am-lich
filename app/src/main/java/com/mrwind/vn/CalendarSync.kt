@@ -739,7 +739,12 @@ internal object IcsParser {
 //  POP-UP ĐỒNG BỘ (đặt trong AnimatedPopupOverlay ở MainActivity)
 // ============================================================
 
-private val SYNC_BLUE = Color(0xFF536DFE)
+/** Màu chấm riêng của từng nguồn đồng bộ (lưới lịch, chip lọc, pop-up) — đổi màu ở đây nếu muốn. */
+internal fun syncColor(s: SyncSource): Color = when (s) {
+    SyncSource.GOOGLE -> Color(0xFF2979FF)
+    SyncSource.MI -> Color(0xFFC0CA33)
+    SyncSource.ICS -> Color(0xFF90A4AE)
+}
 private val SYNC_RED = Color(0xFFE53935)
 
 @Composable
@@ -887,16 +892,12 @@ internal fun McSyncSheet(
                     Text("✕", color = palette.popupTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(SYNC_BLUE))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "Sự kiện đồng bộ hiện bằng chấm xanh này trên lưới lịch. Mỗi loại chỉ gắn được 1 nguồn; " +
-                        "muốn đổi nguồn, hãy xóa nguồn cũ trước.",
-                    color = palette.popupTextSecondary,
-                    fontSize = 11.5.sp
-                )
-            }
+            Text(
+                "Sự kiện đồng bộ hiển thị bằng các chấm trên lưới lịch. " +
+                    "Mỗi loại chỉ gắn được một nguồn, muốn đổi, hãy xóa nguồn cũ trước.",
+                color = palette.popupTextSecondary,
+                fontSize = 11.5.sp
+            )
 
             // tick đọc ở đây để Compose vẽ lại các hàng sau khi thêm / xóa
             val version = tick
@@ -938,7 +939,7 @@ internal fun McSyncSheet(
                             choices.forEach { ref ->
                                 SyncPill(
                                     text = ref.name,
-                                    color = SYNC_BLUE,
+                                    color = syncColor(src),
                                     palette = palette,
                                     onClick = { link(src, ref) },
                                     modifier = Modifier.fillMaxWidth()
@@ -976,6 +977,7 @@ private fun McSyncRow(
     onRefresh: () -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val col = syncColor(source)
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -983,7 +985,7 @@ private fun McSyncRow(
             .clip(shape)
             .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.60f else 0.40f))
             .background(palette.liquidGlassBrush)
-            .background(if (linked) SYNC_BLUE.copy(alpha = 0.14f) else Color.Transparent)
+            .background(if (linked) col.copy(alpha = 0.14f) else Color.Transparent)
             // Vệt sáng phía trên kiểu kính
             .background(
                 Brush.verticalGradient(
@@ -991,15 +993,19 @@ private fun McSyncRow(
                 )
             )
             .then(
-                if (linked) Modifier.border(1.2.dp, SolidColor(SYNC_BLUE.copy(alpha = 0.60f)), shape)
+                if (linked) Modifier.border(1.2.dp, SolidColor(col.copy(alpha = 0.60f)), shape)
                 else Modifier.border(1.dp, palette.liquidGlassBorder, shape)
             )
             .padding(12.dp)
     ) {
-        Text(source.label, color = palette.popupTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(col))
+            Spacer(Modifier.width(7.dp))
+            Text(source.label, color = palette.popupTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
         Text(
             if (linked) "Đang đồng bộ: ${detail.orEmpty()}" else "Chưa kết nối",
-            color = if (linked) SYNC_BLUE else palette.popupTextSecondary,
+            color = if (linked) col else palette.popupTextSecondary,
             fontSize = 12.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
