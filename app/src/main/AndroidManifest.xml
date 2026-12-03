@@ -72,10 +72,10 @@
                 android:resource="@xml/weather_lunar_widget_info" />
         </receiver>
 
+        <!-- Widget kiểu "Âm lịch" -->
         <receiver
             android:name=".LunarHeroWidget"
-            android:exported="true"
-            android:label="Thời tiết • Âm lịch">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -84,16 +84,28 @@
                 android:resource="@xml/widget_lunar_hero_info" />
         </receiver>
 
+        <!-- Widget kiểu "Tối giản" -->
         <receiver
             android:name=".MinimalWidget"
-            android:exported="true"
-            android:label="Thời tiết • Tối giản">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_minimal_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Cổ điển" -->
+        <receiver
+            android:name=".ClassicWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_classic_info" />
         </receiver>
 
         <receiver
