@@ -309,14 +309,15 @@ class WeatherLunarWidget : AppWidgetProvider() {
             val sigPx = lockedSpToPx(context, sigSp * fitFactor)
 
             val bgMode = AppPrefs.getWidgetBgMode(context)
-            when (bgMode) {
-                0 -> views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.bg_widget_glass_dark)
-                1 -> views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.bg_widget_glass_light)
-                2 -> views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.bg_widget_transparent)
-                3 -> views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.bg_widget_theme)
-                4 -> views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.bg_widget_liquid_glass)
-                else -> views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.bg_widget_glass_dark)
+            val bgRes = when (bgMode) {
+                0 -> R.drawable.bg_widget_glass_dark
+                1 -> R.drawable.bg_widget_glass_light
+                2 -> R.drawable.bg_widget_transparent
+                3 -> R.drawable.bg_widget_theme
+                4 -> R.drawable.bg_widget_liquid_glass
+                else -> R.drawable.bg_widget_glass_dark
             }
+            views.setImageViewResource(R.id.iv_widget_bg, bgRes)
 
             // Lớp hiệu ứng thời tiết tĩnh (vẽ 1 lần mỗi lần cập nhật, không animation)
             var effectBitmap: android.graphics.Bitmap? = null
