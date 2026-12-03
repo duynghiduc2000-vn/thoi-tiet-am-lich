@@ -26,7 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * ô đang chọn = kính pha màu nhấn + viền nhấn (SOFT), ô còn lại = kính trong (GLASS).
  */
 @Composable
-fun WidgetStyleChips(
+internal fun WidgetStyleChips(
     selected: WidgetStyle,
     accent: Color,
     palette: AdaptivePalette,
