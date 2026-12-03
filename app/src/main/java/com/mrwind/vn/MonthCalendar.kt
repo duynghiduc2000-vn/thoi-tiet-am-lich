@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,7 +88,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -119,18 +122,20 @@ private val MC_GREEN = Color(0xFF43A047)
 private val MC_TEAL = Color(0xFF00ACC1)
 private val MC_PINK = Color(0xFFEC407A)
 private val MC_GOOD = Color(0xFF00C853)
+/** Chấm của sự kiện đồng bộ (Google / Mi / .ics) — đổi màu ở đây nếu muốn. */
+private val MC_SYNC = Color(0xFF536DFE)
 
 /** Ngưỡng điểm trùng với kết luận trong BirthdayHelper.evaluateGoodBadDayForActivity. */
 private const val MC_GOOD_MIN = 60
 private const val MC_GREAT_MIN = 75
 
 private val MC_FILTERS = listOf(
-    McMarker.MOON to "Mùng 1 / Rằm",
     McMarker.HOLIDAY to "Ngày lễ",
     McMarker.MEMORIAL to "Giỗ / Sự kiện",
     McMarker.BIRTHDAY to "Sinh nhật",
     McMarker.HOANG_DAO to "Hoàng đạo",
-    McMarker.TIET_KHI to "Tiết khí"
+    McMarker.TIET_KHI to "Tiết khí",
+    McMarker.SYNC to "Đồng bộ"
 )
 
 // ---------------------------------------------------------------- Model
@@ -163,7 +168,7 @@ data class McDate(val year: Int, val month: Int, val day: Int) {
     }
 }
 
-enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY }
+enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY, SYNC }
 
 /** Ngày sinh + giới tính dùng để chấm điểm ngày tốt (lưu trong McPrefs). */
 data class McBirthProfile(val day: Int, val month: Int, val year: Int, val isMale: Boolean)
@@ -271,6 +276,7 @@ private fun mcMarkerColor(m: McMarker): Color = when (m) {
     McMarker.HOANG_DAO -> MC_GREEN
     McMarker.TIET_KHI -> MC_TEAL
     McMarker.BIRTHDAY -> MC_PINK
+    McMarker.SYNC -> MC_SYNC
 }
 
 // ---------------------------------------------------------------- Prefs / âm thanh / chấm điểm
@@ -456,7 +462,7 @@ class McEngine(context: Context) {
         if (solarTerm != null) events.add(McEventLine("Tiết $solarTerm", McMarker.TIET_KHI))
 
         val markers = ArrayList<McMarker>()
-        if (isMungMot || isRam) markers.add(McMarker.MOON)
+        // Mùng 1 / Rằm: không còn chấm màu trên lưới (vẫn hiện số Âm màu cam + dòng sự kiện)
         if (events.any { it.marker == McMarker.HOLIDAY }) markers.add(McMarker.HOLIDAY)
         if (events.any { it.marker == McMarker.MEMORIAL }) markers.add(McMarker.MEMORIAL)
         if (events.any { it.marker == McMarker.BIRTHDAY }) markers.add(McMarker.BIRTHDAY)
@@ -544,7 +550,11 @@ internal fun MonthCalendarSection(
     manualRefresh: Int = 0,
     /** Bấm nút "+" cạnh "Hôm nay": truyền ngày gợi ý (hôm nay, hoặc mùng 1 của tháng đang xem). */
     onAddManualEvent: (McDate) -> Unit = {},
-    onManualEventsChanged: () -> Unit = {}
+    onManualEventsChanged: () -> Unit = {},
+    /** Đổi giá trị này để đọc lại sự kiện đồng bộ (sau khi thêm / xóa nguồn đồng bộ). */
+    syncRefresh: Int = 0,
+    /** Bấm nút đồng bộ cạnh "+": mở pop-up chọn nguồn đồng bộ. */
+    onOpenSync: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val engine = remember { McEngine(context) }
@@ -605,6 +615,22 @@ internal fun MonthCalendarSection(
         ManualEventHelper.eventsInMonth(context, viewYear, viewMonth)
     }
 
+    // Sự kiện đồng bộ (Google / Mi / .ics) của cả lưới tháng, đọc ở luồng nền
+    val syncLinked = remember(syncRefresh) { CalendarSyncPrefs.anyLinked(context) }
+    val syncMap by produceState(
+        initialValue = emptyMap<String, List<SyncOcc>>(),
+        viewYear, viewMonth, syncRefresh
+    ) {
+        val cells = mcMonthGrid(viewYear, viewMonth)
+        value = withContext(Dispatchers.IO) {
+            CalendarSyncHelper.loadRange(context, cells.first(), cells.last())
+        }
+    }
+    val syncMonthPrefix = String.format(Locale.US, "%04d-%02d-", viewYear, viewMonth)
+    val syncMonthEntries = remember(syncMap, viewYear, viewMonth) {
+        syncMap.filterKeys { it.startsWith(syncMonthPrefix) }.toSortedMap()
+    }
+
     val cardShape = RoundedCornerShape(24.dp)
     val headers = if (MC_WEEK_STARTS_MONDAY) {
         listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
@@ -663,6 +689,7 @@ internal fun MonthCalendarSection(
                             softWrap = false
                         )
                     }
+                    McSyncButton(palette, accent, active = syncLinked, onClick = onOpenSync)
                     McAddButton(palette, accent) {
                         onAddManualEvent(
                             if (viewYear == today.year && viewMonth == today.month) today
@@ -752,6 +779,7 @@ internal fun MonthCalendarSection(
                         hidden = hidden,
                         scorer = scorer,
                         manualRefresh = manualRefresh,
+                        syncDays = syncMap.keys,
                         onDayClick = onDayClick
                     )
                 }
@@ -829,7 +857,7 @@ internal fun MonthCalendarSection(
                 color = palette.textSecondary,
                 fontWeight = FontWeight.Bold
             )
-            if (monthEvents.isEmpty() && manualOccs.isEmpty()) {
+            if (monthEvents.isEmpty() && manualOccs.isEmpty() && syncMonthEntries.isEmpty()) {
                 Text(
                     "Tháng này chưa có ngày lễ, tiết khí, ngày giỗ hay ngày Rằm / Mùng 1 nào.",
                     fontSize = 12.5.sp,
@@ -910,6 +938,58 @@ internal fun MonthCalendarSection(
                     }
                 }
             }
+            if (syncMonthEntries.isNotEmpty()) {
+                Text(
+                    "SỰ KIỆN ĐỒNG BỘ",
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.8.sp,
+                    color = palette.textSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                syncMonthEntries.forEach { (key, occs) ->
+                    val day = key.substring(8, 10).toInt()
+                    val d = McDate(viewYear, viewMonth, day)
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onDayClick(d) }
+                            .padding(vertical = 3.dp)
+                    ) {
+                        Text(
+                            "$day/$viewMonth",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.textPrimary,
+                            modifier = Modifier.width(50.dp)
+                        )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            occs.forEach { o ->
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(top = 5.dp)
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(MC_SYNC)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        o.timeLabel + " • " + o.title,
+                                        fontSize = 12.5.sp,
+                                        color = palette.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (manualOccs.isNotEmpty()) {
                 Text(
                     "SỰ KIỆN CỦA BẠN",
@@ -936,6 +1016,7 @@ private fun McMonthGrid(
     hidden: Set<McMarker>,
     scorer: McScorer?,
     manualRefresh: Int,
+    syncDays: Set<String>,
     onDayClick: (McDate) -> Unit
 ) {
     val context = LocalContext.current
@@ -962,6 +1043,7 @@ private fun McMonthGrid(
                         isPast = info.date.isBefore(today),
                         hidden = hidden,
                         hasManual = info.date.key() in manualKeys,
+                        hasSync = info.date.key() in syncDays,
                         score = scores?.get(info.date),
                         palette = palette,
                         accent = accent,
@@ -982,6 +1064,7 @@ private fun McDayCell(
     isPast: Boolean,
     hidden: Set<McMarker>,
     hasManual: Boolean,
+    hasSync: Boolean,
     score: Int?,
     palette: AdaptivePalette,
     accent: Color,
@@ -1000,6 +1083,7 @@ private fun McDayCell(
     val shownMarkers = info.markers.filter { it !in hidden }
     // Sự kiện thủ công dùng chấm tím (cùng nhóm "Giỗ / Sự kiện")
     val showManualDot = hasManual && McMarker.MEMORIAL !in hidden && McMarker.MEMORIAL !in info.markers
+    val showSyncDot = hasSync && McMarker.SYNC !in hidden
     val isSunday = info.weekday == Calendar.SUNDAY
     val solarColor = when {
         isToday -> palette.onAccentText
@@ -1145,6 +1229,14 @@ private fun McDayCell(
                         .size(5.dp)
                         .clip(CircleShape)
                         .background(mcMarkerColor(McMarker.MEMORIAL))
+                )
+            }
+            if (showSyncDot) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(MC_SYNC)
                 )
             }
         }
@@ -1565,6 +1657,58 @@ private fun McArrowButton(
     }
 }
 
+/** Nút đồng bộ: kính tròn, biểu tượng 2 mũi tên vòng vẽ bằng Canvas. Đang có nguồn đồng bộ thì icon đổi sang màu chấm đồng bộ. */
+@Composable
+private fun McSyncButton(
+    palette: AdaptivePalette,
+    accent: Color,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (active) MC_SYNC else accent
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = tint,
+        palette = palette,
+        modifier = Modifier.size(34.dp),
+        style = GlassPillStyle.GLASS,
+        cornerRadius = 17.dp,
+        contentPadding = PaddingValues(0.dp),
+        labelTextStyle = false
+    ) {
+        Canvas(modifier = Modifier.size(17.dp)) {
+            val w = size.width
+            val c = Offset(w / 2f, w / 2f)
+            val r = w * 0.34f
+            val sw = 2.dp.toPx()
+            val arcTopLeft = Offset(c.x - r, c.y - r)
+            val arcSize = Size(r * 2f, r * 2f)
+            // 2 cung đối xứng, mỗi cung kết thúc bằng 1 đầu mũi tên
+            fun arrowHead(deg: Float) {
+                val a = Math.toRadians(deg.toDouble())
+                val p = Offset(c.x + r * cos(a).toFloat(), c.y + r * sin(a).toFloat())
+                val t = Offset(-sin(a).toFloat(), cos(a).toFloat()) // hướng chạy của cung
+                val n = Offset(cos(a).toFloat(), sin(a).toFloat())  // hướng ra ngoài
+                val hl = w * 0.24f
+                val hw = w * 0.17f
+                val path = Path().apply {
+                    moveTo(p.x + t.x * hl, p.y + t.y * hl)
+                    lineTo(p.x + n.x * hw, p.y + n.y * hw)
+                    lineTo(p.x - n.x * hw, p.y - n.y * hw)
+                    close()
+                }
+                drawPath(path, tint)
+            }
+            drawArc(tint, startAngle = 200f, sweepAngle = 125f, useCenter = false,
+                topLeft = arcTopLeft, size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(tint, startAngle = 20f, sweepAngle = 125f, useCenter = false,
+                topLeft = arcTopLeft, size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+            arrowHead(325f)
+            arrowHead(145f)
+        }
+    }
+}
+
 /** Nút "+" thêm sự kiện: kính tròn, dấu cộng vẽ bằng Canvas theo màu nhấn. */
 @Composable
 private fun McAddButton(
@@ -1848,6 +1992,11 @@ private fun McPaper(
     val headline = remember(date, theme) { mcOccasionHeadline(theme, info) ?: engine.blessing(info) }
     val firstHour = remember(date) { engine.firstHourCanChi(info) }
     val note = remember(date) { AppPrefs.getLunarDayNote(context, date.key()).trim() }
+    val syncOccs by produceState(initialValue = emptyList<SyncOcc>(), date) {
+        value = withContext(Dispatchers.IO) {
+            CalendarSyncHelper.loadRange(context, date, date)[date.key()].orEmpty()
+        }
+    }
 
     val numColor = mcWeekdayColor(info.weekday)
     val shape = RoundedCornerShape(22.dp)
@@ -2167,7 +2316,7 @@ private fun McPaper(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    if (info.events.isEmpty() && note.isEmpty()) {
+                    if (info.events.isEmpty() && syncOccs.isEmpty() && note.isEmpty()) {
                         Text(
                             "Không có ngày lễ hay sự kiện nào trong ngày.",
                             color = palette.popupTextSecondary,
@@ -2186,6 +2335,24 @@ private fun McPaper(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 ev.text,
+                                color = palette.popupTextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    syncOccs.forEach { o ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 5.dp)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MC_SYNC)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                o.timeLabel + " • " + o.title + (o.location?.let { " ($it)" } ?: ""),
                                 color = palette.popupTextPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium

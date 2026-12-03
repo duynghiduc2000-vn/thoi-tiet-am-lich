@@ -9107,6 +9107,8 @@ fun ThoiTietAmLichApp() {
     var monthDetailDate by remember { mutableStateOf(McDate.today()) }
     var showAddManualEvent by remember { mutableStateOf(false) }
     var manualEventRefresh by remember { mutableStateOf(0) }
+    var showCalendarSync by remember { mutableStateOf(false) }
+    var calendarSyncRefresh by remember { mutableStateOf(0) }
     var manualEventInitialMillis by remember { mutableStateOf(TrueTime.now()) }
 
     fun refreshTodosAndCheckDueTasks() {
@@ -9389,6 +9391,7 @@ fun ThoiTietAmLichApp() {
         todayBirthdays,
         showAdminPopup,
         showMonthDetail,
+        showCalendarSync,
         showCheckInPopup,
         badgeUnlockQueue,
         bdayCardName,
@@ -9431,6 +9434,7 @@ fun ThoiTietAmLichApp() {
             (showBirthdayPopup && todayBirthdays.isNotEmpty()) ||
             showAdminPopup ||
             showMonthDetail ||
+            showCalendarSync ||
             showCheckInPopup ||
             badgeUnlockQueue.isNotEmpty() ||
             bdayCardName != null ||
@@ -10883,7 +10887,9 @@ fun ThoiTietAmLichApp() {
                                     }.timeInMillis
                                     showAddManualEvent = true
                                 },
-                                onManualEventsChanged = { manualEventRefresh++ }
+                                onManualEventsChanged = { manualEventRefresh++ },
+                                syncRefresh = calendarSyncRefresh,
+                                onOpenSync = { showCalendarSync = true }
                             )
                         }
                         }
@@ -13438,6 +13444,20 @@ fun ThoiTietAmLichApp() {
                         palette = palette,
                         accent = accentCompose,
                         onClose = { showMonthDetail = false }
+                    )
+                }
+
+                // Pop-up đồng bộ lịch: Google / Mi / file .ics
+                AnimatedPopupOverlay(
+                    visible = showCalendarSync,
+                    onDismiss = { showCalendarSync = false },
+                    dismissOnBackdropClick = true
+                ) {
+                    McSyncSheet(
+                        palette = palette,
+                        accent = accentCompose,
+                        onChanged = { calendarSyncRefresh++ },
+                        onClose = { showCalendarSync = false }
                     )
                 }
 
