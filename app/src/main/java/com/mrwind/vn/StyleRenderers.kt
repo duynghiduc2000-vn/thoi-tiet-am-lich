@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
@@ -307,5 +308,59 @@ object ClassicRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_emoji, d.emoji)
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextViewText(R.id.w_desc, d.desc)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Aurora" (khung 4x3): kính mờ tối; giờ serif lớn (dấu : màu chủ đề), chip tiết khí (kính pha màu chủ đề),
+// chip âm lịch (kính + viền màu chủ đề), thời tiết ở góc phải, dải 7 ngày liquid glass nổi khối.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+object AuroraRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_aurora
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.AURORA, R.drawable.bg_w_aurora_card)
+
+        // Loang màu chủ đề ở góc nền: chỉ hiện khi có nền (Trong suốt thì ẩn, phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.AURORA)
+        views.setViewVisibility(R.id.w_aurora_glow, if (transparent) View.GONE else View.VISIBLE)
+        views.setInt(R.id.w_aurora_glow, "setColorFilter", accent)
+
+        // Các lớp nhuộm màu chủ đề: chip tiết khí, viền chip âm lịch, dải 7 ngày
+        views.setInt(R.id.w_term_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_lunar_outline, "setColorFilter", accent)
+        views.setInt(R.id.w_strip_tint, "setColorFilter", accent)
+
+        // Chữ màu chủ đề
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextColor(R.id.w_term, accent)
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+        views.setTextViewText(R.id.w_term, d.solarTerm)
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextViewText(
+            R.id.w_hilo,
+            "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }} · ${d.humidity.ifBlank { "--" }}"
+        )
+
+        for (i in 0..6) {
+            views.setTextViewText(labelIds[i], d.week[i].label)
+            views.setTextViewText(iconIds[i], d.week[i].icon)
+        }
+        views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
     }
 }

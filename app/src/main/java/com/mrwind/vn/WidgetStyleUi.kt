@@ -82,6 +82,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.CLOCK -> "Nền"
     WidgetStyle.CLOCK2 -> "Nền"
     WidgetStyle.CALENDAR -> "Nền"
+    WidgetStyle.AURORA -> "Nền"
     else -> null
 }
 

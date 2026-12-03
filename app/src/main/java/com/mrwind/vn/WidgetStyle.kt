@@ -30,7 +30,8 @@ enum class WidgetStyle(
     CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, false, 250),
     CALENDAR("Lịch tờ", "Tờ lịch ngày lớn, giờ và thời tiết", CalendarPageWidget::class.java, false, 172),
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 176),
-    CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, false, 176);
+    CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, false, 176),
+    AURORA("Aurora", "Kính mờ Aurora, giờ serif và 7 ngày", AuroraWidget::class.java, false, 250);
 
     /** Bộ vẽ của kiểu cố định. GLASS = null vì đã có code riêng trong WeatherLunarWidget. */
     val renderer: StyleRenderer?
@@ -42,6 +43,7 @@ enum class WidgetStyle(
             CALENDAR -> CalendarPageRenderer
             MINIMAL -> MinimalRenderer
             CLASSIC -> ClassicRenderer
+            AURORA -> AuroraRenderer
         }
 }
 
@@ -103,3 +105,4 @@ class Clock2Widget : StyleWidgetProvider(WidgetStyle.CLOCK2)
 class CalendarPageWidget : StyleWidgetProvider(WidgetStyle.CALENDAR)
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
 class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC)
+class AuroraWidget : StyleWidgetProvider(WidgetStyle.AURORA)
