@@ -153,6 +153,8 @@ object ClassicRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
+        // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, hai thẻ giờ - phút vẫn giữ nguyên
+        applyWidgetBackground(context, views, WidgetStyle.CLASSIC, R.drawable.bg_w_classic_card)
         val line = (accent and 0x00FFFFFF) or 0x66000000
 
         // Màu chủ đề: dấu hai chấm, nhiệt độ, hai đường kẻ

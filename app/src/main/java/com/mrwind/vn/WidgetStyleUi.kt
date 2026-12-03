@@ -77,6 +77,7 @@ internal fun WidgetStyleChips(
  */
 internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MINIMAL -> "Nền"
+    WidgetStyle.CLASSIC -> "Nền"
     WidgetStyle.LUNAR_HERO -> "Liquid Glass"
     else -> null
 }
