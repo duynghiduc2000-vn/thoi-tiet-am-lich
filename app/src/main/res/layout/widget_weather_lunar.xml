@@ -2,17 +2,8 @@
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <!-- Lớp nền kính: đổi bằng setImageViewResource (ổn định hơn setBackgroundResource qua reflection
-         trên một số launcher/Android 17). fitXY để drawable luôn vẽ đúng bằng khung widget. -->
-    <ImageView
-        android:id="@+id/iv_widget_bg"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/bg_widget_glass_dark" />
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_glass_dark">
 
     <!-- Lớp hiệu ứng thời tiết tĩnh: bitmap vẽ bằng WeatherEffectPainter (đã bo góc sẵn) -->
     <ImageView
