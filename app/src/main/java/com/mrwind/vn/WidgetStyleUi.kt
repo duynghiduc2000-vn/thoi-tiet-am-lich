@@ -3,6 +3,9 @@ package com.mrwind.vn
 import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,6 +72,45 @@ internal fun WidgetStyleChips(
 }
 
 /**
+ * Hai nút chọn nền của widget Tối giản: Nền | Trong suốt.
+ * Cùng phong cách với hàng chip kiểu widget: ô đang chọn = SOFT + màu nhấn, ô còn lại = GLASS.
+ */
+@Composable
+internal fun WidgetBackgroundChips(
+    transparent: Boolean,
+    accent: Color,
+    palette: AdaptivePalette,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(false to "Nền", true to "Trong suốt").forEach { (value, label) ->
+            val isSel = transparent == value
+            GlassPillButton(
+                onClick = { onChange(value) },
+                accentColor = accent,
+                palette = palette,
+                style = if (isSel) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                cornerRadius = 50.dp,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 7.dp),
+                labelTextStyle = false
+            ) {
+                Text(
+                    label,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSel) accent else palette.textPrimary
+                )
+            }
+        }
+    }
+}
+
+/**
  * Xem trước kiểu cố định bằng CHÍNH RemoteViews của widget thật (không vẽ lại bằng Compose).
  * Chặn chạm để bấm vào bản xem trước không mở app đồng hồ / làm mới thời tiết.
  *
@@ -76,7 +118,12 @@ internal fun WidgetStyleChips(
  * xem trước để chụp màn hình gửi lại cho dễ tìm nguyên nhân.
  */
 @Composable
-fun WidgetStyleRemotePreview(style: WidgetStyle, modifier: Modifier = Modifier) {
+fun WidgetStyleRemotePreview(
+    style: WidgetStyle,
+    modifier: Modifier = Modifier,
+    /** true = widget không có nền: vẽ thêm một "hình nền giả" phía sau để thấy được độ trong suốt. */
+    transparent: Boolean = false
+) {
     val renderer = style.renderer ?: return
     var error by remember(style) { mutableStateOf<String?>(null) }
     Box(
@@ -84,6 +131,11 @@ fun WidgetStyleRemotePreview(style: WidgetStyle, modifier: Modifier = Modifier) 
             .fillMaxWidth()
             .height(style.previewHeightDp.dp)
             .clip(RoundedCornerShape(28.dp))
+            .then(
+                if (transparent) Modifier.background(
+                    Brush.verticalGradient(listOf(Color(0xFF3F4F6B), Color(0xFF161C2B)))
+                ) else Modifier
+            )
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -93,6 +145,7 @@ fun WidgetStyleRemotePreview(style: WidgetStyle, modifier: Modifier = Modifier) 
                 }
             },
             update = { frame ->
+                frame.tag = transparent // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
                 frame.removeAllViews()
                 try {
                     frame.addView(renderer.build(frame.context).apply(frame.context, frame))

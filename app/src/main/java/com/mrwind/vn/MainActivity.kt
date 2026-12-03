@@ -8772,6 +8772,7 @@ fun ThoiTietAmLichApp() {
     var showSevenDayForecast by remember { mutableStateOf(AppPrefs.isShowSevenDayForecast(context)) }
     var showSignature by remember { mutableStateOf(AppPrefs.isShowSignature(context)) }
     var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyle.GLASS.name) }
+    var minimalTransparent by remember { mutableStateOf(MinimalRenderer.isTransparent(context)) }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
     var signature by remember { mutableStateOf(AppPrefs.getSignature(context)) }
 
@@ -10737,6 +10738,7 @@ fun ThoiTietAmLichApp() {
                                                 } else {
                                                     WidgetStyleRemotePreview(
                                                         style = widgetStyle,
+                                                        transparent = widgetStyle == WidgetStyle.MINIMAL && minimalTransparent,
                                                         modifier = Modifier.shadow(
                                                             elevation = 10.dp,
                                                             shape = previewWidgetShape,
@@ -10746,6 +10748,21 @@ fun ThoiTietAmLichApp() {
                                                         )
                                                     )
                                                 }
+                                            }
+
+                                            // Kiểu Tối giản: chọn widget có nền hay trong suốt
+                                            if (widgetStyle == WidgetStyle.MINIMAL) {
+                                                WidgetBackgroundChips(
+                                                    transparent = minimalTransparent,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        MinimalRenderer.setTransparent(context, value)
+                                                        minimalTransparent = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
                                             }
                                         }
                                     }

@@ -26,7 +26,7 @@ enum class WidgetStyle(
 ) {
     GLASS("Mr.Wind", "Tùy chỉnh chữ, nền, hiệu ứng", WeatherLunarWidget::class.java, true, 150),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, false, 172),
-    MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 140);
+    MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 176);
 
     /** Bộ vẽ của kiểu cố định. GLASS = null vì đã có code riêng trong WeatherLunarWidget. */
     val renderer: StyleRenderer?

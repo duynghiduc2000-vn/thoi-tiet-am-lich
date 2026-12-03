@@ -3,6 +3,7 @@ package com.mrwind.vn
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.widget.RemoteViews
 import androidx.annotation.LayoutRes
 
@@ -92,8 +93,28 @@ object LunarHeroRenderer : StyleRenderer {
 object MinimalRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_minimal
 
+    // Lưu riêng lựa chọn Nền / Trong suốt của kiểu Tối giản (không cần sửa AppPrefs.kt)
+    private const val PREFS_NAME = "widget_minimal_style"
+    private const val KEY_TRANSPARENT = "transparent_bg"
+
+    /** true = widget Tối giản không có nền. Mặc định false = có nền như hiện tại. */
+    fun isTransparent(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_TRANSPARENT, false)
+
+    fun setTransparent(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_TRANSPARENT, value).apply()
+    }
+
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
+        // Nền / Trong suốt. Phải đặt rõ cả hai trường hợp: khi widget trên màn hình chính được cập nhật,
+        // launcher giữ lại view cũ nên nếu chỉ "bỏ nền" mà không "trả nền" thì đổi ngược lại sẽ không có nền.
+        if (isTransparent(context)) {
+            views.setInt(R.id.w_root, "setBackgroundColor", Color.TRANSPARENT)
+        } else {
+            views.setInt(R.id.w_root, "setBackgroundResource", R.drawable.bg_w_card_dark)
+        }
         views.setTextViewText(R.id.w_greeting, d.greeting.uppercase())
         views.setTextColor(R.id.w_greeting, accent)
         views.setTextViewText(R.id.w_line_date, "${d.solarLine}  ·  ${d.lunarDay}/${d.lunarMonth} ÂL")
