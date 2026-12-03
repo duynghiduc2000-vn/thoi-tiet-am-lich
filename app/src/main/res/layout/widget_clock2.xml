@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Đồng hồ 2" (kính nhẹ), khung 4x3. Id chung: w_root, w_weather_block (thẻ thời tiết), w_clock (khối giờ).
+     Bố cục dọc: [câu tục ngữ 4 chữ, căn giữa] - hàng chính - [khoảng trống nhỏ] - hàng 7 ngày.
+     Font giờ: serif đậm (giống widget Đồng hồ). Hai dòng ngày nằm trong một khung kính. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft"
+    android:orientation="vertical"
+    android:paddingBottom="10dp"
+    android:paddingTop="6dp">
+
+    <!-- Câu tục ngữ / thành ngữ 4 chữ của ngày (random mỗi ngày), căn giữa widget -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <TextView
+            android:id="@+id/w_quote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.03"
+            android:maxLines="1"
+            android:paddingHorizontal="20dp"
+            android:shadowColor="#59000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:text="Uống nước nhớ nguồn"
+            android:textColor="#F3F4F6"
+            android:textSize="18dp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <!-- Hàng chính: giờ + ngày | vị trí + thẻ thời tiết -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="top"
+        android:orientation="horizontal"
+        android:paddingHorizontal="20dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Giờ lớn: HH : mm, dấu hai chấm màu chủ đề. Id w_clock ở khối bọc để chạm mở app đồng hồ -->
+            <LinearLayout
+                android:id="@+id/w_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextClock
+                    android:id="@+id/w_clock_h"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:format12Hour="HH"
+                    android:format24Hour="HH"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0"
+                    android:maxLines="1"
+                    android:shadowColor="#59000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:textColor="#FFFFFF"
+                    android:textSize="50dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_colon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="2dp"
+                    android:fontFamily="serif"
+                    android:includeFontPadding="false"
+                    android:paddingBottom="6dp"
+                    android:shadowColor="#59000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:text=":"
+                    android:textColor="#4FC3F7"
+                    android:textSize="50dp"
+                    android:textStyle="bold" />
+                <TextClock
+                    android:id="@+id/w_clock_m"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:format12Hour="mm"
+                    android:format24Hour="mm"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0"
+                    android:maxLines="1"
+                    android:shadowColor="#59000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:textColor="#FFFFFF"
+                    android:textSize="50dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Khung kính bao hai dòng ngày dương + ngày âm (rộng bằng khối giờ) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:background="@drawable/bg_w_glass_card"
+                android:orientation="vertical"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="5dp">
+                <TextView
+                    android:id="@+id/w_solar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Thứ 5, 3/12"
+                    android:textColor="#F3F4F6"
+                    android:textSize="13dp" />
+                <TextView
+                    android:id="@+id/w_lunar_line"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Âm lịch 25/10"
+                    android:textColor="#B4BCCB"
+                    android:textSize="11dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Cột phải cao bằng cột trái; thẻ thời tiết giãn xuống để cạnh dưới bằng cạnh dưới khung ngày -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_loc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="2dp"
+                android:text="📍 Nghị Đức"
+                android:textColor="#E5E7EB"
+                android:textSize="11dp" />
+
+            <!-- Thẻ thời tiết kính: chạm để cập nhật -->
+            <LinearLayout
+                android:id="@+id/w_weather_block"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_w_glass_card"
+                android:gravity="center_vertical"
+                android:orientation="vertical"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="7dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <TextView android:id="@+id/w_emoji" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="⛅" android:textSize="22dp" />
+                    <TextView android:id="@+id/w_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="30°" android:textColor="#4FC3F7" android:textSize="24dp" />
+                </LinearLayout>
+                <TextView android:id="@+id/w_desc" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:text="Mây rải rác" android:textColor="#F3F4F6" android:textSize="11dp" />
+                <TextView android:id="@+id/w_hilo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:ellipsize="end" android:includeFontPadding="false" android:maxLines="1" android:text="↑ 32°  ↓ 23°  ·  💧 85%" android:textColor="#B4BCCB" android:textSize="10dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="0.3" />
+
+    <!-- Hàng 7 ngày: thứ / số ngày / icon thời tiết; hôm nay nằm trên nền kính -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:orientation="horizontal"
+        android:weightSum="7">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="5dp"
+            android:background="@drawable/bg_w_day_hi">
+            <TextView android:id="@+id/w_day_1_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="T5" android:textColor="#B4BCCB" android:textSize="10dp" />
+            <TextView android:id="@+id/w_day_1_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="#F3F4F6" android:textSize="17dp" />
+            <TextView android:id="@+id/w_day_1_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:includeFontPadding="false" android:text="⛅" android:textSize="12dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+            <TextView android:id="@+id/w_day_2_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="T5" android:textColor="#B4BCCB" android:textSize="10dp" />
+            <TextView android:id="@+id/w_day_2_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="#F3F4F6" android:textSize="17dp" />
+            <TextView android:id="@+id/w_day_2_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:includeFontPadding="false" android:text="⛅" android:textSize="12dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+            <TextView android:id="@+id/w_day_3_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="T5" android:textColor="#B4BCCB" android:textSize="10dp" />
+            <TextView android:id="@+id/w_day_3_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="#F3F4F6" android:textSize="17dp" />
+            <TextView android:id="@+id/w_day_3_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:includeFontPadding="false" android:text="⛅" android:textSize="12dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+            <TextView android:id="@+id/w_day_4_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="T5" android:textColor="#B4BCCB" android:textSize="10dp" />
+            <TextView android:id="@+id/w_day_4_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="#F3F4F6" android:textSize="17dp" />
+            <TextView android:id="@+id/w_day_4_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:includeFontPadding="false" android:text="⛅" android:textSize="12dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+            <TextView android:id="@+id/w_day_5_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="T5" android:textColor="#B4BCCB" android:textSize="10dp" />
+            <TextView android:id="@+id/w_day_5_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="#F3F4F6" android:textSize="17dp" />
+            <TextView android:id="@+id/w_day_5_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:includeFontPadding="false" android:text="⛅" android:textSize="12dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+            <TextView android:id="@+id/w_day_6_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="T5" android:textColor="#B4BCCB" android:textSize="10dp" />
+            <TextView android:id="@+id/w_day_6_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="#F3F4F6" android:textSize="17dp" />
+            <TextView android:id="@+id/w_day_6_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:includeFontPadding="false" android:text="⛅" android:textSize="12dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="5dp">
+            <TextView android:id="@+id/w_day_7_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="T5" android:textColor="#B4BCCB" android:textSize="10dp" />
+            <TextView android:id="@+id/w_day_7_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:text="3" android:textColor="#F3F4F6" android:textSize="17dp" />
+            <TextView android:id="@+id/w_day_7_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:includeFontPadding="false" android:text="⛅" android:textSize="12dp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

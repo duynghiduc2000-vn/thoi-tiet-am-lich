@@ -1,0 +1,366 @@
+package com.mrwind.vn
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.view.View
+import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
+import androidx.annotation.LayoutRes
+
+/**
+ * Một "renderer" = một kiểu widget: biết layout nào và đổ dữ liệu vào ra sao.
+ * Dùng cho CẢ HAI nơi:
+ *   1) widget thật trên màn hình chính  (StyleWidgetProvider.onUpdate)
+ *   2) khung xem trước trong app        (WidgetStyleRemotePreview)
+ * => xem trước luôn giống hệt widget thật, không phải viết bố cục hai lần.
+ */
+interface StyleRenderer {
+    @get:LayoutRes
+    val layoutRes: Int
+
+    fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot)
+
+    fun build(context: Context): RemoteViews {
+        val views = RemoteViews(context.packageName, layoutRes)
+        bind(context, views, WidgetSnapshot.load(context))
+        attachClicks(context, views)
+        return views
+    }
+
+    /**
+     * Quy ước id dùng chung cho mọi layout kiểu cố định:
+     *   w_root          -> mở app
+     *   w_weather_block -> chạm để cập nhật thời tiết
+     *   w_weather_block_2 -> (tùy chọn, layout nào có thì có) cùng tác dụng với w_weather_block
+     *   w_clock         -> mở app đồng hồ
+     */
+    private fun attachClicks(context: Context, views: RemoteViews) {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+        val open = Intent(context, MainActivity::class.java).apply {
+            this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        views.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(context, 7001, open, flags))
+
+        // Tái dùng luôn cơ chế làm mới của widget cũ (WeatherLunarWidget.onReceive)
+        val refresh = Intent(context, WeatherLunarWidget::class.java).apply {
+            action = WeatherLunarWidget.ACTION_REFRESH_WEATHER
+        }
+        val refreshPending = PendingIntent.getBroadcast(context, 7002, refresh, flags)
+        views.setOnClickPendingIntent(R.id.w_weather_block, refreshPending)
+        // Vùng thời tiết thứ hai (chỉ kiểu Cổ điển có): RemoteViews tự bỏ qua nếu layout không có id này
+        views.setOnClickPendingIntent(R.id.w_weather_block_2, refreshPending)
+
+        // Cần đổi `private fun buildClockLaunchIntent` trong WeatherLunarWidget thành `internal fun`
+        views.setOnClickPendingIntent(
+            R.id.w_clock,
+            PendingIntent.getActivity(context, 7003, WeatherLunarWidget.buildClockLaunchIntent(context), flags)
+        )
+    }
+}
+
+/**
+ * Lưu lựa chọn "Trong suốt" của từng kiểu widget cố định (mỗi kiểu một khóa riêng).
+ * Mặc định false = có nền như cũ. Lưu riêng, không cần sửa AppPrefs.kt.
+ */
+object WidgetBgPrefs {
+    // Giữ nguyên tên file + khóa cũ của kiểu Tối giản để không mất lựa chọn đã lưu.
+    private const val PREFS_NAME = "widget_minimal_style"
+
+    private fun key(style: WidgetStyle) =
+        if (style == WidgetStyle.MINIMAL) "transparent_bg" else "transparent_bg_${style.name}"
+
+    fun isTransparent(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(key(style), false)
+
+    fun setTransparent(context: Context, style: WidgetStyle, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(key(style), value).apply()
+    }
+}
+
+/**
+ * Đặt nền cho w_root theo lựa chọn Nền / Trong suốt. Phải đặt rõ CẢ HAI trường hợp: khi widget trên
+ * màn hình chính được cập nhật, launcher giữ lại view cũ, nên nếu chỉ "bỏ nền" mà không "trả nền"
+ * thì đổi ngược lại sẽ không có nền.
+ */
+internal fun applyWidgetBackground(
+    context: Context,
+    views: RemoteViews,
+    style: WidgetStyle,
+    @DrawableRes solidBackground: Int
+) {
+    if (WidgetBgPrefs.isTransparent(context, style)) {
+        views.setInt(R.id.w_root, "setBackgroundColor", Color.TRANSPARENT)
+    } else {
+        views.setInt(R.id.w_root, "setBackgroundResource", solidBackground)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Âm lịch": ngày âm là tâm điểm (số lớn màu chủ đề), đồng hồ và thời tiết bên phải
+// =====================================================================================
+object LunarHeroRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_lunar_hero
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.LUNAR_HERO, R.drawable.bg_w_glass_soft)
+
+        views.setTextViewText(R.id.w_lunar_day, d.lunarDay)
+        views.setTextColor(R.id.w_lunar_day, accent)
+        views.setTextViewText(R.id.w_lunar_month, "THÁNG ${d.lunarMonth} ÂL")
+        views.setTextViewText(R.id.w_lunar_year, d.lunarYear)
+        views.setInt(R.id.w_divider, "setBackgroundColor", (accent and 0x00FFFFFF) or 0x66000000)
+
+        views.setTextViewText(R.id.w_solar, d.solarLine)
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.location}")
+
+        for (i in 0..6) {
+            views.setTextViewText(labelIds[i], d.week[i].label)
+            views.setTextViewText(iconIds[i], d.week[i].icon)
+        }
+        views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
+    }
+}
+
+// =====================================================================================
+// Kiểu "Đồng hồ": đồng hồ dọc (giờ trên, phút dưới) là tâm điểm; ngày âm + ngày dương + thời tiết bên phải
+// Dùng lại các id của kiểu Âm lịch (w_lunar_day, w_lunar_month, w_lunar_year, w_solar, w_emoji, w_temp,
+// w_desc, w_weather_block, w_divider, w_day_N_label/icon) nên không cần thêm gì vào WidgetSnapshot.
+// =====================================================================================
+object ClockHeroRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_clock_hero
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.CLOCK, R.drawable.bg_w_glass_soft)
+
+        // Đồng hồ dọc: giờ trắng, phút màu chủ đề (giờ/phút là hai TextClock tự chạy, không cần cập nhật)
+        views.setTextColor(R.id.w_clock_m, accent)
+        views.setInt(R.id.w_divider, "setBackgroundColor", (accent and 0x00FFFFFF) or 0x66000000)
+
+        // Lịch âm (dời sang vị trí đồng hồ cũ): "25" + THÁNG 10 ÂL + Bính Ngọ
+        views.setTextViewText(R.id.w_lunar_day, d.lunarDay)
+        views.setTextViewText(R.id.w_lunar_month, "THÁNG ${d.lunarMonth} ÂL")
+        views.setTextViewText(R.id.w_lunar_year, d.lunarYear)
+
+        views.setTextViewText(R.id.w_solar, d.solarLine)
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.location}")
+
+        for (i in 0..6) {
+            views.setTextViewText(labelIds[i], d.week[i].label)
+            views.setTextViewText(iconIds[i], d.week[i].icon)
+        }
+        views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
+    }
+}
+
+// =====================================================================================
+// Kiểu "Đồng hồ 2" (khung 4x3): giờ lớn (dấu hai chấm màu chủ đề) + ngày dương/âm bên dưới; bên phải là vị trí
+// và một thẻ kính thời tiết; hàng dưới là 7 ngày (thứ, số ngày, icon), hôm nay nổi bật trên nền kính.
+// Phía trên cùng là một câu tục ngữ / thành ngữ 4 chữ (DailyQuote.kt) đổi mỗi ngày, căn giữa.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot nên không cần sửa gì ở đó.
+// =====================================================================================
+object Clock2Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_clock2
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val numIds = listOf(R.id.w_day_1_num, R.id.w_day_2_num, R.id.w_day_3_num, R.id.w_day_4_num, R.id.w_day_5_num, R.id.w_day_6_num, R.id.w_day_7_num)
+    private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.CLOCK2, R.drawable.bg_w_glass_soft)
+
+        views.setTextColor(R.id.w_colon, accent)
+
+        // Câu tục ngữ / thành ngữ 4 chữ của ngày (mỗi ngày một câu, đổi lúc 0h giờ VN)
+        views.setTextViewText(R.id.w_quote, DailyQuote.today())
+
+        // Ngày dương + ngày âm
+        // Gọn cho vừa ô: "Thứ 5, 3/12" và "Âm lịch 25/10" (bỏ can chi)
+        views.setTextViewText(R.id.w_solar, d.solarShort)
+        views.setTextViewText(R.id.w_lunar_line, d.lunarShort)
+
+        // Vị trí + thẻ thời tiết
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextViewText(
+            R.id.w_hilo,
+            "↑ ${d.maxTemp.ifBlank { "--" }}  ↓ ${d.minTemp.ifBlank { "--" }}  ·  💧 ${d.humidity.ifBlank { "--" }}"
+        )
+
+        // 7 ngày
+        for (i in 0..6) {
+            views.setTextViewText(labelIds[i], d.week[i].label)
+            views.setTextViewText(numIds[i], d.week[i].dayNum)
+            views.setTextViewText(iconIds[i], d.week[i].icon)
+        }
+        views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
+    }
+}
+
+// =====================================================================================
+// Kiểu "Lịch tờ" (khung 4x2): bên trái là tờ lịch kính (THÁNG, số ngày lớn, thứ, tiết khí);
+// bên phải là vị trí, giờ lớn (dấu hai chấm màu chủ đề), ngày âm và một hàng thời tiết.
+// Nền widget = kính như Đồng hồ 2 (bg_w_glass_soft); tờ lịch = kính sáng hơn, nổi khối hơn nền.
+// =====================================================================================
+object CalendarPageRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_calendar
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.CALENDAR, R.drawable.bg_w_glass_soft)
+
+        // Loang màu chủ đề trên nền tờ lịch (drawable trắng trong suốt, nhuộm bằng màu chủ đề)
+        views.setInt(R.id.w_cal_tint, "setColorFilter", accent)
+
+        views.setTextViewText(R.id.w_cal_month, "THÁNG ${d.monthNum}")
+        views.setTextViewText(R.id.w_cal_day, d.dayOfMonth)
+        views.setTextViewText(R.id.w_cal_weekday, d.weekdayFull)
+        views.setTextViewText(R.id.w_cal_term, d.solarTerm)
+
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay} tháng ${d.lunarMonth} ÂL$lunarYear")
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(
+            R.id.w_desc,
+            "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}"
+        )
+    }
+}
+
+// =====================================================================================
+// Kiểu "Tối giản": tất cả căn giữa, đồng hồ mảnh lớn, hai dòng thông tin
+// =====================================================================================
+object MinimalRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_minimal
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.MINIMAL, R.drawable.bg_w_card_dark)
+        views.setTextViewText(R.id.w_greeting, d.greeting.uppercase())
+        views.setTextColor(R.id.w_greeting, accent)
+        views.setTextViewText(R.id.w_line_date, "${d.solarLine}  ·  ${d.lunarDay}/${d.lunarMonth} ÂL")
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_line_weather, "${d.temp}  ·  ${d.desc}  ·  ${d.location}")
+        views.setInt(R.id.w_accent_bar, "setBackgroundColor", accent)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Cổ điển": hai thẻ giờ | phút đứng yên + hàng ba cột (ngày | cao-thấp-ẩm | thời tiết)
+// =====================================================================================
+object ClassicRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_classic
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, hai thẻ giờ - phút vẫn giữ nguyên
+        applyWidgetBackground(context, views, WidgetStyle.CLASSIC, R.drawable.bg_w_classic_card)
+        val line = (accent and 0x00FFFFFF) or 0x66000000
+
+        // Màu chủ đề: dấu hai chấm, nhiệt độ, hai đường kẻ
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_temp, accent)
+        // Loang màu chủ đề trên hai thẻ giờ / phút (giống w_cal_tint của Lịch tờ)
+        views.setInt(R.id.w_tile_tint_h, "setColorFilter", accent)
+        views.setInt(R.id.w_tile_tint_m, "setColorFilter", accent)
+        views.setInt(R.id.w_div_1, "setBackgroundColor", line)
+        views.setInt(R.id.w_div_2, "setBackgroundColor", line)
+
+        // Cột 1: ngày dương, ngày âm, vị trí
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_solar, d.solarLine)
+        views.setTextViewText(R.id.w_lunar, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
+        views.setTextViewText(R.id.w_location, "📍 ${d.location}")
+
+        // Cột 2: cao nhất, thấp nhất, độ ẩm
+        views.setTextViewText(R.id.w_max, "↑ ${d.maxTemp.ifBlank { "--" }}")
+        views.setTextViewText(R.id.w_min, "↓ ${d.minTemp.ifBlank { "--" }}")
+        views.setTextViewText(R.id.w_humidity, "💧 ${d.humidity.ifBlank { "--" }}")
+
+        // Cột 3: thời tiết hiện tại
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextViewText(R.id.w_desc, d.desc)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Aurora" (khung 4x3): kính mờ tối; giờ serif lớn (dấu : màu chủ đề), chip tiết khí (kính pha màu chủ đề),
+// chip âm lịch (kính + viền màu chủ đề), thời tiết ở góc phải, dải 7 ngày liquid glass nổi khối.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+object AuroraRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_aurora
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.AURORA, R.drawable.bg_w_aurora_card)
+
+        // Loang màu chủ đề ở góc nền: chỉ hiện khi có nền (Trong suốt thì ẩn, phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.AURORA)
+        views.setViewVisibility(R.id.w_aurora_glow, if (transparent) View.GONE else View.VISIBLE)
+        views.setInt(R.id.w_aurora_glow, "setColorFilter", accent)
+
+        // Các lớp nhuộm màu chủ đề: chip tiết khí, viền chip âm lịch, dải 7 ngày
+        views.setInt(R.id.w_term_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_lunar_outline, "setColorFilter", accent)
+        views.setInt(R.id.w_strip_tint, "setColorFilter", accent)
+
+        // Chữ màu chủ đề
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextColor(R.id.w_term, accent)
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+        views.setTextViewText(R.id.w_term, d.solarTerm)
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextViewText(
+            R.id.w_hilo,
+            "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }} · ${d.humidity.ifBlank { "--" }}"
+        )
+
+        for (i in 0..6) {
+            views.setTextViewText(labelIds[i], d.week[i].label)
+            views.setTextViewText(iconIds[i], d.week[i].icon)
+        }
+        views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
+    }
+}

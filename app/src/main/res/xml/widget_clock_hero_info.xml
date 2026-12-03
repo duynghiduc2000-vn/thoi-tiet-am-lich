@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Đồng hồ" khung 4x2.
+     Launcher (nhất là Xiaomi/HyperOS) tính số ô từ minWidth/minHeight, KHÔNG theo targetCell*.
+     Trước đây minHeight=150dp bị làm tròn lên thành 3 ô => widget thành 4x3.
+     Công thức số ô = (dp + 30) / 70, nên muốn 2 ô thì minHeight phải <= 110dp. Nội dung widget (~130dp)
+     vẫn nằm vừa trong 2 ô thật (~190dp) vì kích thước thật do launcher quyết định, không phải minHeight. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/widget_clock_hero"
+    android:previewLayout="@layout/widget_clock_hero"
+    android:minWidth="250dp"
+    android:minHeight="100dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="100dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="7200000"
+    android:widgetCategory="home_screen" />

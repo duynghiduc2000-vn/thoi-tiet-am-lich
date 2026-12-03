@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền "kính lỏng" dịu hơn (bản chỉnh từ bg_w_glass, giữ nguyên 4 lớp).
+     Nguyên nhân bản cũ bị sáng: lớp viền được tô kín cả khối và lộ xuyên qua thân kính bán trong,
+     nên cả widget bị cộng thêm một lớp trắng. Bản này giảm lớp viền, thân kính tối hơn một chút,
+     vệt sáng nhẹ hơn; viền sáng vẫn giữ bằng một đường stroke mảnh trên cùng. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Viền (rim light): giảm mạnh độ sáng, chỉ còn ánh nhẹ ở hai góc -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:startColor="#38FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:endColor="#24FFFFFF"
+                android:type="linear" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Thân kính: tối và đục hơn một chút (~50%) nhưng vẫn thấy hình nền xuyên qua -->
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#802A394B"
+                android:centerColor="#8C1B2431"
+                android:endColor="#9A111722"
+                android:type="linear" />
+            <corners android:radius="27dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Vệt sáng bóng ở nửa trên (nhẹ hơn: 0x33 -> 0x22) -->
+    <item
+        android:height="70dp"
+        android:gravity="top"
+        android:left="2dp"
+        android:right="2dp"
+        android:top="2dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#22FFFFFF"
+                android:endColor="#00FFFFFF"
+                android:type="linear" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+
+    <!-- 4. Ánh phản chiếu nhẹ ở đáy (0x14 -> 0x0C) -->
+    <item
+        android:bottom="2dp"
+        android:gravity="bottom"
+        android:height="46dp"
+        android:left="2dp"
+        android:right="2dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#00FFFFFF"
+                android:endColor="#0CFFFFFF"
+                android:type="linear" />
+            <corners android:radius="26dp" />
+        </shape>
+    </item>
+
+    <!-- 5. Viền sáng mảnh để vẫn có cảm giác mép kính -->
+    <item>
+        <shape android:shape="rectangle">
+            <stroke android:width="1dp" android:color="#33FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</layer-list>

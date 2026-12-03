@@ -161,6 +161,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -6363,6 +6364,8 @@ fun InternetGate(content: @Composable () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLogger.install(this)
+        CrashLogger.showPending(this)
 
         WeatherService.scheduleTwoHourlySync(this)
         BirthdayHelper.runDailyBackgroundReminders(this)
@@ -8769,6 +8772,14 @@ fun ThoiTietAmLichApp() {
     var showLocationName by remember { mutableStateOf(AppPrefs.isShowLocationName(context)) }
     var showSevenDayForecast by remember { mutableStateOf(AppPrefs.isShowSevenDayForecast(context)) }
     var showSignature by remember { mutableStateOf(AppPrefs.isShowSignature(context)) }
+    var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyle.GLASS.name) }
+    // Lựa chọn Nền / Trong suốt của từng kiểu widget cố định (Tối giản, Âm lịch...)
+    val fixedBgTransparent = remember {
+        mutableStateMapOf<WidgetStyle, Boolean>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTransparent(context, it)) }
+        }
+    }
+    val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
     var signature by remember { mutableStateOf(AppPrefs.getSignature(context)) }
 
     var clockScale by remember { mutableIntStateOf(AppPrefs.getClockScale(context)) }
@@ -10672,6 +10683,14 @@ fun ThoiTietAmLichApp() {
                                                 )
                                             }
 
+                                            WidgetStyleChips(
+                                                selected = widgetStyle,
+                                                accent = accentCompose,
+                                                palette = palette,
+                                                onSelect = { selectedWidgetStyleName = it.name },
+                                                modifier = Modifier.padding(bottom = 10.dp)
+                                            )
+
                                             // "Giếng lõm": một lớp tối + viền ngược (tối ở trên, sáng ở dưới) tạo cảm giác widget
                                             // đang nằm TRONG khung chứ không hoà vào lớp kính của khung.
                                             Box(
@@ -10691,35 +10710,66 @@ fun ThoiTietAmLichApp() {
                                                     )
                                                     .padding(4.dp)
                                             ) {
-                                                WidgetPreviewBox(
-                                                    weather = weather,
-                                                    solarToday = solarToday,
-                                                    lunarSummary = lunarTodaySummary,
-                                                    widgetBgMode = widgetBgMode,
-                                                    accentColor = accentCompose,
-                                                    showSeconds = showSeconds,
-                                                    isClockActive = canAnimateVisuals,
-                                                    showWeatherEffect = showWeatherEffect,
-                                                    showLunarDate = showLunarDate,
-                                                    showSolarDate = showSolarDate,
-                                                    showLocationName = showLocationName,
-                                                    showSevenDayForecast = showSevenDayForecast,
-                                                    sevenDayChips = previewSevenDays,
-                                                    showSignature = showSignature,
-                                                    signature = signature,
-                                                    clockScale = clockScale,
-                                                    lunarScale = lunarScale,
-                                                    solarScale = solarScale,
-                                                    sigScale = sigScale,
-                                                    isDarkApp = palette.isDark,
-                                                    // Đổ bóng nhẹ để widget "nổi" lên khỏi giếng. WidgetPreviewBox tự clip 28dp bên trong.
-                                                    modifier = Modifier.shadow(
-                                                        elevation = 10.dp,
-                                                        shape = previewWidgetShape,
-                                                        clip = false,
-                                                        ambientColor = Color.Black,
-                                                        spotColor = Color.Black
+                                                if (widgetStyle.customizable) {
+                                                    WidgetPreviewBox(
+                                                        weather = weather,
+                                                        solarToday = solarToday,
+                                                        lunarSummary = lunarTodaySummary,
+                                                        widgetBgMode = widgetBgMode,
+                                                        accentColor = accentCompose,
+                                                        showSeconds = showSeconds,
+                                                        isClockActive = canAnimateVisuals,
+                                                        showWeatherEffect = showWeatherEffect,
+                                                        showLunarDate = showLunarDate,
+                                                        showSolarDate = showSolarDate,
+                                                        showLocationName = showLocationName,
+                                                        showSevenDayForecast = showSevenDayForecast,
+                                                        sevenDayChips = previewSevenDays,
+                                                        showSignature = showSignature,
+                                                        signature = signature,
+                                                        clockScale = clockScale,
+                                                        lunarScale = lunarScale,
+                                                        solarScale = solarScale,
+                                                        sigScale = sigScale,
+                                                        isDarkApp = palette.isDark,
+                                                        // Đổ bóng nhẹ để widget "nổi" lên khỏi giếng. WidgetPreviewBox tự clip 28dp bên trong.
+                                                        modifier = Modifier.shadow(
+                                                            elevation = 10.dp,
+                                                            shape = previewWidgetShape,
+                                                            clip = false,
+                                                            ambientColor = Color.Black,
+                                                            spotColor = Color.Black
+                                                        )
                                                     )
+                                                } else {
+                                                    WidgetStyleRemotePreview(
+                                                        style = widgetStyle,
+                                                        transparent = fixedBgTransparent[widgetStyle] == true,
+                                                        modifier = Modifier.shadow(
+                                                            elevation = 10.dp,
+                                                            shape = previewWidgetShape,
+                                                            clip = false,
+                                                            ambientColor = Color.Black,
+                                                            spotColor = Color.Black
+                                                        )
+                                                    )
+                                                }
+                                            }
+
+                                            // Kiểu Tối giản / Âm lịch: chọn widget có nền hay trong suốt
+                                            val solidBgLabel = widgetStyle.backgroundOptionLabel()
+                                            if (solidBgLabel != null) {
+                                                WidgetBackgroundChips(
+                                                    transparent = fixedBgTransparent[widgetStyle] == true,
+                                                    solidLabel = solidBgLabel,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setTransparent(context, widgetStyle, value)
+                                                        fixedBgTransparent[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
                                                 )
                                             }
                                         }
@@ -10744,12 +10794,12 @@ fun ThoiTietAmLichApp() {
                                         GlassActionCard(
                                             icon = Icons.Default.AddToHomeScreen,
                                             title = "Ghim Widget",
-                                            subtitle = "Ra màn hình chính",
+                                            subtitle = "Kiểu ${widgetStyle.title}",
                                             accentColor = accentCompose,
                                             palette = palette,
                                             bounceEnabled = cardBounceEnabled,
                                             onClick = {
-                                                val pinned = WeatherLunarWidget.requestPinWidget(context)
+                                                val pinned = WidgetStyles.requestPin(context, widgetStyle)
                                                 if (!pinned) {
                                                     Toast.makeText(
                                                         context,
@@ -11316,6 +11366,12 @@ fun ThoiTietAmLichApp() {
                                             .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
+                                            Text(
+                                                "Chỉ áp dụng cho kiểu Mr.Wind",
+                                                fontSize = 12.sp,
+                                                color = palette.textSecondary
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
                                             FlatSwitchRow(
                                                 title = "Hiển thị giây (chạy liên tục)",
                                                 subtitle = "Định dạng HH:mm:ss trên đồng hồ",
@@ -11482,6 +11538,12 @@ fun ThoiTietAmLichApp() {
                                 expanded = expandedSection == ExpandableSection.LOCATION_SIGNATURE,
                                 onToggle = { toggleSection(ExpandableSection.LOCATION_SIGNATURE) }
                             ) {
+                                Text(
+                                    "Chỉ áp dụng cho kiểu Mr.Wind",
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
                                 FlatSwitchRow(
                                     title = "Tự động theo vị trí hiện tại (GPS)",
                                     subtitle = "Tắt để nhập tên tìm địa điểm bất kỳ",
@@ -11676,6 +11738,12 @@ fun ThoiTietAmLichApp() {
                                 expanded = expandedSection == ExpandableSection.FONT_SCALE,
                                 onToggle = { toggleSection(ExpandableSection.FONT_SCALE) }
                             ) {
+                                Text(
+                                    "Chỉ áp dụng cho kiểu Mr.Wind",
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     "Điều chỉnh mức cỡ chữ cho từng thành phần trên Widget (Đồng hồ, Lịch âm: 1–20; Dương lịch + Địa điểm, Chữ ký: 1–10).",
                                     style = MaterialTheme.typography.bodySmall,
