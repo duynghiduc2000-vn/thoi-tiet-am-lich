@@ -201,11 +201,12 @@
                 android:layout_marginHorizontal="10dp"
                 android:background="#66E7B84B" />
 
-            <!-- Cột 3: thời tiết hiện tại -->
+            <!-- Cột 3: thời tiết hiện tại, căn GIỮA khoảng từ đường kẻ vàng đến mép phải widget -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:gravity="center_horizontal"
                 android:orientation="vertical">
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -238,6 +239,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:ellipsize="end"
+                    android:gravity="center"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Mây rải rác"
