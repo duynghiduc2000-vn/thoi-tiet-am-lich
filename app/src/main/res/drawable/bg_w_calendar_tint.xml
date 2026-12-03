@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lớp loang màu chủ đề của tờ lịch. Vẽ bằng màu trắng + độ trong suốt; renderer nhuộm sang màu chủ đề
+     bằng setColorFilter (ImageView w_cal_tint). Hai vệt loang: dưới-trái đậm, trên-phải nhạt. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.15"
+                android:centerY="0.95"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="130dp"
+                android:startColor="#80FFFFFF"
+                android:type="radial" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.95"
+                android:centerY="0.35"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="90dp"
+                android:startColor="#4DFFFFFF"
+                android:type="radial" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+</layer-list>
