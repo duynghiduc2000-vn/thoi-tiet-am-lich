@@ -27,6 +27,7 @@ enum class WidgetStyle(
     GLASS("Mr.Wind", "Tùy chỉnh chữ, nền, hiệu ứng", WeatherLunarWidget::class.java, true, 150),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, false, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, false, 172),
+    CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, false, 172),
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 176),
     CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, false, 176);
 
@@ -36,6 +37,7 @@ enum class WidgetStyle(
             GLASS -> null
             LUNAR_HERO -> LunarHeroRenderer
             CLOCK -> ClockHeroRenderer
+            CLOCK2 -> Clock2Renderer
             MINIMAL -> MinimalRenderer
             CLASSIC -> ClassicRenderer
         }
@@ -95,5 +97,6 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
 
 class LunarHeroWidget : StyleWidgetProvider(WidgetStyle.LUNAR_HERO)
 class ClockHeroWidget : StyleWidgetProvider(WidgetStyle.CLOCK)
+class Clock2Widget : StyleWidgetProvider(WidgetStyle.CLOCK2)
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
 class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC)
