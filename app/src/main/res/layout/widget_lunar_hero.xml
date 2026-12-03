@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kiểu "Âm lịch" (kính lỏng). Id chung: w_root, w_weather_block, w_clock.
+<!-- [v2 - không còn thẻ View, dùng FrameLayout] Kiểu "Âm lịch" (kính lỏng). Id chung: w_root, w_weather_block, w_clock.
      Bố cục dọc chia đều: [khoảng trống co giãn] - hàng chính - [khoảng trống co giãn] - viên thuốc 7 ngày (cách mép 12dp mỗi phía) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
@@ -10,7 +10,7 @@
     android:paddingBottom="12dp">
 
     <!-- Khoảng trống trên (co giãn) -->
-    <View
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
@@ -116,7 +116,7 @@
     </LinearLayout>
 
     <!-- Khoảng trống giữa (co giãn, bằng khoảng trống trên) -->
-    <View
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
