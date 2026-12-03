@@ -6363,6 +6363,8 @@ fun InternetGate(content: @Composable () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLogger.install(this)
+        CrashLogger.showPending(this)
 
         WeatherService.scheduleTwoHourlySync(this)
         BirthdayHelper.runDailyBackgroundReminders(this)
