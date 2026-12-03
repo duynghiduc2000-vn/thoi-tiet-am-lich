@@ -32,7 +32,8 @@ enum class WidgetStyle(
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 176),
     CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, false, 176),
     AURORA("Aurora", "Kính mờ Aurora, giờ serif và 7 ngày", AuroraWidget::class.java, false, 250),
-    LUNAR_BG("Nền âm", "Số ngày âm cỡ lớn mờ phía sau, thông tin xếp chồng", LunarBgWidget::class.java, false, 172);
+    LUNAR_BG("Nền âm", "Số ngày âm cỡ lớn mờ phía sau, thông tin xếp chồng", LunarBgWidget::class.java, false, 172),
+    BENTO("Bento", "Ô ghép: ngày dương, giờ, ngày âm, thời tiết", BentoWidget::class.java, false, 250);
 
     /** Bộ vẽ của kiểu cố định. GLASS = null vì đã có code riêng trong WeatherLunarWidget. */
     val renderer: StyleRenderer?
@@ -46,6 +47,7 @@ enum class WidgetStyle(
             CLASSIC -> ClassicRenderer
             AURORA -> AuroraRenderer
             LUNAR_BG -> LunarBgRenderer
+            BENTO -> BentoRenderer
         }
 }
 
@@ -109,3 +111,4 @@ class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
 class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC)
 class AuroraWidget : StyleWidgetProvider(WidgetStyle.AURORA)
 class LunarBgWidget : StyleWidgetProvider(WidgetStyle.LUNAR_BG)
+class BentoWidget : StyleWidgetProvider(WidgetStyle.BENTO)

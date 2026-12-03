@@ -355,6 +355,45 @@ object LunarBgRenderer : StyleRenderer {
 }
 
 // =====================================================================================
+// Kiểu "Bento" (khung 4x3): lưới ô ghép. Nền thẻ = liquid glass; mỗi ô (ngày dương, giờ, âm lịch, thời tiết)
+// là một ô kính nổi khối. Ô ngày dương lớn bên trái có loang màu chủ đề.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+object BentoRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_bento
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, các ô kính bên trong vẫn giữ nguyên
+        applyWidgetBackground(context, views, WidgetStyle.BENTO, R.drawable.bg_w_bento_card)
+
+        // Ô lớn: loang màu chủ đề (nhuộm bằng code)
+        views.setInt(R.id.w_bento_tint, "setColorFilter", accent)
+        views.setTextViewText(R.id.w_cal_month, "THÁNG ${d.monthNum}")
+        views.setTextViewText(R.id.w_cal_day, d.dayOfMonth)
+        views.setTextViewText(R.id.w_cal_weekday, d.weekdayFull)
+        views.setTextViewText(R.id.w_cal_term, "Tiết ${d.solarTerm}")
+
+        // Ô giờ (giờ/phút là TextClock tự chạy)
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+
+        // Ô âm lịch
+        views.setTextViewText(R.id.w_lunar_big, "${d.lunarDay}/${d.lunarMonth}")
+        views.setTextColor(R.id.w_lunar_big, accent)
+        views.setTextViewText(R.id.w_lunar_year, d.lunarYear)
+
+        // Ô thời tiết
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextViewText(R.id.w_humidity, "Ẩm ${d.humidity.ifBlank { "--" }}")
+    }
+}
+
+// =====================================================================================
 // Kiểu "Aurora" (khung 4x3): kính mờ tối; giờ serif lớn (dấu : màu chủ đề), chip tiết khí (kính pha màu chủ đề),
 // chip âm lịch (kính + viền màu chủ đề), thời tiết ở góc phải, dải 7 ngày liquid glass nổi khối.
 // Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
