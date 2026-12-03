@@ -1041,7 +1041,8 @@ private fun SyncPill(
         accentColor = color,
         palette = palette,
         modifier = modifier,
-        style = if (filled) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+        // Nút chính cũng là kính (pha màu nhấn), không dùng nền đặc
+        style = if (filled) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
         enabled = enabled,
         cornerRadius = 50.dp,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
@@ -1049,7 +1050,7 @@ private fun SyncPill(
     ) {
         Text(
             text,
-            color = if (filled) palette.onAccentText else color,
+            color = if (filled) palette.popupTextPrimary else color,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
