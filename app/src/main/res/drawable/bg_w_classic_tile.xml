@@ -1,13 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Thẻ giờ / phút của widget "Cổ điển": sáng ở trên, tối dần xuống dưới -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="270"
-        android:endColor="#211F1B"
-        android:startColor="#3A362F" />
-    <corners android:radius="14dp" />
-    <stroke
-        android:width="1dp"
-        android:color="#33FFFFFF" />
-</shape>
+<!-- Thẻ giờ / phút của widget "Cổ điển": kính TRONG HƠN nền thẻ (màu tối nhẹ + ánh sáng ở trên + viền kính).
+     Muốn trong hơn nữa: giảm hai chữ số đầu của màu ở lớp 1 (#2E... và #4D...). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Lớp tối nhẹ để chữ số luôn đọc được kể cả khi để Trong suốt -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#4D000000"
+                android:startColor="#2E000000" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Ánh kính: sáng ở trên, tắt dần xuống dưới -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#0FFFFFFF"
+                android:centerY="0.5"
+                android:endColor="#05FFFFFF"
+                android:startColor="#2BFFFFFF" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Viền kính -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="14dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#40FFFFFF" />
+        </shape>
+    </item>
+</layer-list>
