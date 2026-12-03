@@ -192,9 +192,9 @@ object Clock2Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_quote, DailyQuote.today())
 
         // Ngày dương + ngày âm
-        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
-        views.setTextViewText(R.id.w_solar, d.solarLine)
-        views.setTextViewText(R.id.w_lunar_line, "Âm lịch ${d.lunarDay}/${d.lunarMonth}$lunarYear")
+        // Gọn cho vừa ô: "Thứ 5, 3/12" và "Âm lịch 25/10" (bỏ can chi)
+        views.setTextViewText(R.id.w_solar, d.solarShort)
+        views.setTextViewText(R.id.w_lunar_line, d.lunarShort)
 
         // Vị trí + thẻ thời tiết
         views.setTextViewText(R.id.w_loc, "📍 ${d.location}")

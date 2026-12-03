@@ -16,6 +16,8 @@ data class WidgetSnapshot(
     val lunarDay: String,        // "25"
     val lunarMonth: String,      // "10"
     val lunarYear: String,       // "Bính Ngọ"
+    val solarShort: String,      // "Thứ 5, 3/12" (gọn, dùng cho widget Đồng hồ 2)
+    val lunarShort: String,      // "Âm lịch 25/10" (không kèm can chi)
     val emoji: String,
     val temp: String,            // "30°"
     val desc: String,            // "Mây rải rác"
@@ -41,6 +43,8 @@ data class WidgetSnapshot(
                 lunarDay = lunar.first,
                 lunarMonth = lunar.second,
                 lunarYear = lunar.third,
+                solarShort = "${weekdayNumber(cal)}, ${cal.get(Calendar.DAY_OF_MONTH)}/${cal.get(Calendar.MONTH) + 1}",
+                lunarShort = "Âm lịch ${lunar.first}/${lunar.second}",
                 emoji = emojiFor(weather.weatherCode, isDay),
                 temp = weather.currentTemp.replace("C", ""),
                 desc = weather.description,
@@ -77,6 +81,16 @@ data class WidgetSnapshot(
             Calendar.THURSDAY -> "Thứ Năm"
             Calendar.FRIDAY -> "Thứ Sáu"
             Calendar.SATURDAY -> "Thứ Bảy"
+            else -> "Chủ Nhật"
+        }
+
+        private fun weekdayNumber(c: Calendar) = when (c.get(Calendar.DAY_OF_WEEK)) {
+            Calendar.MONDAY -> "Thứ 2"
+            Calendar.TUESDAY -> "Thứ 3"
+            Calendar.WEDNESDAY -> "Thứ 4"
+            Calendar.THURSDAY -> "Thứ 5"
+            Calendar.FRIDAY -> "Thứ 6"
+            Calendar.SATURDAY -> "Thứ 7"
             else -> "Chủ Nhật"
         }
 
