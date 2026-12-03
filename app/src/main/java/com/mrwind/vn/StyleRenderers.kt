@@ -170,9 +170,8 @@ object ClockHeroRenderer : StyleRenderer {
 }
 
 // =====================================================================================
-// Kiểu "Đồng hồ 2" (vừa khung 4x2): giờ lớn (dấu hai chấm màu chủ đề) + một dòng ngày dương · âm bên dưới;
-// bên phải là thẻ kính thời tiết (emoji, nhiệt độ, cao/thấp/ẩm, mô tả · vị trí); hàng dưới là 7 ngày
-// (thứ, số ngày + icon), hôm nay nổi bật trên nền kính.
+// Kiểu "Đồng hồ 2" (khung 4x3): giờ lớn (dấu hai chấm màu chủ đề) + ngày dương/âm bên dưới; bên phải là vị trí
+// và một thẻ kính thời tiết; hàng dưới là 7 ngày (thứ, số ngày, icon), hôm nay nổi bật trên nền kính.
 // Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot nên không cần sửa gì ở đó.
 // =====================================================================================
 object Clock2Renderer : StyleRenderer {
@@ -188,17 +187,21 @@ object Clock2Renderer : StyleRenderer {
 
         views.setTextColor(R.id.w_colon, accent)
 
-        // Một dòng: ngày dương · ngày âm
-        views.setTextViewText(R.id.w_solar, "${d.solarLine} · ${d.lunarDay}/${d.lunarMonth} ÂL")
+        // Ngày dương + ngày âm
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_solar, d.solarLine)
+        views.setTextViewText(R.id.w_lunar_line, "Âm lịch ${d.lunarDay}/${d.lunarMonth}$lunarYear")
 
-        // Thẻ thời tiết
+        // Vị trí + thẻ thời tiết
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
         views.setTextViewText(R.id.w_emoji, d.emoji)
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextColor(R.id.w_temp, accent)
-        views.setTextViewText(R.id.w_max, "↑ ${d.maxTemp.ifBlank { "--" }}")
-        views.setTextViewText(R.id.w_min, "↓ ${d.minTemp.ifBlank { "--" }}")
-        views.setTextViewText(R.id.w_humidity, "💧 ${d.humidity.ifBlank { "--" }}")
-        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.location}")
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextViewText(
+            R.id.w_hilo,
+            "↑ ${d.maxTemp.ifBlank { "--" }}  ↓ ${d.minTemp.ifBlank { "--" }}  ·  💧 ${d.humidity.ifBlank { "--" }}"
+        )
 
         // 7 ngày
         for (i in 0..6) {
