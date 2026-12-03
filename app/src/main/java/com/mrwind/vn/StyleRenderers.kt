@@ -144,3 +144,37 @@ object MinimalRenderer : StyleRenderer {
         views.setInt(R.id.w_accent_bar, "setBackgroundColor", accent)
     }
 }
+
+// =====================================================================================
+// Kiểu "Cổ điển": hai thẻ giờ | phút đứng yên + hàng ba cột (ngày | cao-thấp-ẩm | thời tiết)
+// =====================================================================================
+object ClassicRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_classic
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        val line = (accent and 0x00FFFFFF) or 0x66000000
+
+        // Màu chủ đề: dấu hai chấm, nhiệt độ, hai đường kẻ
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setInt(R.id.w_div_1, "setBackgroundColor", line)
+        views.setInt(R.id.w_div_2, "setBackgroundColor", line)
+
+        // Cột 1: ngày dương, ngày âm, vị trí
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_solar, d.solarLine)
+        views.setTextViewText(R.id.w_lunar, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
+        views.setTextViewText(R.id.w_location, "📍 ${d.location}")
+
+        // Cột 2: cao nhất, thấp nhất, độ ẩm
+        views.setTextViewText(R.id.w_max, "↑ ${d.maxTemp.ifBlank { "--" }}")
+        views.setTextViewText(R.id.w_min, "↓ ${d.minTemp.ifBlank { "--" }}")
+        views.setTextViewText(R.id.w_humidity, "💧 ${d.humidity.ifBlank { "--" }}")
+
+        // Cột 3: thời tiết hiện tại
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextViewText(R.id.w_desc, d.desc)
+    }
+}
