@@ -72,12 +72,23 @@ internal fun WidgetStyleChips(
 }
 
 /**
- * Hai nút chọn nền của widget Tối giản: Nền | Trong suốt.
+ * Tên nút "có nền" của từng kiểu widget. null = kiểu đó không có lựa chọn nền
+ * (Mr.Wind đã có tùy chỉnh nền riêng). Thêm kiểu mới có lựa chọn nền = thêm một dòng ở đây.
+ */
+internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
+    WidgetStyle.MINIMAL -> "Nền"
+    WidgetStyle.LUNAR_HERO -> "Liquid Glass"
+    else -> null
+}
+
+/**
+ * Hai nút chọn nền của widget (Tối giản, Âm lịch): [solidLabel] | Trong suốt.
  * Cùng phong cách với hàng chip kiểu widget: ô đang chọn = SOFT + màu nhấn, ô còn lại = GLASS.
  */
 @Composable
 internal fun WidgetBackgroundChips(
     transparent: Boolean,
+    solidLabel: String,
     accent: Color,
     palette: AdaptivePalette,
     onChange: (Boolean) -> Unit,
@@ -88,7 +99,7 @@ internal fun WidgetBackgroundChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf(false to "Nền", true to "Trong suốt").forEach { (value, label) ->
+        listOf(false to solidLabel, true to "Trong suốt").forEach { (value, label) ->
             val isSel = transparent == value
             GlassPillButton(
                 onClick = { onChange(value) },

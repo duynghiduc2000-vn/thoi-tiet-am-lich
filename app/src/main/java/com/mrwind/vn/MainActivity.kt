@@ -161,6 +161,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -8772,7 +8773,12 @@ fun ThoiTietAmLichApp() {
     var showSevenDayForecast by remember { mutableStateOf(AppPrefs.isShowSevenDayForecast(context)) }
     var showSignature by remember { mutableStateOf(AppPrefs.isShowSignature(context)) }
     var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyle.GLASS.name) }
-    var minimalTransparent by remember { mutableStateOf(MinimalRenderer.isTransparent(context)) }
+    // Lựa chọn Nền / Trong suốt của từng kiểu widget cố định (Tối giản, Âm lịch...)
+    val fixedBgTransparent = remember {
+        mutableStateMapOf<WidgetStyle, Boolean>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTransparent(context, it)) }
+        }
+    }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
     var signature by remember { mutableStateOf(AppPrefs.getSignature(context)) }
 
@@ -10738,7 +10744,7 @@ fun ThoiTietAmLichApp() {
                                                 } else {
                                                     WidgetStyleRemotePreview(
                                                         style = widgetStyle,
-                                                        transparent = widgetStyle == WidgetStyle.MINIMAL && minimalTransparent,
+                                                        transparent = fixedBgTransparent[widgetStyle] == true,
                                                         modifier = Modifier.shadow(
                                                             elevation = 10.dp,
                                                             shape = previewWidgetShape,
@@ -10750,15 +10756,17 @@ fun ThoiTietAmLichApp() {
                                                 }
                                             }
 
-                                            // Kiểu Tối giản: chọn widget có nền hay trong suốt
-                                            if (widgetStyle == WidgetStyle.MINIMAL) {
+                                            // Kiểu Tối giản / Âm lịch: chọn widget có nền hay trong suốt
+                                            val solidBgLabel = widgetStyle.backgroundOptionLabel()
+                                            if (solidBgLabel != null) {
                                                 WidgetBackgroundChips(
-                                                    transparent = minimalTransparent,
+                                                    transparent = fixedBgTransparent[widgetStyle] == true,
+                                                    solidLabel = solidBgLabel,
                                                     accent = accentCompose,
                                                     palette = palette,
                                                     onChange = { value ->
-                                                        MinimalRenderer.setTransparent(context, value)
-                                                        minimalTransparent = value
+                                                        WidgetBgPrefs.setTransparent(context, widgetStyle, value)
+                                                        fixedBgTransparent[widgetStyle] = value
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)

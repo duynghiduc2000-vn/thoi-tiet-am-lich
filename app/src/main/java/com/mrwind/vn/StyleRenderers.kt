@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
 
 /**
@@ -55,6 +56,44 @@ interface StyleRenderer {
     }
 }
 
+/**
+ * Lưu lựa chọn "Trong suốt" của từng kiểu widget cố định (mỗi kiểu một khóa riêng).
+ * Mặc định false = có nền như cũ. Lưu riêng, không cần sửa AppPrefs.kt.
+ */
+object WidgetBgPrefs {
+    // Giữ nguyên tên file + khóa cũ của kiểu Tối giản để không mất lựa chọn đã lưu.
+    private const val PREFS_NAME = "widget_minimal_style"
+
+    private fun key(style: WidgetStyle) =
+        if (style == WidgetStyle.MINIMAL) "transparent_bg" else "transparent_bg_${style.name}"
+
+    fun isTransparent(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(key(style), false)
+
+    fun setTransparent(context: Context, style: WidgetStyle, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(key(style), value).apply()
+    }
+}
+
+/**
+ * Đặt nền cho w_root theo lựa chọn Nền / Trong suốt. Phải đặt rõ CẢ HAI trường hợp: khi widget trên
+ * màn hình chính được cập nhật, launcher giữ lại view cũ, nên nếu chỉ "bỏ nền" mà không "trả nền"
+ * thì đổi ngược lại sẽ không có nền.
+ */
+internal fun applyWidgetBackground(
+    context: Context,
+    views: RemoteViews,
+    style: WidgetStyle,
+    @DrawableRes solidBackground: Int
+) {
+    if (WidgetBgPrefs.isTransparent(context, style)) {
+        views.setInt(R.id.w_root, "setBackgroundColor", Color.TRANSPARENT)
+    } else {
+        views.setInt(R.id.w_root, "setBackgroundResource", solidBackground)
+    }
+}
+
 // =====================================================================================
 // Kiểu "Âm lịch": ngày âm là tâm điểm (số lớn màu chủ đề), đồng hồ và thời tiết bên phải
 // =====================================================================================
@@ -66,6 +105,7 @@ object LunarHeroRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.LUNAR_HERO, R.drawable.bg_w_glass)
 
         views.setTextViewText(R.id.w_lunar_day, d.lunarDay)
         views.setTextColor(R.id.w_lunar_day, accent)
@@ -93,28 +133,9 @@ object LunarHeroRenderer : StyleRenderer {
 object MinimalRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_minimal
 
-    // Lưu riêng lựa chọn Nền / Trong suốt của kiểu Tối giản (không cần sửa AppPrefs.kt)
-    private const val PREFS_NAME = "widget_minimal_style"
-    private const val KEY_TRANSPARENT = "transparent_bg"
-
-    /** true = widget Tối giản không có nền. Mặc định false = có nền như hiện tại. */
-    fun isTransparent(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_TRANSPARENT, false)
-
-    fun setTransparent(context: Context, value: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_TRANSPARENT, value).apply()
-    }
-
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
-        // Nền / Trong suốt. Phải đặt rõ cả hai trường hợp: khi widget trên màn hình chính được cập nhật,
-        // launcher giữ lại view cũ nên nếu chỉ "bỏ nền" mà không "trả nền" thì đổi ngược lại sẽ không có nền.
-        if (isTransparent(context)) {
-            views.setInt(R.id.w_root, "setBackgroundColor", Color.TRANSPARENT)
-        } else {
-            views.setInt(R.id.w_root, "setBackgroundResource", R.drawable.bg_w_card_dark)
-        }
+        applyWidgetBackground(context, views, WidgetStyle.MINIMAL, R.drawable.bg_w_card_dark)
         views.setTextViewText(R.id.w_greeting, d.greeting.uppercase())
         views.setTextColor(R.id.w_greeting, accent)
         views.setTextViewText(R.id.w_line_date, "${d.solarLine}  ·  ${d.lunarDay}/${d.lunarMonth} ÂL")
