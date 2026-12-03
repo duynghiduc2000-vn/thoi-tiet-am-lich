@@ -312,6 +312,49 @@ object ClassicRenderer : StyleRenderer {
 }
 
 // =====================================================================================
+// Kiểu "Nền âm" (khung 4x2): số ngày âm cỡ rất lớn, mờ, màu chủ đề, nằm sau như watermark;
+// lớp kính nhẹ phủ lên; vị trí / giờ / ngày dương / ngày âm / thời tiết xếp chồng phía trên.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+object LunarBgRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_lunar_bg
+
+    // Độ đậm của số âm: đủ mờ để không át chữ, đủ rõ để nhìn thấy (0x00..0xFF). Tăng = rõ hơn.
+    private const val WATERMARK_ALPHA = 0x4D
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.LUNAR_BG, R.drawable.bg_w_lunar_bg_card)
+
+        // Lớp kính phủ chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.LUNAR_BG)
+        views.setViewVisibility(R.id.w_bg_sheen, if (transparent) View.GONE else View.VISIBLE)
+
+        // Số âm khổng lồ: màu chủ đề, alpha thấp
+        views.setTextViewText(R.id.w_bg_num, d.lunarDay)
+        views.setTextColor(R.id.w_bg_num, (accent and 0x00FFFFFF) or (WATERMARK_ALPHA shl 24))
+
+        // Màu chủ đề: dấu hai chấm, ngày âm, nhiệt độ
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_lunar_line, accent)
+        views.setTextColor(R.id.w_temp, accent)
+
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay} tháng ${d.lunarMonth} ÂL$lunarYear")
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextViewText(
+            R.id.w_desc,
+            "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}"
+        )
+    }
+}
+
+// =====================================================================================
 // Kiểu "Aurora" (khung 4x3): kính mờ tối; giờ serif lớn (dấu : màu chủ đề), chip tiết khí (kính pha màu chủ đề),
 // chip âm lịch (kính + viền màu chủ đề), thời tiết ở góc phải, dải 7 ngày liquid glass nổi khối.
 // Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
