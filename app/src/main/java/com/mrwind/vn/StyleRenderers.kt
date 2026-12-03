@@ -32,6 +32,7 @@ interface StyleRenderer {
      * Quy ước id dùng chung cho mọi layout kiểu cố định:
      *   w_root          -> mở app
      *   w_weather_block -> chạm để cập nhật thời tiết
+     *   w_weather_block_2 -> (tùy chọn, layout nào có thì có) cùng tác dụng với w_weather_block
      *   w_clock         -> mở app đồng hồ
      */
     private fun attachClicks(context: Context, views: RemoteViews) {
@@ -46,7 +47,10 @@ interface StyleRenderer {
         val refresh = Intent(context, WeatherLunarWidget::class.java).apply {
             action = WeatherLunarWidget.ACTION_REFRESH_WEATHER
         }
-        views.setOnClickPendingIntent(R.id.w_weather_block, PendingIntent.getBroadcast(context, 7002, refresh, flags))
+        val refreshPending = PendingIntent.getBroadcast(context, 7002, refresh, flags)
+        views.setOnClickPendingIntent(R.id.w_weather_block, refreshPending)
+        // Vùng thời tiết thứ hai (chỉ kiểu Cổ điển có): RemoteViews tự bỏ qua nếu layout không có id này
+        views.setOnClickPendingIntent(R.id.w_weather_block_2, refreshPending)
 
         // Cần đổi `private fun buildClockLaunchIntent` trong WeatherLunarWidget thành `internal fun`
         views.setOnClickPendingIntent(
