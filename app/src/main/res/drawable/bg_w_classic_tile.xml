@@ -1,39 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Thẻ giờ / phút của widget "Cổ điển": kính TRONG HƠN nền thẻ (màu tối nhẹ + ánh sáng ở trên + viền kính).
-     Muốn trong hơn nữa: giảm hai chữ số đầu của màu ở lớp 1 (#2E... và #4D...). -->
+<!-- Thẻ giờ / phút kiểu "liquid glass nổi khối" (cùng ngôn ngữ với nền tờ lịch của widget Lịch tờ).
+     Lớp loang màu chủ đề nằm ở ImageView riêng (bg_w_classic_tint_h / _m), được nhuộm bằng code.
+     Muốn thẻ nổi hơn: tăng hai chữ số đầu của màu ở lớp 3 (#55...) và viền ở lớp 4 (#66...).
+     Muốn trong hơn: giảm hai chữ số đầu của màu ở lớp 1 (#33... / #59...). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 1. Lớp tối nhẹ để chữ số luôn đọc được kể cả khi để Trong suốt -->
+    <!-- 1. Thân kính: sáng ở trên, tối dần xuống đáy -> cảm giác có độ dày, chữ vẫn dễ đọc -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#4D000000"
-                android:startColor="#2E000000" />
-            <corners android:radius="14dp" />
-        </shape>
-    </item>
-
-    <!-- 2. Ánh kính: sáng ở trên, tắt dần xuống dưới -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:centerColor="#0FFFFFFF"
+                android:centerColor="#0DFFFFFF"
                 android:centerY="0.5"
-                android:endColor="#05FFFFFF"
-                android:startColor="#2BFFFFFF" />
-            <corners android:radius="14dp" />
+                android:endColor="#59000000"
+                android:startColor="#33FFFFFF" />
+            <corners android:radius="18dp" />
         </shape>
     </item>
 
-    <!-- 3. Viền kính -->
+    <!-- 2. Ánh lỏng dâng lên từ đáy (giọt chất lỏng đọng ở đáy thẻ) -->
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
+            <gradient
+                android:angle="90"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.3"
+                android:endColor="#00FFFFFF"
+                android:startColor="#2EFFFFFF" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Vệt phản chiếu bóng ở mép trên -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.2"
+                android:endColor="#00FFFFFF"
+                android:startColor="#55FFFFFF" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+
+    <!-- 4. Viền ngoài sáng -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="18dp" />
             <stroke
                 android:width="1dp"
-                android:color="#40FFFFFF" />
+                android:color="#59FFFFFF" />
+        </shape>
+    </item>
+
+    <!-- 5. Viền trong mờ: tạo bề dày của mép kính -->
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="17dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#14FFFFFF" />
         </shape>
     </item>
 </layer-list>
