@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền thẻ widget "Nền âm": kính khói xanh than, trong hơn kiểu Cổ điển để số âm phía sau vẫn rõ.
+     Muốn trong hơn: giảm hai chữ số đầu của màu ở lớp 1 (#80... và #B8...). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Lớp kính khói -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#B8141A22"
+                android:startColor="#80262E3A" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Ánh phản chiếu mờ ở phía trên -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#08FFFFFF"
+                android:centerY="0.4"
+                android:endColor="#00FFFFFF"
+                android:startColor="#26FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Viền ngoài mảnh -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#38FFFFFF" />
+        </shape>
+    </item>
+
+    <!-- 4. Viền trong rất mờ -->
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="27dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#10FFFFFF" />
+        </shape>
+    </item>
+</layer-list>
