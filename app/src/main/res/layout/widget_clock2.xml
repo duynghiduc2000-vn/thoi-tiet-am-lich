@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Kiểu "Đồng hồ 2" (kính nhẹ), khung 4x3. Id chung: w_root, w_weather_block (thẻ thời tiết), w_clock (khối giờ).
-     Bố cục dọc: [khoảng trống co giãn] - hàng chính - [khoảng trống co giãn] - hàng 7 ngày.
+     Bố cục dọc: [câu tục ngữ 4 chữ, căn giữa] - hàng chính - [khoảng trống nhỏ] - hàng 7 ngày.
      Font giờ: serif đậm (giống widget Đồng hồ). Hai dòng ngày nằm trong một khung kính. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
@@ -11,16 +11,38 @@
     android:paddingBottom="10dp"
     android:paddingTop="6dp">
 
+    <!-- Câu tục ngữ / thành ngữ 4 chữ của ngày (random mỗi ngày), căn giữa widget -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1">
+        <TextView
+            android:id="@+id/w_quote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.03"
+            android:maxLines="1"
+            android:paddingHorizontal="20dp"
+            android:shadowColor="#59000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="4"
+            android:text="Uống nước nhớ nguồn"
+            android:textColor="#F3F4F6"
+            android:textSize="18dp"
+            android:textStyle="bold" />
+    </FrameLayout>
 
     <!-- Hàng chính: giờ + ngày | vị trí + thẻ thời tiết -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
+        android:baselineAligned="false"
+        android:gravity="top"
         android:orientation="horizontal"
         android:paddingHorizontal="20dp">
 
@@ -121,9 +143,10 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Cột phải cao bằng cột trái; thẻ thời tiết giãn xuống để cạnh dưới bằng cạnh dưới khung ngày -->
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:orientation="vertical">
@@ -144,8 +167,10 @@
             <LinearLayout
                 android:id="@+id/w_weather_block"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_w_glass_card"
+                android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="7dp">
@@ -166,7 +191,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="0.3" />
 
     <!-- Hàng 7 ngày: thứ / số ngày / icon thời tiết; hôm nay nằm trên nền kính -->
     <LinearLayout
