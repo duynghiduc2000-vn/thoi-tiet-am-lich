@@ -77,11 +77,13 @@ internal fun WidgetStyleChips(
     accent: Color,
     palette: AdaptivePalette,
     onSelect: (WidgetStyle) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Tăng giá trị này để buộc hàng chip cuộn tới chip đang chọn (dùng khi nhảy từ kết quả tìm kiếm). */
+    revealKey: Int = 0
 ) {
     val listState = rememberLazyListState()
     // Khi đổi kiểu bằng cách vuốt khung xem trước, tự cuộn hàng chip để chip đang chọn luôn nằm giữa, thấy được.
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, revealKey) {
         val index = selected.ordinal
         fun visibleItem() = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
         if (visibleItem() == null) listState.animateScrollToItem(index)

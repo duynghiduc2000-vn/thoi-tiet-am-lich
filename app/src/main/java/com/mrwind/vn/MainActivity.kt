@@ -3602,7 +3602,9 @@ private data class FeatureSearchTarget(
     val section: ExpandableSection?,
     val itemKey: String,
     val keywords: List<String> = emptyList(),
-    val action: QuickToolAction? = null
+    val action: QuickToolAction? = null,
+    /** Mục tìm kiếm của một chip kiểu widget: khi chọn sẽ chuyển tới Trang chủ và chọn luôn kiểu đó. */
+    val widgetStyle: WidgetStyle? = null
 )
 
 private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
@@ -3750,7 +3752,17 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         ),
         QuickToolAction.CHECKIN
     )
-)
+) + WidgetStyle.values().map { style ->
+    // Mỗi chip kiểu widget tự có mặt trong tìm kiếm: thêm kiểu mới vào enum WidgetStyle là tìm được ngay, khỏi sửa ở đây.
+    FeatureSearchTarget(
+        label = "Widget · ${style.title}",
+        tab = MainTab.WEATHER,
+        section = null,
+        itemKey = "top_bento_editorial",
+        keywords = listOf(style.title, "widget", "kiểu widget", "ghim widget", "giao diện widget"),
+        widgetStyle = style
+    )
+}
 
 private fun normalizeForSearch(input: String): String {
     val lowered = input.trim().lowercase(Locale("vi", "VN"))
@@ -9050,6 +9062,9 @@ fun ThoiTietAmLichApp() {
     var searchButtonBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingSearchTarget by remember { mutableStateOf<FeatureSearchTarget?>(null) }
     var pendingQuickToolAction by remember { mutableStateOf<QuickToolAction?>(null) }
+    // Tìm kiếm chip widget: cuộn khung "Xem trước widget" vào màn hình + ép hàng chip cuộn tới chip đang chọn
+    val widgetPreviewBringIntoView = remember { BringIntoViewRequester() }
+    var widgetChipRevealTick by remember { mutableStateOf(0) }
 
     val featureSearchResults = remember(featureSearchQuery, liXiSeason) {
         if (featureSearchQuery.isBlank()) emptyList() else searchFeatures(featureSearchQuery, liXiSeason)
@@ -9086,6 +9101,10 @@ fun ThoiTietAmLichApp() {
     }
     LaunchedEffect(pendingSearchTarget) {
         val t = pendingSearchTarget ?: return@LaunchedEffect
+        t.widgetStyle?.let {
+            selectedWidgetStyleName = it.name // chip kiểu widget: chọn luôn kiểu đó
+            widgetChipRevealTick++            // chip đã được chọn sẵn từ trước vẫn phải cuộn hàng chip tới nó
+        }
         selectedMainTab = t.tab
         delay(140)
         expandedSection = t.section
@@ -9093,6 +9112,11 @@ fun ThoiTietAmLichApp() {
         delay(160)
         val idx = (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0)
         mainListState.animateScrollToItem(idx)
+        if (t.widgetStyle != null) {
+            // Khung "Xem trước widget" nằm sâu trong một mục của danh sách: kéo nó (hàng chip ở đầu khung) vào màn hình
+            delay(120)
+            try { widgetPreviewBringIntoView.bringIntoView() } catch (_: Exception) { }
+        }
         pendingSearchTarget = null
     }
 
@@ -10740,6 +10764,7 @@ fun ThoiTietAmLichApp() {
                                         contentColor = palette.textPrimary,
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .bringIntoViewRequester(widgetPreviewBringIntoView)
                                             .glassHeaderSurface(palette, accentCompose, false, previewFrameShape)
                                     ) {
                                         Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 14.dp)) {
@@ -10771,6 +10796,7 @@ fun ThoiTietAmLichApp() {
                                                 accent = accentCompose,
                                                 palette = palette,
                                                 onSelect = { selectedWidgetStyleName = it.name },
+                                                revealKey = widgetChipRevealTick,
                                                 modifier = Modifier.padding(bottom = 10.dp)
                                             )
 
