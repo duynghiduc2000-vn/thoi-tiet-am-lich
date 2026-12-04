@@ -10648,7 +10648,6 @@ fun ThoiTietAmLichApp() {
                                     }
 
                                     val previewFrameShape = RoundedCornerShape(34.dp)
-                                    val previewWellShape = RoundedCornerShape(32.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
 
                                     Surface(
@@ -10691,26 +10690,12 @@ fun ThoiTietAmLichApp() {
                                                 modifier = Modifier.padding(bottom = 10.dp)
                                             )
 
-                                            // "Giếng lõm": một lớp tối + viền ngược (tối ở trên, sáng ở dưới) tạo cảm giác widget
-                                            // đang nằm TRONG khung chứ không hoà vào lớp kính của khung.
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(previewWellShape)
-                                                    .background(Color.Black.copy(alpha = if (palette.isDark) 0.42f else 0.07f))
-                                                    .border(
-                                                        1.dp,
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                Color.Black.copy(alpha = if (palette.isDark) 0.55f else 0.14f),
-                                                                Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.70f)
-                                                            )
-                                                        ),
-                                                        previewWellShape
-                                                    )
-                                                    .padding(4.dp)
-                                            ) {
-                                                if (widgetStyle.customizable) {
+                                            WidgetStyleSwipePreview(
+                                                selected = widgetStyle,
+                                                onSelect = { selectedWidgetStyleName = it.name },
+                                                contentPadding = PaddingValues(8.dp)
+                                            ) { pStyle ->
+                                                if (pStyle.customizable) {
                                                     WidgetPreviewBox(
                                                         weather = weather,
                                                         solarToday = solarToday,
@@ -10743,8 +10728,8 @@ fun ThoiTietAmLichApp() {
                                                     )
                                                 } else {
                                                     WidgetStyleRemotePreview(
-                                                        style = widgetStyle,
-                                                        transparent = fixedBgTransparent[widgetStyle] == true,
+                                                        style = pStyle,
+                                                        transparent = fixedBgTransparent[pStyle] == true,
                                                         modifier = Modifier.shadow(
                                                             elevation = 10.dp,
                                                             shape = previewWidgetShape,

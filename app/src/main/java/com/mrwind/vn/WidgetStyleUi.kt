@@ -29,6 +29,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import kotlin.math.abs
 
 /**
  * Hàng chọn kiểu widget: Mr.Wind | Âm lịch | Tối giản | ...
@@ -44,7 +65,20 @@ internal fun WidgetStyleChips(
     onSelect: (WidgetStyle) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+    // Khi đổi kiểu bằng cách vuốt khung xem trước, tự cuộn hàng chip để chip đang chọn luôn nằm giữa, thấy được.
+    LaunchedEffect(selected) {
+        val index = selected.ordinal
+        fun visibleItem() = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        if (visibleItem() == null) listState.animateScrollToItem(index)
+        visibleItem()?.let { item ->
+            val info = listState.layoutInfo
+            val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+            listState.animateScrollBy(item.offset + item.size / 2f - viewportCenter)
+        }
+    }
     LazyRow(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 8.dp)
@@ -68,6 +102,84 @@ internal fun WidgetStyleChips(
                 )
             }
         }
+    }
+}
+
+/**
+ * Khung xem trước widget có VUỐT ngang để đổi kiểu + hiệu ứng chuyển cảnh.
+ *   - Vuốt sang trái  -> kiểu kế tiếp trong enum WidgetStyle; vuốt sang phải -> kiểu trước đó (đến đầu/cuối thì dừng).
+ *   - Thứ tự và số lượng kiểu lấy thẳng từ WidgetStyle.values() (cùng nguồn với hàng chip), nên thêm kiểu mới
+ *     vào enum là tự vuốt được, không phải sửa gì ở đây.
+ *   - Đổi kiểu bằng chip hay bằng vuốt đều dùng chung một hiệu ứng: kiểu mới trượt vào theo hướng vuốt, kiểu cũ
+ *     trượt ra, mờ + thu nhỏ nhẹ, chiều cao khung đổi mượt (các kiểu cao thấp khác nhau).
+ *
+ * Cử chỉ bắt ở pha Initial và chỉ "nuốt" khi vuốt NGANG vượt ngưỡng, nên cuộn dọc của trang và bản xem trước
+ * bên trong không bị ảnh hưởng. [content] nhận kiểu cần vẽ (KHÔNG dùng kiểu đang chọn bên ngoài, vì lúc chuyển cảnh
+ * cả kiểu cũ lẫn kiểu mới cùng được vẽ).
+ */
+@Composable
+internal fun WidgetStyleSwipePreview(
+    selected: WidgetStyle,
+    onSelect: (WidgetStyle) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Chừa lề quanh widget để bóng đổ không bị cắt (AnimatedContent cắt theo khung của nó khi chuyển cảnh). */
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    content: @Composable (WidgetStyle) -> Unit
+) {
+    val styles = remember { WidgetStyle.values().toList() }
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+
+    AnimatedContent(
+        targetState = selected,
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                val commitDistance = 56.dp.toPx() // vuốt quá ngưỡng này là đổi kiểu
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val slop = viewConfiguration.touchSlop
+                    var dx = 0f
+                    var dy = 0f
+                    var horizontal = false
+                    var committed = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        val delta = change.positionChange()
+                        dx += delta.x
+                        dy += delta.y
+                        if (!horizontal) {
+                            if (abs(dy) > slop && abs(dy) > abs(dx)) break // cuộn dọc: nhường cho trang
+                            if (abs(dx) > slop && abs(dx) > abs(dy)) horizontal = true
+                        }
+                        if (horizontal) {
+                            change.consume()
+                            if (!committed && abs(dx) > commitDistance) {
+                                committed = true // mỗi lần vuốt chỉ đổi một kiểu
+                                val next = styles.indexOf(currentSelected) + if (dx < 0) 1 else -1
+                                styles.getOrNull(next)?.let { currentOnSelect(it) }
+                            }
+                        }
+                    }
+                }
+            },
+        transitionSpec = {
+            val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+            (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { dir * it / 3 } +
+                fadeIn(tween(280, delayMillis = 50)) +
+                scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.92f))
+                .togetherWith(
+                    slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -dir * it / 3 } +
+                        fadeOut(tween(160)) +
+                        scaleOut(tween(280, easing = FastOutSlowInEasing), targetScale = 0.92f)
+                )
+                .using(SizeTransform(clip = true) { _, _ -> tween(340, easing = FastOutSlowInEasing) })
+        },
+        label = "widgetStyleSwipe"
+    ) { style ->
+        Box(Modifier.padding(contentPadding)) { content(style) }
     }
 }
 
