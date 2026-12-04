@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
+import java.util.Calendar
 
 /**
  * Một "renderer" = một kiểu widget: biết layout nào và đổ dữ liệu vào ra sao.
@@ -602,5 +603,97 @@ object AuroraRenderer : StyleRenderer {
             views.setTextViewText(iconIds[i], d.week[i].icon)
         }
         views.setTextColor(labelIds[0], accent) // hôm nay: chữ màu chủ đề
+    }
+}
+
+// =====================================================================================
+// Kiểu "Lịch tháng" (khung 4x3): lưới lịch tháng bên trái, ngày hôm nay khoanh tròn kính loang màu chủ đề;
+// bên phải là giờ, ngày âm (+ năm can chi) và thời tiết; hàng dưới là câu châm ngôn của ngày (DailyAphorism.kt).
+// Tuần bắt đầu từ T2. Lưới 6 hàng x 7 ô đổ bằng code theo lịch của máy; hàng 6 ẩn khi tháng chỉ cần 5 hàng.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot (lưới tự tính từ Calendar nên không cần sửa WidgetSnapshot).
+// =====================================================================================
+object MonthCalendarRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_monthcal
+
+    // 42 ô số (6 hàng x 7 cột, đọc từ trái sang phải, từ trên xuống) và 42 vòng tròn "hôm nay" tương ứng
+    private val cellIds = listOf(
+        R.id.w_mc_c0, R.id.w_mc_c1, R.id.w_mc_c2, R.id.w_mc_c3, R.id.w_mc_c4, R.id.w_mc_c5, R.id.w_mc_c6,
+        R.id.w_mc_c7, R.id.w_mc_c8, R.id.w_mc_c9, R.id.w_mc_c10, R.id.w_mc_c11, R.id.w_mc_c12, R.id.w_mc_c13,
+        R.id.w_mc_c14, R.id.w_mc_c15, R.id.w_mc_c16, R.id.w_mc_c17, R.id.w_mc_c18, R.id.w_mc_c19, R.id.w_mc_c20,
+        R.id.w_mc_c21, R.id.w_mc_c22, R.id.w_mc_c23, R.id.w_mc_c24, R.id.w_mc_c25, R.id.w_mc_c26, R.id.w_mc_c27,
+        R.id.w_mc_c28, R.id.w_mc_c29, R.id.w_mc_c30, R.id.w_mc_c31, R.id.w_mc_c32, R.id.w_mc_c33, R.id.w_mc_c34,
+        R.id.w_mc_c35, R.id.w_mc_c36, R.id.w_mc_c37, R.id.w_mc_c38, R.id.w_mc_c39, R.id.w_mc_c40, R.id.w_mc_c41
+    )
+    private val todayIds = listOf(
+        R.id.w_mc_t0, R.id.w_mc_t1, R.id.w_mc_t2, R.id.w_mc_t3, R.id.w_mc_t4, R.id.w_mc_t5, R.id.w_mc_t6,
+        R.id.w_mc_t7, R.id.w_mc_t8, R.id.w_mc_t9, R.id.w_mc_t10, R.id.w_mc_t11, R.id.w_mc_t12, R.id.w_mc_t13,
+        R.id.w_mc_t14, R.id.w_mc_t15, R.id.w_mc_t16, R.id.w_mc_t17, R.id.w_mc_t18, R.id.w_mc_t19, R.id.w_mc_t20,
+        R.id.w_mc_t21, R.id.w_mc_t22, R.id.w_mc_t23, R.id.w_mc_t24, R.id.w_mc_t25, R.id.w_mc_t26, R.id.w_mc_t27,
+        R.id.w_mc_t28, R.id.w_mc_t29, R.id.w_mc_t30, R.id.w_mc_t31, R.id.w_mc_t32, R.id.w_mc_t33, R.id.w_mc_t34,
+        R.id.w_mc_t35, R.id.w_mc_t36, R.id.w_mc_t37, R.id.w_mc_t38, R.id.w_mc_t39, R.id.w_mc_t40, R.id.w_mc_t41
+    )
+    private val weekdayIds = listOf(
+        R.id.w_mc_wd0, R.id.w_mc_wd1, R.id.w_mc_wd2, R.id.w_mc_wd3, R.id.w_mc_wd4, R.id.w_mc_wd5, R.id.w_mc_wd6
+    )
+    private val rowIds = listOf(
+        R.id.w_mc_row0, R.id.w_mc_row1, R.id.w_mc_row2, R.id.w_mc_row3, R.id.w_mc_row4, R.id.w_mc_row5
+    )
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.MONTH_CAL, R.drawable.bg_w_monthcal_card)
+
+        // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.MONTH_CAL)
+        views.setViewVisibility(R.id.w_mc_tint, if (transparent) View.GONE else View.VISIBLE)
+        views.setInt(R.id.w_mc_tint, "setColorFilter", accent)
+
+        // Màu chữ Sáng / Tối cho phần chữ riêng của kiểu này (các id dùng chung đã được applyTextTone lo).
+        // Cùng quy tắc với applyTextTone: chỉ đổi khi người dùng đã đụng tới công tắc và đang Trong suốt.
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.MONTH_CAL) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.MONTH_CAL)
+        val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+        val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+
+        // Lịch của máy: tháng hiện tại, ngày hôm nay, T2 là cột đầu
+        val now = Calendar.getInstance()
+        val year = now.get(Calendar.YEAR)
+        val month = now.get(Calendar.MONTH) + 1
+        val today = now.get(Calendar.DAY_OF_MONTH)
+        val first = (now.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
+        val offset = (first.get(Calendar.DAY_OF_WEEK) + 5) % 7 // T2 = 0 ... CN = 6
+        val daysInMonth = now.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val weeks = (offset + daysInMonth + 6) / 7
+
+        // Tiêu đề
+        views.setTextViewText(R.id.w_mc_title, "Tháng $month")
+        views.setTextColor(R.id.w_mc_title, primary)
+        views.setTextViewText(R.id.w_mc_year, year.toString())
+        views.setTextColor(R.id.w_mc_year, accent)
+        for (id in weekdayIds) views.setTextColor(id, secondary)
+
+        // Lưới ngày. Đặt rõ cả hai chiều cho mọi ô (launcher giữ view cũ khi cập nhật, sang tháng khác phải xóa ô thừa).
+        for (i in 0 until 42) {
+            val day = i - offset + 1
+            val inMonth = day in 1..daysInMonth
+            val isToday = inMonth && day == today
+            views.setTextViewText(cellIds[i], if (inMonth) day.toString() else "")
+            views.setTextColor(cellIds[i], if (isToday) TONE_DARK_PRIMARY else primary)
+            views.setViewVisibility(todayIds[i], if (isToday) View.VISIBLE else View.GONE)
+            views.setInt(todayIds[i], "setColorFilter", accent)
+        }
+        for (r in 0..5) views.setViewVisibility(rowIds[r], if (r < weeks) View.VISIBLE else View.GONE)
+
+        // Cột phải: giờ (TextClock tự chạy), âm lịch, thời tiết
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextViewText(R.id.w_lunar, "${d.lunarDay}/${d.lunarMonth} ÂL")
+        views.setTextViewText(R.id.w_lunar_year, d.lunarYear)
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+
+        // Câu châm ngôn của ngày
+        views.setTextViewText(R.id.w_quote, DailyAphorism.today())
     }
 }
