@@ -216,6 +216,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MONTH_CAL -> "Nền"
     WidgetStyle.WINDOW -> "Nền"
     WidgetStyle.VIETNAM -> "Nền"
+    WidgetStyle.WEATHER -> "Nền"
     else -> null
 }
 

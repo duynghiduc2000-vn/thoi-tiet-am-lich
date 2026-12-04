@@ -837,3 +837,127 @@ object VietnamRenderer : StyleRenderer {
         )
     }
 }
+
+// =====================================================================================
+// Kiểu "Thời tiết" (khung 4x3): tập trung thời tiết. Nhiệt độ lớn + icon lớn; dải 7 ngày với ô "hôm nay"
+// tô khối màu chủ đề, ngày có dông dùng icon VÀNG; ba chip liquid nổi khối (vị trí + giờ, ngày dương, âm lịch)
+// có loang màu chủ đề. Icon vẽ bằng vector (ic_w_*) nhuộm màu bằng code; gặp emoji lạ thì hiện emoji dự phòng.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+object WeatherRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_weather
+
+    private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
+    private val numIds = listOf(R.id.w_day_1_num, R.id.w_day_2_num, R.id.w_day_3_num, R.id.w_day_4_num, R.id.w_day_5_num, R.id.w_day_6_num, R.id.w_day_7_num)
+    private val imgIds = listOf(R.id.w_day_1_img, R.id.w_day_2_img, R.id.w_day_3_img, R.id.w_day_4_img, R.id.w_day_5_img, R.id.w_day_6_img, R.id.w_day_7_img)
+    private val emojiIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
+
+    private val STORM_YELLOW = Color.parseColor("#F4C95D")
+    private val STORM_YELLOW_ON_ACCENT = Color.parseColor("#9A6A00") // dông rơi đúng ô hôm nay (nền màu chủ đề): vàng đậm cho dễ đọc
+    private val ICON_LIGHT = Color.parseColor("#F2F4F5")
+    private val INK_ON_ACCENT = Color.parseColor("#0B1620")
+    private val LABEL_GREY = Color.parseColor("#AAB4BA")
+    private val TEMP_CREAM = Color.parseColor("#F4EEE4")
+
+    private enum class Kind { THUNDER, RAIN, CLOUD, PARTLY, SUN }
+
+    /** Emoji của WidgetSnapshot -> loại icon vector. null = không nhận ra, hiện emoji dự phòng. */
+    private fun kindOf(emoji: String): Kind? = when {
+        emoji.contains("⛈") || emoji.contains("🌩") || emoji.contains("⚡") -> Kind.THUNDER
+        emoji.contains("🌧") || emoji.contains("🌦") || emoji.contains("☔") -> Kind.RAIN
+        emoji.contains("⛅") || emoji.contains("🌤") || emoji.contains("🌥") -> Kind.PARTLY
+        emoji.contains("☁") -> Kind.CLOUD
+        emoji.contains("☀") || emoji.contains("🌞") -> Kind.SUN
+        else -> null
+    }
+
+    @DrawableRes
+    private fun drawableOf(kind: Kind): Int = when (kind) {
+        Kind.THUNDER -> R.drawable.ic_w_thunder
+        Kind.RAIN -> R.drawable.ic_w_rain
+        Kind.CLOUD -> R.drawable.ic_w_cloud
+        Kind.PARTLY -> R.drawable.ic_w_partly
+        Kind.SUN -> R.drawable.ic_w_sun
+    }
+
+    /** Gán icon cho một ô: vector nhuộm màu nếu nhận ra, ngược lại emoji. Đặt rõ cả hai chiều hiện/ẩn. */
+    private fun bindIcon(views: RemoteViews, imgId: Int, emojiId: Int?, emoji: String, tint: Int) {
+        val kind = kindOf(emoji)
+        if (kind != null) {
+            views.setImageViewResource(imgId, drawableOf(kind))
+            views.setInt(imgId, "setColorFilter", tint)
+            views.setViewVisibility(imgId, View.VISIBLE)
+            if (emojiId != null) views.setViewVisibility(emojiId, View.GONE)
+        } else if (emojiId != null) {
+            views.setTextViewText(emojiId, emoji)
+            views.setViewVisibility(emojiId, View.VISIBLE)
+            views.setViewVisibility(imgId, View.GONE)
+        } else {
+            views.setImageViewResource(imgId, R.drawable.ic_w_cloud)
+            views.setInt(imgId, "setColorFilter", tint)
+            views.setViewVisibility(imgId, View.VISIBLE)
+        }
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.WEATHER, R.drawable.bg_w_glass_soft)
+
+        // Loang màu chủ đề ở góc nền: chỉ hiện khi có nền (Trong suốt thì ẩn, phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.WEATHER)
+        views.setViewVisibility(R.id.w_wx_glow, if (transparent) View.GONE else View.VISIBLE)
+        views.setInt(R.id.w_wx_glow, "setColorFilter", accent)
+
+        // Chữ Sáng / Tối (cùng quy tắc applyTextTone): chỉ tối khi người dùng đã bật công tắc và đang Trong suốt.
+        // Các id dùng chung (w_loc, w_solar, w_lunar_line, w_desc, w_hilo, nhãn/số ngày) đã được applyTextTone lo,
+        // đoạn dưới chỉ lo phần riêng của kiểu này (nhiệt độ, giờ, số ngày hôm nay, icon).
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.WEATHER) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.WEATHER)
+        val primary = if (dark) TONE_DARK_PRIMARY else ICON_LIGHT
+        val secondary = if (dark) TONE_DARK_SECONDARY else LABEL_GREY
+
+        // Loang màu chủ đề trong ba chip liquid + ô hôm nay + đường kẻ
+        views.setInt(R.id.w_loc_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_solar_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_lunar_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_day_1_pill, "setColorFilter", accent)
+        views.setInt(R.id.w_divider, "setBackgroundColor", (accent and 0x00FFFFFF) or 0x55000000)
+        views.setTextColor(R.id.w_clock_time, primary)
+
+        // Chip 1: vị trí (giờ là TextClock tự chạy)
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+
+        // Hiện tại: nhiệt độ lớn + mô tả + cao/thấp/ẩm + icon lớn (dông = vàng, còn lại = màu chủ đề)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, if (dark) TONE_DARK_PRIMARY else TEMP_CREAM)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextViewText(
+            R.id.w_hilo,
+            "↑ ${d.maxTemp.ifBlank { "--" }}  ↓ ${d.minTemp.ifBlank { "--" }} · ${d.humidity.ifBlank { "--" }}"
+        )
+        val nowTint = if (kindOf(d.emoji) == Kind.THUNDER) STORM_YELLOW else accent
+        bindIcon(views, R.id.w_wx_icon, null, d.emoji, nowTint)
+
+        // Chip 2 + 3: ngày dương, âm lịch (+ can chi nếu có)
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth}/${d.monthNum}")
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "Âm lịch ${d.lunarDay}/${d.lunarMonth}$lunarYear")
+
+        // 7 ngày: ô đầu = hôm nay (nền màu chủ đề, chữ tối); ngày dông = icon vàng
+        for (i in 0..6) {
+            val today = i == 0
+            val day = d.week[i]
+            views.setTextViewText(labelIds[i], day.label)
+            views.setTextViewText(numIds[i], day.dayNum)
+            views.setTextColor(labelIds[i], if (today) INK_ON_ACCENT else secondary)
+            views.setTextColor(numIds[i], if (today) INK_ON_ACCENT else primary)
+
+            val tint = when {
+                kindOf(day.icon) == Kind.THUNDER -> if (today) STORM_YELLOW_ON_ACCENT else STORM_YELLOW
+                today -> INK_ON_ACCENT
+                else -> primary
+            }
+            bindIcon(views, imgIds[i], emojiIds[i], day.icon, tint)
+        }
+    }
+}
