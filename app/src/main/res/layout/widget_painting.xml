@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Tranh" (4x3): tranh phong cảnh núi non vẽ bằng code (PaintingScene) làm nền, đổi theo giờ + thời tiết.
+     Trên: vị trí + lời chào, giờ lớn, ngày dương. Dưới (phần núi gần): ngày âm bên trái, thời tiết bên phải.
+     KHÔNG đặt background cho w_root: bức tranh là Bitmap đã bo góc sẵn (đặt thêm nền sẽ lòi viền ở bốn góc).
+     src của w_pt_scene chỉ là hình tạm cho khung chọn widget của launcher, khi chạy thật bị thay bằng Bitmap.
+     Màu chữ ở đây chỉ là mặc định; PaintingRenderer tự đặt lại theo độ sáng của tranh (không có công tắc Chữ tối).
+     Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Bức tranh -->
+    <ImageView
+        android:id="@+id/w_pt_scene"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_w_painting_card" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="14dp">
+
+        <!-- Vị trí · lời chào -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageView
+                android:id="@+id/w_pt_pin"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_painting_pin" />
+            <TextView
+                android:id="@+id/w_loc"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Nghị Đức · Chào buổi tối"
+                android:textColor="#D1CCC2"
+                android:textSize="13dp" />
+        </LinearLayout>
+
+        <!-- Giờ lớn (TextClock tự chạy). Chạm mở app đồng hồ -->
+        <LinearLayout
+            android:id="@+id/w_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+            <TextClock
+                android:id="@+id/w_pt_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#F6F0E2"
+                android:textSize="52dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Ngày dương -->
+        <TextView
+            android:id="@+id/w_solar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Thứ Sáu, 4 tháng 12"
+            android:textColor="#F6F0E2"
+            android:textSize="16dp" />
+
+        <!-- Đẩy hàng dưới xuống đáy -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+
+        <!-- Hàng dưới: ngày âm | thời tiết -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <!-- Ngày âm: số lớn màu chủ đề + "/ 10 ÂL", dưới là can chi -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="bottom"
+                    android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/w_lunar_day"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="26"
+                        android:textColor="#E7B84B"
+                        android:textSize="40dp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/w_pt_lunar_sfx"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="2dp"
+                        android:layout_marginBottom="5dp"
+                        android:fontFamily="serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=" / 10 ÂL"
+                        android:textColor="#F6F0E2"
+                        android:textSize="18dp" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/w_lunar_year"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Bính Ngọ"
+                    android:textColor="#D1CCC2"
+                    android:textSize="13dp" />
+            </LinearLayout>
+
+            <!-- Thời tiết: chạm để cập nhật -->
+            <LinearLayout
+                android:id="@+id/w_weather_block"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="bottom"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:id="@+id/w_pt_icon"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:layout_marginEnd="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:scaleType="fitCenter" />
+                    <TextView
+                        android:id="@+id/w_emoji"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:includeFontPadding="false"
+                        android:text="⛅"
+                        android:textSize="24dp"
+                        android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/w_temp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="27°"
+                        android:textColor="#F6F0E2"
+                        android:textSize="34dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/w_desc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Mây rải rác"
+                    android:textColor="#D1CCC2"
+                    android:textSize="13dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
