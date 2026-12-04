@@ -344,19 +344,13 @@ object VietnamMap {
             style = Paint.Style.STROKE; strokeWidth = 1.5f; color = Color.WHITE
         })
 
-        // Khung nét đứt + nhãn tên hai quần đảo
-        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 2.4f; color = withAlpha(accent, 0xC8)
-            pathEffect = DashPathEffect(floatArrayOf(9f, 7f), 0f)
-        }
+        // Nhãn tên hai quần đảo (không vẽ khung; hsRect / tsRect chỉ dùng để đặt nhãn)
         val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = withAlpha(ink, 0xE0); textSize = 23f; textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         val hsRect = RectF(px(HS_FRAME[0]), py(HS_FRAME[1]), px(HS_FRAME[2]), py(HS_FRAME[3]))
         val tsRect = RectF(px(TS_FRAME[0]), py(TS_FRAME[1]), px(TS_FRAME[2]), py(TS_FRAME[3]))
-        c.drawRoundRect(hsRect, 12f, 12f, frame)
-        c.drawRoundRect(tsRect, 12f, 12f, frame)
         val hsLabelY = hsRect.top - 10f
         val tsLabelY = tsRect.bottom + 24f
         fun drawLabel(t: String, cx: Float, y: Float) {
