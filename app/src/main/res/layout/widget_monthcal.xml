@@ -3,7 +3,7 @@
      bên phải là giờ, ngày âm, thời tiết; hàng dưới là câu châm ngôn của ngày (DailyAphorism.kt).
      Lưới 6 hàng x 7 cột được đổ bằng code (MonthCalendarRenderer). Hàng 6 tự ẩn khi tháng chỉ cần 5 hàng.
      Nền = liquid glass nhẹ + loang màu chủ đề (w_mc_tint, ẩn khi Trong suốt).
-     Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
+     Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép (KHÔNG dùng <View> trơn: dùng LinearLayout cho đường kẻ / khoảng đệm). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
@@ -1162,10 +1162,11 @@
                     android:textSize="12dp" />
 
                 <!-- Đẩy khối thời tiết xuống đáy cột -->
-                <View
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="1" />
+                    android:layout_weight="1"
+                    android:orientation="vertical" />
 
                 <!-- Thời tiết: chạm để cập nhật -->
                 <LinearLayout
@@ -1208,11 +1209,12 @@
         </LinearLayout>
 
         <!-- Đường kẻ mảnh -->
-        <View
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="8dp"
-            android:background="#22FFFFFF" />
+            android:background="#22FFFFFF"
+            android:orientation="vertical" />
 
         <!-- Câu châm ngôn của ngày (tối đa 2 dòng) -->
         <TextView
