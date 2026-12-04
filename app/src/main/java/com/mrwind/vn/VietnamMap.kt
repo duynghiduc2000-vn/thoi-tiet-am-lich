@@ -337,6 +337,13 @@ object VietnamMap {
         // Ngôi sao đỏ ở Thủ đô Hà Nội (21,03°B 105,85°Đ), không nhãn. Muốn đổi cỡ: sửa 13f.
         drawStar(c, px(105.85), py(21.03), 13f)
 
+        // Chấm đỏ ở TP. Hồ Chí Minh (10,78°B 106,70°Đ), không nhãn. Muốn đổi cỡ: sửa 7f.
+        val hcmX = px(106.70); val hcmY = py(10.78)
+        c.drawCircle(hcmX, hcmY, 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDA251D.toInt() })
+        c.drawCircle(hcmX, hcmY, 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.5f; color = Color.WHITE
+        })
+
         // Khung nét đứt + nhãn tên hai quần đảo
         val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = 2.4f; color = withAlpha(accent, 0xC8)
@@ -364,7 +371,9 @@ object VietnamMap {
             RectF(hsRect.centerX() - 90f, hsLabelY - 26f, hsRect.centerX() + 90f, hsRect.bottom),
             RectF(tsRect.left, tsRect.top, tsRect.right, tsLabelY + 8f),
             // Ngôi sao Hà Nội: nhãn địa điểm không đè lên
-            RectF(px(105.85) - 15f, py(21.03) - 15f, px(105.85) + 15f, py(21.03) + 15f)
+            RectF(px(105.85) - 15f, py(21.03) - 15f, px(105.85) + 15f, py(21.03) + 15f),
+            // Chấm TP. Hồ Chí Minh
+            RectF(hcmX - 9f, hcmY - 9f, hcmX + 9f, hcmY + 9f)
         )
 
         // Chấm định vị
