@@ -10253,6 +10253,16 @@ fun ThoiTietAmLichApp() {
         )
     }
 
+    // Thanh ngang (gesture bar) của hệ thống tự đổi sáng/tối theo nền app:
+    // nền app sáng -> thanh màu tối, nền app tối -> thanh màu sáng
+    val systemBarView = LocalView.current
+    SideEffect {
+        val win = (systemBarView.context as? android.app.Activity)?.window
+        if (win != null) {
+            WindowCompat.getInsetsController(win, systemBarView).isAppearanceLightNavigationBars = !palette.isDark
+        }
+    }
+
     CompositionLocalProvider(LocalDensity provides lockedFontScaleDensity) {
         MaterialTheme(colorScheme = colorScheme) {
             Box(
