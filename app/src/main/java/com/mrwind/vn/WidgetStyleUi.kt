@@ -50,6 +50,20 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import kotlin.math.abs
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
 
 /**
  * Hàng chọn kiểu widget: Mr.Wind | Âm lịch | Tối giản | ...
@@ -243,6 +257,78 @@ internal fun WidgetBackgroundChips(
 }
 
 /**
+ * Hàng công tắc "Chữ tối" (dưới hàng Nền / Trong suốt). Chỉ hiện (trượt xuống) khi đang Trong suốt, vì chữ tối chỉ
+ * có nghĩa khi widget nằm trực tiếp trên hình nền. Tắt = chữ sáng như cũ, bật = chữ tối cho hình nền sáng.
+ */
+@Composable
+internal fun WidgetTextToneRow(
+    visible: Boolean,
+    dark: Boolean,
+    accent: Color,
+    palette: AdaptivePalette,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(260)),
+        exit = shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(160))
+    ) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp)
+                .toggleable(
+                    value = dark,
+                    role = Role.Switch,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onValueChange = onChange
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Chữ tối", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                Text("Dùng khi hình nền màn hình chính sáng", fontSize = 11.sp, color = palette.textSecondary)
+            }
+            GlassToggle(checked = dark, accent = accent)
+        }
+    }
+}
+
+/** Công tắc kiểu kính: rãnh bo tròn, nút tròn trượt; bật = rãnh pha màu nhấn + viền nhấn. Không tự nhận chạm (cha lo). */
+@Composable
+private fun GlassToggle(checked: Boolean, accent: Color) {
+    val thumbX by animateDpAsState(if (checked) 22.dp else 0.dp, tween(200, easing = FastOutSlowInEasing), label = "toggleThumb")
+    val track by animateColorAsState(
+        if (checked) accent.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.10f), tween(200), label = "toggleTrack"
+    )
+    val edge by animateColorAsState(
+        if (checked) accent else Color.White.copy(alpha = 0.28f), tween(200), label = "toggleEdge"
+    )
+    val thumb by animateColorAsState(
+        if (checked) accent else Color.White.copy(alpha = 0.85f), tween(200), label = "toggleThumbColor"
+    )
+    Box(
+        modifier = Modifier
+            .width(50.dp)
+            .height(28.dp)
+            .clip(RoundedCornerShape(50))
+            .background(track)
+            .border(1.dp, edge, RoundedCornerShape(50))
+            .padding(3.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbX)
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(thumb)
+        )
+    }
+}
+
+/**
  * Xem trước kiểu cố định bằng CHÍNH RemoteViews của widget thật (không vẽ lại bằng Compose).
  * Chặn chạm để bấm vào bản xem trước không mở app đồng hồ / làm mới thời tiết.
  *
@@ -259,7 +345,9 @@ fun WidgetStyleRemotePreview(
      * true = vẽ "hình nền giả" tối phía sau. Mặc định chỉ vẽ khi [transparent]. Giao diện app tối thì truyền false
      * để thấy luôn nền khung xem trước; giao diện sáng thì để true để chữ sáng của widget vẫn đọc được.
      */
-    backdrop: Boolean = transparent
+    backdrop: Boolean = transparent,
+    /** true = widget đang dùng chữ tối: nền giả đổi sang tông sáng để thấy được chữ tối. Chỉ phục vụ xem trước. */
+    darkText: Boolean = false
 ) {
     val renderer = style.renderer ?: return
     var error by remember(style) { mutableStateOf<String?>(null) }
@@ -270,7 +358,10 @@ fun WidgetStyleRemotePreview(
             .clip(RoundedCornerShape(28.dp))
             .then(
                 if (backdrop) Modifier.background(
-                    Brush.verticalGradient(listOf(Color(0xFF3F4F6B), Color(0xFF161C2B)))
+                    Brush.verticalGradient(
+                        if (darkText) listOf(Color(0xFFEAF0F8), Color(0xFFBFCADB))
+                        else listOf(Color(0xFF3F4F6B), Color(0xFF161C2B))
+                    )
                 ) else Modifier
             )
     ) {
@@ -282,7 +373,7 @@ fun WidgetStyleRemotePreview(
                 }
             },
             update = { frame ->
-                frame.tag = transparent // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
+                frame.tag = transparent to darkText // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
                 frame.removeAllViews()
                 try {
                     frame.addView(renderer.build(frame.context).apply(frame.context, frame))

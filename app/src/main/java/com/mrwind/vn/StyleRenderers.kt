@@ -24,6 +24,9 @@ interface StyleRenderer {
 
     fun build(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, layoutRes)
+        // Màu chữ Sáng / Tối dùng chung cho mọi kiểu: đặt TRƯỚC bind() để các setTextColor(..., accent) trong từng
+        // renderer ghi đè lên sau (RemoteViews áp dụng theo thứ tự), nên chữ màu chủ đề vẫn giữ màu chủ đề.
+        WidgetStyle.values().firstOrNull { it.renderer === this }?.let { applyTextTone(context, views, it) }
         bind(context, views, WidgetSnapshot.load(context))
         attachClicks(context, views)
         return views
@@ -79,6 +82,42 @@ object WidgetBgPrefs {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(key(style), value).apply()
     }
+
+    // ---- Chữ tối (cho hình nền sáng). Chỉ có tác dụng khi widget đang ở chế độ Trong suốt. ----
+    private fun darkKey(style: WidgetStyle) = "dark_text_${style.name}"
+    private fun touchedKey(style: WidgetStyle) = "dark_text_touched_${style.name}"
+
+    fun isDarkText(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(darkKey(style), false)
+
+    /** true = người dùng đã từng bật/tắt công tắc ở kiểu này (từ đó mới đặt màu chữ rõ ràng cả hai chiều). */
+    fun isToneTouched(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(touchedKey(style), false)
+
+    private fun manualKey(style: WidgetStyle) = "dark_text_manual_${style.name}"
+
+    /** true = người dùng đã tự gạt công tắc ở kiểu này: từ đó không còn tự theo giao diện sáng/tối của app nữa. */
+    fun isToneManual(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(manualKey(style), false)
+
+    /** Người dùng tự gạt công tắc. */
+    fun setDarkText(context: Context, style: WidgetStyle, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean(darkKey(style), value)
+            .putBoolean(touchedKey(style), true)
+            .putBoolean(manualKey(style), true)
+            .apply()
+    }
+
+    /**
+     * Tự đặt theo giao diện app (app sáng -> chữ tối, app tối -> chữ sáng). Chỉ đánh dấu "đã đụng tới" khi cần
+     * (chữ tối, hoặc đang quay về chữ sáng từ chữ tối) để người dùng app tối không bị đổi diện mạo widget.
+     */
+    fun setDarkTextAuto(context: Context, style: WidgetStyle, value: Boolean) {
+        val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val touched = value || p.getBoolean(touchedKey(style), false)
+        p.edit().putBoolean(darkKey(style), value).putBoolean(touchedKey(style), touched).apply()
+    }
 }
 
 /**
@@ -97,6 +136,43 @@ internal fun applyWidgetBackground(
     } else {
         views.setInt(R.id.w_root, "setBackgroundResource", solidBackground)
     }
+}
+
+// ---- Màu chữ Sáng / Tối dùng chung cho mọi kiểu widget cố định ----
+// Chữ chính / chữ phụ: các id dùng chung giữa các layout (id nào layout không có thì RemoteViews tự bỏ qua).
+// KHÔNG đưa vào đây: chữ màu chủ đề (w_temp, w_colon, w_term...), w_cal_month (nằm trên dải đỏ), w_bg_num (watermark).
+// Chữ nào renderer tự tô màu chủ đề trong bind() thì vẫn giữ màu chủ đề vì bind() chạy sau.
+// Kiểu nào thấy chưa ổn: thêm/bớt id ở hai danh sách này.
+private val TONE_PRIMARY_IDS = listOf(
+    R.id.w_clock_hour, R.id.w_clock_min,
+    R.id.w_cal_day, R.id.w_cal_weekday,
+    R.id.w_solar, R.id.w_lunar_line, R.id.w_lunar, R.id.w_lunar_month, R.id.w_line_date, R.id.w_quote,
+    R.id.w_max, R.id.w_min, R.id.w_humidity,
+    R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label,
+    R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label
+)
+private val TONE_SECONDARY_IDS = listOf(
+    R.id.w_loc, R.id.w_location, R.id.w_desc, R.id.w_hilo, R.id.w_lunar_year, R.id.w_line_weather,
+    R.id.w_day_1_num, R.id.w_day_2_num, R.id.w_day_3_num, R.id.w_day_4_num,
+    R.id.w_day_5_num, R.id.w_day_6_num, R.id.w_day_7_num
+)
+private const val TONE_DARK_PRIMARY = 0xFF1C1B1F.toInt()
+private const val TONE_DARK_SECONDARY = 0xFF4B4A52.toInt()
+private const val TONE_LIGHT_PRIMARY = 0xFFF6F0E2.toInt()
+private const val TONE_LIGHT_SECONDARY = 0xFFB8B0A0.toInt()
+
+/**
+ * Đặt màu chữ Sáng / Tối cho w_root và các chữ chung. Chỉ chạy với kiểu mà người dùng ĐÃ từng đụng tới công tắc
+ * (isToneTouched) để không đổi diện mạo widget của người chưa dùng tính năng này. Đã chạm rồi thì đặt rõ CẢ HAI chiều
+ * (launcher giữ view cũ khi cập nhật). Chữ tối chỉ có hiệu lực khi đang Trong suốt: về lại Nền là chữ tự sáng lại.
+ */
+internal fun applyTextTone(context: Context, views: RemoteViews, style: WidgetStyle) {
+    if (!WidgetBgPrefs.isToneTouched(context, style)) return
+    val dark = WidgetBgPrefs.isTransparent(context, style) && WidgetBgPrefs.isDarkText(context, style)
+    val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+    val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+    TONE_PRIMARY_IDS.forEach { views.setTextColor(it, primary) }
+    TONE_SECONDARY_IDS.forEach { views.setTextColor(it, secondary) }
 }
 
 // =====================================================================================

@@ -8779,6 +8779,12 @@ fun ThoiTietAmLichApp() {
             WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTransparent(context, it)) }
         }
     }
+    // Công tắc "Chữ tối" của từng kiểu widget cố định (chỉ có tác dụng khi Trong suốt)
+    val fixedDarkText = remember {
+        mutableStateMapOf<WidgetStyle, Boolean>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isDarkText(context, it)) }
+        }
+    }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
     var signature by remember { mutableStateOf(AppPrefs.getSignature(context)) }
 
@@ -9607,6 +9613,16 @@ fun ThoiTietAmLichApp() {
     val accentCompose = remember(accentColorInt) { Color(accentColorInt) }
     val palette = remember(isDark, accentCompose) {
         buildAdaptivePalette(isDark = isDark, accentColor = accentCompose)
+    }
+    // Công tắc "Chữ tối" tự theo giao diện app (sáng -> chữ tối, tối -> chữ sáng) cho tới khi người dùng tự gạt tay
+    LaunchedEffect(palette.isDark) {
+        WidgetStyle.values().forEach { st ->
+            if (!WidgetBgPrefs.isToneManual(context, st)) {
+                WidgetBgPrefs.setDarkTextAuto(context, st, !palette.isDark)
+                fixedDarkText[st] = !palette.isDark
+            }
+        }
+        WidgetStyles.updateAllFixedStyles(context)
     }
     val selectedAccentName = remember(accentColorInt) {
         ACCENT_OPTIONS.firstOrNull { it.colorInt == accentColorInt }?.name ?: "Tùy chỉnh"
@@ -10730,8 +10746,13 @@ fun ThoiTietAmLichApp() {
                                                     WidgetStyleRemotePreview(
                                                         style = pStyle,
                                                         transparent = fixedBgTransparent[pStyle] == true,
-                            backdrop = fixedBgTransparent[pStyle] == true && !palette.isDark,
-                                                        modifier = Modifier.shadow(
+                                                        // Nền giả chỉ để "cứu" trường hợp người dùng tự chọn màu chữ trùng với màu khung
+                                                        // (chữ tối trên khung tối / chữ sáng trên khung sáng). Mặc định theo app thì không vẽ.
+                                                        backdrop = fixedBgTransparent[pStyle] == true &&
+                                                            ((fixedDarkText[pStyle] == true) == palette.isDark),
+                                                        darkText = fixedBgTransparent[pStyle] == true && fixedDarkText[pStyle] == true,
+                                                        // Widget trong suốt không đổ bóng (bóng xuyên qua nền trong suốt thành ô chữ nhật)
+                                                        modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.shadow(
                                                             elevation = 10.dp,
                                                             shape = previewWidgetShape,
                                                             clip = false,
@@ -10753,6 +10774,18 @@ fun ThoiTietAmLichApp() {
                                                     onChange = { value ->
                                                         WidgetBgPrefs.setTransparent(context, widgetStyle, value)
                                                         fixedBgTransparent[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
+                                                WidgetTextToneRow(
+                                                    visible = fixedBgTransparent[widgetStyle] == true,
+                                                    dark = fixedDarkText[widgetStyle] == true,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setDarkText(context, widgetStyle, value)
+                                                        fixedDarkText[widgetStyle] = value
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
