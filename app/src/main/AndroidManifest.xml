@@ -216,6 +216,18 @@
                 android:resource="@xml/widget_monthcal_info" />
         </receiver>
 
+        <!-- Widget kiểu "Cửa sổ" -->
+        <receiver
+            android:name=".WindowWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_window_info" />
+        </receiver>
+
         <receiver
             android:name=".TodoAlarmReceiver"
             android:directBootAware="true"
