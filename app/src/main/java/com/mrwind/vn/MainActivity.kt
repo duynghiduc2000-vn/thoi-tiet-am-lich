@@ -21,6 +21,7 @@ import android.provider.MediaStore
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -6358,6 +6359,7 @@ fun InternetGate(content: @Composable () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyTransparentSystemBars()
         CrashLogger.install(this)
         CrashLogger.showPending(this)
 
@@ -6374,6 +6376,30 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             InternetGate { ThoiTietAmLichApp() }
+        }
+        // Gọi lại sau setContent để chắc chắn không bị theme/ROM đặt lại lớp nền thanh điều hướng
+        applyTransparentSystemBars()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyTransparentSystemBars()
+    }
+
+    /**
+     * Làm thanh trạng thái + thanh điều hướng (thanh ngang cử chỉ) trong suốt hoàn toàn,
+     * app vẽ xuyên xuống sát cạnh dưới như iOS. Thanh tab nổi đã có navigationBarsPadding()
+     * nên không bị đè lên thanh ngang.
+     */
+    @Suppress("DEPRECATION")
+    private fun applyTransparentSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            // Tắt lớp nền mờ (scrim) mà Android tự thêm sau thanh ngang
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
         }
     }
 
