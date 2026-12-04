@@ -13456,13 +13456,13 @@ fun ThoiTietAmLichApp() {
                                     .padding(top = 4.dp, bottom = 8.dp)
                             ) {
                                 // Ghi nguồn thời tiết (Open-Meteo, CC BY 4.0): bên trái, cùng hàng với 2 nút.
-                                // Cỡ chữ khóa theo dp để cỡ chữ hệ thống lớn không làm tràn. Đổi cỡ: sửa 11.dp.
+                                // Cỡ chữ khóa theo dp để cỡ chữ hệ thống lớn không làm tràn. Đổi cỡ: sửa 10.dp.
                                 val creditUri = androidx.compose.ui.platform.LocalUriHandler.current
-                                val creditSize = with(LocalDensity.current) { 11.dp.toSp() }
+                                val creditSize = with(LocalDensity.current) { 10.dp.toSp() }
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(end = 12.dp) // khoảng hở với nút Tải xuống
+                                        .padding(start = 14.dp, end = 12.dp) // start: thẳng chấm xám của thẻ; end: hở với nút Tải xuống
                                 ) {
                                     Text(
                                         "Dữ liệu: Open-Meteo.com",
