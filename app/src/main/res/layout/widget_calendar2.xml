@@ -123,7 +123,7 @@
                     android:maxLines="1"
                     android:text="📍 Nghị Đức"
                     android:textColor="#B8B0A0"
-                    android:textSize="12dp" />
+                    android:textSize="14dp" />
 
                 <!-- Giờ : phút. Chạm mở app đồng hồ -->
                 <LinearLayout
@@ -146,7 +146,7 @@
                         android:shadowDy="3"
                         android:shadowRadius="8"
                         android:textColor="#F6F0E2"
-                        android:textSize="42dp"
+                        android:textSize="50dp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/w_colon"
@@ -161,7 +161,7 @@
                         android:shadowRadius="8"
                         android:text=":"
                         android:textColor="#E7B84B"
-                        android:textSize="42dp"
+                        android:textSize="50dp"
                         android:textStyle="bold" />
                     <TextClock
                         android:id="@+id/w_clock_min"
@@ -176,7 +176,7 @@
                         android:shadowDy="3"
                         android:shadowRadius="8"
                         android:textColor="#F6F0E2"
-                        android:textSize="42dp"
+                        android:textSize="50dp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -184,21 +184,21 @@
                     android:id="@+id/w_lunar_line"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="25 tháng 10 ÂL · Bính Ngọ"
                     android:textColor="#F3EEE2"
-                    android:textSize="12dp" />
+                    android:textSize="14dp" />
 
                 <!-- Thời tiết: icon + nhiệt độ + cao/thấp. Chạm để cập nhật -->
                 <LinearLayout
                     android:id="@+id/w_weather_block"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="4dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
                     <TextView
@@ -207,18 +207,18 @@
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
                         android:text="⛅"
-                        android:textSize="20dp" />
+                        android:textSize="24dp" />
                     <TextView
                         android:id="@+id/w_temp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="8dp"
                         android:fontFamily="serif"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="25°"
                         android:textColor="#E7B84B"
-                        android:textSize="26dp"
+                        android:textSize="30dp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/w_hilo"
@@ -231,7 +231,7 @@
                         android:maxLines="1"
                         android:text="32° / 23°"
                         android:textColor="#B8B0A0"
-                        android:textSize="12dp" />
+                        android:textSize="14dp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
