@@ -9503,6 +9503,9 @@ fun ThoiTietAmLichApp() {
         }
     }
 
+    // true khi người dùng chủ động bấm làm mới (cần chờ cấp quyền xong mới lấy GPS)
+    var pendingManualRefresh by remember { mutableStateOf(false) }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
@@ -9518,8 +9521,15 @@ fun ThoiTietAmLichApp() {
                 Toast.LENGTH_LONG
             ).show()
         }
-        scope.launch {
-            syncWeatherData(refreshLocation = true)
+        // Chỉ lấy GPS mới khi: người dùng bấm làm mới, hoặc vừa được cấp quyền vị trí.
+        // Không ép refresh mỗi lần mở app (tôn trọng công tắc "Tự động cập nhật GPS khi mở app").
+        val locationJustGranted = askedLocation && autoLocation && !locationDenied
+        val shouldRefresh = pendingManualRefresh || locationJustGranted
+        pendingManualRefresh = false
+        if (shouldRefresh) {
+            scope.launch {
+                syncWeatherData(refreshLocation = true)
+            }
         }
     }
 
@@ -9536,6 +9546,7 @@ fun ThoiTietAmLichApp() {
             PackageManager.PERMISSION_GRANTED
 
         if (needsLocationPerm) {
+            pendingManualRefresh = true
             locationPermissionLauncher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
