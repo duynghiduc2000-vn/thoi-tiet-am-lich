@@ -144,7 +144,7 @@
                 android:src="@drawable/ic_w_cloud" />
         </LinearLayout>
 
-        <View
+        <FrameLayout
             android:id="@+id/w_divider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
