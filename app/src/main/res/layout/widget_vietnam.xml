@@ -22,14 +22,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="14dp">
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="12dp">
 
         <!-- Cột trái -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1.15"
+            android:layout_weight="1"
             android:orientation="vertical">
 
             <!-- Ghim + tên địa điểm -->
@@ -129,7 +129,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="Thứ Sáu, 4 tháng 12"
+                android:text="Thứ 6, 4/12"
                 android:textColor="#F6F0E2"
                 android:textSize="14dp"
                 android:textStyle="bold" />
@@ -230,7 +230,7 @@
             android:id="@+id/w_vn_map"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="2dp"
             android:layout_weight="1"
             android:scaleType="fitCenter" />
     </LinearLayout>
