@@ -362,7 +362,9 @@ object VietnamMap {
         // Vùng đã có chữ / khung: nhãn địa điểm tránh đè lên
         val reserved = listOf(
             RectF(hsRect.centerX() - 90f, hsLabelY - 26f, hsRect.centerX() + 90f, hsRect.bottom),
-            RectF(tsRect.left, tsRect.top, tsRect.right, tsLabelY + 8f)
+            RectF(tsRect.left, tsRect.top, tsRect.right, tsLabelY + 8f),
+            // Ngôi sao Hà Nội: nhãn địa điểm không đè lên
+            RectF(px(105.85) - 15f, py(21.03) - 15f, px(105.85) + 15f, py(21.03) + 15f)
         )
 
         // Chấm định vị
