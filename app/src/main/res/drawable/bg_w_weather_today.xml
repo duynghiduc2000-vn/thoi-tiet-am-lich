@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ô "hôm nay" trong dải 7 ngày kiểu Thời tiết: khối trắng nhuộm bằng màu chủ đề (setColorFilter),
+     sáng ở trên, đậm dần xuống dưới cho nổi khối. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#E0FFFFFF"
+                android:startColor="#FFFFFFFF" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+</layer-list>

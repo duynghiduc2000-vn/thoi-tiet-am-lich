@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trong chip kiểu Thời tiết (drawable trắng, nhuộm bằng setColorFilter):
+     một vệt ở góc dưới trái, một vệt nhạt ở góc trên phải. Đậm/nhạt: alpha #70 / #38. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#30FFFFFF"
+                android:centerX="0.12"
+                android:centerY="1.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="90%p"
+                android:startColor="#70FFFFFF"
+                android:type="radial" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.95"
+                android:centerY="0.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="60%p"
+                android:startColor="#38FFFFFF"
+                android:type="radial" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+</layer-list>
