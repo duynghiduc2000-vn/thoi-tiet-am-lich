@@ -9,6 +9,7 @@ import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
 import java.util.Calendar
+import java.util.Locale
 
 /**
  * Một "renderer" = một kiểu widget: biết layout nào và đổ dữ liệu vào ra sao.
@@ -742,5 +743,97 @@ object WindowRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextColor(R.id.w_temp, accent)
         views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+    }
+}
+
+// =====================================================================================
+// Kiểu "Việt Nam" (khung 4x3): cột trái = địa điểm (hoa, giãn chữ, màu chủ đề), tỉnh, giờ lớn (dấu hai chấm màu chủ đề),
+// ngày dương, ngày âm + can chi (màu chủ đề), tọa độ, nhiệt độ, thời tiết + cao/thấp. Cột phải = bản đồ Việt Nam
+// (VietnamMap vẽ bằng Canvas thành ảnh): đất liền + đảo lớn, Hoàng Sa và Trường Sa (chấm đảo, khung nét đứt, nhãn),
+// chấm định vị theo lat/lon của địa điểm đang chọn (GPS hoặc người dùng chọn) + vòng sáng + nhãn tên.
+// Nền thẻ = kính tối khói + loang màu chủ đề (ánh ấm góc trên phải và dưới trái). Trong suốt thì chỉ bỏ nền, bản đồ vẫn giữ.
+// Mọi dữ liệu lấy từ cache (AppPrefs.getWeather) và assets/bảng dự phòng nên mất mạng vẫn hiển thị bình thường.
+// =====================================================================================
+object VietnamRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_vietnam
+
+    private fun Any?.asDouble(): Double? = when (this) {
+        is Number -> this.toDouble()
+        is String -> this.trim().toDoubleOrNull()
+        else -> null
+    }
+
+    /** "Nghị Đức, Lâm Đồng" -> "Lâm Đồng". Bỏ phần tên nước ở cuối nếu có. */
+    private fun provinceOf(locationName: String): String {
+        val parts = locationName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
+            parts.dropLast(1)
+        } else parts
+        return trimmed.getOrNull(1).orEmpty()
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.VIETNAM, R.drawable.bg_w_vietnam_card)
+
+        // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.VIETNAM)
+        views.setViewVisibility(R.id.w_vn_tint, if (transparent) View.GONE else View.VISIBLE)
+        views.setInt(R.id.w_vn_tint, "setColorFilter", accent)
+
+        // Màu chữ Sáng / Tối cho phần chữ riêng của kiểu này (id dùng chung đã được applyTextTone lo).
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.VIETNAM) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.VIETNAM)
+        val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+        val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+        views.setInt(R.id.w_vn_divider, "setBackgroundColor", if (dark) 0x33000000 else 0x33FFFFFF)
+
+        val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
+        val lat = weather?.latitude.asDouble()
+        val lon = weather?.longitude.asDouble()
+        val onMap = VietnamMap.isOnMap(lat, lon)
+
+        // Địa điểm: ghim + chữ hoa giãn chữ (màu chủ đề), tỉnh bên dưới
+        views.setInt(R.id.w_vn_pin, "setColorFilter", accent)
+        views.setTextViewText(R.id.w_loc, d.location.uppercase())
+        views.setTextColor(R.id.w_loc, accent)
+        views.setTextViewText(R.id.w_vn_province, provinceOf(weather?.locationName.orEmpty()))
+        views.setTextColor(R.id.w_vn_province, secondary)
+
+        // Giờ (TextClock tự chạy): dấu hai chấm màu chủ đề
+        views.setTextColor(R.id.w_colon, accent)
+
+        // Ngày dương + ngày âm kèm can chi (màu chủ đề)
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        // Tọa độ: "≈ 11,1°B · 107,7°Đ" (chỉ hiện khi biết vị trí)
+        if (lat != null && lon != null && !(lat == 0.0 && lon == 0.0)) {
+            val vi = Locale("vi", "VN")
+            views.setTextViewText(
+                R.id.w_vn_coords,
+                "≈ ${String.format(vi, "%.1f", Math.abs(lat))}°${if (lat >= 0) "B" else "N"} · " +
+                    "${String.format(vi, "%.1f", Math.abs(lon))}°${if (lon >= 0) "Đ" else "T"}"
+            )
+            views.setViewVisibility(R.id.w_vn_coords, View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.w_vn_coords, View.GONE)
+        }
+        views.setTextColor(R.id.w_vn_coords, secondary)
+
+        // Thời tiết
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Bản đồ: chấm định vị theo lat/lon của địa điểm hiện tại (đổi địa điểm => cập nhật widget => vẽ lại)
+        views.setImageViewBitmap(
+            R.id.w_vn_map,
+            VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
+        )
     }
 }
