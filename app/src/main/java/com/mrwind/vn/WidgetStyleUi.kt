@@ -254,7 +254,12 @@ fun WidgetStyleRemotePreview(
     style: WidgetStyle,
     modifier: Modifier = Modifier,
     /** true = widget không có nền: vẽ thêm một "hình nền giả" phía sau để thấy được độ trong suốt. */
-    transparent: Boolean = false
+    transparent: Boolean = false,
+    /**
+     * true = vẽ "hình nền giả" tối phía sau. Mặc định chỉ vẽ khi [transparent]. Giao diện app tối thì truyền false
+     * để thấy luôn nền khung xem trước; giao diện sáng thì để true để chữ sáng của widget vẫn đọc được.
+     */
+    backdrop: Boolean = transparent
 ) {
     val renderer = style.renderer ?: return
     var error by remember(style) { mutableStateOf<String?>(null) }
@@ -264,7 +269,7 @@ fun WidgetStyleRemotePreview(
             .height(style.previewHeightDp.dp)
             .clip(RoundedCornerShape(28.dp))
             .then(
-                if (transparent) Modifier.background(
+                if (backdrop) Modifier.background(
                     Brush.verticalGradient(listOf(Color(0xFF3F4F6B), Color(0xFF161C2B)))
                 ) else Modifier
             )

@@ -10730,6 +10730,7 @@ fun ThoiTietAmLichApp() {
                                                     WidgetStyleRemotePreview(
                                                         style = pStyle,
                                                         transparent = fixedBgTransparent[pStyle] == true,
+                            backdrop = fixedBgTransparent[pStyle] == true && !palette.isDark,
                                                         modifier = Modifier.shadow(
                                                             elevation = 10.dp,
                                                             shape = previewWidgetShape,
