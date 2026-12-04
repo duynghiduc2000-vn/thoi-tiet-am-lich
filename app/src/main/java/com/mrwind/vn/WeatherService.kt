@@ -432,7 +432,7 @@ object WeatherService {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val request = PeriodicWorkRequestBuilder<WeatherSyncWorker>(2, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<WeatherSyncWorker>(1, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
 

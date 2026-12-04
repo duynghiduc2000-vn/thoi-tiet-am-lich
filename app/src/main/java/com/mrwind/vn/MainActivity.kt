@@ -9351,6 +9351,8 @@ fun ThoiTietAmLichApp() {
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     isAppResumed = true
+                    // Đọc lại dữ liệu có thể đã được cập nhật nền / từ widget
+                    weather = AppPrefs.getWeather(context)
                     applyBgMusicState()
                     TodoHelper.ensureChannel(context)
                     recordBadgeProgress(BadgeTrack.CHECKIN, announceCheckIn = true)
@@ -10858,7 +10860,11 @@ fun ThoiTietAmLichApp() {
                                             bounceEnabled = cardBounceEnabled,
                                             enabled = !isSyncing,
                                             onClick = { triggerManualWeatherSync() },
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.weight(1f),
+                                            // Giờ lấy dữ liệu thành công gần nhất; chưa có thì ẩn
+                                            iconRowText = weather.lastUpdated.takeIf { it > 0L }?.let {
+                                                "Lúc " + SimpleDateFormat("HH:mm", Locale.US).format(Date(it))
+                                            }
                                         )
 
                                         GlassActionCard(
@@ -13449,6 +13455,36 @@ fun ThoiTietAmLichApp() {
                                     .fillMaxWidth()
                                     .padding(top = 4.dp, bottom = 8.dp)
                             ) {
+                                // Ghi nguồn thời tiết (Open-Meteo, CC BY 4.0): bên trái, cùng hàng với 2 nút.
+                                // Cỡ chữ khóa theo dp để cỡ chữ hệ thống lớn không làm tràn. Đổi cỡ: sửa 11.dp.
+                                val creditUri = androidx.compose.ui.platform.LocalUriHandler.current
+                                val creditSize = with(LocalDensity.current) { 11.dp.toSp() }
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 12.dp) // khoảng hở với nút Tải xuống
+                                ) {
+                                    Text(
+                                        "Dữ liệu: Open-Meteo.com",
+                                        fontSize = creditSize,
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .clickable { creditUri.openUri("https://open-meteo.com/") }
+                                    )
+                                    Text(
+                                        " (CC BY 4.0)",
+                                        fontSize = creditSize,
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.clickable {
+                                            creditUri.openUri("https://creativecommons.org/licenses/by/4.0/")
+                                        }
+                                    )
+                                }
                                 BottomDownloadCircleButton(
                                     palette = palette,
                                     accentColor = accentCompose,
@@ -18167,7 +18203,8 @@ private fun GlassActionCard(
     bounceEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    iconRowText: String? = null
 ) {
     var tapCount by remember { mutableIntStateOf(0) }
     val cardScale = rememberCardBounceScale(
@@ -18193,12 +18230,27 @@ private fun GlassActionCard(
             }
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(20.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp), // chữ nằm cạnh icon
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(20.dp)
+                )
+                if (iconRowText != null) {
+                    Text(
+                        iconRowText,
+                        color = palette.textSecondary,
+                        fontSize = 13.sp, // cỡ chữ "Lúc HH:mm"
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 title,
