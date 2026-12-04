@@ -181,6 +181,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -10776,13 +10779,7 @@ fun ThoiTietAmLichApp() {
                                                         sigScale = sigScale,
                                                         isDarkApp = palette.isDark,
                                                         // Đổ bóng nhẹ để widget "nổi" lên khỏi giếng. WidgetPreviewBox tự clip 28dp bên trong.
-                                                        modifier = Modifier.shadow(
-                                                            elevation = 10.dp,
-                                                            shape = previewWidgetShape,
-                                                            clip = false,
-                                                            ambientColor = Color.Black,
-                                                            spotColor = Color.Black
-                                                        )
+                                                        modifier = Modifier.previewSoftShadow()
                                                     )
                                                 } else {
                                                     WidgetStyleRemotePreview(
@@ -10794,14 +10791,8 @@ fun ThoiTietAmLichApp() {
                                                             ((fixedDarkText[pStyle] == true) == palette.isDark),
                                                         darkText = (fixedBgTransparent[pStyle] == true || pStyle.hasFixedBackground()) &&
                                                             fixedDarkText[pStyle] == true,
-                                                        // Widget trong suốt không đổ bóng (bóng xuyên qua nền trong suốt thành ô chữ nhật)
-                                                        modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.shadow(
-                                                            elevation = 10.dp,
-                                                            shape = previewWidgetShape,
-                                                            clip = false,
-                                                            ambientColor = Color.Black,
-                                                            spotColor = Color.Black
-                                                        )
+                                                        // Widget trong suốt không đổ bóng. Bóng dùng previewSoftShadow() (chỉ vẽ BÊN NGOÀI widget, không xuyên qua nền kính thành ô vuông)
+                                                        modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.previewSoftShadow()
                                                     )
                                                 }
                                             }
@@ -18578,6 +18569,33 @@ internal fun Modifier.glassSurface(
             if (borderColor != null) Modifier.border(1.dp, borderColor, shape)
             else Modifier.border(1.dp, palette.liquidGlassBorder, shape)
         )
+}
+
+/**
+ * Bóng mềm cho khung xem trước widget, chỉ vẽ BÊN NGOÀI hình bo góc của widget.
+ * Không dùng Modifier.shadow(elevation) vì widget có nền kính bán trong suốt: bóng elevation của Android
+ * xuyên qua nền và hiện thành một ô chữ nhật bên trong widget (ngoài màn hình chính không bị vì không có bóng này).
+ * Bóng nằm gọn trong phần lề 8dp mà WidgetStyleSwipePreview chừa quanh widget.
+ */
+internal fun Modifier.previewSoftShadow(cornerRadius: Dp = 28.dp): Modifier = this.drawBehind {
+    val r = cornerRadius.toPx()
+    val inner = Path().apply {
+        addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r, r)))
+    }
+    val dy = 2.dp.toPx()
+    val layers = 8
+    val step = 0.75.dp.toPx()
+    clipPath(inner, clipOp = ClipOp.Difference) {
+        for (i in 1..layers) {
+            val grow = i * step
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.03f),
+                topLeft = Offset(-grow, -grow + dy),
+                size = Size(size.width + 2f * grow, size.height + 2f * grow),
+                cornerRadius = CornerRadius(r + grow, r + grow)
+            )
+        }
+    }
 }
 
 /**
