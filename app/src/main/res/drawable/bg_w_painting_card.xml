@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hình tạm của kiểu "Tranh" (đêm, núi, trăng khuyết): chỉ hiện ở khung chọn widget của launcher và trong tích tắc
+     trước khi PaintingRenderer đặt Bitmap thật. Chạy thật thì bức tranh theo giờ + thời tiết thay thế hoàn toàn.
+     Chỉ dùng màu phẳng (không gradient) để chạy được trên mọi phiên bản Android. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="480dp"
+    android:height="360dp"
+    android:viewportWidth="480"
+    android:viewportHeight="360">
+
+    <!-- Bo góc ~28dp -->
+    <clip-path android:pathData="M44,0 L436,0 A44,44 0 0 1 480,44 L480,316 A44,44 0 0 1 436,360 L44,360 A44,44 0 0 1 0,316 L0,44 A44,44 0 0 1 44,0 Z" />
+
+    <!-- Trời đêm: ba dải chuyển dần sang tím hồng ở chân trời -->
+    <path android:fillColor="#FF171D44" android:pathData="M0,0 H480 V360 H0 Z" />
+    <path android:fillColor="#FF241F4E" android:pathData="M0,110 H480 V360 H0 Z" />
+    <path android:fillColor="#FF3A2B5C" android:pathData="M0,175 H480 V360 H0 Z" />
+    <path android:fillColor="#FF5A3D63" android:pathData="M0,215 H480 V360 H0 Z" />
+
+    <!-- Trăng khuyết -->
+    <path android:fillColor="#FFFFE9C2"
+        android:pathData="M375,60 A27,27 0 1 0 395,100 A23,23 0 1 1 375,60 Z" />
+
+    <!-- Ba lớp núi -->
+    <path android:fillColor="#FF35295A"
+        android:pathData="M0,360 L0,216 L96,162 L178,209 L250,137 L350,216 L418,176 L480,209 L480,360 Z" />
+    <path android:fillColor="#FF2E2650"
+        android:pathData="M0,360 L0,266 L58,238 L134,274 L221,216 L317,281 L394,238 L480,274 L480,360 Z" />
+    <path android:fillColor="#FF16132B"
+        android:pathData="M0,360 L0,295 L62,259 L144,288 L240,259 L326,288 L413,252 L480,288 L480,360 Z" />
+</vector>
