@@ -45,7 +45,7 @@
         android:roundIcon="@drawable/ic_launcher_adaptive"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:theme="@style/Theme.ThoiTiet">
 
         <activity
             android:name=".MainActivity"
