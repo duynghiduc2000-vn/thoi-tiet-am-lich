@@ -697,3 +697,50 @@ object MonthCalendarRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_quote, DailyAphorism.today())
     }
 }
+
+// =====================================================================================
+// Kiểu "Cửa sổ" (khung 4x2): bên trái là ô cửa sổ vòm nhìn ra bầu trời THẬT theo giờ + thời tiết
+// (WindowScene vẽ: bình minh, trưa nắng, hoàng hôn, đêm trăng sao, mây, mưa...). Viền cửa và thanh chia ô theo màu chủ đề.
+// Bên phải: vị trí, giờ lớn (dấu hai chấm màu chủ đề), ngày dương, ngày âm, thời tiết.
+// Nền thẻ = liquid glass nhẹ + loang màu chủ đề (giống Lịch tháng). Trong suốt thì chỉ bỏ nền, ô cửa sổ vẫn giữ.
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+object WindowRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_window
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.WINDOW, R.drawable.bg_w_window_card)
+
+        // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.WINDOW)
+        views.setViewVisibility(R.id.w_win_tint, if (transparent) View.GONE else View.VISIBLE)
+        views.setInt(R.id.w_win_tint, "setColorFilter", accent)
+
+        // Ô cửa sổ: vẽ cảnh theo giờ của máy (khớp đồng hồ đang hiện) và mã thời tiết đã lưu
+        val now = Calendar.getInstance()
+        val minuteOfDay = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        val weatherCode = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
+        views.setImageViewBitmap(R.id.w_win_scene, WindowScene.render(accent, minuteOfDay, weatherCode))
+
+        // Vị trí: ghim + chữ hoa giãn chữ, màu chủ đề
+        views.setInt(R.id.w_win_pin, "setColorFilter", accent)
+        views.setTextViewText(R.id.w_loc, d.location.uppercase())
+        views.setTextColor(R.id.w_loc, accent)
+
+        // Giờ (TextClock tự chạy): dấu hai chấm màu chủ đề
+        views.setTextColor(R.id.w_colon, accent)
+
+        // Ngày dương + ngày âm (màu chủ đề)
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        // Thời tiết
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+    }
+}
