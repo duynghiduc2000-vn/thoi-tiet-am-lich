@@ -278,54 +278,16 @@ internal fun WidgetTextToneRow(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 28.dp)
-                .toggleable(
-                    value = dark,
-                    role = Role.Switch,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onValueChange = onChange
-                ),
+                .padding(horizontal = 28.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Chữ tối", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-                Text("Dùng khi hình nền màn hình chính sáng", fontSize = 11.sp, color = palette.textSecondary)
+                Text("Dùng khi hình nền sáng", fontSize = 11.sp, color = palette.textSecondary)
             }
-            GlassToggle(checked = dark, accent = accent)
+            // Cùng GlassSwitch với các công tắc khác trong app; chỉ bấm vào công tắc mới đổi, bấm chữ thì không
+            GlassSwitch(checked = dark, onCheckedChange = onChange, accentColor = accent, palette = palette)
         }
-    }
-}
-
-/** Công tắc kiểu kính: rãnh bo tròn, nút tròn trượt; bật = rãnh pha màu nhấn + viền nhấn. Không tự nhận chạm (cha lo). */
-@Composable
-private fun GlassToggle(checked: Boolean, accent: Color) {
-    val thumbX by animateDpAsState(if (checked) 22.dp else 0.dp, tween(200, easing = FastOutSlowInEasing), label = "toggleThumb")
-    val track by animateColorAsState(
-        if (checked) accent.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.10f), tween(200), label = "toggleTrack"
-    )
-    val edge by animateColorAsState(
-        if (checked) accent else Color.White.copy(alpha = 0.28f), tween(200), label = "toggleEdge"
-    )
-    val thumb by animateColorAsState(
-        if (checked) accent else Color.White.copy(alpha = 0.85f), tween(200), label = "toggleThumbColor"
-    )
-    Box(
-        modifier = Modifier
-            .width(50.dp)
-            .height(28.dp)
-            .clip(RoundedCornerShape(50))
-            .background(track)
-            .border(1.dp, edge, RoundedCornerShape(50))
-            .padding(3.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbX)
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(thumb)
-        )
     }
 }
 
