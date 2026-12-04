@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -399,7 +400,7 @@ object VietnamMap {
         }
         c.drawCircle(x, y, 34f, halo)
 
-        // Nhãn tên địa điểm: bo tròn, nền tối, viền màu chủ đề
+        // Nhãn tên địa điểm: bo tròn, nền kính, viền màu chủ đề
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
             textSize = 27f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -439,15 +440,42 @@ object VietnamMap {
             }
             c.drawLine(x, y, nx, ny, lead)
 
-            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL; color = if (darkText) 0xF5FFFFFF.toInt() else 0xF0151312.toInt()
-            }
-            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE; strokeWidth = 3f; color = accent
-            }
+            // Nhãn kiểu liquid glass (mô phỏng bằng gradient). Trong hơn: giảm 0x99 / 0xB3; chữ rõ hơn: tăng lên.
             val rad = ph / 2f
-            c.drawRoundRect(pill, rad, rad, bg)
-            c.drawRoundRect(pill, rad, rad, stroke)
+            fun fill(r: RectF, x1: Float, y1: Float, from: Int, to: Int) {
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(r.left, r.top, x1, y1, from, to, Shader.TileMode.CLAMP)
+                }
+                val corner = r.height() / 2f
+                c.drawRoundRect(r, corner, corner, p)
+            }
+
+            // 1. Thân kính bán trong suốt, trên nhạt dưới đậm
+            fill(
+                pill, pill.left, pill.bottom,
+                if (darkText) 0xB3FFFFFF.toInt() else 0x992A3038.toInt(),
+                if (darkText) 0x8CFFFFFF.toInt() else 0xB30F1216.toInt()
+            )
+            // 2. Loang nhẹ màu chủ đề
+            fill(pill, pill.right, pill.bottom, withAlpha(accent, 0x10), withAlpha(accent, 0x50))
+            // 3. Vệt phản sáng nửa trên
+            val shine = RectF(pill.left + 5f, pill.top + 3f, pill.right - 5f, pill.centerY())
+            fill(shine, shine.left, shine.bottom, 0x55FFFFFF, 0x00FFFFFF)
+
+            // 4. Viền kính: sáng góc trên trái, ánh màu chủ đề góc dưới phải
+            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+                shader = LinearGradient(
+                    pill.left, pill.top, pill.right, pill.bottom,
+                    intArrayOf(0xE6FFFFFF.toInt(), 0x33FFFFFF, withAlpha(accent, 0xE6)),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+                )
+            }
+            c.drawRoundRect(pill, rad, rad, rim)
+
+            // 5. Chữ có bóng nhẹ để dễ đọc
+            text.setShadowLayer(4f, 0f, 1.5f, if (darkText) 0x80FFFFFF.toInt() else 0xCC000000.toInt())
             c.drawText(name, pill.left + padX, pill.centerY() - (fm.ascent + fm.descent) / 2f, text)
         }
 
