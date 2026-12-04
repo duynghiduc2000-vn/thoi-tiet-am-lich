@@ -14874,9 +14874,11 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = palette.popupBoxBg,
+                                // Khung tên món: liquid glass dùng chung (cùng kiểu các ô nhập / thẻ kính khác)
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 18.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Box(
@@ -15347,9 +15349,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -15665,9 +15668,10 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 activeHolidayAlerts.forEach { alert ->
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = palette.popupBoxBg,
+                                    GlassInputCard(
+                                        palette = palette,
+                                        accentColor = accentCompose,
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -15780,9 +15784,10 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 activeWeatherAlerts.forEach { alert ->
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = palette.popupBoxBg,
+                                    GlassInputCard(
+                                        palette = palette,
+                                        accentColor = accentCompose,
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
@@ -15908,8 +15913,7 @@ fun ThoiTietAmLichApp() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(0.8f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(palette.popupBoxBg)
+                                        .glassSurface(palette = palette, accentColor = accentCompose, cornerRadius = 18.dp)
                                 ) {
                                     LinearProgressIndicator(
                                         color = accentCompose,
@@ -16642,9 +16646,10 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 activeRamMung1Alerts.forEach { alert ->
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = palette.popupBoxBg,
+                                    GlassInputCard(
+                                        palette = palette,
+                                        accentColor = accentCompose,
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -16740,9 +16745,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -16891,9 +16897,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -17065,9 +17072,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -17379,9 +17387,10 @@ fun ThoiTietAmLichApp() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     todayBirthdays.forEach { person ->
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = palette.popupBoxBg,
+                                        GlassInputCard(
+                                            palette = palette,
+                                            accentColor = accentCompose,
+                                            cornerRadius = 16.dp,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
@@ -17538,9 +17547,10 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = palette.popupBoxBg,
+                            GlassInputCard(
+                                palette = palette,
+                                accentColor = accentCompose,
+                                cornerRadius = 16.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -17621,8 +17631,7 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(4f / 5f)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(palette.popupBoxBg)
+                                    .glassSurface(palette = palette, accentColor = accentCompose, cornerRadius = 20.dp)
                             ) {
                                 if (cardBmp != null) {
                                     val cardImage = remember(cardBmp) { cardBmp.asImageBitmap() }
@@ -19675,9 +19684,10 @@ private fun GoodBadDayDualPopups(
                         color = palette.popupTextSecondary,
                         textAlign = TextAlign.Center
                     )
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = palette.popupBoxBg,
+                    GlassInputCard(
+                        palette = palette,
+                        accentColor = accentColor,
+                        cornerRadius = 16.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -19688,9 +19698,10 @@ private fun GoodBadDayDualPopups(
                         )
                     }
                     if (advicePopup.betterDays.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = palette.popupBoxBg,
+                        GlassInputCard(
+                            palette = palette,
+                            accentColor = accentColor,
+                            cornerRadius = 16.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
