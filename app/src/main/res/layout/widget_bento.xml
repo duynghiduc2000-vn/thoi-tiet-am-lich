@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Bento" (4x3): lưới ô ghép, mỗi thông tin một ô kính nổi khối riêng.
+     [Ô lớn trái: ngày dương + loang màu chủ đề] | [Ô giờ / Ô ngày âm xếp dọc]
+     [Ô ngang dưới: thời tiết]
+     Nền thẻ = liquid glass (bg_w_bento_card); các ô = kính nổi khối (bg_w_bento_tile) để khác với nền.
+     Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_bento_card"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <!-- Hàng trên: ô ngày dương | cột (giờ, âm lịch) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="2.1"
+        android:orientation="horizontal">
+
+        <!-- Ô lớn: ngày dương, có loang màu chủ đề -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.05"
+            android:background="@drawable/bg_w_bento_tile">
+            <ImageView
+                android:id="@+id/w_bento_tint"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_w_bento_tint" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:padding="12dp">
+                <TextView
+                    android:id="@+id/w_cal_month"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.12"
+                    android:maxLines="1"
+                    android:text="THÁNG 12"
+                    android:textColor="#F3EEE2"
+                    android:textSize="11dp" />
+                <TextView
+                    android:id="@+id/w_cal_day"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:autoSizeMaxTextSize="96dp"
+                    android:autoSizeMinTextSize="28dp"
+                    android:autoSizeStepGranularity="2dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:gravity="start|center_vertical"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#66000000"
+                    android:shadowDx="0"
+                    android:shadowDy="3"
+                    android:shadowRadius="8"
+                    android:text="3"
+                    android:textColor="#FFF6F0E2"
+                    android:textSize="64dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_cal_weekday"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Thứ Năm"
+                    android:textColor="#FFF6F0E2"
+                    android:textSize="15dp" />
+                <TextView
+                    android:id="@+id/w_cal_term"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Tiểu Tuyết"
+                    android:textColor="#D9D2C4"
+                    android:textSize="11dp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Cột phải: giờ + âm lịch -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Ô giờ: chạm mở app đồng hồ -->
+            <LinearLayout
+                android:id="@+id/w_clock"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_w_bento_tile"
+                android:gravity="center_vertical"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp">
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <TextClock
+                        android:id="@+id/w_clock_hour"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="serif"
+                        android:format12Hour="HH"
+                        android:format24Hour="HH"
+                        android:includeFontPadding="false"
+                        android:textColor="#F6F0E2"
+                        android:textSize="34dp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/w_colon"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="2dp"
+                        android:fontFamily="serif"
+                        android:includeFontPadding="false"
+                        android:text=":"
+                        android:textColor="#E7B84B"
+                        android:textSize="34dp"
+                        android:textStyle="bold" />
+                    <TextClock
+                        android:id="@+id/w_clock_min"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="serif"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:includeFontPadding="false"
+                        android:textColor="#F6F0E2"
+                        android:textSize="34dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/w_loc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="📍 Nghị Đức"
+                    android:textColor="#B8B0A0"
+                    android:textSize="11dp" />
+            </LinearLayout>
+
+            <!-- Ô âm lịch -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_w_bento_tile"
+                android:gravity="center_vertical"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Âm lịch"
+                    android:textColor="#B8B0A0"
+                    android:textSize="11dp" />
+                <TextView
+                    android:id="@+id/w_lunar_big"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="25/10"
+                    android:textColor="#E7B84B"
+                    android:textSize="26dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_lunar_year"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Bính Ngọ"
+                    android:textColor="#F3EEE2"
+                    android:textSize="12dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Ô ngang: thời tiết. Chạm để cập nhật -->
+    <LinearLayout
+        android:id="@+id/w_weather_block"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="0.9"
+        android:background="@drawable/bg_w_bento_tile"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp">
+        <TextView
+            android:id="@+id/w_emoji"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:includeFontPadding="false"
+            android:text="⛅"
+            android:textSize="24dp" />
+        <TextView
+            android:id="@+id/w_temp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="25°"
+            android:textColor="#E7B84B"
+            android:textSize="28dp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/w_desc"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Mây rải rác"
+            android:textColor="#F3EEE2"
+            android:textSize="13dp" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_hilo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32° / 23°"
+                android:textColor="#B8B0A0"
+                android:textSize="11dp" />
+            <TextView
+                android:id="@+id/w_humidity"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Ẩm 81%"
+                android:textColor="#B8B0A0"
+                android:textSize="11dp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

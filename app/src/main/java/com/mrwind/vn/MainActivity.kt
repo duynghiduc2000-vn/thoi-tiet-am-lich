@@ -3555,7 +3555,6 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
     MainTab.MONTH_GRID to listOf("month_calendar_section"),
     MainTab.CALENDAR to listOf(
         "lunar_and_age_row_section",
-        "good_bad_day_section",
         "tuvi_canchi_section",
         "tarot_section",
         "natal_chart_section"
@@ -3620,10 +3619,6 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Tính tuổi", MainTab.CALENDAR, ExpandableSection.AGE_CALC, "lunar_and_age_row_section",
         listOf("tuổi", "bao nhiêu tuổi", "sinh nhật")
-    ),
-    FeatureSearchTarget(
-        "Xem ngày lành để", MainTab.CALENDAR, ExpandableSection.GOOD_BAD_DAY, "good_bad_day_section",
-        listOf("ngày tốt / xấu theo việc", "ngày lành", "ngày tốt", "ngày xấu", "khai trương", "ký kết", "xem ngày", "lịch sử đã xem")
     ),
     FeatureSearchTarget(
         "Tử vi hôm nay", MainTab.CALENDAR, ExpandableSection.TUVI_CANCHI, "tuvi_canchi_section",
@@ -4443,7 +4438,6 @@ private enum class ExpandableSection {
     TAROT,
     NATAL_CHART,
     AGE_CALC,
-    GOOD_BAD_DAY,
     BIRTHDAY,
     HOLIDAY,
     BACKUP_RESTORE,
@@ -8605,8 +8599,6 @@ fun ThoiTietAmLichApp() {
     var luckyResultPopup by remember { mutableStateOf<DailyLuckyData?>(null) }
     var showLuckyDisclaimerPopup by remember { mutableStateOf(false) }
 
-    var goodBadAdvicePopup by remember { mutableStateOf<GoodBadDayAdvice?>(null) }
-    var showGoodBadDisclaimerPopup by remember { mutableStateOf(false) }
 
     var lunarCustomEvents by remember { mutableStateOf(AppPrefs.getLunarCustomEvents(context)) }
     var customLunarEventTitleInput by remember { mutableStateOf("") }
@@ -8777,6 +8769,12 @@ fun ThoiTietAmLichApp() {
     val fixedBgTransparent = remember {
         mutableStateMapOf<WidgetStyle, Boolean>().apply {
             WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTransparent(context, it)) }
+        }
+    }
+    // Công tắc "Chữ tối" của từng kiểu widget cố định (chỉ có tác dụng khi Trong suốt)
+    val fixedDarkText = remember {
+        mutableStateMapOf<WidgetStyle, Boolean>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isDarkText(context, it)) }
         }
     }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
@@ -9368,8 +9366,6 @@ fun ThoiTietAmLichApp() {
         isRollingLucky,
         luckyResultPopup,
         showLuckyDisclaimerPopup,
-        goodBadAdvicePopup,
-        showGoodBadDisclaimerPopup,
         showContactPopup,
         showDownloadPopup,
         updateInfo,
@@ -9414,8 +9410,6 @@ fun ThoiTietAmLichApp() {
             isRollingLucky ||
             luckyResultPopup != null ||
             showLuckyDisclaimerPopup ||
-            goodBadAdvicePopup != null ||
-            showGoodBadDisclaimerPopup ||
             showContactPopup ||
             showDonateQrPopup ||
             showDownloadPopup ||
@@ -9607,6 +9601,17 @@ fun ThoiTietAmLichApp() {
     val accentCompose = remember(accentColorInt) { Color(accentColorInt) }
     val palette = remember(isDark, accentCompose) {
         buildAdaptivePalette(isDark = isDark, accentColor = accentCompose)
+    }
+    // Công tắc "Chữ tối" tự theo giao diện app (sáng -> chữ tối, tối -> chữ sáng) cho tới khi người dùng tự gạt tay
+    LaunchedEffect(palette.isDark) {
+        WidgetStyle.values().forEach { st ->
+            if (st.hasFixedBackground()) return@forEach // Gradient: mặc định chữ trắng, chỉ đổi khi người dùng tự gạt
+            if (!WidgetBgPrefs.isToneManual(context, st)) {
+                WidgetBgPrefs.setDarkTextAuto(context, st, !palette.isDark)
+                fixedDarkText[st] = !palette.isDark
+            }
+        }
+        WidgetStyles.updateAllFixedStyles(context)
     }
     val selectedAccentName = remember(accentColorInt) {
         ACCENT_OPTIONS.firstOrNull { it.colorInt == accentColorInt }?.name ?: "Tùy chỉnh"
@@ -10648,7 +10653,6 @@ fun ThoiTietAmLichApp() {
                                     }
 
                                     val previewFrameShape = RoundedCornerShape(34.dp)
-                                    val previewWellShape = RoundedCornerShape(32.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
 
                                     Surface(
@@ -10691,26 +10695,12 @@ fun ThoiTietAmLichApp() {
                                                 modifier = Modifier.padding(bottom = 10.dp)
                                             )
 
-                                            // "Giếng lõm": một lớp tối + viền ngược (tối ở trên, sáng ở dưới) tạo cảm giác widget
-                                            // đang nằm TRONG khung chứ không hoà vào lớp kính của khung.
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(previewWellShape)
-                                                    .background(Color.Black.copy(alpha = if (palette.isDark) 0.42f else 0.07f))
-                                                    .border(
-                                                        1.dp,
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                Color.Black.copy(alpha = if (palette.isDark) 0.55f else 0.14f),
-                                                                Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.70f)
-                                                            )
-                                                        ),
-                                                        previewWellShape
-                                                    )
-                                                    .padding(4.dp)
-                                            ) {
-                                                if (widgetStyle.customizable) {
+                                            WidgetStyleSwipePreview(
+                                                selected = widgetStyle,
+                                                onSelect = { selectedWidgetStyleName = it.name },
+                                                contentPadding = PaddingValues(8.dp)
+                                            ) { pStyle ->
+                                                if (pStyle.customizable) {
                                                     WidgetPreviewBox(
                                                         weather = weather,
                                                         solarToday = solarToday,
@@ -10743,9 +10733,16 @@ fun ThoiTietAmLichApp() {
                                                     )
                                                 } else {
                                                     WidgetStyleRemotePreview(
-                                                        style = widgetStyle,
-                                                        transparent = fixedBgTransparent[widgetStyle] == true,
-                                                        modifier = Modifier.shadow(
+                                                        style = pStyle,
+                                                        transparent = fixedBgTransparent[pStyle] == true,
+                                                        // Nền giả chỉ để "cứu" trường hợp người dùng tự chọn màu chữ trùng với màu khung
+                                                        // (chữ tối trên khung tối / chữ sáng trên khung sáng). Mặc định theo app thì không vẽ.
+                                                        backdrop = fixedBgTransparent[pStyle] == true &&
+                                                            ((fixedDarkText[pStyle] == true) == palette.isDark),
+                                                        darkText = (fixedBgTransparent[pStyle] == true || pStyle.hasFixedBackground()) &&
+                                                            fixedDarkText[pStyle] == true,
+                                                        // Widget trong suốt không đổ bóng (bóng xuyên qua nền trong suốt thành ô chữ nhật)
+                                                        modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.shadow(
                                                             elevation = 10.dp,
                                                             shape = previewWidgetShape,
                                                             clip = false,
@@ -10770,6 +10767,35 @@ fun ThoiTietAmLichApp() {
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
+                                                WidgetTextToneRow(
+                                                    visible = fixedBgTransparent[widgetStyle] == true,
+                                                    dark = fixedDarkText[widgetStyle] == true,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setDarkText(context, widgetStyle, value)
+                                                        fixedDarkText[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
+                                            }
+
+                                            // Kiểu có nền riêng (Gradient): không có Nền / Trong suốt, chỉ có công tắc Chữ tối (luôn hiện)
+                                            if (widgetStyle.hasFixedBackground()) {
+                                                WidgetTextToneRow(
+                                                    visible = true,
+                                                    dark = fixedDarkText[widgetStyle] == true,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setDarkText(context, widgetStyle, value)
+                                                        fixedDarkText[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                                                    subtitle = "Dùng khi màu gradient sáng"
                                                 )
                                             }
                                         }
@@ -12542,18 +12568,6 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.CALENDAR) {
-                        item(key = "good_bad_day_section") {
-                            GoodBadDayExpandableSection(
-                                expanded = expandedSection == ExpandableSection.GOOD_BAD_DAY,
-                                onToggle = { toggleSection(ExpandableSection.GOOD_BAD_DAY) },
-                                accentColor = accentCompose,
-                                palette = palette,
-                                bounceEnabled = cardBounceEnabled,
-                                onShowAdvicePopup = { advice -> goodBadAdvicePopup = advice }
-                            )
-                        }
-                        }
 
                         if (contentTab == MainTab.CALENDAR) {
                         item(key = "tuvi_canchi_section") {
@@ -14855,9 +14869,11 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = palette.popupBoxBg,
+                                // Khung tên món: liquid glass dùng chung (cùng kiểu các ô nhập / thẻ kính khác)
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 18.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Box(
@@ -15328,9 +15344,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -15646,9 +15663,10 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 activeHolidayAlerts.forEach { alert ->
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = palette.popupBoxBg,
+                                    GlassInputCard(
+                                        palette = palette,
+                                        accentColor = accentCompose,
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -15761,9 +15779,10 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 activeWeatherAlerts.forEach { alert ->
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = palette.popupBoxBg,
+                                    GlassInputCard(
+                                        palette = palette,
+                                        accentColor = accentCompose,
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
@@ -15889,8 +15908,7 @@ fun ThoiTietAmLichApp() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(0.8f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(palette.popupBoxBg)
+                                        .glassSurface(palette = palette, accentColor = accentCompose, cornerRadius = 18.dp)
                                 ) {
                                     LinearProgressIndicator(
                                         color = accentCompose,
@@ -16533,18 +16551,6 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
-                GoodBadDayDualPopups(
-                    advicePopup = goodBadAdvicePopup,
-                    showDisclaimerPopup = showGoodBadDisclaimerPopup,
-                    onCloseAdviceAndOpenDisclaimer = {
-                        goodBadAdvicePopup = null
-                        showGoodBadDisclaimerPopup = true
-                    },
-                    onCloseDisclaimer = { showGoodBadDisclaimerPopup = false },
-                    accentColor = accentCompose,
-                    palette = palette
-                )
-
                 AnimatedPopupOverlay(
                     visible = showRamMung1Popup && activeRamMung1Alerts.isNotEmpty(),
                     onDismiss = {
@@ -16623,9 +16629,10 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 activeRamMung1Alerts.forEach { alert ->
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = palette.popupBoxBg,
+                                    GlassInputCard(
+                                        palette = palette,
+                                        accentColor = accentCompose,
+                                        cornerRadius = 16.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -16721,9 +16728,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -16872,9 +16880,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -16883,7 +16892,7 @@ fun ThoiTietAmLichApp() {
                                         color = accentCompose,
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp)
                                     )
                                 }
                             }
@@ -17046,9 +17055,10 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = palette.popupBoxBg,
+                                GlassInputCard(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    cornerRadius = 16.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -17360,9 +17370,10 @@ fun ThoiTietAmLichApp() {
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     todayBirthdays.forEach { person ->
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = palette.popupBoxBg,
+                                        GlassInputCard(
+                                            palette = palette,
+                                            accentColor = accentCompose,
+                                            cornerRadius = 16.dp,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
@@ -17519,9 +17530,10 @@ fun ThoiTietAmLichApp() {
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = palette.popupBoxBg,
+                            GlassInputCard(
+                                palette = palette,
+                                accentColor = accentCompose,
+                                cornerRadius = 16.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -17602,8 +17614,7 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(4f / 5f)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(palette.popupBoxBg)
+                                    .glassSurface(palette = palette, accentColor = accentCompose, cornerRadius = 20.dp)
                             ) {
                                 if (cardBmp != null) {
                                     val cardImage = remember(cardBmp) { cardBmp.asImageBitmap() }
@@ -19089,660 +19100,6 @@ private fun GenderSymbolIcon(
                 strokeWidth = stroke,
                 cap = StrokeCap.Round
             )
-        }
-    }
-}
-
-private data class GoodBadDayHistoryItem(
-    val day: Int,
-    val month: Int,
-    val year: Int,
-    val isMale: Boolean,
-    val activityName: String,
-    val viewedAt: Long
-) {
-    fun sameQuery(other: GoodBadDayHistoryItem): Boolean =
-        day == other.day && month == other.month && year == other.year &&
-            isMale == other.isMale && activityName == other.activityName
-}
-
-private object GoodBadDayHistoryStore {
-    private const val PREFS_NAME = "good_bad_day_history_prefs"
-    private const val KEY_ENTRIES = "entries"
-    const val MAX_ITEMS = 20
-
-    fun load(context: Context): List<GoodBadDayHistoryItem> {
-        return try {
-            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_ENTRIES, null) ?: return emptyList()
-            val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                GoodBadDayHistoryItem(
-                    day = o.optInt("d"),
-                    month = o.optInt("m"),
-                    year = o.optInt("y"),
-                    isMale = o.optBoolean("male", true),
-                    activityName = o.optString("a"),
-                    viewedAt = o.optLong("t")
-                )
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    fun save(context: Context, items: List<GoodBadDayHistoryItem>) {
-        try {
-            val arr = JSONArray()
-            items.forEach {
-                arr.put(
-                    JSONObject()
-                        .put("d", it.day)
-                        .put("m", it.month)
-                        .put("y", it.year)
-                        .put("male", it.isMale)
-                        .put("a", it.activityName)
-                        .put("t", it.viewedAt)
-                )
-            }
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_ENTRIES, arr.toString())
-                .apply()
-        } catch (_: Exception) {
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun GoodBadDayExpandableSection(
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    accentColor: Color,
-    palette: AdaptivePalette,
-    bounceEnabled: Boolean,
-    onShowAdvicePopup: (GoodBadDayAdvice) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val bringIntoView = remember { BringIntoViewRequester() }
-    val scope = rememberCoroutineScope()
-    val historyContext = LocalContext.current
-    var history by remember { mutableStateOf(GoodBadDayHistoryStore.load(historyContext)) }
-
-    var birthDayText by remember { mutableStateOf("") }
-    var birthMonthText by remember { mutableStateOf("") }
-    var birthYearText by remember { mutableStateOf("") }
-    var selectedGender by remember { mutableStateOf(AuspiciousGender.MALE) }
-    var selectedActivity by remember { mutableStateOf(AuspiciousActivity.BUSINESS) }
-    var activityDropdownOpen by remember { mutableStateOf(false) }
-    var formError by remember { mutableStateOf<String?>(null) }
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .bringIntoViewRequester(bringIntoView)
-    ) {
-        CollapsibleSectionCard(
-            title = "Xem ngày lành để",
-            badgeText = selectedActivity.label.substringBefore(" /"),
-            accentColor = accentColor,
-            palette = palette,
-            bounceEnabled = bounceEnabled,
-            expanded = expanded,
-            onToggle = {
-                activityDropdownOpen = false
-                onToggle()
-            }
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "Nhập ngày tháng năm sinh",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        ModernTextField(
-                            value = birthDayText,
-                            onValueChange = {
-                                birthDayText = it.filter { ch -> ch.isDigit() }.take(2)
-                                formError = null
-                            },
-                            label = "Ngày",
-                            accentColor = accentColor,
-                            palette = palette,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ModernTextField(
-                            value = birthMonthText,
-                            onValueChange = {
-                                birthMonthText = it.filter { ch -> ch.isDigit() }.take(2)
-                                formError = null
-                            },
-                            label = "Tháng",
-                            accentColor = accentColor,
-                            palette = palette,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ModernTextField(
-                            value = birthYearText,
-                            onValueChange = {
-                                birthYearText = it.filter { ch -> ch.isDigit() }.take(4)
-                                formError = null
-                            },
-                            label = "Năm",
-                            accentColor = accentColor,
-                            palette = palette,
-                            modifier = Modifier.weight(1.3f)
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "Chọn giới tính",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
-                            val isSel = selectedGender == g
-                            val iconTint = if (isSel) palette.onAccentText else accentColor
-                            GlassPillButton(
-                                onClick = {
-                                    selectedGender = g
-                                    formError = null
-                                },
-                                accentColor = accentColor,
-                                palette = palette,
-                                style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-                                cornerRadius = 14.dp,
-                                contentPadding = PaddingValues(0.dp),
-                                labelTextStyle = false,
-                                modifier = Modifier.size(46.dp)
-                            ) {
-                                GenderSymbolIcon(
-                                    gender = g,
-                                    tint = iconTint,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        "Chọn việc cần xem",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
-                    GlassInputCard(
-                        palette = palette,
-                        accentColor = accentColor,
-                        cornerRadius = 16.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            activityDropdownOpen = !activityDropdownOpen
-                            if (activityDropdownOpen) {
-                                scope.launch { delay(120); bringIntoView.bringIntoView() }
-                            }
-                        }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                        ) {
-                            Text(
-                                selectedActivity.label,
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            val arrowAngle by animateFloatAsState(
-                                targetValue = if (activityDropdownOpen) 180f else 0f,
-                                animationSpec = spring(
-                                    dampingRatio = 0.62f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ),
-                                label = "activity_arrow"
-                            )
-                            Icon(
-                                Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.rotate(arrowAngle)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = expanded && activityDropdownOpen,
-                        enter = fadeIn(tween(150)) +
-                            scaleIn(
-                                initialScale = 0.86f,
-                                transformOrigin = TransformOrigin(0.5f, 0f),
-                                animationSpec = spring(
-                                    dampingRatio = 0.62f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            ) +
-                            slideInVertically(
-                                animationSpec = spring(
-                                    dampingRatio = 0.68f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            ) { -it / 4 },
-                        exit = fadeOut(tween(130)) +
-                            scaleOut(
-                                targetScale = 0.88f,
-                                transformOrigin = TransformOrigin(0.5f, 0f),
-                                animationSpec = tween(140)
-                            )
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color.Transparent,
-                            shadowElevation = 8.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(205.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(palette.liquidGlassBrush)
-                                .border(1.2.dp, palette.liquidGlassBorder, RoundedCornerShape(18.dp))
-                        ) {
-                            LazyColumn(
-                                contentPadding = PaddingValues(vertical = 6.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                items(AuspiciousActivity.entries, key = { it.name }) { item ->
-                                    val chosen = item == selectedActivity
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                selectedActivity = item
-                                                activityDropdownOpen = false
-                                                formError = null
-                                            }
-                                            .background(
-                                                if (chosen) accentColor.copy(alpha = 0.16f) else Color.Transparent
-                                            )
-                                            .padding(horizontal = 14.dp, vertical = 11.dp)
-                                    ) {
-                                        Text(
-                                            item.label,
-                                            color = if (chosen) accentColor else palette.textPrimary,
-                                            fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 14.sp
-                                        )
-                                        if (chosen) {
-                                            Icon(
-                                                Icons.Default.CheckCircle,
-                                                contentDescription = null,
-                                                tint = accentColor,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (formError != null) {
-                    Text(
-                        formError!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                GlassPillButton(
-                    onClick = {
-                        val d = birthDayText.toIntOrNull() ?: 0
-                        val m = birthMonthText.toIntOrNull() ?: 0
-                        val y = birthYearText.toIntOrNull() ?: 0
-                        val curYear = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
-                            .get(Calendar.YEAR)
-                        if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
-                            formError = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
-                            return@GlassPillButton
-                        }
-                        try {
-                            val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
-                                isLenient = false
-                                set(Calendar.YEAR, y)
-                                set(Calendar.MONTH, m - 1)
-                                set(Calendar.DAY_OF_MONTH, d)
-                            }
-                            cal.timeInMillis
-                            activityDropdownOpen = false
-                            formError = null
-                            val newItem = GoodBadDayHistoryItem(
-                                day = d,
-                                month = m,
-                                year = y,
-                                isMale = selectedGender == AuspiciousGender.MALE,
-                                activityName = selectedActivity.name,
-                                viewedAt = TrueTime.now()
-                            )
-                            val updatedHistory = (listOf(newItem) + history.filterNot { it.sameQuery(newItem) })
-                                .take(GoodBadDayHistoryStore.MAX_ITEMS)
-                            history = updatedHistory
-                            GoodBadDayHistoryStore.save(historyContext, updatedHistory)
-                            onShowAdvicePopup(
-                                BirthdayHelper.evaluateGoodBadDayForActivity(
-                                    birthDay = d,
-                                    birthMonth = m,
-                                    birthYear = y,
-                                    gender = selectedGender,
-                                    activity = selectedActivity
-                                )
-                            )
-                        } catch (_: Exception) {
-                            formError = "Ngày tháng năm sinh không tồn tại."
-                        }
-                    },
-                    accentColor = accentColor,
-                    palette = palette,
-                    style = GlassPillStyle.SOLID,
-                    cornerRadius = 16.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text("Xem", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                }
-
-                if (history.isNotEmpty()) {
-                    HorizontalDivider(color = palette.border)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                Icons.Default.History,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                "Lịch sử đã xem (${history.size})",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                        }
-                        GlassPillButton(
-                            onClick = {
-                                history = emptyList()
-                                GoodBadDayHistoryStore.save(historyContext, emptyList())
-                            },
-                            // Pha chút màu đỏ nhạt vào lớp kính cho hợp với chữ "Xóa tất cả"
-                            accentColor = MaterialTheme.colorScheme.error,
-                            palette = palette,
-                            style = GlassPillStyle.GLASS,
-                            cornerRadius = 12.dp,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.DeleteSweep,
-                                    contentDescription = "Xóa toàn bộ lịch sử",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    "Xóa tất cả",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    }
-
-                    val historyTimeFormat = remember {
-                        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("vi", "VN")).apply {
-                            timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
-                        }
-                    }
-                    history.forEach { item ->
-                        val activity = AuspiciousActivity.entries.firstOrNull { it.name == item.activityName }
-                        GlassInputCard(
-                            palette = palette,
-                            accentColor = accentColor,
-                            cornerRadius = 14.dp,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                    if (activity != null) {
-                                        val gender = if (item.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE
-                                        birthDayText = item.day.toString()
-                                        birthMonthText = item.month.toString()
-                                        birthYearText = item.year.toString()
-                                        selectedGender = gender
-                                        selectedActivity = activity
-                                        formError = null
-                                        activityDropdownOpen = false
-                                        onShowAdvicePopup(
-                                            BirthdayHelper.evaluateGoodBadDayForActivity(
-                                                birthDay = item.day,
-                                                birthMonth = item.month,
-                                                birthYear = item.year,
-                                                gender = gender,
-                                                activity = activity
-                                            )
-                                        )
-                                    }
-                                }
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        activity?.label ?: item.activityName,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.5.sp,
-                                        color = palette.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        "%02d/%02d/%d • %s".format(
-                                            item.day,
-                                            item.month,
-                                            item.year,
-                                            if (item.isMale) "Nam" else "Nữ"
-                                        ),
-                                        fontSize = 12.sp,
-                                        color = accentColor
-                                    )
-                                    Text(
-                                        "Xem lúc ${historyTimeFormat.format(Date(item.viewedAt))}",
-                                        fontSize = 11.sp,
-                                        color = palette.textSecondary
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        val updatedHistory = history.filterNot { it === item }
-                                        history = updatedHistory
-                                        GoodBadDayHistoryStore.save(historyContext, updatedHistory)
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Delete,
-                                        contentDescription = "Xóa mục lịch sử",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GoodBadDayDualPopups(
-    advicePopup: GoodBadDayAdvice?,
-    showDisclaimerPopup: Boolean,
-    onCloseAdviceAndOpenDisclaimer: () -> Unit,
-    onCloseDisclaimer: () -> Unit,
-    accentColor: Color,
-    palette: AdaptivePalette
-) {
-    AnimatedPopupOverlay(
-        visible = advicePopup != null,
-        onDismiss = {},
-        onBack = onCloseAdviceAndOpenDisclaimer,
-        dismissOnBackdropClick = false
-    ) {
-        LiquidGlassPopupSurface(palette = palette) {
-            if (advicePopup != null) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(22.dp)
-                ) {
-                    Text(
-                        text = advicePopup.verdictTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = if (advicePopup.isGoodDay) accentColor else Color(0xFFFF8A65),
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = advicePopup.todayLunarInfo,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.popupTextSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = palette.popupBoxBg,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = advicePopup.adviceText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.popupTextPrimary,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                    if (advicePopup.betterDays.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = palette.popupBoxBg,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(14.dp)
-                            ) {
-                                Text(
-                                    text = "Ngày phù hợp hơn để ${advicePopup.activityLabel.lowercase()}:",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = accentColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                advicePopup.betterDays.forEach { dayItem ->
-                                    Text(
-                                        text = "• ${dayItem.solarDateStr} (${dayItem.lunarDateStr} • ${dayItem.dayCanChi} • ${dayItem.score}đ)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = palette.popupTextPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    GlassPopupFilledButton(
-                        palette = palette,
-                        onClick = onCloseAdviceAndOpenDisclaimer,
-                        cornerRadius = 16.dp,
-                        containerColor = accentColor,
-                        contentColor = palette.onAccentText,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        Text("Ok", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-
-    AnimatedPopupOverlay(
-        visible = showDisclaimerPopup,
-        onDismiss = {},
-        onBack = onCloseDisclaimer,
-        dismissOnBackdropClick = false
-    ) {
-        LiquidGlassPopupSurface(palette = palette) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-                modifier = Modifier.padding(22.dp)
-            ) {
-                Text(
-                    text = "Thông tin ứng dụng đưa ra chỉ để bạn tham khảo! Đừng quá tin vào nó nhé.",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.popupTextPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-                GlassPopupFilledButton(
-                    palette = palette,
-                    onClick = onCloseDisclaimer,
-                    cornerRadius = 16.dp,
-                    containerColor = accentColor,
-                    contentColor = palette.onAccentText,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text("Ok", fontWeight = FontWeight.Bold)
-                }
-            }
         }
     }
 }

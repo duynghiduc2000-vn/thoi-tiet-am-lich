@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vòng tròn mờ ở góc trên phải widget "Gradient". Trắng trong suốt nên hợp với mọi màu chủ đề.
+     Đậm hơn: tăng hai số đầu của màu (#40 / #2A). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:angle="270"
+        android:endColor="#2AFFFFFF"
+        android:startColor="#40FFFFFF" />
+</shape>

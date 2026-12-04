@@ -1,0 +1,462 @@
+package com.mrwind.vn
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Bản đồ Việt Nam cho widget kiểu "Việt Nam".
+ *
+ * Widget không vẽ được đường vẽ tự do bằng View thường, nên bản đồ được vẽ bằng Canvas thành MỘT ảnh (Bitmap)
+ * rồi đưa vào ImageView của layout (VietnamRenderer lo việc đó), giống cách WindowScene làm cho kiểu "Cửa sổ".
+ * Không dùng thư viện ngoài, không cần mạng: dữ liệu đọc từ assets hoặc từ bảng dự phòng ngay trong file này.
+ *
+ * NGUỒN DỮ LIỆU
+ *   1) assets/vietnam.geojson (nếu có): đọc Polygon / MultiPolygon / Point / MultiPoint, kể cả lồng trong
+ *      Feature / FeatureCollection / GeometryCollection. Tự phân loại theo TỌA ĐỘ: vùng quanh Hoàng Sa và Trường Sa
+ *      được vẽ thành chấm đảo (có khung nét đứt + nhãn), phần còn lại vẽ là đất liền / đảo lớn.
+ *   2) Không có file hoặc file lỗi => dùng bảng đơn giản hóa bên dưới (đường bờ thô, đủ nhận dạng ở cỡ widget).
+ *
+ * PHÉP CHIẾU equirectangular:  x = (lon - 102) * s * cos(15°),  y = (24 - lat) * s.
+ * Muốn đổi kích thước ảnh: sửa W / H. Muốn đổi vùng nhìn thấy: sửa LAT_MIN (cạnh dưới), LON0 / LAT0 (góc trên trái).
+ */
+object VietnamMap {
+
+    // Kích thước ảnh (px). Hẹp vừa đủ ôm khung Trường Sa (ít khoảng trống bên phải) để bản đồ hiển thị to hơn trong widget 4x3. Tăng = nét hơn nhưng nặng hơn.
+    private const val W = 448
+    private const val H = 620
+    private const val PAD = 14f
+
+    private const val LON0 = 102.0
+    private const val LAT0 = 24.0
+    private const val LAT_MIN = 6.2
+    private val COS15 = cos(Math.toRadians(15.0))
+    private val S: Double = (H - 2 * PAD) / (LAT0 - LAT_MIN)
+    private val LON_MAX: Double = LON0 + (W - 2 * PAD) / (S * COS15)
+
+    private fun px(lon: Double): Float = (PAD + (lon - LON0) * S * COS15).toFloat()
+    private fun py(lat: Double): Float = (PAD + (LAT0 - lat) * S).toFloat()
+
+    // Khung nét đứt của hai quần đảo: lon1, lat1 (trên trái), lon2, lat2 (dưới phải)
+    private val HS_FRAME = doubleArrayOf(111.15, 17.05, 112.95, 15.95)
+    private val TS_FRAME = doubleArrayOf(111.30, 11.90, 115.00, 6.90)
+
+    // ---------------------------------------------------------------------------------------------
+    // Ảnh bóng đất liền (res/drawable-nodpi/vietnam_map_white.png): trắng + alpha, vẽ nhuộm theo màu cần.
+    // Ảnh gốc là bản đồ phẳng (kinh vĩ tuyến cách đều); căn chỉnh bằng 3 mốc: mũi Lũng Cú (đỉnh ảnh, 105,32°Đ 23,39°B),
+    // mũi Cà Mau (đáy, 104,83°Đ 8,59°B), mũi Đại Lãnh (mép phải, 109,46°Đ 12,88°B) => ~58,7 px/° kinh, ~59,9 px/° vĩ.
+    // Nhờ vậy chấm định vị, Hoàng Sa, Trường Sa vẫn đúng chỗ trên cùng một phép chiếu. Thiếu ảnh => vẽ bằng bảng đa giác dự phòng.
+    // ---------------------------------------------------------------------------------------------
+    private const val IMG_LON_REF = 104.83   // kinh độ của cột ảnh IMG_X_REF (mũi Cà Mau)
+    private const val IMG_X_REF = 154.0
+    private const val IMG_KX = 58.7          // px ảnh trên 1° kinh độ
+    private const val IMG_LAT_TOP = 23.39    // vĩ độ của hàng ảnh đầu tiên (Lũng Cú)
+    private const val IMG_KY = 59.9          // px ảnh trên 1° vĩ độ
+
+    @Volatile private var landBmp: Bitmap? = null
+    @Volatile private var landTried = false
+
+    private fun landBitmap(context: Context): Bitmap? {
+        if (landTried) return landBmp
+        synchronized(this) {
+            if (!landTried) {
+                landBmp = try {
+                    val o = BitmapFactory.Options().apply { inScaled = false }
+                    BitmapFactory.decodeResource(context.resources, R.drawable.vietnam_map_white, o)
+                } catch (_: Throwable) {
+                    null
+                }
+                landTried = true
+            }
+        }
+        return landBmp
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Dữ liệu
+    // ---------------------------------------------------------------------------------------------
+
+    private class Geo(
+        val rings: List<DoubleArray>,   // đa giác tô màu: lon, lat, lon, lat...
+        val hs: List<DoubleArray>,      // chấm đảo Hoàng Sa: [lon, lat]
+        val ts: List<DoubleArray>,      // chấm đảo Trường Sa
+        val other: List<DoubleArray>    // đảo lẻ khác (Lý Sơn, Bạch Long Vĩ...)
+    )
+
+    private class Builder {
+        val rings = ArrayList<DoubleArray>()
+        val hs = ArrayList<DoubleArray>()
+        val ts = ArrayList<DoubleArray>()
+        val other = ArrayList<DoubleArray>()
+
+        fun inHs(lon: Double, lat: Double) = lon in 110.5..113.5 && lat in 15.5..17.5
+        fun inTs(lon: Double, lat: Double) = lon in 111.0..118.5 && lat in 5.5..12.5
+
+        fun point(lon: Double, lat: Double) {
+            val p = doubleArrayOf(lon, lat)
+            when {
+                inHs(lon, lat) -> hs.add(p)
+                inTs(lon, lat) -> ts.add(p)
+                else -> other.add(p)
+            }
+        }
+
+        /** Đa giác nằm trong vùng quần đảo => thu thành một chấm đảo ở tâm; còn lại là đất liền / đảo lớn. */
+        fun ring(r: DoubleArray) {
+            if (r.size < 6) return
+            var cx = 0.0; var cy = 0.0; var n = 0
+            var i = 0
+            while (i + 1 < r.size) { cx += r[i]; cy += r[i + 1]; n++; i += 2 }
+            cx /= n; cy /= n
+            if (inHs(cx, cy) || inTs(cx, cy)) point(cx, cy) else rings.add(r)
+        }
+    }
+
+    @Volatile private var cached: Geo? = null
+
+    private fun geo(context: Context): Geo = cached ?: synchronized(this) {
+        cached ?: (loadAsset(context) ?: embedded()).also { cached = it }
+    }
+
+    private fun loadAsset(context: Context): Geo? = try {
+        val text = context.assets.open("vietnam.geojson").bufferedReader().use { it.readText() }
+        val b = Builder()
+        collect(JSONObject(text), b)
+        if (b.rings.isEmpty()) null else Geo(b.rings, b.hs, b.ts, b.other)
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun collect(o: JSONObject, b: Builder) {
+        when (o.optString("type")) {
+            "FeatureCollection" -> o.optJSONArray("features")?.let { a ->
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let { collect(it, b) }
+            }
+            "Feature" -> o.optJSONObject("geometry")?.let { collect(it, b) }
+            "GeometryCollection" -> o.optJSONArray("geometries")?.let { a ->
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let { collect(it, b) }
+            }
+            "Point" -> addPoint(o.optJSONArray("coordinates"), b)
+            "MultiPoint" -> o.optJSONArray("coordinates")?.let { a ->
+                for (i in 0 until a.length()) addPoint(a.optJSONArray(i), b)
+            }
+            "Polygon" -> o.optJSONArray("coordinates")?.let { addRing(it.optJSONArray(0), b) }
+            "MultiPolygon" -> o.optJSONArray("coordinates")?.let { a ->
+                for (i in 0 until a.length()) addRing(a.optJSONArray(i)?.optJSONArray(0), b)
+            }
+        }
+    }
+
+    private fun addPoint(c: JSONArray?, b: Builder) {
+        if (c == null || c.length() < 2) return
+        b.point(c.optDouble(0), c.optDouble(1))
+    }
+
+    private fun addRing(ring: JSONArray?, b: Builder) {
+        if (ring == null) return
+        val out = DoubleArray(ring.length() * 2)
+        var n = 0
+        for (i in 0 until ring.length()) {
+            val p = ring.optJSONArray(i) ?: continue
+            if (p.length() < 2) continue
+            out[n++] = p.optDouble(0); out[n++] = p.optDouble(1)
+        }
+        b.ring(out.copyOf(n))
+    }
+
+    // Bảng dự phòng (đơn giản hóa): lon, lat, lon, lat...
+    private val MAINLAND = doubleArrayOf(
+        102.15, 22.4, 102.4, 22.75, 102.65, 22.6, 102.95, 22.48, 103.3, 22.78, 103.6, 22.7,
+        103.95, 22.5, 104.3, 22.8, 104.65, 23.1, 104.9, 23.15, 105.3, 23.38, 105.6, 23.1,
+        105.95, 22.95, 106.45, 22.9, 106.7, 22.8, 107.0, 22.82, 107.35, 22.95, 107.7, 22.82,
+        108.0, 22.45, 108.05, 21.95, 108.03, 21.53, 107.8, 21.5, 107.5, 21.42, 107.35, 21.2,
+        107.15, 20.98, 106.9, 20.82, 106.78, 20.65, 106.58, 20.52, 106.52, 20.3, 106.28, 20.12,
+        106.08, 19.95, 105.93, 19.65, 105.75, 19.3, 105.72, 18.95, 105.9, 18.6, 106.2, 18.2,
+        106.45, 17.85, 106.6, 17.5, 107.0, 17.1, 107.25, 16.85, 107.7, 16.5, 108.0, 16.22,
+        108.2, 16.08, 108.4, 15.85, 108.75, 15.4, 108.9, 15.1, 109.1, 14.65, 109.22, 14.1,
+        109.3, 13.55, 109.3, 13.05, 109.22, 12.65, 109.25, 12.3, 109.2, 11.95, 109.15, 11.6,
+        108.95, 11.3, 108.6, 11.1, 108.1, 10.9, 107.75, 10.65, 107.08, 10.33, 106.95, 10.38,
+        106.85, 10.25, 106.7, 10.15, 106.55, 9.85, 106.35, 9.6, 106.05, 9.4, 105.75, 9.1,
+        105.4, 8.8, 105.0, 8.6, 104.83, 8.59, 104.8, 8.85, 104.82, 9.25, 104.9, 9.7,
+        105.05, 10.0, 104.8, 10.2, 104.5, 10.38, 104.6, 10.5, 104.85, 10.6, 105.05, 10.85,
+        105.35, 10.95, 105.65, 11.15, 105.85, 11.48, 106.0, 11.7, 106.25, 11.78, 106.45, 11.7,
+        106.7, 11.95, 106.95, 12.15, 107.25, 12.3, 107.55, 12.25, 107.6, 12.75, 107.5, 13.4,
+        107.55, 13.85, 107.55, 14.4, 107.5, 14.7, 107.35, 15.05, 107.2, 15.4, 107.4, 15.85,
+        107.2, 16.2, 106.95, 16.35, 106.6, 16.6, 106.7, 16.95, 106.55, 17.15, 106.25, 17.3,
+        105.85, 17.65, 105.45, 18.0, 105.15, 18.35, 105.0, 18.7, 104.55, 18.95, 104.2, 19.1,
+        103.9, 19.3, 104.1, 19.55, 104.4, 19.85, 104.55, 20.2, 104.0, 20.45, 103.75, 20.65,
+        103.55, 20.9, 103.2, 21.2, 102.85, 21.45, 102.5, 21.9
+    )
+    private val PHU_QUOC = doubleArrayOf(
+        103.88, 10.4, 104.02, 10.36, 104.06, 10.18, 104.0, 9.98, 103.93, 9.95, 103.84, 10.12,
+        103.84, 10.3
+    )
+    private val CON_DAO = doubleArrayOf(
+        106.55, 8.7, 106.65, 8.74, 106.72, 8.68, 106.62, 8.63
+    )
+    private val CAT_BA = doubleArrayOf(
+        106.95, 20.82, 107.05, 20.8, 107.05, 20.72, 106.95, 20.74
+    )
+    private val ISLAND_DOTS = doubleArrayOf(
+        109.12, 15.38, 108.52, 15.95, 107.72, 20.13, 107.34, 17.16, 108.93, 10.52, 103.47, 9.28,
+        104.85, 8.43, 107.77, 20.98, 104.35, 9.7, 107.55, 21.05
+    )
+    private val HOANG_SA = doubleArrayOf(
+        111.6, 16.53, 111.69, 16.47, 111.78, 16.53, 111.92, 16.45, 112.02, 16.39, 111.38, 16.5,
+        111.58, 16.3, 111.72, 16.2, 111.85, 16.18, 112.33, 16.83, 112.55, 16.7, 112.73, 16.67
+    )
+    private val TRUONG_SA = doubleArrayOf(
+        114.33, 11.43, 114.28, 11.05, 114.45, 10.73, 114.37, 10.18, 114.33, 9.9, 114.62, 9.68,
+        114.15, 9.5, 113.95, 9.15, 113.7, 8.95, 113.5, 8.7, 113.25, 8.5, 113.05, 8.35,
+        112.85, 8.6, 112.65, 8.9, 112.45, 8.65, 112.2, 8.85, 112.0, 8.55, 111.85, 8.3,
+        111.75, 8.75, 112.3, 8.4, 113.2, 8.25, 113.55, 8.1, 113.9, 8.3, 114.15, 8.55,
+        114.4, 8.85, 114.55, 9.2, 114.2, 10.45, 113.85, 10.6, 114.0, 10.95, 113.7, 11.2,
+        113.3, 7.7, 112.7, 7.6, 112.9, 7.95, 113.95, 7.85
+    )
+
+    private fun pairs(a: DoubleArray): List<DoubleArray> =
+        (0 until a.size / 2).map { doubleArrayOf(a[it * 2], a[it * 2 + 1]) }
+
+    private fun embedded() = Geo(
+        rings = listOf(MAINLAND, PHU_QUOC, CON_DAO, CAT_BA),
+        hs = pairs(HOANG_SA),
+        ts = pairs(TRUONG_SA),
+        other = pairs(ISLAND_DOTS)
+    )
+
+    // ---------------------------------------------------------------------------------------------
+    // Vẽ
+    // ---------------------------------------------------------------------------------------------
+
+    private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
+
+    /** Đường dẫn của một đa giác, bỏ bớt điểm sát nhau (< 0,8 px) cho nhẹ khi file geojson nhiều điểm. */
+    private fun ringPath(r: DoubleArray): Path? {
+        val p = Path()
+        var lx = 0f; var ly = 0f; var n = 0
+        var i = 0
+        while (i + 1 < r.size) {
+            val x = px(r[i]); val y = py(r[i + 1])
+            i += 2
+            if (n == 0) {
+                p.moveTo(x, y); lx = x; ly = y; n++
+            } else if (abs(x - lx) + abs(y - ly) >= 0.8f) {
+                p.lineTo(x, y); lx = x; ly = y; n++
+            }
+        }
+        if (n < 3) return null
+        p.close()
+        return p
+    }
+
+    /** Tọa độ hợp lệ nằm trong vùng bản đồ thì mới vẽ chấm định vị (ở nước ngoài hoặc chưa có vị trí thì bỏ qua). */
+    fun isOnMap(lat: Double?, lon: Double?): Boolean {
+        if (lat == null || lon == null || lat.isNaN() || lon.isNaN()) return false
+        if (lat == 0.0 && lon == 0.0) return false
+        return lat in LAT_MIN..24.5 && lon in 101.5..LON_MAX
+    }
+
+    /**
+     * @param accent   màu chủ đề (mặc định app: #F08A68)
+     * @param lat,lon  vị trí hiện tại (từ cache thời tiết, không cần mạng); null / ngoài bản đồ => không vẽ chấm
+     * @param name     nhãn trên chấm định vị
+     * @param darkText true khi widget Trong suốt + Chữ tối (nét vẽ và nhãn đổi sang tông tối cho nền sáng)
+     */
+    fun render(context: Context, accent: Int, lat: Double?, lon: Double?, name: String, darkText: Boolean): Bitmap {
+        val g = geo(context)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+
+        val ink = if (darkText) 0xFF3A2A24.toInt() else 0xFFFFD9C8.toInt()
+
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.6f; color = withAlpha(ink, 0x26)
+            pathEffect = DashPathEffect(floatArrayOf(7f, 7f), 0f)
+        }
+
+        // Lưới kinh vĩ mờ nét đứt (vĩ tuyến 20/15/10, kinh tuyến 105/110)
+        for (lonL in doubleArrayOf(105.0, 110.0)) c.drawLine(px(lonL), py(23.0), px(lonL), py(7.5), line)
+        for (latL in doubleArrayOf(20.0, 15.0, 10.0)) c.drawLine(px(103.0), py(latL), px(LON_MAX - 0.4), py(latL), line)
+
+        // Đất liền: màu TRẮNG (chữ tối trên nền sáng thì nâu sẫm). Ưu tiên ảnh bóng; thiếu ảnh thì vẽ đa giác.
+        val landColor = if (darkText) 0xFF3A2A24.toInt() else Color.WHITE
+        val small = ArrayList<FloatArray>() // đa giác quá nhỏ => vẽ thành chấm
+        val img = landBitmap(context)
+        if (img != null) {
+            val m = Matrix().apply {
+                postScale((S * COS15 / IMG_KX).toFloat(), (S / IMG_KY).toFloat())
+                postTranslate(
+                    (PAD + (IMG_LON_REF - IMG_X_REF / IMG_KX - LON0) * S * COS15).toFloat(),
+                    (PAD + (LAT0 - IMG_LAT_TOP) * S).toFloat()
+                )
+            }
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = PorterDuffColorFilter(withAlpha(landColor, 0xF2), PorterDuff.Mode.SRC_IN)
+            }
+            c.drawBitmap(img, m, p)
+        } else {
+            val land = Path()
+            val tmp = RectF()
+            for (r in g.rings) {
+                val p = ringPath(r) ?: continue
+                p.computeBounds(tmp, true)
+                if (tmp.width() < 4f && tmp.height() < 4f) small.add(floatArrayOf(tmp.centerX(), tmp.centerY()))
+                else land.addPath(p)
+            }
+            c.drawPath(land, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL; color = withAlpha(landColor, 0xF2)
+            })
+        }
+
+        // Chấm đảo: đảo lẻ ven bờ, Hoàng Sa, Trường Sa
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = withAlpha(landColor, 0xF0) }
+        for (p in g.other) c.drawCircle(px(p[0]), py(p[1]), 3.6f, dot)
+        for (p in small) c.drawCircle(p[0], p[1], 3.2f, dot)
+        for (p in g.hs) c.drawCircle(px(p[0]), py(p[1]), 3.3f, dot)
+        for (p in g.ts) c.drawCircle(px(p[0]), py(p[1]), 3.3f, dot)
+
+        // Ngôi sao đỏ ở Thủ đô Hà Nội (21,03°B 105,85°Đ), không nhãn. Muốn đổi cỡ: sửa 13f.
+        drawStar(c, px(105.85), py(21.03), 13f)
+
+        // Khung nét đứt + nhãn tên hai quần đảo
+        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2.4f; color = withAlpha(accent, 0xC8)
+            pathEffect = DashPathEffect(floatArrayOf(9f, 7f), 0f)
+        }
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = withAlpha(ink, 0xE0); textSize = 23f; textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        val hsRect = RectF(px(HS_FRAME[0]), py(HS_FRAME[1]), px(HS_FRAME[2]), py(HS_FRAME[3]))
+        val tsRect = RectF(px(TS_FRAME[0]), py(TS_FRAME[1]), px(TS_FRAME[2]), py(TS_FRAME[3]))
+        c.drawRoundRect(hsRect, 12f, 12f, frame)
+        c.drawRoundRect(tsRect, 12f, 12f, frame)
+        val hsLabelY = hsRect.top - 10f
+        val tsLabelY = tsRect.bottom + 24f
+        fun drawLabel(t: String, cx: Float, y: Float) {
+            val half = label.measureText(t) / 2f
+            c.drawText(t, min(max(cx, half + 4f), W - 4f - half), y, label)
+        }
+        drawLabel("Q.đ Hoàng Sa", hsRect.centerX(), hsLabelY)
+        drawLabel("Q.đ Trường Sa", tsRect.centerX(), tsLabelY)
+
+        // Vùng đã có chữ / khung: nhãn địa điểm tránh đè lên
+        val reserved = listOf(
+            RectF(hsRect.centerX() - 90f, hsLabelY - 26f, hsRect.centerX() + 90f, hsRect.bottom),
+            RectF(tsRect.left, tsRect.top, tsRect.right, tsLabelY + 8f)
+        )
+
+        // Chấm định vị
+        if (isOnMap(lat, lon)) drawMarker(c, px(lon!!), py(lat!!), name, accent, darkText, reserved)
+        return bmp
+    }
+
+    /** Sao năm cánh, một đỉnh hướng lên, tô đỏ (#DA251D) kèm viền trắng mỏng cho nổi trên đất liền trắng. */
+    private fun drawStar(c: Canvas, cx: Float, cy: Float, outer: Float) {
+        val inner = outer * 0.382f
+        val star = Path()
+        for (i in 0 until 10) {
+            val ang = Math.toRadians(-90.0 + i * 36.0)
+            val r = if (i % 2 == 0) outer else inner
+            val x = cx + (r * Math.cos(ang)).toFloat()
+            val y = cy + (r * Math.sin(ang)).toFloat()
+            if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+        }
+        star.close()
+        c.drawPath(star, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2.5f; color = Color.WHITE; strokeJoin = Paint.Join.ROUND
+        })
+        c.drawPath(star, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFDA251D.toInt() })
+    }
+
+    private fun drawMarker(
+        c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>
+    ) {
+        // Vòng sáng bán trong suốt (hai lớp, tỏa mềm)
+        val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                x, y, 34f, intArrayOf(withAlpha(accent, 0x80), withAlpha(accent, 0x40), withAlpha(accent, 0x00)),
+                floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
+            )
+        }
+        c.drawCircle(x, y, 34f, halo)
+
+        // Nhãn tên địa điểm: bo tròn, nền tối, viền màu chủ đề
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
+            textSize = 27f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        }
+        var name = rawName.ifBlank { "" }
+        while (name.length > 3 && text.measureText(name) > 230f) name = name.dropLast(2).trimEnd() + "…"
+        val padX = 18f; val padY = 11f
+        val pw = text.measureText(name) + padX * 2
+        val fm = text.fontMetrics
+        val ph = (fm.descent - fm.ascent) + padY * 2
+
+        if (name.isNotEmpty()) {
+            // Thử lần lượt: phải-trên, phải-dưới, trái-trên, trái-dưới; chọn chỗ nằm gọn trong ảnh và không đè khung đảo
+            val gap = 34f
+            val candidates = listOf(
+                RectF(x + gap, y - gap - ph, x + gap + pw, y - gap),
+                RectF(x + gap, y + gap, x + gap + pw, y + gap + ph),
+                RectF(x - gap - pw, y - gap - ph, x - gap, y - gap),
+                RectF(x - gap - pw, y + gap, x - gap, y + gap + ph)
+            )
+            val inside = RectF(4f, 4f, W - 4f, H - 4f)
+            val pill = candidates.firstOrNull { r ->
+                r.left >= inside.left && r.right <= inside.right && r.top >= inside.top && r.bottom <= inside.bottom &&
+                    reserved.none { RectF.intersects(it, r) }
+            } ?: candidates[0].also { r ->
+                // Không chỗ nào hoàn hảo: kẹp vào trong ảnh
+                val dx = if (r.right > inside.right) inside.right - r.right else if (r.left < inside.left) inside.left - r.left else 0f
+                val dy = if (r.top < inside.top) inside.top - r.top else if (r.bottom > inside.bottom) inside.bottom - r.bottom else 0f
+                r.offset(dx, dy)
+            }
+
+            // Đường nối từ chấm tới điểm gần nhất trên nhãn
+            val nx = max(pill.left, min(x, pill.right))
+            val ny = max(pill.top, min(y, pill.bottom))
+            val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 3f; color = withAlpha(accent, 0xD0); strokeCap = Paint.Cap.ROUND
+            }
+            c.drawLine(x, y, nx, ny, lead)
+
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL; color = if (darkText) 0xF5FFFFFF.toInt() else 0xF0151312.toInt()
+            }
+            val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 3f; color = accent
+            }
+            val rad = ph / 2f
+            c.drawRoundRect(pill, rad, rad, bg)
+            c.drawRoundRect(pill, rad, rad, stroke)
+            c.drawText(name, pill.left + padX, pill.centerY() - (fm.ascent + fm.descent) / 2f, text)
+        }
+
+        // Chấm: lõi màu chủ đề, viền trắng (đất liền màu trắng nên lõi trắng sẽ chìm mất)
+        val core = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = accent }
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 4.5f; color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
+        }
+        c.drawCircle(x, y, 10f, core)
+        c.drawCircle(x, y, 10f, ring)
+    }
+}

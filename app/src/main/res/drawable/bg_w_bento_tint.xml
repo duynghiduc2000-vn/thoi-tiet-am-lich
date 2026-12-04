@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trên ô ngày dương của Bento. Drawable màu TRẮNG có alpha, BentoRenderer nhuộm bằng
+     màu chủ đề qua setColorFilter. Đậm hơn so với tint của kiểu Cổ điển để ô lớn "có màu". Tăng/giảm: sửa alpha (#B0 / #5C). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Vệt loang chính từ góc dưới trái -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#5CFFFFFF"
+                android:centerX="0.15"
+                android:centerY="0.9"
+                android:endColor="#14FFFFFF"
+                android:gradientRadius="110%p"
+                android:startColor="#B0FFFFFF"
+                android:type="radial" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+
+    <!-- Vệt loang phụ ở góc trên phải -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.95"
+                android:centerY="0.05"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="60%p"
+                android:startColor="#4DFFFFFF"
+                android:type="radial" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</layer-list>

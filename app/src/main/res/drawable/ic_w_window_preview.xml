@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ảnh tạm của ô cửa sổ (đêm, trăng lưỡi liềm): chỉ hiện ở bảng chọn widget của launcher và trước lần cập nhật đầu tiên.
+     Khi widget chạy thật, WindowScene vẽ cảnh theo giờ và thay ảnh này. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="144dp"
+    android:viewportWidth="324"
+    android:viewportHeight="432">
+    <group>
+        <clip-path android:pathData="M5,399 L5,162 A157,157 0 0 1 319,162 L319,399 Q319,427 291,427 L33,427 Q5,427 5,399 Z" />
+        <path
+            android:fillColor="#3A2F6B"
+            android:pathData="M0,0 L324,0 L324,432 L0,432 Z" />
+        <path
+            android:fillColor="#FFFFE9CA"
+            android:pathData="M164,128 a26,26 0 1 0 52,0 a26,26 0 1 0 -52,0" />
+        <path
+            android:fillColor="#3A2F6B"
+            android:pathData="M180,120 a22,22 0 1 0 44,0 a22,22 0 1 0 -44,0" />
+        <path
+            android:fillColor="#3C3466"
+            android:pathData="M0,320 C97,268 201,346 324,285 L324,432 L0,432 Z" />
+        <path
+            android:fillColor="#191530"
+            android:pathData="M0,363 C113,320 210,397 324,346 L324,432 L0,432 Z" />
+        <path
+            android:fillColor="#A8E7B84B"
+            android:pathData="M160,0 L164,0 L164,432 L160,432 Z" />
+        <path
+            android:fillColor="#A8E7B84B"
+            android:pathData="M0,252 L324,252 L324,256 L0,256 Z" />
+    </group>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M5,399 L5,162 A157,157 0 0 1 319,162 L319,399 Q319,427 291,427 L33,427 Q5,427 5,399 Z"
+        android:strokeColor="#E6E7B84B"
+        android:strokeWidth="5" />
+</vector>

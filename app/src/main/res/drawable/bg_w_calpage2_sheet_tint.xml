@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trên tờ lịch. Drawable màu TRẮNG có alpha, CalendarPage2Renderer nhuộm bằng màu chủ đề
+     qua setColorFilter. Tăng/giảm độ đậm: sửa alpha (#66 / #33) bên dưới. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Vệt loang chính ở góc dưới trái -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#26FFFFFF"
+                android:centerX="0.1"
+                android:centerY="1.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="95%p"
+                android:startColor="#66FFFFFF"
+                android:type="radial" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+
+    <!-- Vệt loang phụ ở góc trên phải, nhỏ và nhạt hơn -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.95"
+                android:centerY="0.0"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="60%p"
+                android:startColor="#33FFFFFF"
+                android:type="radial" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+</layer-list>

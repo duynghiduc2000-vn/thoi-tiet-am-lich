@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lớp kính phủ rất nhẹ lên số âm (nằm giữa số và chữ). Không có màu đặc, chỉ có ánh sáng => số vẫn nhìn rõ.
+     Muốn kính rõ hơn: tăng hai chữ số đầu ở lớp 1 (#1F...). Ẩn khi chọn Trong suốt (code). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Vệt sáng mép trên, tắt dần -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.3"
+                android:endColor="#00FFFFFF"
+                android:startColor="#1FFFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Ánh lỏng mỏng ở đáy -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="90"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.2"
+                android:endColor="#00FFFFFF"
+                android:startColor="#12FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</layer-list>

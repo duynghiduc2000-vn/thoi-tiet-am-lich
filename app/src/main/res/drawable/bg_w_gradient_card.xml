@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền TĨNH của widget "Gradient" (hoàng hôn: đào -> tím nhạt -> xanh tím). Chỉ dùng cho khung chọn widget
+     và lúc widget chưa được cập nhật; khi chạy, GradientRenderer thay bằng gradient phối từ màu chủ đề. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:centerColor="#C9A4E6"
+        android:endColor="#8A8FE8"
+        android:startColor="#FDBFA8" />
+    <corners android:radius="28dp" />
+</shape>

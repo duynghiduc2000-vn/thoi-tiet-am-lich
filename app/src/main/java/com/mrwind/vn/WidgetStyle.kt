@@ -1,5 +1,6 @@
 package com.mrwind.vn
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -29,9 +30,18 @@ enum class WidgetStyle(
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, false, 172),
     CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, false, 250),
     CALENDAR("Lịch tờ", "Tờ lịch ngày lớn, giờ và thời tiết", CalendarPageWidget::class.java, false, 172),
+    CALENDAR2("Lịch tờ 2", "Tờ lịch kính nổi khối, câu châm ngôn, 7 ngày", CalendarPage2Widget::class.java, false, 250),
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, false, 176),
+    MINIMAL2("Tối giản 2", "Giờ cỡ rất lớn, nhiệt độ ở góc phải", Minimal2Widget::class.java, false, 176),
     CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, false, 176),
-    AURORA("Aurora", "Kính mờ Aurora, giờ serif và 7 ngày", AuroraWidget::class.java, false, 250);
+    AURORA("Aurora", "Kính mờ Aurora, giờ serif và 7 ngày", AuroraWidget::class.java, false, 250),
+    LUNAR_BG("Nền âm", "Số ngày âm cỡ lớn mờ phía sau, thông tin xếp chồng", LunarBgWidget::class.java, false, 172),
+    BENTO("Bento", "Ô ghép: ngày dương, giờ, ngày âm, thời tiết", BentoWidget::class.java, false, 250),
+    MONTH_CAL("Lịch tháng", "Lưới lịch tháng, giờ, âm lịch, thời tiết, câu châm ngôn", MonthCalendarWidget::class.java, false, 250),
+    WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, false, 176),
+    VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, false, 250),
+    WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, false, 262),
+    GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, false, 250);
 
     /** Bộ vẽ của kiểu cố định. GLASS = null vì đã có code riêng trong WeatherLunarWidget. */
     val renderer: StyleRenderer?
@@ -41,9 +51,18 @@ enum class WidgetStyle(
             CLOCK -> ClockHeroRenderer
             CLOCK2 -> Clock2Renderer
             CALENDAR -> CalendarPageRenderer
+            CALENDAR2 -> CalendarPage2Renderer
             MINIMAL -> MinimalRenderer
+            MINIMAL2 -> Minimal2Renderer
             CLASSIC -> ClassicRenderer
             AURORA -> AuroraRenderer
+            LUNAR_BG -> LunarBgRenderer
+            BENTO -> BentoRenderer
+            MONTH_CAL -> MonthCalendarRenderer
+            WINDOW -> WindowRenderer
+            VIETNAM -> VietnamRenderer
+            WEATHER -> WeatherRenderer
+            GRADIENT -> GradientRenderer
         }
 }
 
@@ -103,6 +122,80 @@ class LunarHeroWidget : StyleWidgetProvider(WidgetStyle.LUNAR_HERO)
 class ClockHeroWidget : StyleWidgetProvider(WidgetStyle.CLOCK)
 class Clock2Widget : StyleWidgetProvider(WidgetStyle.CLOCK2)
 class CalendarPageWidget : StyleWidgetProvider(WidgetStyle.CALENDAR)
+class CalendarPage2Widget : StyleWidgetProvider(WidgetStyle.CALENDAR2)
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
+class Minimal2Widget : StyleWidgetProvider(WidgetStyle.MINIMAL2)
 class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC)
 class AuroraWidget : StyleWidgetProvider(WidgetStyle.AURORA)
+class LunarBgWidget : StyleWidgetProvider(WidgetStyle.LUNAR_BG)
+class BentoWidget : StyleWidgetProvider(WidgetStyle.BENTO)
+class MonthCalendarWidget : StyleWidgetProvider(WidgetStyle.MONTH_CAL)
+class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
+class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
+class GradientWidget : StyleWidgetProvider(WidgetStyle.GRADIENT)
+
+/**
+ * Widget kiểu "Cửa sổ": ngoài việc cập nhật như các kiểu khác, còn tự làm mới cảnh ngoài cửa sổ mỗi ~10 phút
+ * (cảnh đổi theo giờ nên cần vẽ lại thường hơn mức 30 phút của updatePeriodMillis).
+ * Dùng báo thức KHÔNG chính xác (không cần thêm quyền, không tốn pin); hết widget thì tự hủy báo thức.
+ */
+class WindowWidget : StyleWidgetProvider(WidgetStyle.WINDOW) {
+
+    companion object {
+        private const val ACTION_TICK = "com.mrwind.vn.ACTION_WINDOW_TICK"
+        private const val TICK_MS = 10 * 60 * 1000L
+
+        private fun tickIntent(context: Context): PendingIntent {
+            val intent = Intent(context, WindowWidget::class.java).apply { action = ACTION_TICK }
+            return PendingIntent.getBroadcast(
+                context, 7101, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun scheduleNext(context: Context) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            try {
+                am.set(AlarmManager.RTC, System.currentTimeMillis() + TICK_MS, tickIntent(context))
+            } catch (_: Exception) {
+            }
+        }
+
+        private fun cancelTick(context: Context) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            try {
+                am.cancel(tickIntent(context))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        scheduleNext(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cancelTick(context)
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, manager, appWidgetIds)
+        scheduleNext(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_TICK) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, WindowWidget::class.java))
+            if (ids.isEmpty()) {
+                cancelTick(context)
+            } else {
+                onUpdate(context, manager, ids) // vẽ lại + hẹn lần kế tiếp
+            }
+        } else {
+            super.onReceive(context, intent)
+        }
+    }
+}
