@@ -804,7 +804,7 @@ object VietnamRenderer : StyleRenderer {
         views.setTextColor(R.id.w_colon, accent)
 
         // Ngày dương + ngày âm kèm can chi (màu chủ đề)
-        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        views.setTextViewText(R.id.w_solar, d.solarShort) // gọn: "Thứ 6, 4/12"
         val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
         views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
         views.setTextColor(R.id.w_lunar_line, accent)

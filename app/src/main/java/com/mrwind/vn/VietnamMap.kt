@@ -40,8 +40,8 @@ import kotlin.math.min
  */
 object VietnamMap {
 
-    // Kích thước ảnh (px). Tỉ lệ ~ 0,77 vừa cột phải của widget 4x3. Tăng = nét hơn nhưng nặng hơn.
-    private const val W = 480
+    // Kích thước ảnh (px). Hẹp vừa đủ ôm khung Trường Sa (ít khoảng trống bên phải) để bản đồ hiển thị to hơn trong widget 4x3. Tăng = nét hơn nhưng nặng hơn.
+    private const val W = 448
     private const val H = 620
     private const val PAD = 14f
 
@@ -333,6 +333,9 @@ object VietnamMap {
         for (p in g.hs) c.drawCircle(px(p[0]), py(p[1]), 3.3f, dot)
         for (p in g.ts) c.drawCircle(px(p[0]), py(p[1]), 3.3f, dot)
 
+        // Ngôi sao đỏ ở Thủ đô Hà Nội (21,03°B 105,85°Đ), không nhãn. Muốn đổi cỡ: sửa 13f.
+        drawStar(c, px(105.85), py(21.03), 13f)
+
         // Khung nét đứt + nhãn tên hai quần đảo
         val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeWidth = 2.4f; color = withAlpha(accent, 0xC8)
@@ -348,8 +351,12 @@ object VietnamMap {
         c.drawRoundRect(tsRect, 12f, 12f, frame)
         val hsLabelY = hsRect.top - 10f
         val tsLabelY = tsRect.bottom + 24f
-        c.drawText("Q.đ Hoàng Sa", hsRect.centerX(), hsLabelY, label)
-        c.drawText("Q.đ Trường Sa", tsRect.centerX(), tsLabelY, label)
+        fun drawLabel(t: String, cx: Float, y: Float) {
+            val half = label.measureText(t) / 2f
+            c.drawText(t, min(max(cx, half + 4f), W - 4f - half), y, label)
+        }
+        drawLabel("Q.đ Hoàng Sa", hsRect.centerX(), hsLabelY)
+        drawLabel("Q.đ Trường Sa", tsRect.centerX(), tsLabelY)
 
         // Vùng đã có chữ / khung: nhãn địa điểm tránh đè lên
         val reserved = listOf(
@@ -360,6 +367,24 @@ object VietnamMap {
         // Chấm định vị
         if (isOnMap(lat, lon)) drawMarker(c, px(lon!!), py(lat!!), name, accent, darkText, reserved)
         return bmp
+    }
+
+    /** Sao năm cánh, một đỉnh hướng lên, tô đỏ (#DA251D) kèm viền trắng mỏng cho nổi trên đất liền trắng. */
+    private fun drawStar(c: Canvas, cx: Float, cy: Float, outer: Float) {
+        val inner = outer * 0.382f
+        val star = Path()
+        for (i in 0 until 10) {
+            val ang = Math.toRadians(-90.0 + i * 36.0)
+            val r = if (i % 2 == 0) outer else inner
+            val x = cx + (r * Math.cos(ang)).toFloat()
+            val y = cy + (r * Math.sin(ang)).toFloat()
+            if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+        }
+        star.close()
+        c.drawPath(star, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2.5f; color = Color.WHITE; strokeJoin = Paint.Join.ROUND
+        })
+        c.drawPath(star, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFDA251D.toInt() })
     }
 
     private fun drawMarker(
