@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền thẻ widget "Việt Nam": kính tối màu khói, bo 28dp, viền trắng 14%.
+     Ánh ấm ở góc trên phải và dưới trái nằm ở ImageView riêng (bg_w_vietnam_tint), nhuộm theo màu chủ đề.
+     Muốn trong hơn: giảm hai chữ số đầu của màu ở lớp 1 (#8C... và #BF...). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Lớp kính màu khói -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#BF0F1216"
+                android:startColor="#8C242A33" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Ánh phản chiếu mờ phía trên -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#08FFFFFF"
+                android:centerY="0.4"
+                android:endColor="#00FFFFFF"
+                android:startColor="#22FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Ánh lỏng mỏng ở đáy -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="90"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.2"
+                android:endColor="#00FFFFFF"
+                android:startColor="#10FFFFFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 4. Viền ngoài 1dp, trắng 14% -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#24FFFFFF" />
+        </shape>
+    </item>
+
+    <!-- 5. Viền trong rất mờ -->
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="27dp" />
+            <stroke
+                android:width="1dp"
+                android:color="#0DFFFFFF" />
+        </shape>
+    </item>
+</layer-list>
