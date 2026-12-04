@@ -221,6 +221,12 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
 }
 
 /**
+ * Kiểu có nền RIÊNG, cố định (không có hai nút Nền / Trong suốt) nhưng VẪN có công tắc "Chữ tối".
+ * Hiện chỉ có Gradient. Thêm kiểu tương tự = thêm một dòng ở đây.
+ */
+internal fun WidgetStyle.hasFixedBackground(): Boolean = this == WidgetStyle.GRADIENT
+
+/**
  * Hai nút chọn nền của widget (Tối giản, Âm lịch): [solidLabel] | Trong suốt.
  * Cùng phong cách với hàng chip kiểu widget: ô đang chọn = SOFT + màu nhấn, ô còn lại = GLASS.
  */
@@ -271,7 +277,8 @@ internal fun WidgetTextToneRow(
     accent: Color,
     palette: AdaptivePalette,
     onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitle: String = "Dùng khi hình nền sáng"
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -286,7 +293,7 @@ internal fun WidgetTextToneRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Chữ tối", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
-                Text("Dùng khi hình nền sáng", fontSize = 11.sp, color = palette.textSecondary)
+                Text(subtitle, fontSize = 11.sp, color = palette.textSecondary)
             }
             // Cùng GlassSwitch với các công tắc khác trong app; chỉ bấm vào công tắc mới đổi, bấm chữ thì không
             GlassSwitch(checked = dark, onCheckedChange = onChange, accentColor = accent, palette = palette)

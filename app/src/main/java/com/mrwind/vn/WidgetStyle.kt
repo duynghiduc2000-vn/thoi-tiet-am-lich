@@ -40,7 +40,8 @@ enum class WidgetStyle(
     MONTH_CAL("Lịch tháng", "Lưới lịch tháng, giờ, âm lịch, thời tiết, câu châm ngôn", MonthCalendarWidget::class.java, false, 250),
     WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, false, 176),
     VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, false, 250),
-    WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, false, 262);
+    WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, false, 262),
+    GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, false, 250);
 
     /** Bộ vẽ của kiểu cố định. GLASS = null vì đã có code riêng trong WeatherLunarWidget. */
     val renderer: StyleRenderer?
@@ -61,6 +62,7 @@ enum class WidgetStyle(
             WINDOW -> WindowRenderer
             VIETNAM -> VietnamRenderer
             WEATHER -> WeatherRenderer
+            GRADIENT -> GradientRenderer
         }
 }
 
@@ -130,6 +132,7 @@ class BentoWidget : StyleWidgetProvider(WidgetStyle.BENTO)
 class MonthCalendarWidget : StyleWidgetProvider(WidgetStyle.MONTH_CAL)
 class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
 class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
+class GradientWidget : StyleWidgetProvider(WidgetStyle.GRADIENT)
 
 /**
  * Widget kiểu "Cửa sổ": ngoài việc cập nhật như các kiểu khác, còn tự làm mới cảnh ngoài cửa sổ mỗi ~10 phút

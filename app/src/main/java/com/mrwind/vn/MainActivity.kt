@@ -9605,6 +9605,7 @@ fun ThoiTietAmLichApp() {
     // Công tắc "Chữ tối" tự theo giao diện app (sáng -> chữ tối, tối -> chữ sáng) cho tới khi người dùng tự gạt tay
     LaunchedEffect(palette.isDark) {
         WidgetStyle.values().forEach { st ->
+            if (st.hasFixedBackground()) return@forEach // Gradient: mặc định chữ trắng, chỉ đổi khi người dùng tự gạt
             if (!WidgetBgPrefs.isToneManual(context, st)) {
                 WidgetBgPrefs.setDarkTextAuto(context, st, !palette.isDark)
                 fixedDarkText[st] = !palette.isDark
@@ -10738,7 +10739,8 @@ fun ThoiTietAmLichApp() {
                                                         // (chữ tối trên khung tối / chữ sáng trên khung sáng). Mặc định theo app thì không vẽ.
                                                         backdrop = fixedBgTransparent[pStyle] == true &&
                                                             ((fixedDarkText[pStyle] == true) == palette.isDark),
-                                                        darkText = fixedBgTransparent[pStyle] == true && fixedDarkText[pStyle] == true,
+                                                        darkText = (fixedBgTransparent[pStyle] == true || pStyle.hasFixedBackground()) &&
+                                                            fixedDarkText[pStyle] == true,
                                                         // Widget trong suốt không đổ bóng (bóng xuyên qua nền trong suốt thành ô chữ nhật)
                                                         modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.shadow(
                                                             elevation = 10.dp,
@@ -10777,6 +10779,23 @@ fun ThoiTietAmLichApp() {
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
+                                            }
+
+                                            // Kiểu có nền riêng (Gradient): không có Nền / Trong suốt, chỉ có công tắc Chữ tối (luôn hiện)
+                                            if (widgetStyle.hasFixedBackground()) {
+                                                WidgetTextToneRow(
+                                                    visible = true,
+                                                    dark = fixedDarkText[widgetStyle] == true,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setDarkText(context, widgetStyle, value)
+                                                        fixedDarkText[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                                                    subtitle = "Dùng khi màu gradient sáng"
                                                 )
                                             }
                                         }

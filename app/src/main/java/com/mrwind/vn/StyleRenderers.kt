@@ -3,7 +3,13 @@ package com.mrwind.vn
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
@@ -859,10 +865,10 @@ object WeatherRenderer : StyleRenderer {
     private val LABEL_GREY = Color.parseColor("#AAB4BA")
     private val TEMP_CREAM = Color.parseColor("#F4EEE4")
 
-    private enum class Kind { THUNDER, RAIN, CLOUD, PARTLY, SUN }
+    internal enum class Kind { THUNDER, RAIN, CLOUD, PARTLY, SUN }
 
     /** Emoji của WidgetSnapshot -> loại icon vector. null = không nhận ra, hiện emoji dự phòng. */
-    private fun kindOf(emoji: String): Kind? = when {
+    internal fun kindOf(emoji: String): Kind? = when {
         emoji.contains("⛈") || emoji.contains("🌩") || emoji.contains("⚡") -> Kind.THUNDER
         emoji.contains("🌧") || emoji.contains("🌦") || emoji.contains("☔") -> Kind.RAIN
         emoji.contains("⛅") || emoji.contains("🌤") || emoji.contains("🌥") -> Kind.PARTLY
@@ -872,7 +878,7 @@ object WeatherRenderer : StyleRenderer {
     }
 
     @DrawableRes
-    private fun drawableOf(kind: Kind): Int = when (kind) {
+    internal fun drawableOf(kind: Kind): Int = when (kind) {
         Kind.THUNDER -> R.drawable.ic_w_thunder
         Kind.RAIN -> R.drawable.ic_w_rain
         Kind.CLOUD -> R.drawable.ic_w_cloud
@@ -959,5 +965,104 @@ object WeatherRenderer : StyleRenderer {
             }
             bindIcon(views, imgIds[i], emojiIds[i], day.icon, tint)
         }
+    }
+}
+
+// =====================================================================================
+// Kiểu "Gradient" (khung 4x3): nền gradient chéo 3 màu được PHỐI LẠI từ màu chủ đề của app (kiểu hoàng hôn:
+// đầu ấm / giữa = màu chủ đề / cuối lạnh), giờ cỡ lớn nét mảnh, chỉ có một vòng tròn mờ ở góc làm hình minh họa.
+// Bên dưới giờ: ngày dương, chip ngày âm (kính trắng mờ), hàng thời tiết (icon vector + nhiệt độ + mô tả).
+// KHÔNG có lựa chọn Nền / Trong suốt (nền gradient là bản sắc của kiểu này) nhưng vẫn có công tắc "Chữ tối"
+// (WidgetBgPrefs.isDarkText): tắt = chữ trắng, bật = chữ tối cho gradient sáng. Khác các kiểu khác, công tắc này
+// có tác dụng ngay cả khi không Trong suốt, và không tự đổi theo giao diện sáng/tối của app (xem MainActivity).
+// Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
+// =====================================================================================
+internal object GradientBackground {
+    // Kích thước ảnh nền: tỉ lệ 4:3, đủ mịn cho gradient, nhẹ (~0,7 MB). ImageView kéo giãn (fitXY) cho vừa widget.
+    private const val W = 480
+    private const val H = 360
+    // Bo góc (px trong ảnh) ~ 28dp khi kéo giãn ra widget 4x3. Muốn bo nhiều hơn: tăng số này.
+    private const val CORNER_PX = 44f
+
+    /** 3 màu [đầu, giữa, cuối] phối từ màu chủ đề. Chỉnh độ lệch sắc / độ đậm ở đây nếu muốn đổi cảm giác. */
+    fun palette(accent: Int): IntArray {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(accent, hsv)
+        val hue = hsv[0]
+        val sat = hsv[1]
+        fun mix(hueShift: Float, s: Float, v: Float): Int {
+            val h = (((hue + hueShift) % 360f) + 360f) % 360f
+            return Color.HSVToColor(floatArrayOf(h, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f)))
+        }
+        return intArrayOf(
+            mix(-28f, (sat * 0.50f).coerceIn(0.32f, 0.50f), 0.98f), // đầu: sáng, lệch ấm
+            mix(0f, (sat * 0.60f).coerceIn(0.38f, 0.58f), 0.90f),   // giữa: màu chủ đề, pastel
+            mix(38f, (sat * 0.70f).coerceIn(0.45f, 0.68f), 0.86f)   // cuối: lệch lạnh, đậm hơn một chút
+        )
+    }
+
+    fun render(accent: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isDither = true
+            shader = LinearGradient(
+                0f, 0f, W.toFloat(), H.toFloat(),
+                palette(accent), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+            )
+        }
+        Canvas(bmp).drawRoundRect(RectF(0f, 0f, W.toFloat(), H.toFloat()), CORNER_PX, CORNER_PX, paint)
+        return bmp
+    }
+}
+
+object GradientRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_gradient
+
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private const val WHITE_SOFT = 0xCCFFFFFF.toInt() // chữ phụ: trắng 80%
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+
+        // Nền gradient phối từ màu chủ đề
+        views.setImageViewBitmap(R.id.w_gr_bg, GradientBackground.render(accent))
+
+        // Chữ Sáng / Tối: chỉ phụ thuộc công tắc (không cần Trong suốt). Đặt rõ cả hai chiều cho MỌI chữ,
+        // vì applyTextTone() chạy trước và có thể đã tô màu kem cho các id dùng chung.
+        val dark = WidgetBgPrefs.isDarkText(context, WidgetStyle.GRADIENT)
+        val primary = if (dark) TONE_DARK_PRIMARY else WHITE
+        val secondary = if (dark) TONE_DARK_SECONDARY else WHITE_SOFT
+
+        // Lời chào + vị trí
+        views.setTextViewText(R.id.w_greeting, d.greeting)
+        views.setTextColor(R.id.w_greeting, primary)
+        views.setTextViewText(R.id.w_loc, d.location)
+        views.setTextColor(R.id.w_loc, secondary)
+
+        // Giờ (TextClock tự chạy) chỉ cần đổi màu
+        views.setTextColor(R.id.w_clock_hour, primary)
+
+        // Ngày dương + chip ngày âm
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        views.setTextColor(R.id.w_solar, primary)
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay} tháng ${d.lunarMonth} Âm lịch")
+        views.setTextColor(R.id.w_lunar_line, primary)
+
+        // Thời tiết: icon vector (emoji lạ thì hiện emoji dự phòng), nhiệt độ, mô tả + cao/thấp
+        val kind = WeatherRenderer.kindOf(d.emoji)
+        if (kind != null) {
+            views.setImageViewResource(R.id.w_gr_icon, WeatherRenderer.drawableOf(kind))
+            views.setInt(R.id.w_gr_icon, "setColorFilter", primary)
+            views.setViewVisibility(R.id.w_gr_icon, View.VISIBLE)
+            views.setViewVisibility(R.id.w_emoji, View.GONE)
+        } else {
+            views.setTextViewText(R.id.w_emoji, d.emoji)
+            views.setViewVisibility(R.id.w_emoji, View.VISIBLE)
+            views.setViewVisibility(R.id.w_gr_icon, View.GONE)
+        }
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
     }
 }
