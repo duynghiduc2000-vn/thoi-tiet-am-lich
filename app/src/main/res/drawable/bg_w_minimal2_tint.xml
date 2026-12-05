@@ -1,34 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Loang màu chủ đề trên nền Tối giản 2. Drawable màu TRẮNG có alpha, Minimal2Renderer nhuộm bằng màu chủ đề
-     qua setColorFilter. Tăng/giảm độ đậm: sửa alpha (#55 / #38) bên dưới. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- Vệt loang chính ở góc dưới trái -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:centerColor="#22FFFFFF"
-                android:centerX="0.1"
-                android:centerY="1.0"
-                android:endColor="#00FFFFFF"
-                android:gradientRadius="80%p"
-                android:startColor="#55FFFFFF"
-                android:type="radial" />
-            <corners android:radius="28dp" />
-        </shape>
-    </item>
-
-    <!-- Vệt loang phụ ở góc trên phải, nhỏ và nhạt hơn -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:centerX="0.95"
-                android:centerY="0.0"
-                android:endColor="#00FFFFFF"
-                android:gradientRadius="55%p"
-                android:startColor="#38FFFFFF"
-                android:type="radial" />
-            <corners android:radius="28dp" />
-        </shape>
-    </item>
-</layer-list>
+<!-- Loang màu chủ đề ở nền Tối giản 2.
+     Đã TẮT loang màu chủ đề trên nền widget: drawable trong suốt hoàn toàn (renderer vẫn gọi setColorFilter được, không ảnh hưởng). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#00000000" />
+    <corners android:radius="28dp" />
+</shape>

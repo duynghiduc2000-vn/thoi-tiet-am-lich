@@ -1,23 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ô bento: liquid glass NỔI KHỐI (sáng hơn nền thẻ, có bóng tối ở đáy, viền sáng, vệt phản chiếu mép trên).
-     Muốn ô nổi hơn: tăng hai chữ số đầu của màu ở lớp 3 (#55...) và viền ở lớp 4 (#66...).
-     Muốn trong hơn: giảm hai chữ số đầu ở lớp 1 (#33... / #59...). -->
+<!-- Ô Bento.
+     Kính TRONG nổi khối (không còn đáy đen): thân trắng trong, vệt bóng mép trên, ánh lỏng đáy, viền sáng.
+     Loang màu chủ đề (nếu có) nằm ở ImageView riêng nên vẫn giữ nguyên.
+     Nổi hơn: tăng viền (#66) và vệt bóng (#4D). Trong hơn: giảm #38 / #12 ở lớp 1. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- 1. Thân kính: sáng ở trên, tối dần xuống đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#14FFFFFF"
-                android:centerY="0.5"
-                android:endColor="#59000000"
+                android:endColor="#12FFFFFF"
                 android:startColor="#38FFFFFF" />
             <corners android:radius="20dp" />
         </shape>
     </item>
-
-    <!-- 2. Ánh lỏng dâng lên từ đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
@@ -25,45 +20,31 @@
                 android:centerColor="#00FFFFFF"
                 android:centerY="0.3"
                 android:endColor="#00FFFFFF"
-                android:startColor="#2EFFFFFF" />
+                android:startColor="#1FFFFFFF" />
             <corners android:radius="20dp" />
         </shape>
     </item>
-
-    <!-- 3. Vệt phản chiếu bóng ở mép trên -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
                 android:centerColor="#00FFFFFF"
-                android:centerY="0.2"
+                android:centerY="0.22"
                 android:endColor="#00FFFFFF"
-                android:startColor="#55FFFFFF" />
+                android:startColor="#4DFFFFFF" />
             <corners android:radius="20dp" />
         </shape>
     </item>
-
-    <!-- 4. Viền ngoài sáng -->
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="20dp" />
-            <stroke
-                android:width="1dp"
-                android:color="#59FFFFFF" />
+            <stroke android:width="1dp" android:color="#66FFFFFF" />
         </shape>
     </item>
-
-    <!-- 5. Viền trong mờ: bề dày mép kính -->
-    <item
-        android:bottom="1dp"
-        android:left="1dp"
-        android:right="1dp"
-        android:top="1dp">
+    <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
         <shape android:shape="rectangle">
             <corners android:radius="19dp" />
-            <stroke
-                android:width="1dp"
-                android:color="#14FFFFFF" />
+            <stroke android:width="1dp" android:color="#14FFFFFF" />
         </shape>
     </item>
 </layer-list>

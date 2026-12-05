@@ -1,33 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nền thẻ widget "Bento": liquid glass khói, hơi trong, tối hơn các ô bên trong một chút để ô nổi lên.
-     Muốn trong hơn: giảm hai chữ số đầu của màu ở lớp 1 (#8F... và #CC...). -->
+<!-- Nền thẻ widget Bento.
+     Kính TRONG: nền trắng trong suốt, không ngả màu, không loang màu chủ đề.
+     Chữ khó đọc trên hình nền sáng: tăng lớp 1 (#0F000000 -> #1F000000). Muốn kính rõ hơn: tăng #29 / #0D ở lớp 2. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 1. Lớp kính màu khói xanh than -->
+    <!-- 1. Lớp phủ tối rất nhẹ (trung tính) để chữ trắng vẫn đọc được trên hình nền sáng -->
     <item>
         <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:endColor="#CC10141B"
-                android:startColor="#8F222A35" />
+            <solid android:color="#0F000000" />
             <corners android:radius="30dp" />
         </shape>
     </item>
 
-    <!-- 2. Ánh phản chiếu mờ phía trên -->
+    <!-- 2. Thân kính: trắng trong, sáng ở góc trên trái, nhạt dần xuống dưới phải -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:endColor="#0DFFFFFF"
+                android:startColor="#29FFFFFF" />
+            <corners android:radius="30dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Vệt sáng mép trên -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#0AFFFFFF"
-                android:centerY="0.4"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.18"
                 android:endColor="#00FFFFFF"
-                android:startColor="#2EFFFFFF" />
+                android:startColor="#38FFFFFF" />
             <corners android:radius="30dp" />
         </shape>
     </item>
 
-    <!-- 3. Ánh lỏng mỏng ở đáy -->
+    <!-- 4. Ánh lỏng mỏng ở đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
@@ -40,17 +49,17 @@
         </shape>
     </item>
 
-    <!-- 4. Viền ngoài -->
+    <!-- 5. Viền ngoài sáng -->
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="30dp" />
             <stroke
                 android:width="1dp"
-                android:color="#3DFFFFFF" />
+                android:color="#61FFFFFF" />
         </shape>
     </item>
 
-    <!-- 5. Viền trong rất mờ -->
+    <!-- 6. Viền trong rất mờ: bề dày mép kính -->
     <item
         android:bottom="1dp"
         android:left="1dp"
@@ -60,7 +69,7 @@
             <corners android:radius="29dp" />
             <stroke
                 android:width="1dp"
-                android:color="#12FFFFFF" />
+                android:color="#14FFFFFF" />
         </shape>
     </item>
 </layer-list>

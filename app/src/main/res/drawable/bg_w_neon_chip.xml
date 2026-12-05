@@ -1,66 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chip dài của widget "Neon": liquid glass màu khói tím, nhìn xuyên được cảnh phía sau cả ngày lẫn đêm.
-     Muốn trong hơn: giảm hai chữ số đầu của màu ở lớp 1 (#66... và #80...). Muốn viền rõ hơn: tăng alpha lớp 4. -->
+<!-- Chip dài kiểu Neon.
+     Kính TRONG nổi khối (không còn đáy đen): thân trắng trong, vệt bóng mép trên, ánh lỏng đáy, viền sáng.
+     Loang màu chủ đề (nếu có) nằm ở ImageView riêng nên vẫn giữ nguyên.
+     Nổi hơn: tăng viền (#66) và vệt bóng (#4D). Trong hơn: giảm #38 / #12 ở lớp 1. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- 1. Lớp kính màu khói tím -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#8030203F"
-                android:startColor="#66705A80" />
+                android:endColor="#12FFFFFF"
+                android:startColor="#38FFFFFF" />
             <corners android:radius="50dp" />
         </shape>
     </item>
-
-    <!-- 2. Ánh phản chiếu mờ phía trên -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:centerColor="#0AFFFFFF"
-                android:centerY="0.45"
-                android:endColor="#00FFFFFF"
-                android:startColor="#30FFFFFF" />
-            <corners android:radius="50dp" />
-        </shape>
-    </item>
-
-    <!-- 3. Ánh lỏng mỏng ở đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="90"
                 android:centerColor="#00FFFFFF"
-                android:centerY="0.25"
+                android:centerY="0.3"
                 android:endColor="#00FFFFFF"
-                android:startColor="#16FFFFFF" />
+                android:startColor="#1FFFFFFF" />
             <corners android:radius="50dp" />
         </shape>
     </item>
-
-    <!-- 4. Viền ngoài -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.22"
+                android:endColor="#00FFFFFF"
+                android:startColor="#4DFFFFFF" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="50dp" />
-            <stroke
-                android:width="1dp"
-                android:color="#66FFFFFF" />
+            <stroke android:width="1dp" android:color="#66FFFFFF" />
         </shape>
     </item>
-
-    <!-- 5. Viền trong rất mờ -->
-    <item
-        android:bottom="1dp"
-        android:left="1dp"
-        android:right="1dp"
-        android:top="1dp">
+    <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
         <shape android:shape="rectangle">
             <corners android:radius="49dp" />
-            <stroke
-                android:width="1dp"
-                android:color="#12FFFFFF" />
+            <stroke android:width="1dp" android:color="#14FFFFFF" />
         </shape>
     </item>
 </layer-list>

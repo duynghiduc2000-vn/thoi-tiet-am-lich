@@ -1,17 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Loang màu chủ đề ở góc dưới phải (drawable trắng, nhuộm bằng setColorFilter). Chỉnh đậm/nhạt: alpha #5C / #24. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:centerColor="#24FFFFFF"
-                android:centerX="0.96"
-                android:centerY="0.98"
-                android:endColor="#00FFFFFF"
-                android:gradientRadius="80%p"
-                android:startColor="#5CFFFFFF"
-                android:type="radial" />
-            <corners android:radius="28dp" />
-        </shape>
-    </item>
-</layer-list>
+<!-- Loang màu chủ đề ở nền Aurora.
+     Đã TẮT loang màu chủ đề trên nền widget: drawable trong suốt hoàn toàn (renderer vẫn gọi setColorFilter được, không ảnh hưởng). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#00000000" />
+    <corners android:radius="28dp" />
+</shape>
