@@ -10381,9 +10381,29 @@ fun ThoiTietAmLichApp() {
                         hd = topWeatherFxHd,
                         modifier = Modifier.fillMaxSize()
                     )
-                    // Hiệu ứng Tết (đang để chế độ test: luôn bật, dùng chung công tắc với hiệu ứng thời tiết nền)
-                    TetCanvasEffect(
-                        latitude = weather.latitude.toDouble(),
+                    // Hiệu ứng theo dịp lễ: dùng chung công tắc với hiệu ứng thời tiết nền
+                    val festiveCal = trueCalendar()
+                    val festiveKey = festiveCal.get(Calendar.YEAR) * 1000 + festiveCal.get(Calendar.DAY_OF_YEAR)
+                    // Tết: từ 26 tháng Chạp đến mùng 5 tháng Giêng (âm lịch), tự tính lại mỗi năm
+                    val isTetSeason = remember(festiveKey) {
+                        val lunar = solarToLunarParts(
+                            festiveCal.get(Calendar.DAY_OF_MONTH),
+                            festiveCal.get(Calendar.MONTH) + 1,
+                            festiveCal.get(Calendar.YEAR)
+                        )
+                        tetIsTetSeason(lunar.day, lunar.month, lunar.leap)
+                    }
+                    if (isTetSeason) {
+                        TetCanvasEffect(
+                            latitude = weather.latitude.toDouble(),
+                            isDark = palette.isDark,
+                            isActive = canAnimateVisuals,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    // Giáng sinh (ĐANG TEST: luôn bật). Khi test xong, bọc bằng:
+                    // if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH)))
+                    ChristmasCanvasEffect(
                         isDark = palette.isDark,
                         isActive = canAnimateVisuals,
                         modifier = Modifier.fillMaxSize()
