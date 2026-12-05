@@ -10,6 +10,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
@@ -157,12 +158,16 @@ private val TONE_PRIMARY_IDS = listOf(
     R.id.w_solar, R.id.w_lunar_line, R.id.w_lunar, R.id.w_lunar_month, R.id.w_line_date, R.id.w_quote,
     R.id.w_max, R.id.w_min, R.id.w_humidity,
     R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label,
-    R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label
+    R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label,
+    R.id.w_ev_1_title, R.id.w_ev_2_title, R.id.w_ev_3_title
 )
 private val TONE_SECONDARY_IDS = listOf(
     R.id.w_loc, R.id.w_location, R.id.w_desc, R.id.w_hilo, R.id.w_lunar_year, R.id.w_line_weather,
     R.id.w_day_1_num, R.id.w_day_2_num, R.id.w_day_3_num, R.id.w_day_4_num,
-    R.id.w_day_5_num, R.id.w_day_6_num, R.id.w_day_7_num
+    R.id.w_day_5_num, R.id.w_day_6_num, R.id.w_day_7_num,
+    R.id.w_ev_1_date, R.id.w_ev_2_date, R.id.w_ev_3_date,
+    R.id.w_ev_1_pre, R.id.w_ev_2_pre, R.id.w_ev_3_pre,
+    R.id.w_ev_1_suf, R.id.w_ev_2_suf, R.id.w_ev_3_suf
 )
 private const val TONE_DARK_PRIMARY = 0xFF1C1B1F.toInt()
 private const val TONE_DARK_SECONDARY = 0xFF4B4A52.toInt()
@@ -570,6 +575,19 @@ object AuroraRenderer : StyleRenderer {
     private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
     private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
 
+    /** Viền chip âm lịch vẽ sẵn bằng Bitmap (tránh setColorFilter làm launcher tô kín hình chỉ có stroke). */
+    private fun pillOutline(color: Int, w: Int = 360, h: Int = 60, stroke: Float = 2f): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            this.color = Color.argb(0xB3, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        val r = h / 2f
+        Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+        return bmp
+    }
+
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.AURORA, R.drawable.bg_w_aurora_card)
@@ -581,7 +599,7 @@ object AuroraRenderer : StyleRenderer {
 
         // Các lớp nhuộm màu chủ đề: chip tiết khí, viền chip âm lịch, dải 7 ngày
         views.setInt(R.id.w_term_tint, "setColorFilter", accent)
-        views.setInt(R.id.w_lunar_outline, "setColorFilter", accent)
+        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(accent))
         views.setInt(R.id.w_strip_tint, "setColorFilter", accent)
 
         // Chữ màu chủ đề
@@ -1064,5 +1082,100 @@ object GradientRenderer : StyleRenderer {
         views.setTextColor(R.id.w_temp, primary)
         views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
         views.setTextColor(R.id.w_desc, secondary)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Sự kiện" (khung 4x3): kính khói như Bento/Aurora. Hàng 1: vị trí | chip tiết khí. Hàng 2: giờ serif lớn,
+// ngày dương, chip âm lịch | thời tiết. Hàng 3: 3 ô lõm gọn (sự kiện gần nhất: giỗ, sinh nhật,
+// lễ Tết, sự kiện thêm tay) với "còn N ngày" số vàng. Dữ liệu sự kiện lấy từ UpcomingEvents.kt.
+// =====================================================================================
+object EventRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_event
+
+    private class Tile(
+        val box: Int, val tint: Int, val title: Int, val date: Int,
+        val daysBox: Int, val pre: Int, val num: Int, val suf: Int
+    )
+
+    private val tiles = listOf(
+        Tile(R.id.w_ev_1_tile, R.id.w_ev_1_tint, R.id.w_ev_1_title, R.id.w_ev_1_date,
+            R.id.w_ev_1_days, R.id.w_ev_1_pre, R.id.w_ev_1_num, R.id.w_ev_1_suf),
+        Tile(R.id.w_ev_2_tile, R.id.w_ev_2_tint, R.id.w_ev_2_title, R.id.w_ev_2_date,
+            R.id.w_ev_2_days, R.id.w_ev_2_pre, R.id.w_ev_2_num, R.id.w_ev_2_suf),
+        Tile(R.id.w_ev_3_tile, R.id.w_ev_3_tint, R.id.w_ev_3_title, R.id.w_ev_3_date,
+            R.id.w_ev_3_days, R.id.w_ev_3_pre, R.id.w_ev_3_num, R.id.w_ev_3_suf)
+    )
+
+    /** Viền chip âm lịch vẽ sẵn bằng Bitmap (giống AuroraRenderer; tránh setColorFilter tô kín hình chỉ có stroke). */
+    private fun pillOutline(color: Int, w: Int = 360, h: Int = 60, stroke: Float = 2f): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            this.color = Color.argb(0xB3, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        val r = h / 2f
+        Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+        return bmp
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.EVENT, R.drawable.bg_w_bento_card)
+
+        // Chip tiết khí (kính pha màu chủ đề) + viền chip âm lịch
+        views.setInt(R.id.w_term_tint, "setColorFilter", accent)
+        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(accent))
+
+        // Chữ màu chủ đề
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_temp, accent)
+        views.setTextColor(R.id.w_term, accent)
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        views.setTextViewText(R.id.w_loc, d.location)
+        views.setTextViewText(R.id.w_term, d.solarTerm)
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+
+        // Ba sự kiện gần nhất. Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
+        val events = try { UpcomingEvents.next(context, tiles.size) } catch (_: Exception) { emptyList() }
+        for (i in tiles.indices) bindTile(views, tiles[i], events.getOrNull(i), accent, showEmptyHint = i == 0 && events.isEmpty())
+    }
+
+    private fun bindTile(views: RemoteViews, t: Tile, e: UpcomingEvent?, accent: Int, showEmptyHint: Boolean) {
+        // Loang màu chủ đề trên ô lõm: nhẹ hơn ô lớn của Bento (tăng/giảm số 96, tối đa 255)
+        views.setInt(t.tint, "setColorFilter", accent)
+        views.setInt(t.tint, "setImageAlpha", 96)
+        views.setTextColor(t.num, accent)
+
+        if (e == null) {
+            views.setViewVisibility(t.box, if (showEmptyHint) View.VISIBLE else View.GONE)
+            views.setTextViewText(t.title, "Chưa có sự kiện sắp tới")
+            views.setTextViewText(t.date, "Thêm sự kiện trong mục Lịch")
+            views.setViewVisibility(t.daysBox, View.GONE)
+            return
+        }
+        views.setViewVisibility(t.box, View.VISIBLE)
+        views.setViewVisibility(t.daysBox, View.VISIBLE)
+        views.setTextViewText(t.title, e.title)
+        views.setTextViewText(t.date, e.dateText)
+        if (e.daysLeft <= 0) {
+            views.setViewVisibility(t.pre, View.GONE)
+            views.setViewVisibility(t.suf, View.GONE)
+            views.setTextViewText(t.num, "Hôm nay")
+            views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 15f)
+        } else {
+            views.setViewVisibility(t.pre, View.VISIBLE)
+            views.setViewVisibility(t.suf, View.VISIBLE)
+            views.setTextViewText(t.num, e.daysLeft.toString())
+            views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 22f)
+        }
     }
 }
