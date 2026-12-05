@@ -8928,8 +8928,10 @@ fun ThoiTietAmLichApp() {
     // ----- Sao lưu & chuyển máy -----
     var backupBusy by remember { mutableStateOf(false) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
-    var autoBackupEnabled by remember { mutableStateOf(AutoBackupHelper.isEnabled(context)) }
-    var autoBackupLast by remember { mutableStateOf(AutoBackupHelper.lastSuccess(context)) }
+    var autoBackupEnabled by remember { mutableStateOf(AutoBackupHelper.isEnabled(context, AutoBackupHelper.Kind.MAIN)) }
+    var autoBackupLast by remember { mutableStateOf(AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.MAIN)) }
+    var diaryAutoBackupEnabled by remember { mutableStateOf(AutoBackupHelper.isEnabled(context, AutoBackupHelper.Kind.DIARY)) }
+    var diaryAutoBackupLast by remember { mutableStateOf(AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.DIARY)) }
     var pendingRestore by remember { mutableStateOf<BackupHelper.ParsedBackup?>(null) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
@@ -13204,7 +13206,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.BACKUP_RESTORE) }
                             ) {
                                 Text(
-                                    "Xuất cài đặt, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
+                                    "Sao lưu cài đặt, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -13218,15 +13220,31 @@ fun ThoiTietAmLichApp() {
                                     GlassPillButton(
                                         onClick = {
                                             backupMessage = null
-                                            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                                                addCategory(Intent.CATEGORY_OPENABLE)
-                                                type = "application/json"
-                                                putExtra(Intent.EXTRA_TITLE, BackupHelper.suggestedFileName())
-                                            }
-                                            try {
-                                                backupExportLauncher.launch(intent)
-                                            } catch (_: Exception) {
-                                                Toast.makeText(context, "Máy không mở được hộp thoại lưu file", Toast.LENGTH_LONG).show()
+                                            if (AutoBackupHelper.canWriteSilently(context)) {
+                                                val kind = AutoBackupHelper.Kind.MAIN
+                                                scope.launch {
+                                                    backupBusy = true
+                                                    val ok = AutoBackupHelper.runNow(context, kind)
+                                                    backupBusy = false
+                                                    autoBackupLast = AutoBackupHelper.lastSuccess(context, kind)
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (ok) "Đã sao lưu vào Download/${kind.folder}" else "Không sao lưu được, hãy thử lại",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            } else {
+                                                // Android 9 trở xuống chưa cấp quyền lưu trữ: dùng hộp thoại chọn nơi lưu như cũ
+                                                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                                    type = "application/json"
+                                                    putExtra(Intent.EXTRA_TITLE, BackupHelper.suggestedFileName())
+                                                }
+                                                try {
+                                                    backupExportLauncher.launch(intent)
+                                                } catch (_: Exception) {
+                                                    Toast.makeText(context, "Máy không mở được hộp thoại lưu file", Toast.LENGTH_LONG).show()
+                                                }
                                             }
                                         },
                                         enabled = !backupBusy,
@@ -13239,7 +13257,7 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📤 Xuất file", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📤 Sao lưu", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     GlassPillButton(
                                         onClick = {
@@ -13268,68 +13286,39 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📥 Nhập file", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📥 Khôi phục", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                 }
 
                                 Spacer(modifier = Modifier.height(10.dp))
-                                val onAutoBackupChange: (Boolean) -> Unit = { checked ->
-                                    autoBackupEnabled = checked
-                                    AutoBackupHelper.setEnabled(context, checked)
-                                    if (checked) {
-                                        // Tích chọn xong thì sao lưu luôn bản đầu tiên để chắc chắn ghi file được
-                                        scope.launch {
-                                            backupBusy = true
-                                            val ok = AutoBackupHelper.runNow(context)
-                                            backupBusy = false
-                                            autoBackupLast = AutoBackupHelper.lastSuccess(context)
-                                            backupMessage = if (ok) {
-                                                "✅ Đã bật tự động sao lưu. Bản đầu tiên nằm trong Download/${AutoBackupHelper.FOLDER}."
-                                            } else {
-                                                "⚠️ Đã bật nhưng chưa ghi được file (Android 9 trở xuống cần cấp quyền lưu trữ cho app). App sẽ thử lại sau."
+                                AutoBackupCheckRow(
+                                    title = "Tự động sao lưu ${AutoBackupHelper.INTERVAL_DAYS} ngày/lần",
+                                    subtitle = "Lưu vào Download/${AutoBackupHelper.Kind.MAIN.folder}, chỉ giữ 1 file mới nhất (sao lưu mới sẽ xóa bản cũ). File có thông tin cá nhân nên hãy giữ cẩn thận.",
+                                    checked = autoBackupEnabled,
+                                    lastMillis = autoBackupLast,
+                                    enabled = !backupBusy,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onChange = { checked ->
+                                        autoBackupEnabled = checked
+                                        AutoBackupHelper.setEnabled(context, AutoBackupHelper.Kind.MAIN, checked)
+                                        if (checked) {
+                                            // Tích chọn xong thì sao lưu luôn bản đầu tiên để chắc chắn ghi được file
+                                            scope.launch {
+                                                backupBusy = true
+                                                val ok = AutoBackupHelper.runNow(context, AutoBackupHelper.Kind.MAIN)
+                                                backupBusy = false
+                                                autoBackupLast = AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.MAIN)
+                                                Toast.makeText(
+                                                    context,
+                                                    if (ok) "Đã bật tự động sao lưu, đã sao lưu vào Download/${AutoBackupHelper.Kind.MAIN.folder}"
+                                                    else "Đã bật nhưng chưa ghi được file (Android 9 trở xuống cần cấp quyền lưu trữ). App sẽ thử lại sau",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
                                             }
                                         }
                                     }
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = !backupBusy) { onAutoBackupChange(!autoBackupEnabled) }
-                                ) {
-                                    androidx.compose.material3.Checkbox(
-                                        checked = autoBackupEnabled,
-                                        onCheckedChange = null,
-                                        enabled = !backupBusy,
-                                        colors = androidx.compose.material3.CheckboxDefaults.colors(
-                                            checkedColor = accentCompose,
-                                            uncheckedColor = palette.textSecondary
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            "Tự động sao lưu ${AutoBackupHelper.INTERVAL_DAYS} ngày/lần",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = palette.textPrimary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            "Lưu trên máy vào Download/${AutoBackupHelper.FOLDER}, giữ 4 bản gần nhất. File có thông tin cá nhân nên hãy giữ cẩn thận.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = palette.textSecondary
-                                        )
-                                        if (autoBackupEnabled && autoBackupLast > 0L) {
-                                            Text(
-                                                "Lần gần nhất: " + java.text.SimpleDateFormat(
-                                                    "dd/MM/yyyy HH:mm", java.util.Locale.getDefault()
-                                                ).format(java.util.Date(autoBackupLast)),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = palette.textSecondary
-                                            )
-                                        }
-                                    }
-                                }
+                                )
 
                                 backupMessage?.let { msg ->
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -13361,6 +13350,20 @@ fun ThoiTietAmLichApp() {
                                                     "Hãy mở khóa tab Nhật kí (nhập mã PIN) trước khi sao lưu",
                                                     Toast.LENGTH_LONG
                                                 ).show()
+                                            } else if (AutoBackupHelper.canWriteSilently(context)) {
+                                                backupMessage = null
+                                                val kind = AutoBackupHelper.Kind.DIARY
+                                                scope.launch {
+                                                    backupBusy = true
+                                                    val ok = AutoBackupHelper.runNow(context, kind)
+                                                    backupBusy = false
+                                                    diaryAutoBackupLast = AutoBackupHelper.lastSuccess(context, kind)
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (ok) "Đã sao lưu vào Download/${kind.folder}" else "Không sao lưu được, hãy thử lại",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
                                             } else {
                                                 backupMessage = null
                                                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -13385,7 +13388,7 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📤 Xuất nhật kí", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📤 Sao lưu", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     GlassPillButton(
                                         onClick = {
@@ -13414,14 +13417,51 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📥 Nhập nhật kí", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📥 Khôi phục", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+                                AutoBackupCheckRow(
+                                    title = "Tự động sao lưu nhật kí ${AutoBackupHelper.INTERVAL_DAYS} ngày/lần",
+                                    subtitle = "Lưu vào Download/${AutoBackupHelper.Kind.DIARY.folder}, chỉ giữ 1 file mới nhất. Nhật kí không được mã hóa nên hãy giữ file cẩn thận.",
+                                    checked = diaryAutoBackupEnabled,
+                                    lastMillis = diaryAutoBackupLast,
+                                    enabled = !backupBusy,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onChange = { checked ->
+                                        if (checked && diaryState.pinEnabled && !diaryState.unlocked) {
+                                            Toast.makeText(
+                                                context,
+                                                "Hãy mở khóa tab Nhật kí (nhập mã PIN) trước khi bật tự động sao lưu",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            diaryAutoBackupEnabled = checked
+                                            AutoBackupHelper.setEnabled(context, AutoBackupHelper.Kind.DIARY, checked)
+                                            if (checked) {
+                                                scope.launch {
+                                                    backupBusy = true
+                                                    val ok = AutoBackupHelper.runNow(context, AutoBackupHelper.Kind.DIARY)
+                                                    backupBusy = false
+                                                    diaryAutoBackupLast = AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.DIARY)
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (ok) "Đã bật tự động sao lưu, đã sao lưu vào Download/${AutoBackupHelper.Kind.DIARY.folder}"
+                                                        else "Đã bật nhưng chưa ghi được file (Android 9 trở xuống cần cấp quyền lưu trữ). App sẽ thử lại sau",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
 
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 Text(
-                                    "Chuyển máy: cài ứng dụng trên điện thoại mới, mở thẻ này và bấm \"Nhập file\". " +
+                                    "Chuyển máy: cài ứng dụng trên điện thoại mới, mở thẻ này và bấm \"Khôi phục\". " +
                                         "File có thông tin cá nhân (sinh nhật, ghi chú) nên hãy giữ cẩn thận. " +
                                         "Không gồm việc cần làm trong ngày và dữ liệu thời tiết tạm (sẽ tự cập nhật lại).",
                                     style = MaterialTheme.typography.bodySmall,
@@ -18413,6 +18453,59 @@ private fun SectionHairline(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/** Dòng tích chọn "Tự động sao lưu": ô tích + tiêu đề + mô tả + thời điểm sao lưu gần nhất. */
+@Composable
+private fun AutoBackupCheckRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    lastMillis: Long,
+    enabled: Boolean,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onChange(!checked) }
+    ) {
+        androidx.compose.material3.Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = androidx.compose.material3.CheckboxDefaults.colors(
+                checkedColor = accentColor,
+                uncheckedColor = palette.textSecondary
+            )
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
+            if (checked && lastMillis > 0L) {
+                Text(
+                    "Lần gần nhất: " + java.text.SimpleDateFormat(
+                        "dd/MM/yyyy HH:mm", java.util.Locale.getDefault()
+                    ).format(java.util.Date(lastMillis)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun FlatSwitchRow(
     title: String,

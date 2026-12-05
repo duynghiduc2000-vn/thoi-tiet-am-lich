@@ -733,139 +733,161 @@ object BackupHelper {
 
 
 /**
- * Tự động sao lưu (chỉ lưu trên máy): mỗi 7 ngày ghi 1 file vào Download/backup_weather,
- * giữ 4 bản gần nhất. Được gọi từ [WeatherSyncWorker] (chạy nền mỗi giờ) nên không cần bộ hẹn giờ riêng.
- * Dùng SharedPreferences riêng để các thiết lập này không lẫn vào file sao lưu.
+ * Sao lưu thẳng vào thư mục cố định trên máy, không hiện hộp thoại chọn nơi lưu:
+ *  - Dữ liệu chung  -> Download/backup_weather
+ *  - Nhật kí        -> Download/diary
+ * Mỗi thư mục chỉ giữ 1 file mới nhất: sao lưu xong thành công thì bản cũ bị xóa.
+ * Nếu người dùng tích chọn "Tự động sao lưu", [WeatherSyncWorker] (chạy nền mỗi giờ) sẽ gọi [runIfDue]
+ * và sao lưu khi đã đủ [INTERVAL_DAYS] ngày. Dùng SharedPreferences riêng nên không lẫn vào file sao lưu.
  */
 object AutoBackupHelper {
     const val INTERVAL_DAYS = 7
-    const val FOLDER = "backup_weather"
-    private const val KEEP_FILES = 4
     private const val PREF = "auto_backup_prefs"
-    private const val KEY_ENABLED = "enabled"
-    private const val KEY_LAST = "last_success"
-    private const val FILE_PREFIX = "ThoiTietAmLich_TuDong_"
+
+    enum class Kind(
+        val folder: String,
+        val filePrefix: String,
+        val keyEnabled: String,
+        val keyLast: String
+    ) {
+        MAIN("backup_weather", "ThoiTietAmLich_SaoLuu_", "enabled", "last_success"),
+        DIARY("diary", "ThoiTietAmLich_NhatKi_", "diary_enabled", "diary_last_success")
+    }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
-    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
+    fun isEnabled(context: Context, kind: Kind): Boolean = prefs(context).getBoolean(kind.keyEnabled, false)
 
-    fun setEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    fun setEnabled(context: Context, kind: Kind, enabled: Boolean) {
+        prefs(context).edit().putBoolean(kind.keyEnabled, enabled).apply()
     }
 
-    /** Thời điểm (ms) của lần tự sao lưu thành công gần nhất; 0 nếu chưa có. */
-    fun lastSuccess(context: Context): Long = prefs(context).getLong(KEY_LAST, 0L)
+    /** Thời điểm (ms) của lần sao lưu thành công gần nhất vào thư mục này; 0 nếu chưa có. */
+    fun lastSuccess(context: Context, kind: Kind): Long = prefs(context).getLong(kind.keyLast, 0L)
 
-    fun isDue(context: Context): Boolean {
-        if (!isEnabled(context)) return false
-        val last = lastSuccess(context)
+    /** Android 10+ ghi thẳng được; Android 9 trở xuống cần quyền ghi bộ nhớ (nếu chưa có thì dùng hộp thoại chọn nơi lưu). */
+    fun canWriteSilently(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun isDue(context: Context, kind: Kind): Boolean {
+        if (!isEnabled(context, kind)) return false
+        val last = lastSuccess(context, kind)
         val now = System.currentTimeMillis()
         // last > now: người dùng chỉnh giờ máy lùi -> vẫn cho sao lưu lại
         return last == 0L || last > now || now - last >= INTERVAL_DAYS * 24L * 60 * 60 * 1000
     }
 
-    /** Gọi từ worker nền: chỉ sao lưu khi đã bật và đã đủ 7 ngày. */
-    suspend fun runIfDue(context: Context): Boolean = if (isDue(context)) runNow(context) else false
+    /** Gọi từ worker nền: sao lưu từng mục đã tích chọn và đã đủ hạn. */
+    suspend fun runIfDue(context: Context): Boolean {
+        var any = false
+        for (kind in Kind.values()) {
+            if (isDue(context, kind) && runNow(context, kind)) any = true
+        }
+        return any
+    }
 
-    /** Sao lưu ngay (không cần hộp thoại). Trả về true nếu ghi file thành công. */
-    suspend fun runNow(context: Context): Boolean = withContext(Dispatchers.IO) {
+    /** Sao lưu ngay vào thư mục của [kind], thay bản cũ. Trả về true nếu thành công (nếu lỗi thì bản cũ vẫn còn). */
+    suspend fun runNow(context: Context, kind: Kind): Boolean = withContext(Dispatchers.IO) {
         try {
-            val bytes = BackupHelper.buildBackupJson(context).toByteArray(Charsets.UTF_8)
-            val name = FILE_PREFIX + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".json"
+            val name = kind.filePrefix + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".json"
             val ok = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                writeViaMediaStore(context, name, bytes)
+                writeViaMediaStore(context, kind, name)
             } else {
-                writeLegacy(context, name, bytes)
+                writeLegacy(context, kind, name)
             }
-            if (ok) {
-                prefs(context).edit().putLong(KEY_LAST, System.currentTimeMillis()).apply()
-                try {
-                    trimOld(context)
-                } catch (_: Exception) {
-                }
-            }
+            if (ok) prefs(context).edit().putLong(kind.keyLast, System.currentTimeMillis()).apply()
             ok
         } catch (_: Exception) {
             false
         }
     }
 
+    private suspend fun exportInto(context: Context, kind: Kind, uri: android.net.Uri): Boolean =
+        when (kind) {
+            Kind.MAIN -> BackupHelper.exportToUri(context, uri)
+            Kind.DIARY -> DiaryStore.exportAllToUri(context, uri)
+        }
+
     @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
-    private fun writeViaMediaStore(context: Context, name: String, bytes: ByteArray): Boolean {
+    private suspend fun writeViaMediaStore(context: Context, kind: Kind, name: String): Boolean {
         val resolver = context.contentResolver
+        val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val relPath = android.os.Environment.DIRECTORY_DOWNLOADS + "/" + kind.folder
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
             put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
-            put(
-                android.provider.MediaStore.Downloads.RELATIVE_PATH,
-                android.os.Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER
-            )
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, relPath)
             put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
         }
-        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
-        return try {
-            val out = resolver.openOutputStream(uri) ?: throw java.io.IOException("Không mở được luồng ghi")
-            out.use { it.write(bytes) }
-            values.clear()
-            values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            true
+        val uri = resolver.insert(collection, values) ?: return false
+        val ok = try {
+            exportInto(context, kind, uri)
         } catch (_: Exception) {
+            false
+        }
+        if (!ok) {
             try {
                 resolver.delete(uri, null, null)
             } catch (_: Exception) {
             }
-            false
+            return false
         }
-    }
-
-    /** Android 9 trở xuống: ghi thẳng vào Download/backup_weather, cần quyền ghi bộ nhớ đã được cấp. */
-    private fun writeLegacy(context: Context, name: String, bytes: ByteArray): Boolean {
-        if (androidx.core.content.ContextCompat.checkSelfPermission(
-                context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) return false
-        val dir = java.io.File(
-            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
-            FOLDER
-        )
-        if (!dir.exists() && !dir.mkdirs()) return false
-        java.io.File(dir, name).writeBytes(bytes)
-        return true
-    }
-
-    /** Giữ [KEEP_FILES] bản mới nhất, xóa các bản tự động cũ hơn (chỉ xóa được file do chính app tạo). */
-    private fun trimOld(context: Context) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            val resolver = context.contentResolver
-            val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
-            val ids = ArrayList<Long>()
+        try {
+            values.clear()
+            values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (_: Exception) {
+        }
+        // Ghi xong bản mới thành công -> xóa các bản cũ (chỉ xóa được file do chính app tạo)
+        try {
+            val newId = android.content.ContentUris.parseId(uri)
+            val oldIds = ArrayList<Long>()
             resolver.query(
                 collection,
                 arrayOf(android.provider.MediaStore.Downloads._ID),
                 "${android.provider.MediaStore.Downloads.RELATIVE_PATH} = ? AND " +
                     "${android.provider.MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
-                arrayOf(android.os.Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER + "/", "$FILE_PREFIX%"),
-                "${android.provider.MediaStore.Downloads.DATE_ADDED} DESC, ${android.provider.MediaStore.Downloads._ID} DESC"
+                arrayOf("$relPath/", "${kind.filePrefix}%"),
+                null
             )?.use { c ->
-                while (c.moveToNext()) ids.add(c.getLong(0))
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    if (id != newId) oldIds.add(id)
+                }
             }
-            for (id in ids.drop(KEEP_FILES)) {
+            for (id in oldIds) {
                 try {
                     resolver.delete(android.content.ContentUris.withAppendedId(collection, id), null, null)
                 } catch (_: Exception) {
                 }
             }
-        } else {
-            val dir = java.io.File(
-                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
-                FOLDER
-            )
-            dir.listFiles { f -> f.name.startsWith(FILE_PREFIX) }
-                ?.sortedByDescending { it.name }
-                ?.drop(KEEP_FILES)
-                ?.forEach { it.delete() }
+        } catch (_: Exception) {
         }
+        return true
+    }
+
+    /** Android 9 trở xuống: ghi thẳng vào Download/<thư mục>, cần quyền ghi bộ nhớ đã được cấp. */
+    private suspend fun writeLegacy(context: Context, kind: Kind, name: String): Boolean {
+        if (!canWriteSilently(context)) return false
+        val dir = java.io.File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+            kind.folder
+        )
+        if (!dir.exists() && !dir.mkdirs()) return false
+        val file = java.io.File(dir, name)
+        val ok = try {
+            exportInto(context, kind, android.net.Uri.fromFile(file))
+        } catch (_: Exception) {
+            false
+        }
+        if (!ok) {
+            file.delete()
+            return false
+        }
+        dir.listFiles { f -> f.name.startsWith(kind.filePrefix) && f.name != name }?.forEach { it.delete() }
+        return true
     }
 }
