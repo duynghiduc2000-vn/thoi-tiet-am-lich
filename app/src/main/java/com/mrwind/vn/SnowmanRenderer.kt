@@ -114,6 +114,8 @@ internal object SnowmanArt {
         }
         fun sphere(cx: Float, cy: Float, r: Float, hx: Float, hy: Float) {
             p.style = Paint.Style.FILL
+            // Đặt lại alpha 255: Paint còn giữ alpha của bóng đổ vẽ trước đó (0x66) và alpha này nhân vào cả shader => thân/đầu bị mờ
+            p.color = Color.WHITE
             p.shader = RadialGradient(
                 x(hx), y(hy), s(r * 1.9f),
                 intArrayOf(0xFFFFFFFF.toInt(), 0xFFE6ECF5.toInt(), 0xFFB4C2D8.toInt()),
