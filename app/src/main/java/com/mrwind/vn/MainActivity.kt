@@ -10381,6 +10381,13 @@ fun ThoiTietAmLichApp() {
                         hd = topWeatherFxHd,
                         modifier = Modifier.fillMaxSize()
                     )
+                    // Hiệu ứng Tết (đang để chế độ test: luôn bật, dùng chung công tắc với hiệu ứng thời tiết nền)
+                    TetCanvasEffect(
+                        latitude = weather.latitude.toDouble(),
+                        isDark = palette.isDark,
+                        isActive = canAnimateVisuals,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
                 Scaffold(
