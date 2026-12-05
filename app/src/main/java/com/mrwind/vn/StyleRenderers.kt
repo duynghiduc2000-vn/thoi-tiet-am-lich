@@ -8,8 +8,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -17,6 +19,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Một "renderer" = một kiểu widget: biết layout nào và đổ dữ liệu vào ra sao.
@@ -1177,5 +1180,252 @@ object EventRenderer : StyleRenderer {
             views.setTextViewText(t.num, e.daysLeft.toString())
             views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 22f)
         }
+    }
+}
+
+// =====================================================================================
+// Kiểu "Giáng sinh" (khung 4x3): đồng hồ kim có 12 bóng đèn quanh mặt, ngôi sao ở đỉnh (12 giờ); bên phải 4 chip
+// (ngày dương, âm lịch, thời tiết, vị trí); chip dưới cùng đếm ngày Giáng sinh trong tháng 12 (1/12..25/12); các ngày còn lại của năm thì chip này
+// chuyển sang sự kiện sắp tới gần nhất (UpcomingEvents: sự kiện người dùng thêm đứng trước, không có mới đến lễ hằng năm).
+// Nền thẻ = kính, đồng hồ + các chip = ô lõm (cùng bộ drawable bg_w_bento_*). Mặt đồng hồ vẽ bằng Bitmap (XmasDial),
+// kim là AnalogClock nên tự chạy theo phút. Chữ Sáng / Tối: bật kim + chữ tối khi Trong suốt.
+// =====================================================================================
+object XmasRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_xmas
+
+    /** Ngày đếm ngược tới: 25/12. Muốn đếm tới đêm Giáng sinh thì đổi XMAS_DAY thành 24. */
+    private const val XMAS_MONTH = Calendar.DECEMBER
+    private const val XMAS_DAY = 25
+
+    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val GOLD = Color.parseColor("#FFC247")
+    private val GOLD_DARK = Color.parseColor("#B7791F")
+
+    private class BottomChip(val text: String, val whenText: String)
+
+    private fun pad(n: Int) = n.toString().padStart(2, '0')
+
+    private fun bottomChip(context: Context): BottomChip {
+        val now = trueCalendar(VN_TZ)
+        val m = now.get(Calendar.MONTH)
+        val d = now.get(Calendar.DAY_OF_MONTH)
+        val xmasText = "${pad(XMAS_DAY)}/${pad(XMAS_MONTH + 1)}"
+
+        // Từ 1/12 đến hết 25/12: đếm ngược Giáng sinh. Các ngày còn lại trong năm: sự kiện sắp tới gần nhất.
+        if (m == XMAS_MONTH && d <= XMAS_DAY) {
+            val left = XMAS_DAY - d
+            return if (left <= 0) BottomChip("Hôm nay là Giáng sinh", xmasText)
+            else BottomChip("Còn $left ngày đến Giáng sinh", xmasText)
+        }
+
+        val e = (try { UpcomingEvents.next(context, 1).firstOrNull() } catch (_: Exception) { null })
+            ?: return BottomChip("Chưa có sự kiện sắp tới", "")
+        val text = if (e.daysLeft <= 0) "Hôm nay: ${e.title}" else "Còn ${e.daysLeft} ngày đến ${e.title}"
+        return BottomChip(text, e.dateText.take(5)) // "06/01/2027 · 29/11 ÂL" -> "06/01"
+    }
+
+    /** "Nghị Đức, Lâm Đồng, Việt Nam" -> "Nghị Đức, Lâm Đồng". */
+    private fun placeOf(raw: String, fallback: String): String {
+        val parts = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
+            parts.dropLast(1)
+        } else parts
+        return trimmed.take(2).joinToString(", ").ifEmpty { fallback }
+    }
+
+    /** Viền chip âm lịch vẽ sẵn bằng Bitmap (setColorFilter tô kín hình chỉ có stroke nên không dùng drawable). */
+    private fun pillOutline(color: Int, w: Int = 360, h: Int = 70, stroke: Float = 2.5f): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            this.color = Color.argb(0xB3, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        val r = h / 2f
+        Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+        return bmp
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.XMAS, R.drawable.bg_w_bento_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.XMAS)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.XMAS) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.XMAS)
+        val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+        val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+        val gold = if (dark) GOLD_DARK else GOLD
+
+        // Đồng hồ: mặt số (Bitmap) + kim (AnalogClock sáng / tối; đặt rõ cả hai chiều vì launcher giữ view cũ)
+        views.setImageViewBitmap(R.id.w_xmas_dial, XmasDial.render(dark))
+        views.setViewVisibility(R.id.w_xmas_hands, if (dark) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.w_xmas_hands_dark, if (dark) View.VISIBLE else View.GONE)
+        views.setTextColor(R.id.w_xmas_time, secondary)
+
+        // Chip ngày dương (loang màu chủ đề) + chip dưới
+        views.setInt(R.id.w_xmas_date_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_xmas_date_tint, "setImageAlpha", 140)
+        views.setInt(R.id.w_xmas_chip_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_xmas_chip_tint, "setImageAlpha", 80)
+        val c = trueCalendar(VN_TZ)
+        views.setTextViewText(R.id.w_xmas_weekday, d.weekdayFull)
+        views.setTextColor(R.id.w_xmas_weekday, secondary)
+        views.setTextViewText(
+            R.id.w_xmas_date,
+            "${pad(c.get(Calendar.DAY_OF_MONTH))}/${pad(c.get(Calendar.MONTH) + 1)}/${c.get(Calendar.YEAR)}"
+        )
+        views.setTextColor(R.id.w_xmas_date, primary)
+
+        // Chip âm lịch: viền + chữ màu chủ đề
+        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(accent))
+        views.setTextViewText(R.id.w_lunar_line, d.lunarShort)
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        // Chip thời tiết: icon vector (không nhận ra thì emoji dự phòng)
+        val kind = WeatherRenderer.kindOf(d.emoji)
+        if (kind != null) {
+            views.setImageViewResource(R.id.w_xmas_wx, WeatherRenderer.drawableOf(kind))
+            views.setInt(R.id.w_xmas_wx, "setColorFilter", if (kind == WeatherRenderer.Kind.THUNDER) GOLD else primary)
+            views.setViewVisibility(R.id.w_xmas_wx, View.VISIBLE)
+            views.setViewVisibility(R.id.w_emoji, View.GONE)
+        } else {
+            views.setTextViewText(R.id.w_emoji, d.emoji)
+            views.setViewVisibility(R.id.w_emoji, View.VISIBLE)
+            views.setViewVisibility(R.id.w_xmas_wx, View.GONE)
+        }
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Chip vị trí
+        val rawLoc = try { AppPrefs.getWeather(context).locationName } catch (_: Exception) { "" }
+        views.setTextViewText(R.id.w_loc, "📍 ${placeOf(rawLoc, d.location)}")
+        views.setTextColor(R.id.w_loc, primary)
+
+        // Chip dưới cùng
+        val chip = bottomChip(context)
+        views.setTextViewText(R.id.w_xmas_text, chip.text)
+        views.setTextColor(R.id.w_xmas_text, primary)
+        views.setTextViewText(R.id.w_xmas_when, chip.whenText)
+        views.setTextColor(R.id.w_xmas_when, gold)
+    }
+}
+
+/**
+ * Mặt đồng hồ Giáng sinh: 11 bóng đèn màu + ngôi sao ở 12 giờ, mặt kính lõm, vạch giờ, số 12/3/6/9.
+ * Bitmap vuông; tâm mặt = tâm ảnh, bán kính mặt = 0,4225 cạnh (khớp với kim vẽ trong xmas_hand_*.xml, khung 400x400).
+ * Muốn đổi màu bóng đèn: sửa BULBS. Giờ số nhỏ dưới tâm là TextClock trong layout.
+ */
+internal object XmasDial {
+    private val BULBS = intArrayOf(
+        0xFFFF5252.toInt(), // đỏ
+        0xFFFFD740.toInt(), // vàng
+        0xFF40C4FF.toInt(), // xanh dương
+        0xFF69F0AE.toInt(), // xanh lá
+        0xFFFF80AB.toInt()  // hồng
+    )
+
+    fun render(dark: Boolean, size: Int = 520): Bitmap {
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val s = size.toFloat()
+        val c = s / 2f
+        val faceR = s * 0.4225f
+        val ringR = s * 0.4425f
+        val bulbR = s * 0.058f
+        val dotR = s * 0.026f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // ---- Mặt kính lõm: nền tối, thân sáng chéo, vệt sáng mép trên, bóng đáy, viền ----
+        p.style = Paint.Style.FILL
+        p.color = 0x33000000
+        cv.drawCircle(c, c, faceR, p)
+        p.shader = LinearGradient(c - faceR, c - faceR, c + faceR, c + faceR, 0x38FFFFFF, 0x0AFFFFFF, Shader.TileMode.CLAMP)
+        cv.drawCircle(c, c, faceR, p)
+        p.shader = LinearGradient(
+            0f, c - faceR, 0f, c + faceR,
+            intArrayOf(0x38FFFFFF, 0x00FFFFFF, 0x00000000, 0x40000000),
+            floatArrayOf(0f, 0.16f, 0.78f, 1f), Shader.TileMode.CLAMP
+        )
+        cv.drawCircle(c, c, faceR, p)
+        p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.009f
+        p.color = 0x8CFFFFFF.toInt()
+        cv.drawCircle(c, c, faceR, p)
+
+        val ink = if (dark) 0xFF1C1B1F.toInt() else 0xFFFFFFFF.toInt()
+        fun inkA(a: Int) = (ink and 0x00FFFFFF) or (a shl 24)
+
+        // ---- Cung sáng trang trí ở góc trên trái ----
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = s * 0.017f
+        p.color = inkA(0x80)
+        val arcR = faceR * 0.87f
+        cv.drawArc(RectF(c - arcR, c - arcR, c + arcR, c + arcR), 218f, 41f, false, p)
+
+        // ---- 12 vạch giờ ----
+        p.strokeWidth = s * 0.011f
+        p.color = inkA(0xB0)
+        for (i in 0 until 12) {
+            val a = Math.toRadians(i * 30.0)
+            val sin = Math.sin(a).toFloat(); val cos = Math.cos(a).toFloat()
+            cv.drawLine(c + sin * faceR * 0.68f, c - cos * faceR * 0.68f, c + sin * faceR * 0.79f, c - cos * faceR * 0.79f, p)
+        }
+
+        // ---- Số 12 / 3 / 6 / 9 ----
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkA(0xE6)
+            textSize = s * 0.072f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val fm = tp.fontMetrics
+        val numR = faceR * 0.48f
+        val numbers = listOf(0 to "12", 3 to "3", 6 to "6", 9 to "9")
+        for ((h, label) in numbers) {
+            val a = Math.toRadians(h * 30.0)
+            cv.drawText(label, c + Math.sin(a).toFloat() * numR, c - Math.cos(a).toFloat() * numR - (fm.ascent + fm.descent) / 2f, tp)
+        }
+
+        // ---- 11 bóng đèn (giờ 1..11) + ngôi sao ở 12 giờ ----
+        p.style = Paint.Style.FILL
+        for (i in 1 until 12) {
+            val a = Math.toRadians(i * 30.0)
+            val x = c + Math.sin(a).toFloat() * ringR
+            val y = c - Math.cos(a).toFloat() * ringR
+            val color = BULBS[(i - 1) % BULBS.size]
+            p.color = (color and 0x00FFFFFF) or (0x55 shl 24) // quầng mờ
+            cv.drawCircle(x, y, bulbR, p)
+            p.color = color
+            cv.drawCircle(x, y, dotR, p)
+        }
+        // Ngôi sao: đĩa sáng lớn hơn bóng một chút, sao vàng 5 cánh
+        val sx = c
+        val sy = c - ringR
+        val discR = bulbR * 1.25f
+        p.color = 0x70FFFFFF
+        cv.drawCircle(sx, sy, discR, p)
+        val star = Path()
+        val outer = discR * 0.78f
+        val inner = outer * 0.45f
+        for (k in 0 until 10) {
+            val r = if (k % 2 == 0) outer else inner
+            val a = Math.toRadians(-90.0 + k * 36.0)
+            val px = sx + Math.cos(a).toFloat() * r
+            val py = sy + Math.sin(a).toFloat() * r
+            if (k == 0) star.moveTo(px, py) else star.lineTo(px, py)
+        }
+        star.close()
+        p.color = 0xFFFFC857.toInt()
+        cv.drawPath(star, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.006f
+        p.strokeJoin = Paint.Join.ROUND
+        p.color = 0xFFFFE9A8.toInt()
+        cv.drawPath(star, p)
+        return bmp
     }
 }
