@@ -403,6 +403,25 @@ object BirthdayHelper {
         return jdToDate(jd)
     }
 
+    /**
+     * TẤT CẢ ngày dương lịch rơi vào năm dương [solarYear] của một ngày lễ / sự kiện.
+     * Ngày âm tháng 11-12 hoặc tháng 1-2 có thể rơi vào CẢ HAI đầu của cùng một năm dương
+     * (vd 13/11 ÂL: 01/01/2026 và 21/12/2026), nên không thể chỉ trả về một ngày như resolveSolarDateForHoliday.
+     */
+    fun resolveAllSolarDatesForHoliday(holiday: HolidayDefinition, solarYear: Int): List<Triple<Int, Int, Int>> {
+        return when (holiday.calendarType) {
+            HolidayCalendarType.SOLAR -> listOf(Triple(holiday.day, holiday.month, solarYear))
+            HolidayCalendarType.LUNAR -> (solarYear - 1..solarYear + 1).mapNotNull { ly ->
+                lunarToSolar(holiday.day, holiday.month, ly, holiday.isLunarLeapMonth)
+                    ?.takeIf { it.year == solarYear }
+                    ?.let { Triple(it.day, it.month, it.year) }
+            }.distinct()
+        }
+    }
+
+    private fun holidayFallsOn(holiday: HolidayDefinition, year: Int, day: Int, month: Int): Boolean =
+        resolveAllSolarDatesForHoliday(holiday, year).any { it.first == day && it.second == month }
+
     fun resolveSolarDateForHoliday(holiday: HolidayDefinition, solarYear: Int): Triple<Int, Int, Int>? {
         return when (holiday.calendarType) {
             HolidayCalendarType.SOLAR -> Triple(holiday.day, holiday.month, solarYear)
@@ -827,16 +846,6 @@ object BirthdayHelper {
         }
     }
 
-    /**
-     * Lễ mặc định đang được bật nhắc (cùng điều kiện với getActiveHolidaysForToday).
-     * Dùng cho widget kiểu "Sự kiện" (UpcomingEvents.kt).
-     */
-    internal fun enabledBaseHolidays(context: Context): List<HolidayDefinition> {
-        if (!isHolidayReminderEnabled(context)) return emptyList()
-        val enabledIds = getEnabledHolidayIds(context) ?: return DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS
-        return DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.filter { it.id in enabledIds }
-    }
-
     fun getActiveHolidaysForToday(context: Context): List<ActiveHolidayAlert> {
         val customHolidays = customEventsAsHolidays(context)
         val baseHolidays = if (!isHolidayReminderEnabled(context)) {
@@ -867,14 +876,12 @@ object BirthdayHelper {
 
         val result = mutableListOf<ActiveHolidayAlert>()
         for (h in holidays) {
-            val todaySolar = resolveSolarDateForHoliday(h, tYear)
-            if (todaySolar != null && todaySolar.first == tDay && todaySolar.second == tMonth) {
+            if (holidayFallsOn(h, tYear, tDay, tMonth)) {
                 result.add(ActiveHolidayAlert(h, HolidayReminderTiming.ON_DAY, todayKey))
                 continue
             }
 
-            val tomorrowSolar = resolveSolarDateForHoliday(h, tmYear)
-            if (tomorrowSolar != null && tomorrowSolar.first == tmDay && tomorrowSolar.second == tmMonth) {
+            if (holidayFallsOn(h, tmYear, tmDay, tmMonth)) {
                 result.add(ActiveHolidayAlert(h, HolidayReminderTiming.DAY_BEFORE, tomorrowKey))
             }
         }

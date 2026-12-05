@@ -15,16 +15,47 @@ data class UpcomingEvent(
 )
 
 /**
- * Gom sự kiện từ 3 nguồn rồi lấy [limit] sự kiện gần nhất (kể cả hôm nay):
- *   1) Sinh nhật + sự kiện âm lịch người dùng tự thêm (giỗ...)  -> AppPrefs
- *   2) Lễ / Tết mặc định đang bật nhắc                          -> BirthdayHelper.enabledBaseHolidays
- *   3) Sự kiện thêm tay (nút "Thêm sự kiện")                    -> ManualEventHelper
- * Bỏ qua sự kiện thêm tay lặp HÀNG NGÀY (lúc nào cũng "hôm nay", chiếm chỗ vô ích).
- * Cùng một ngày thì nguồn của người dùng (1) đứng trước lễ mặc định (2).
+ * Gom sự kiện rồi chọn [limit] sự kiện gần nhất (kể cả hôm nay):
+ *   1) Sinh nhật + sự kiện riêng / nhắc giỗ (âm lịch)  -> AppPrefs
+ *   2) Sự kiện nhập ở tab Lịch tháng                   -> ManualEventHelper
+ *   3) TẤT CẢ lễ mặc định của app (Tết, Giáng sinh, 22/12...), luôn hiện, không phụ thuộc công tắc nhắc lễ
+ * Bỏ qua sự kiện nhập tay lặp HÀNG NGÀY (lúc nào cũng "hôm nay", chiếm chỗ vô ích).
+ * ƯU TIÊN: sự kiện tự thêm (1, 2) trong vòng PRIORITY_DAYS (30) ngày tới luôn đứng trước lễ (3);
+ * phần còn lại (sự kiện tự thêm xa hơn 30 ngày + lễ) xếp chung theo ngày gần nhất.
  */
 object UpcomingEvents {
     private val VN: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
     private const val DAY_MS = 24L * 60 * 60 * 1000
+
+    /** Sự kiện tự thêm còn trong vòng số ngày này thì luôn đứng trước lễ. Đổi số này nếu muốn ưu tiên xa / gần hơn. */
+    private const val PRIORITY_DAYS = 30
+
+    /**
+     * Tên NGẮN hiển thị cho các lễ mặc định (id lấy từ BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS),
+     * để tên dài không bị cắt "..." trên ô. Lễ nào không có ở đây thì dùng nguyên tên của app.
+     */
+    private val SHORT_NAMES: Map<String, String> = mapOf(
+        "solar_01_01" to "Tết Dương lịch",
+        "solar_14_02" to "Lễ Tình nhân (Valentine)",
+        "solar_08_03" to "Quốc tế Phụ nữ 8/3",
+        "solar_26_03" to "Thành lập Đoàn 26/3",
+        "solar_30_04" to "Giải phóng miền Nam 30/4",
+        "solar_01_05" to "Quốc tế Lao động",
+        "solar_01_06" to "Quốc tế Thiếu nhi",
+        "solar_19_08" to "Cách mạng Tháng Tám 19/8",
+        "solar_02_09" to "Quốc khánh 2/9",
+        "solar_10_10" to "Giải phóng Thủ đô 10/10",
+        "solar_20_10" to "Phụ nữ Việt Nam 20/10",
+        "solar_31_10" to "Halloween",
+        "solar_19_11" to "Quốc tế Đàn ông",
+        "solar_20_11" to "Nhà giáo Việt Nam 20/11",
+        "solar_22_12" to "Thành lập Quân đội 22/12",
+        "solar_24_12" to "Đêm Giáng sinh",
+        "solar_25_12" to "Lễ Giáng sinh",
+        "lunar_15_04" to "Lễ Phật Đản",
+        "lunar_15_07" to "Lễ Vu Lan",
+        "lunar_23_12" to "Ông Công Ông Táo"
+    )
 
     private fun startOfToday(): Calendar = Calendar.getInstance(VN).apply {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -54,15 +85,22 @@ object UpcomingEvents {
         return null
     }
 
-    /** Lần diễn ra kế tiếp (>= hôm nay) của ngày âm lịch trong [h], trả về ngày dương tương ứng. */
+    /**
+     * Lần diễn ra kế tiếp (>= hôm nay) của ngày âm lịch trong [h], trả về ngày dương tương ứng.
+     * Duyệt MỌI ngày dương của năm nay và năm sau rồi lấy ngày gần nhất (một ngày âm có thể rơi vào cả
+     * đầu lẫn cuối cùng một năm dương, nên không được dừng ở kết quả đầu tiên).
+     */
     private fun nextLunar(h: HolidayDefinition, today: Calendar): Triple<Int, Int, Int>? {
         val y0 = today.get(Calendar.YEAR)
+        var best: Triple<Int, Int, Int>? = null
+        var bestLeft = Int.MAX_VALUE
         for (y in y0..y0 + 1) {
-            val s = BirthdayHelper.resolveSolarDateForHoliday(h, y) ?: continue
-            val left = daysUntil(s.first, s.second, s.third, today.timeInMillis) ?: continue
-            if (left >= 0) return s
+            for (s in BirthdayHelper.resolveAllSolarDatesForHoliday(h, y)) {
+                val left = daysUntil(s.first, s.second, s.third, today.timeInMillis) ?: continue
+                if (left in 0 until bestLeft) { best = s; bestLeft = left }
+            }
         }
-        return null
+        return best
     }
 
     fun next(context: Context, limit: Int = 2): List<UpcomingEvent> {
@@ -106,7 +144,7 @@ object UpcomingEvents {
             addSolar(title, b.day, b.month)
         }
 
-        // 3) Sự kiện thêm tay (các lần diễn ra trong 366 ngày tới)
+        // 2) Sự kiện nhập ở tab Lịch tháng (các lần diễn ra trong 366 ngày tới)
         val to = todayMs + 366L * DAY_MS
         for (ev in ManualEventHelper.loadAll(context)) {
             if (ev.repeat == EventRepeat.DAILY) continue
@@ -119,16 +157,21 @@ object UpcomingEvents {
             out.add(UpcomingEvent(ev.title.trim().ifEmpty { "Sự kiện" }, fmt(d, m, y), left))
         }
 
-        // 2) Lễ / Tết mặc định đang bật (nguồn của người dùng ở trên đứng trước khi cùng ngày: sortedBy là sắp xếp ổn định)
-        for (h in BirthdayHelper.enabledBaseHolidays(context)) {
-            if (h.calendarType == HolidayCalendarType.LUNAR) {
-                // Bỏ phần "(10/3 Âm lịch)" ở cuối tên vì ngày âm đã hiện ở dòng ngày
-                addLunar(h.title.replace(Regex("\\s*\\(.*\\)\\s*$"), ""), h)
-            } else {
-                addSolar(h.title, h.day, h.month)
-            }
+        // Sự kiện tự thêm (1 + 2) trong vòng PRIORITY_DAYS ngày tới được ưu tiên: sắp theo ngày, đứng TRƯỚC mọi lễ.
+        // Sự kiện tự thêm xa hơn thì xếp chung với lễ theo ngày gần nhất.
+        val userNear = out.filter { it.daysLeft <= PRIORITY_DAYS }.sortedBy { it.daysLeft }
+        val rest = out.filter { it.daysLeft > PRIORITY_DAYS }.toMutableList()
+        out.clear()
+        out.addAll(rest)
+
+        // 3) Toàn bộ lễ mặc định của app, luôn hiện, không phụ thuộc công tắc nhắc lễ.
+        //    Chỉ lấp vào chỗ còn trống sau các sự kiện tự thêm.
+        for (h in BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS) {
+            val name = SHORT_NAMES[h.id]
+                ?: if (h.calendarType == HolidayCalendarType.LUNAR) h.title.replace(Regex("\\s*\\(.*\\)\\s*$"), "") else h.title
+            if (h.calendarType == HolidayCalendarType.LUNAR) addLunar(name, h) else addSolar(name, h.day, h.month)
         }
 
-        return out.sortedBy { it.daysLeft }.take(limit)
+        return (userNear + out.sortedBy { it.daysLeft }).take(limit)
     }
 }
