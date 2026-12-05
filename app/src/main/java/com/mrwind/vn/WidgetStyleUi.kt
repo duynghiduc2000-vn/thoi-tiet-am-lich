@@ -222,6 +222,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.EVENT -> "Nền"
     WidgetStyle.XMAS -> "Nền"
     WidgetStyle.XMAS2 -> "Nền"
+    WidgetStyle.PINE -> "Nền"
     else -> null
 }
 
