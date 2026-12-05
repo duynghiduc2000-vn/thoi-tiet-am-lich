@@ -42,7 +42,8 @@ enum class WidgetStyle(
     VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, false, 250),
     WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, false, 262),
     GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, false, 250),
-    PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, false, 250);
+    PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, false, 250),
+    NEON("Neon", "Thành phố neon về đêm, giờ phát sáng, trời đổi theo giờ và thời tiết", NeonWidget::class.java, false, 176);
 
     /** Bộ vẽ của kiểu cố định. GLASS = null vì đã có code riêng trong WeatherLunarWidget. */
     val renderer: StyleRenderer?
@@ -65,6 +66,7 @@ enum class WidgetStyle(
             WEATHER -> WeatherRenderer
             GRADIENT -> GradientRenderer
             PAINTING -> PaintingRenderer
+            NEON -> NeonRenderer
         }
 }
 
