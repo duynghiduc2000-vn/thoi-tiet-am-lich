@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Mặt số" trong suốt cho AnalogClock của widget Giáng sinh. Mặt đồng hồ thật (bóng đèn, ngôi sao, vạch giờ)
+     được vẽ bằng Bitmap ở XmasRenderer. Kích thước 400dp LỚN hơn mọi khung widget để AnalogClock luôn tự thu nhỏ
+     cho vừa khung, kim thu nhỏ theo cùng tỉ lệ với mặt số. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <size android:width="400dp" android:height="400dp" />
+    <solid android:color="#00000000" />
+</shape>
