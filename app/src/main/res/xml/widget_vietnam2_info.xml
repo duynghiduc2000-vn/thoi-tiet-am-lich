@@ -3,7 +3,7 @@
     android:initialLayout="@layout/widget_vietnam2"
     android:previewLayout="@layout/widget_vietnam2"
     android:minWidth="250dp"
-    android:minHeight="190dp"
+    android:minHeight="200dp"
     android:targetCellWidth="4"
     android:targetCellHeight="3"
     android:resizeMode="horizontal|vertical"
