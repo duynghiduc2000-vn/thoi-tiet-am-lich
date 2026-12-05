@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trên vòng tròn nhiệt độ. Drawable TRẮNG có alpha, SnowmanRenderer nhuộm bằng màu chủ đề
+     qua setColorFilter (cùng cách bg_w_bento_tint). Đậm / nhạt: sửa alpha #B0 / #5C, hoặc setImageAlpha trong renderer. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:centerColor="#5CFFFFFF"
+                android:centerX="0.2"
+                android:centerY="0.85"
+                android:endColor="#14FFFFFF"
+                android:gradientRadius="110%p"
+                android:startColor="#B0FFFFFF"
+                android:type="radial" />
+        </shape>
+    </item>
+
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:centerX="0.9"
+                android:centerY="0.08"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="60%p"
+                android:startColor="#4DFFFFFF"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>
