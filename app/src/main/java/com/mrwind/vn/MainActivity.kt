@@ -8928,6 +8928,8 @@ fun ThoiTietAmLichApp() {
     // ----- Sao lưu & chuyển máy -----
     var backupBusy by remember { mutableStateOf(false) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
+    var autoBackupEnabled by remember { mutableStateOf(AutoBackupHelper.isEnabled(context)) }
+    var autoBackupLast by remember { mutableStateOf(AutoBackupHelper.lastSuccess(context)) }
     var pendingRestore by remember { mutableStateOf<BackupHelper.ParsedBackup?>(null) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
@@ -13267,6 +13269,65 @@ fun ThoiTietAmLichApp() {
                                             .height(48.dp)
                                     ) {
                                         Text("📥 Nhập file", fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+                                val onAutoBackupChange: (Boolean) -> Unit = { checked ->
+                                    autoBackupEnabled = checked
+                                    AutoBackupHelper.setEnabled(context, checked)
+                                    if (checked) {
+                                        // Tích chọn xong thì sao lưu luôn bản đầu tiên để chắc chắn ghi file được
+                                        scope.launch {
+                                            backupBusy = true
+                                            val ok = AutoBackupHelper.runNow(context)
+                                            backupBusy = false
+                                            autoBackupLast = AutoBackupHelper.lastSuccess(context)
+                                            backupMessage = if (ok) {
+                                                "✅ Đã bật tự động sao lưu. Bản đầu tiên nằm trong Download/${AutoBackupHelper.FOLDER}."
+                                            } else {
+                                                "⚠️ Đã bật nhưng chưa ghi được file (Android 9 trở xuống cần cấp quyền lưu trữ cho app). App sẽ thử lại sau."
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = !backupBusy) { onAutoBackupChange(!autoBackupEnabled) }
+                                ) {
+                                    androidx.compose.material3.Checkbox(
+                                        checked = autoBackupEnabled,
+                                        onCheckedChange = null,
+                                        enabled = !backupBusy,
+                                        colors = androidx.compose.material3.CheckboxDefaults.colors(
+                                            checkedColor = accentCompose,
+                                            uncheckedColor = palette.textSecondary
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "Tự động sao lưu ${AutoBackupHelper.INTERVAL_DAYS} ngày/lần",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = palette.textPrimary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            "Lưu trên máy vào Download/${AutoBackupHelper.FOLDER}, giữ 4 bản gần nhất. File có thông tin cá nhân nên hãy giữ cẩn thận.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.textSecondary
+                                        )
+                                        if (autoBackupEnabled && autoBackupLast > 0L) {
+                                            Text(
+                                                "Lần gần nhất: " + java.text.SimpleDateFormat(
+                                                    "dd/MM/yyyy HH:mm", java.util.Locale.getDefault()
+                                                ).format(java.util.Date(autoBackupLast)),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = palette.textSecondary
+                                            )
+                                        }
                                     }
                                 }
 
