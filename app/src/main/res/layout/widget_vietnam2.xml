@@ -2,7 +2,7 @@
 <!-- Kiểu "Việt Nam 2" — Hải đồ đêm (4x3).
      Lớp dưới: ảnh bản đồ (w_vn2_map, vẽ bởi VietnamMap.renderNight) căn sát mép phải, cao bằng widget.
      Lớp trên: cột trái = chip địa điểm, giờ serif đậm, ngày dương, ngày âm, viên thuốc kính thời tiết.
-     Nền w_root = bg_w_vietnam2_card (bị thay bằng trong suốt khi chọn "Trong suốt"; ảnh bản đồ vẫn giữ).
+     Nền w_root = bg_w_vietnam2_card (kính khói) (bị thay bằng trong suốt khi chọn "Trong suốt"; ảnh bản đồ vẫn giữ).
      Id chung: w_root, w_weather_block, w_clock. Chỉ dùng view RemoteViews cho phép (không dùng <View> trơn). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
@@ -81,7 +81,7 @@
                     android:format24Hour="HH"
                     android:includeFontPadding="false"
                     android:textColor="#FFFFFF"
-                    android:textSize="40dp"
+                    android:textSize="46dp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/w_colon"
@@ -92,7 +92,7 @@
                     android:includeFontPadding="false"
                     android:text=":"
                     android:textColor="#FFFFFF"
-                    android:textSize="40dp"
+                    android:textSize="46dp"
                     android:textStyle="bold" />
                 <TextClock
                     android:id="@+id/w_clock_min"
@@ -103,7 +103,7 @@
                     android:format24Hour="mm"
                     android:includeFontPadding="false"
                     android:textColor="#FFFFFF"
-                    android:textSize="40dp"
+                    android:textSize="46dp"
                     android:textStyle="bold" />
             </LinearLayout>
 
