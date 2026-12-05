@@ -827,6 +827,16 @@ object BirthdayHelper {
         }
     }
 
+    /**
+     * Lễ mặc định đang được bật nhắc (cùng điều kiện với getActiveHolidaysForToday).
+     * Dùng cho widget kiểu "Sự kiện" (UpcomingEvents.kt).
+     */
+    internal fun enabledBaseHolidays(context: Context): List<HolidayDefinition> {
+        if (!isHolidayReminderEnabled(context)) return emptyList()
+        val enabledIds = getEnabledHolidayIds(context) ?: return DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS
+        return DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.filter { it.id in enabledIds }
+    }
+
     fun getActiveHolidaysForToday(context: Context): List<ActiveHolidayAlert> {
         val customHolidays = customEventsAsHolidays(context)
         val baseHolidays = if (!isHolidayReminderEnabled(context)) {
