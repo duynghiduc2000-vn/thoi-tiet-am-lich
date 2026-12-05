@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -1407,6 +1408,139 @@ internal object XmasDial {
         p.strokeJoin = Paint.Join.ROUND
         p.color = 0xFFFFE9A8.toInt()
         cv.drawPath(star, p)
+        return bmp
+    }
+}
+
+// =====================================================================================
+// Kiểu "Giáng sinh 2" (khung 4x2) "Đêm đèn lấp lánh": nền đỏ đen + viền vàng, dây đèn phát sáng (ảnh tĩnh) ở mép trên, giờ lớn, ngày dương, chip âm lịch (ô kính lõm + viền vàng), thời tiết (emoji của máy),
+// địa điểm (chỉ lấy phần trước dấu phẩy đầu tiên), cây thông. Trong suốt: bỏ nền + viền vàng, vẫn giữ dây đèn.
+// =====================================================================================
+object Xmas2Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_xmas2
+
+    private val GOLD = Color.parseColor("#F5B80F")
+    private val GOLD_DARK = Color.parseColor("#B7791F")
+
+    private fun pad(n: Int) = n.toString().padStart(2, '0')
+
+    private fun pillOutline(color: Int, w: Int = 360, h: Int = 64, stroke: Float = 2.5f): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            this.color = Color.argb(0xE6, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        val r = h / 2f
+        Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+        return bmp
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        // Nền đỏ đen + viền vàng cùng nằm trong bg_w_xmas2_card nên Trong suốt bỏ cả hai
+        applyWidgetBackground(context, views, WidgetStyle.XMAS2, R.drawable.bg_w_xmas2_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.XMAS2)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.XMAS2) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.XMAS2)
+        val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+        val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+        val gold = if (dark) GOLD_DARK else GOLD
+
+        // Dây đèn: ảnh tĩnh phát sáng
+        views.setImageViewBitmap(R.id.w_xmas2_lights, Xmas2Lights.render(dark))
+
+        // Giờ (TextClock tự chạy) + ngày dương
+        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        views.setTextColor(R.id.w_x2_time, primary)
+        views.setTextViewText(
+            R.id.w_solar,
+            "${d.weekdayFull}, ${pad(c.get(Calendar.DAY_OF_MONTH))}/${pad(c.get(Calendar.MONTH) + 1)}/${c.get(Calendar.YEAR)}"
+        )
+        views.setTextColor(R.id.w_solar, secondary)
+
+        // Chip âm lịch: viền + chữ vàng
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(gold))
+        views.setTextViewText(R.id.w_lunar_line, "Âm lịch ${d.lunarDay}/${d.lunarMonth}$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, gold)
+
+        // Thời tiết: emoji của máy + nhiệt độ vàng
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, "${d.temp}C")
+        views.setTextColor(R.id.w_temp, gold)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.humidity.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Địa điểm: d.location đã là phần trước dấu phẩy đầu tiên
+        views.setTextViewText(R.id.w_loc, d.location)
+        views.setTextColor(R.id.w_loc, primary)
+        views.setTextColor(R.id.w_x2_dot, gold)
+    }
+}
+
+/**
+ * Dây đèn mép trên của "Giáng sinh 2": dây võng 3 nhịp, 9 bóng màu treo bên dưới, mỗi bóng có quầng sáng tỏa (RadialGradient).
+ * Ảnh tĩnh (không nhấp nháy). Bitmap tỉ lệ ~ 7,4:1 (khớp khung 46dp x ~340dp).
+ * Sáng hơn / tỏa rộng hơn: tăng 0xCC (độ đậm quầng) hoặc 0.20f (bán kính quầng).
+ */
+internal object Xmas2Lights {
+    private val COLORS = intArrayOf(
+        0xFFFF5252.toInt(), 0xFFFFD740.toInt(), 0xFF40C4FF.toInt(),
+        0xFF69F0AE.toInt(), 0xFFFF80AB.toInt()
+    )
+
+    fun render(dark: Boolean, w: Int = 1000, h: Int = 135): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val wf = w.toFloat(); val hf = h.toFloat()
+        val wire = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = hf * 0.022f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = if (dark) 0xCC546E7A.toInt() else 0xCC90A4AE.toInt()
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+        // Mỗi nhịp: điểm đầu, điểm điều khiển (võng xuống), điểm cuối
+        val segs = arrayOf(
+            floatArrayOf(0.02f, 0.20f, 0.205f, 0.80f, 0.39f, 0.20f),
+            floatArrayOf(0.39f, 0.20f, 0.565f, 0.80f, 0.74f, 0.20f),
+            floatArrayOf(0.74f, 0.20f, 0.87f, 0.72f, 0.98f, 0.20f)
+        )
+        val path = Path()
+        path.moveTo(segs[0][0] * wf, segs[0][1] * hf)
+        for (sg in segs) path.quadTo(sg[2] * wf, sg[3] * hf, sg[4] * wf, sg[5] * hf)
+        cv.drawPath(path, wire)
+
+        var n = 0
+        for (sg in segs) {
+            for (t in floatArrayOf(0.2f, 0.5f, 0.8f)) {
+                val u = 1f - t
+                val x = (u * u * sg[0] + 2f * u * t * sg[2] + t * t * sg[4]) * wf
+                val y = (u * u * sg[1] + 2f * u * t * sg[3] + t * t * sg[5]) * hf
+                val by = y + hf * 0.10f // bóng treo dưới dây
+                val color = COLORS[n % COLORS.size]
+                val rgb = color and 0x00FFFFFF
+                cv.drawLine(x, y, x, by, wire)
+                // Quầng sáng tỏa mềm
+                val glowR = hf * 0.20f
+                fill.shader = RadialGradient(
+                    x, by, glowR,
+                    intArrayOf(rgb or (0xCC shl 24), rgb or (0x55 shl 24), rgb),
+                    floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
+                )
+                cv.drawCircle(x, by, glowR, fill)
+                fill.shader = null
+                // Vỏ bóng + lõi sáng
+                fill.color = color
+                cv.drawCircle(x, by, hf * 0.062f, fill)
+                fill.color = 0xB3FFFFFF.toInt()
+                cv.drawCircle(x - hf * 0.015f, by - hf * 0.018f, hf * 0.02f, fill)
+                n++
+            }
+        }
         return bmp
     }
 }
