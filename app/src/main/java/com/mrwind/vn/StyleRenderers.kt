@@ -570,6 +570,19 @@ object AuroraRenderer : StyleRenderer {
     private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
     private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
 
+    /** Viền chip âm lịch vẽ sẵn bằng Bitmap (tránh setColorFilter làm launcher tô kín hình chỉ có stroke). */
+    private fun pillOutline(color: Int, w: Int = 360, h: Int = 60, stroke: Float = 2f): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            this.color = Color.argb(0xB3, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        val r = h / 2f
+        Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+        return bmp
+    }
+
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.AURORA, R.drawable.bg_w_aurora_card)
@@ -581,7 +594,7 @@ object AuroraRenderer : StyleRenderer {
 
         // Các lớp nhuộm màu chủ đề: chip tiết khí, viền chip âm lịch, dải 7 ngày
         views.setInt(R.id.w_term_tint, "setColorFilter", accent)
-        views.setInt(R.id.w_lunar_outline, "setColorFilter", accent)
+        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(accent))
         views.setInt(R.id.w_strip_tint, "setColorFilter", accent)
 
         // Chữ màu chủ đề
