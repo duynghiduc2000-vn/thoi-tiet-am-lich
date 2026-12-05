@@ -85,6 +85,30 @@ data class TuViCardData(
     val rows: List<Pair<String, String>>
 )
 
+/** Một trụ trên thẻ ảnh Bát Tự. stemElement / branchElement: 0 Mộc, 1 Hỏa, 2 Thổ, 3 Kim, 4 Thủy. */
+data class BatTuCardPillar(
+    val label: String,
+    val stemHan: String,
+    val stemName: String,
+    val branchHan: String,
+    val branchName: String,
+    val stemElement: Int,
+    val branchElement: Int,
+    val napAm: String,
+    val god: String
+)
+
+/**
+ * Nội dung thẻ "Bát Tự (Tứ Trụ)". Cố ý KHÔNG chứa ngày giờ sinh đầy đủ
+ * để người dùng yên tâm khi chia sẻ ảnh.
+ */
+data class BatTuCardData(
+    val ownerLine: String,
+    val monthLine: String,
+    val pillars: List<BatTuCardPillar>,
+    val rows: List<Pair<String, String>>
+)
+
 /** Nội dung thẻ ảnh "Tarot hôm nay" (một lá, lời giải chung cho tình cảm / tiền tài / công việc). */
 data class TarotShareData(
     val dateLabel: String,
@@ -1596,6 +1620,123 @@ object ShareCardHelper {
 
     suspend fun renderTuViAsync(context: Context, data: TuViCardData): Bitmap =
         withContext(Dispatchers.Default) { renderTuVi(context, data) }
+
+    // ---------------------------------------------------------------------
+    //  THẺ "BÁT TỰ (TỨ TRỤ)"
+    // ---------------------------------------------------------------------
+
+    // Màu chữ Hán theo ngũ hành (Mộc, Hỏa, Thổ, Kim, Thủy), đủ sáng để nổi trên nền tối
+    private val BAT_TU_ELEMENT_COLORS = intArrayOf(
+        0xFF7CE08A.toInt(), 0xFFFF8A80.toInt(), 0xFFFFD54F.toInt(), 0xFFE0E6EA.toInt(), 0xFF81D4FA.toInt()
+    )
+
+    private fun buildBatTuBlocks(s: Float, d: BatTuCardData, glow: Int): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("☯ BÁT TỰ (TỨ TRỤ)", 50f * s, contentW, bold = true, color = XAM_GOLD), 8f * s)
+        centered(xamLayout(d.ownerLine, 34f * s, contentW, bold = true), 4f * s)
+        centered(xamLayout(d.monthLine, 26f * s, contentW, alpha = 210), 18f * s)
+
+        // Hàng các trụ: mỗi trụ một khung kính, trên là Thiên can, dưới là Địa chi
+        val n = d.pillars.size.coerceAtLeast(1)
+        val gap = 16f * s
+        val colW = (contentW - gap * (n - 1)) / n
+        val boxH = 440f * s
+        blocks += XamBlock(boxH, 22f * s) { c, y ->
+            d.pillars.forEachIndexed { i, p ->
+                val x0 = left + i * (colW + gap)
+                val r = RectF(x0, y, x0 + colW, y + boxH)
+                c.drawRoundRect(r, 30f * s, 30f * s, fillPaint(Color.WHITE, 40))
+                c.drawRoundRect(r, 30f * s, 30f * s, strokePaint(Color.WHITE, 90, 2.5f))
+                val cx = x0 + colW / 2f
+                var cy = y + 20f * s
+                fun line(text: String, size: Float, bold: Boolean, color: Int, alpha: Int, gapAfter: Float) {
+                    val tp = paint(size * s, bold, alpha)
+                    tp.color = color
+                    tp.alpha = alpha
+                    val fm = tp.fontMetrics
+                    val fitted = TextUtils.ellipsize(text, tp, colW - 12f, TextUtils.TruncateAt.END).toString()
+                    c.drawText(fitted, cx, cy - fm.ascent, tp)
+                    cy += (fm.descent - fm.ascent) + gapAfter * s
+                }
+                line(p.label, 26f, true, Color.WHITE, 200, 6f)
+                line(p.stemHan, 88f, true, BAT_TU_ELEMENT_COLORS[p.stemElement.coerceIn(0, 4)], 255, 0f)
+                line(p.stemName, 28f, true, Color.WHITE, 255, 6f)
+                line(p.branchHan, 88f, true, BAT_TU_ELEMENT_COLORS[p.branchElement.coerceIn(0, 4)], 255, 0f)
+                line(p.branchName, 28f, true, Color.WHITE, 255, 8f)
+                line(p.god, 24f, true, glow, 255, 2f)
+                line(p.napAm, 21f, false, Color.WHITE, 200, 0f)
+            }
+        }
+
+        // Khung kính mờ: các mục phân tích
+        val pad = 28f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = d.rows.map { (label, text) ->
+            xamLayout(label, 26f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 27f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 12f * s
+        val cardH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardH, 16f * s) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 44f * s, 44f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 44f * s, 44f * s, strokePaint(Color.WHITE, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+
+        centered(xamLayout("Dựa trên Tiết khí và Ngũ hành, chỉ mang tính tham khảo", 23f * s, contentW, alpha = 170), 0f)
+        return blocks
+    }
+
+    /** Vẽ thẻ ảnh Bát Tự (1080x1350). Nên gọi ở luồng nền. */
+    fun renderBatTu(context: Context, data: BatTuCardData, seed: Int = Random.nextInt()): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = THEMES[rnd.nextInt(THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(0, 1, 2, 8, 12, 13).random(rnd), rnd, theme)
+
+        val areaTop = 60f
+        val areaH = 1100f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildBatTuBlocks(s, data, theme.glow)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawFooter(canvas, appName, qrScale = 0.75f)
+        return bmp
+    }
+
+    suspend fun renderBatTuAsync(context: Context, data: BatTuCardData): Bitmap =
+        withContext(Dispatchers.Default) { renderBatTu(context, data) }
 
     // ---------------------------------------------------------------------
     //  THẺ CHÚC MỪNG SINH NHẬT

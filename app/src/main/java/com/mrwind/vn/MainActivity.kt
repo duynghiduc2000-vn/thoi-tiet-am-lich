@@ -3567,7 +3567,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "lunar_and_age_row_section",
         "tuvi_canchi_section",
         "tarot_section",
-        "natal_chart_section"
+        "natal_chart_section",
+        "bat_tu_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3643,6 +3644,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Giải mã bản đồ sao", MainTab.CALENDAR, ExpandableSection.NATAL_CHART, "natal_chart_section",
         listOf("giải mã các vì sao", "giải mã bản đồ sao", "vì sao", "bản đồ sao", "chiêm tinh", "cung hoàng đạo", "cung mọc", "mặt trăng", "mặt trời", "natal", "horoscope", "hoàng đạo", "sao chiếu", "giờ sinh", "nơi sinh")
+    ),
+    FeatureSearchTarget(
+        "Bát Tự (Tứ Trụ)", MainTab.CALENDAR, ExpandableSection.BAT_TU, "bat_tu_section",
+        listOf("bát tự", "bat tu", "tứ trụ", "tu tru", "tử bình", "lá số", "mệnh", "nhật chủ", "thập thần", "ngũ hành", "tàng can", "can chi", "giờ sinh", "dụng thần", "tiết khí", "lập xuân", "xem mệnh", "tứ trụ mệnh lý")
     ),
     FeatureSearchTarget(
         "Việc cần làm hôm nay", MainTab.REMINDERS, ExpandableSection.TODO, "todo_section",
@@ -4459,6 +4464,7 @@ private enum class ExpandableSection {
     TUVI_CANCHI,
     TAROT,
     NATAL_CHART,
+    BAT_TU,
     AGE_CALC,
     BIRTHDAY,
     HOLIDAY,
@@ -7736,6 +7742,1125 @@ private fun TuViCanChiSection(
                             "Xóa ngày sinh để nhập lại",
                             fontWeight = FontWeight.SemiBold
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================================
+//  BÁT TỰ (TỨ TRỤ) — thẻ ở tab "Tính năng".
+//  - Nhập ngày giờ sinh (dương hoặc âm lịch) + giới tính, bấm xem: hiện màn "đang tính" 2–4 giây (ngẫu nhiên)
+//    rồi mới hiện lá số.
+//  - Mỗi lần tra được lưu vào lịch sử (tối đa 10) trong AppPrefs, nên cũng đi theo Sao lưu / Khôi phục.
+//  - Bộ tính nằm trong BatTu.kt (BatTuEngine). Nội dung mang tính tham khảo.
+// =====================================================================================
+
+private enum class BatTuStage { FORM, LOADING, RESULT }
+
+private fun BatTuProfile.toInput(): BatTuInput = BatTuInput(
+    day = day,
+    month = month,
+    year = year,
+    hour = hour,
+    minute = minute,
+    isMale = isMale,
+    tzOffsetHours = tzOffsetHours,
+    trueSolarTime = trueSolarTime,
+    longitudeDeg = longitudeDeg,
+    lateTyNextDay = lateTyNextDay
+)
+
+private fun batTuElementColor(element: Int): Color = when (element) {
+    0 -> Color(0xFF43A047) // Mộc
+    1 -> Color(0xFFE53935) // Hỏa
+    2 -> Color(0xFFC79A1B) // Thổ
+    3 -> Color(0xFF90A4AE) // Kim
+    else -> Color(0xFF1E88E5) // Thủy
+}
+
+/** Đổi ngày Âm lịch sang Dương lịch bằng cách quét các ngày dương lịch quanh năm âm lịch đó (dùng lại solarToLunarParts). */
+private fun lunarToSolarOrNull(lunarDay: Int, lunarMonth: Int, lunarYear: Int, leap: Boolean): Triple<Int, Int, Int>? {
+    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+        clear()
+        set(lunarYear, Calendar.JANUARY, 1, 12, 0, 0)
+    }
+    for (i in 0 until 430) {
+        val d = cal.get(Calendar.DAY_OF_MONTH)
+        val m = cal.get(Calendar.MONTH) + 1
+        val y = cal.get(Calendar.YEAR)
+        val p = solarToLunarParts(d, m, y)
+        if (p.day == lunarDay && p.month == lunarMonth && p.year == lunarYear && p.leap == leap) {
+            return Triple(d, m, y)
+        }
+        cal.add(Calendar.DAY_OF_MONTH, 1)
+    }
+    return null
+}
+
+private fun batTuProfileLabel(p: BatTuProfile): String {
+    val who = if (p.name.isNotBlank()) p.name else "Lá số"
+    val date = "${p.day.toString().padStart(2, '0')}/${p.month.toString().padStart(2, '0')}/${p.year}"
+    val time = if (p.hour >= 0) " ${p.hour.toString().padStart(2, '0')}:${p.minute.toString().padStart(2, '0')}" else ""
+    return "$who • $date$time • ${if (p.isMale) "Nam" else "Nữ"}"
+}
+
+private fun buildBatTuCardData(chart: BatTuChart, name: String): BatTuCardData {
+    val who = (if (name.isNotBlank()) "$name • " else "") +
+        (if (chart.input.isMale) "Nam" else "Nữ") +
+        " • Năm ${chart.pillars[0].canChi} (${chart.zodiac})"
+    return BatTuCardData(
+        ownerLine = who,
+        monthLine = "${chart.monthBranchLabel} • từ ${chart.monthTermLabel}",
+        pillars = chart.pillars.map { p ->
+            BatTuCardPillar(
+                label = p.label,
+                stemHan = p.stemHan,
+                stemName = p.stemName,
+                branchHan = p.branchHan,
+                branchName = p.branchName,
+                stemElement = BatTuEngine.stemElement(p.stem),
+                branchElement = BatTuEngine.branchElement(p.branch),
+                napAm = p.napAm,
+                god = p.stemGod
+            )
+        },
+        rows = BatTuEngine.summaryRows(chart)
+    )
+}
+
+/** Màn chờ "Đang tính Bát Tự cho bạn…": các ô trụ quay chữ Hán rồi chốt dần từng trụ, kéo dài [durationMs]. */
+@Composable
+private fun BatTuLoadingPanel(
+    chart: BatTuChart,
+    durationMs: Long,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onDone: () -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "battu_loading")
+    val spin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "battu_spin"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "battu_pulse"
+    )
+    var elapsed by remember { mutableStateOf(0L) }
+    val currentOnDone by rememberUpdatedState(onDone)
+    LaunchedEffect(durationMs) {
+        val start = System.currentTimeMillis()
+        while (true) {
+            val e = System.currentTimeMillis() - start
+            elapsed = e
+            if (e >= durationMs) break
+            delay(60)
+        }
+        currentOnDone()
+    }
+    val frame = (elapsed / 60L).toInt()
+    val frac = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    val n = chart.pillars.size
+    val message = when {
+        frac < 0.25f -> "Đang đối chiếu Tiết khí"
+        frac < 0.50f -> "Đang dựng Tứ Trụ"
+        frac < 0.75f -> "Đang cân bằng Ngũ hành"
+        else -> "Đang xác định Nhật chủ"
+    }
+    val dots = ".".repeat((frame / 6) % 3 + 1).padEnd(3, ' ')
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 220.dp)
+            .padding(vertical = 8.dp)
+    ) {
+        Text(
+            "☯",
+            fontSize = 40.sp,
+            color = accentColor,
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                }
+                .rotate(spin)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            chart.pillars.forEachIndexed { i, p ->
+                val lockFrac = 0.25f + 0.55f * i / n.toFloat()
+                val locked = frac >= lockFrac
+                val shape = RoundedCornerShape(14.dp)
+                val stemChar = if (locked) p.stemHan else BatTuEngine.STEM_HAN[(frame + i * 3) % 10].toString()
+                val branchChar = if (locked) p.branchHan else BatTuEngine.BRANCH_HAN[(frame * 5 + i * 7) % 12].toString()
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(shape)
+                        .background(accentColor.copy(alpha = if (locked) 0.14f else 0.06f))
+                        .border(1.dp, accentColor.copy(alpha = if (locked) 0.85f else 0.30f), shape)
+                        .padding(vertical = 10.dp)
+                ) {
+                    Text(
+                        p.label,
+                        fontSize = 11.sp,
+                        color = palette.textSecondary
+                    )
+                    Text(
+                        stemChar,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (locked) batTuElementColor(BatTuEngine.stemElement(p.stem)) else palette.textSecondary.copy(alpha = 0.55f)
+                    )
+                    Text(
+                        branchChar,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (locked) batTuElementColor(BatTuEngine.branchElement(p.branch)) else palette.textSecondary.copy(alpha = 0.55f)
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(palette.border)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(frac.coerceAtLeast(0.02f))
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(accentColor)
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            "$message$dots",
+            color = palette.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun BatTuInfoBlock(title: String, body: String, palette: AdaptivePalette, bodyColor: Color = palette.textSecondary) {
+    Column {
+        Text(
+            title,
+            color = palette.textPrimary,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            body,
+            color = bodyColor,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BatTuSection(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    bounceEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var history by remember { mutableStateOf(AppPrefs.getBatTuHistory(context)) }
+    var activeId by remember { mutableStateOf(history.firstOrNull()?.id) }
+    var stage by remember { mutableStateOf(if (history.isNotEmpty()) BatTuStage.RESULT else BatTuStage.FORM) }
+    var loadingMs by remember { mutableStateOf(3000L) }
+
+    var nameText by remember { mutableStateOf("") }
+    var dayText by remember { mutableStateOf("") }
+    var monthText by remember { mutableStateOf("") }
+    var yearText by remember { mutableStateOf("") }
+    var hourText by remember { mutableStateOf("") }
+    var minuteText by remember { mutableStateOf("") }
+    var unknownHour by remember { mutableStateOf(false) }
+    var isLunarInput by remember { mutableStateOf(false) }
+    var leapMonth by remember { mutableStateOf(false) }
+    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
+    var showAdvanced by remember { mutableStateOf(false) }
+    var lateTy by remember { mutableStateOf(true) }
+    var trueSolar by remember { mutableStateOf(false) }
+    var lonText by remember { mutableStateOf("105.8") }
+    var tzChoice by remember { mutableStateOf(7.0) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var isSavingCard by remember { mutableStateOf(false) }
+
+    val activeProfile = history.firstOrNull { it.id == activeId }
+    val chart = remember(activeProfile) {
+        activeProfile?.let {
+            try {
+                BatTuEngine.calculate(it.toInput())
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    val effectiveStage = if (stage != BatTuStage.FORM && chart == null) BatTuStage.FORM else stage
+
+    fun renderAndSaveCard() {
+        val c = chart ?: return
+        if (isSavingCard) return
+        scope.launch {
+            isSavingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderBatTuAsync(context, buildBatTuCardData(c, activeProfile?.name ?: ""))
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "BatTu")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingCard = false
+            Toast.makeText(
+                context,
+                if (ok) "Đã lưu thẻ Bát Tự vào thư viện ảnh" else "Không lưu được thẻ, vui lòng thử lại",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            renderAndSaveCard()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun saveCard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveCard()
+        }
+    }
+
+    fun shareCard() {
+        val c = chart ?: return
+        if (isSavingCard) return
+        scope.launch {
+            isSavingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderBatTuAsync(context, buildBatTuCardData(c, activeProfile?.name ?: ""))
+                CardSharer.share(context, bmp, "BatTu")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun submit() {
+        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val curYear = trueCalendar(tz).get(Calendar.YEAR)
+        val dIn = dayText.toIntOrNull() ?: 0
+        val mIn = monthText.toIntOrNull() ?: 0
+        val yIn = yearText.toIntOrNull() ?: 0
+        if (yIn !in 1900..curYear || mIn !in 1..12 || dIn !in 1..31) {
+            formError = "Vui lòng nhập ngày sinh hợp lệ (năm 1900–$curYear)."
+            return
+        }
+        var hour = -1
+        var minute = 0
+        if (!unknownHour) {
+            val h = hourText.toIntOrNull()
+            val mi = if (minuteText.isBlank()) 0 else minuteText.toIntOrNull()
+            if (h == null || h !in 0..23) {
+                formError = "Nhập giờ sinh từ 0 đến 23, hoặc chọn \"Không rõ giờ sinh\"."
+                return
+            }
+            if (mi == null || mi !in 0..59) {
+                formError = "Phút sinh phải từ 0 đến 59."
+                return
+            }
+            hour = h
+            minute = mi
+        }
+        val gender = genderChoice
+        if (gender == null) {
+            formError = "Vui lòng chọn giới tính."
+            return
+        }
+        var lon = 105.0
+        if (trueSolar) {
+            val parsed = lonText.trim().replace(',', '.').toDoubleOrNull()
+            if (parsed == null || parsed < 95.0 || parsed > 115.0) {
+                formError = "Kinh độ nơi sinh không hợp lệ (khoảng 102–110 cho Việt Nam)."
+                return
+            }
+            lon = parsed
+        }
+
+        // Quy về ngày dương lịch
+        var sd = dIn
+        var sm = mIn
+        var sy = yIn
+        if (isLunarInput) {
+            val solar = lunarToSolarOrNull(dIn, mIn, yIn, leapMonth)
+            if (solar == null) {
+                formError = "Ngày Âm lịch này không tồn tại (kiểm tra lại ngày, tháng, năm hoặc tháng nhuận)."
+                return
+            }
+            sd = solar.first
+            sm = solar.second
+            sy = solar.third
+        }
+        try {
+            val cal = trueCalendar(tz).apply {
+                isLenient = false
+                set(Calendar.YEAR, sy)
+                set(Calendar.MONTH, sm - 1)
+                set(Calendar.DAY_OF_MONTH, sd)
+            }
+            if (cal.timeInMillis > TrueTime.now()) {
+                formError = "Ngày sinh không thể ở tương lai."
+                return
+            }
+        } catch (_: Exception) {
+            formError = "Ngày tháng năm sinh không tồn tại."
+            return
+        }
+
+        val p = BatTuProfile(
+            id = System.currentTimeMillis().toString(),
+            name = nameText.trim(),
+            day = sd,
+            month = sm,
+            year = sy,
+            hour = hour,
+            minute = minute,
+            isMale = gender == AuspiciousGender.MALE,
+            tzOffsetHours = tzChoice,
+            trueSolarTime = trueSolar,
+            longitudeDeg = lon,
+            lateTyNextDay = lateTy
+        )
+        val merged = (
+            listOf(p) + history.filterNot {
+                it.day == p.day && it.month == p.month && it.year == p.year &&
+                    it.hour == p.hour && it.minute == p.minute && it.isMale == p.isMale && it.name == p.name
+            }
+            ).take(10)
+        AppPrefs.saveBatTuHistory(context, merged)
+        history = merged
+        activeId = p.id
+        formError = null
+        loadingMs = kotlin.random.Random.nextLong(2000L, 4001L)
+        stage = BatTuStage.LOADING
+    }
+
+    CollapsibleSectionCard(
+        title = "Bát Tự (Tứ Trụ)",
+        badgeText = chart?.let { "Nhật chủ ${it.dayMasterName}" } ?: "Chưa nhập",
+        accentColor = accentColor,
+        palette = palette,
+        bounceEnabled = bounceEnabled,
+        expanded = expanded,
+        onToggle = onToggle,
+        modifier = modifier
+    ) {
+        when (effectiveStage) {
+            BatTuStage.LOADING -> {
+                if (chart != null) {
+                    BatTuLoadingPanel(
+                        chart = chart,
+                        durationMs = loadingMs,
+                        accentColor = accentColor,
+                        palette = palette,
+                        onDone = { stage = BatTuStage.RESULT }
+                    )
+                }
+            }
+
+            BatTuStage.FORM -> {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Nhập ngày giờ sinh để lập lá số Bát Tự: 4 trụ Năm, Tháng, Ngày, Giờ, Thập thần, Tàng can và cân bằng Ngũ hành. " +
+                            "Trụ năm đổi tại Lập Xuân, trụ tháng theo Tiết khí. Có giờ sinh càng chính xác thì lá số càng đầy đủ.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    ModernTextField(
+                        value = nameText,
+                        onValueChange = { nameText = it.take(20) },
+                        label = "Tên gọi (không bắt buộc)",
+                        accentColor = accentColor,
+                        palette = palette,
+                        marqueeLabel = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Dương lịch / Âm lịch
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(false to "Dương lịch", true to "Âm lịch").forEach { (lunar, text) ->
+                            GlassPillButton(
+                                onClick = {
+                                    isLunarInput = lunar
+                                    if (!lunar) leapMonth = false
+                                    formError = null
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                style = if (isLunarInput == lunar) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                cornerRadius = 14.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                            ) {
+                                Text(text, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        ModernTextField(
+                            value = dayText,
+                            onValueChange = { dayText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                            label = "Ngày sinh",
+                            accentColor = accentColor,
+                            palette = palette,
+                            marqueeLabel = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ModernTextField(
+                            value = monthText,
+                            onValueChange = { monthText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                            label = "Tháng sinh",
+                            accentColor = accentColor,
+                            palette = palette,
+                            marqueeLabel = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ModernTextField(
+                            value = yearText,
+                            onValueChange = { yearText = it.filter { ch -> ch.isDigit() }.take(4); formError = null },
+                            label = "Năm sinh",
+                            accentColor = accentColor,
+                            palette = palette,
+                            marqueeLabel = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (isLunarInput) {
+                        GlassPillButton(
+                            onClick = { leapMonth = !leapMonth },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = if (leapMonth) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                            cornerRadius = 14.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
+                        ) {
+                            Text(
+                                if (leapMonth) "Tháng nhuận: Có" else "Tháng nhuận: Không",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                    }
+
+                    if (!unknownHour) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            ModernTextField(
+                                value = hourText,
+                                onValueChange = { hourText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                                label = "Giờ sinh (0–23)",
+                                accentColor = accentColor,
+                                palette = palette,
+                                marqueeLabel = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ModernTextField(
+                                value = minuteText,
+                                onValueChange = { minuteText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                                label = "Phút sinh",
+                                accentColor = accentColor,
+                                palette = palette,
+                                marqueeLabel = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    GlassPillButton(
+                        onClick = { unknownHour = !unknownHour; formError = null },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = if (unknownHour) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                        cornerRadius = 14.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                    ) {
+                        Text(
+                            if (unknownHour) "Không rõ giờ sinh (chỉ lập 3 trụ)" else "Không rõ giờ sinh?",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Chọn giới tính",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
+                                val isSel = genderChoice == g
+                                val iconTint = if (isSel) palette.onAccentText else accentColor
+                                GlassPillButton(
+                                    onClick = {
+                                        genderChoice = g
+                                        formError = null
+                                    },
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                    cornerRadius = 14.dp,
+                                    contentPadding = PaddingValues(0.dp),
+                                    labelTextStyle = false,
+                                    modifier = Modifier.size(46.dp)
+                                ) {
+                                    GenderSymbolIcon(
+                                        gender = g,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Tùy chọn nâng cao
+                    GlassPillButton(
+                        onClick = { showAdvanced = !showAdvanced },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 14.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                    ) {
+                        Text(
+                            if (showAdvanced) "Ẩn tùy chọn nâng cao" else "Tùy chọn nâng cao",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp
+                        )
+                    }
+                    if (showAdvanced) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Giờ Tý muộn (23h–24h) tính sang ngày hôm sau",
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Text(
+                                        "Tắt nếu bạn theo trường phái giữ nguyên ngày sinh.",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = lateTy,
+                                    onCheckedChange = { lateTy = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedTrackColor = accentColor,
+                                        checkedThumbColor = palette.onAccentText
+                                    )
+                                )
+                            }
+
+                            Text(
+                                "Múi giờ của đồng hồ lúc sinh",
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf(7.0 to "UTC+7 (mặc định)", 8.0 to "UTC+8", 9.0 to "UTC+9").forEach { (tz, text) ->
+                                    GlassPillButton(
+                                        onClick = { tzChoice = tz },
+                                        accentColor = accentColor,
+                                        palette = palette,
+                                        style = if (tzChoice == tz) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                        cornerRadius = 12.dp,
+                                        contentPadding = PaddingValues(horizontal = 6.dp),
+                                        modifier = Modifier
+                                            .weight(if (tz == 7.0) 1.6f else 1f)
+                                            .height(36.dp)
+                                    ) {
+                                        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                            Text(
+                                "Sinh trước 1976 cần chọn đúng múi giờ: miền Nam 1960–1975 dùng UTC+8, thời Nhật thuộc 1942–1945 dùng UTC+9.",
+                                color = palette.textSecondary,
+                                fontSize = 11.sp
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Hiệu chỉnh giờ Mặt Trời thật",
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Text(
+                                        "Điều chỉnh giờ sinh theo kinh độ nơi sinh. Mặc định tắt.",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = trueSolar,
+                                    onCheckedChange = { trueSolar = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedTrackColor = accentColor,
+                                        checkedThumbColor = palette.onAccentText
+                                    )
+                                )
+                            }
+                            if (trueSolar) {
+                                ModernTextField(
+                                    value = lonText,
+                                    onValueChange = { lonText = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(7) },
+                                    label = "Kinh độ nơi sinh (°Đông)",
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    marqueeLabel = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                ) {
+                                    listOf(
+                                        "Hà Nội" to "105.85", "Hải Phòng" to "106.68", "Vinh" to "105.69",
+                                        "Huế" to "107.59", "Đà Nẵng" to "108.20", "Nha Trang" to "109.19",
+                                        "Đà Lạt" to "108.44", "TP.HCM" to "106.70", "Cần Thơ" to "105.78"
+                                    ).forEach { (city, lon) ->
+                                        GlassPillButton(
+                                            onClick = { lonText = lon },
+                                            accentColor = accentColor,
+                                            palette = palette,
+                                            style = if (lonText == lon) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                            cornerRadius = 12.dp,
+                                            contentPadding = PaddingValues(horizontal = 12.dp),
+                                            modifier = Modifier.height(34.dp)
+                                        ) {
+                                            Text(city, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (formError != null) {
+                        Text(
+                            formError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    GlassPillButton(
+                        onClick = { submit() },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text("Xem Bát Tự", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+
+                    if (history.isNotEmpty()) {
+                        HorizontalDivider(color = palette.border)
+                        Text(
+                            "Đã tra gần đây",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        history.forEach { item ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassPillButton(
+                                    onClick = {
+                                        activeId = item.id
+                                        stage = BatTuStage.RESULT
+                                    },
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    style = GlassPillStyle.GLASS,
+                                    cornerRadius = 14.dp,
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                ) {
+                                    Text(
+                                        batTuProfileLabel(item),
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val left = history.filterNot { it.id == item.id }
+                                        AppPrefs.saveBatTuHistory(context, left)
+                                        history = left
+                                        if (activeId == item.id) activeId = left.firstOrNull()?.id
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Xóa lá số này",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            BatTuStage.RESULT -> {
+                val c = chart ?: return@CollapsibleSectionCard
+                val name = activeProfile?.name ?: ""
+                val pad2 = { v: Int -> v.toString().padStart(2, '0') }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // --- Người xem ---
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GenderSymbolIcon(
+                                gender = if (c.input.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
+                                tint = accentColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (name.isNotBlank()) name else "Lá số Bát Tự",
+                                color = accentColor,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                        Text(
+                            "Năm ${c.pillars[0].canChi} (${c.zodiac}) • Sinh ${pad2(c.input.day)}/${pad2(c.input.month)}/${c.input.year}" +
+                                (if (c.hasHour) " ${pad2(c.input.hour)}:${pad2(c.input.minute)}" else "") + " (dương lịch)",
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        Text(
+                            "${c.monthBranchLabel} • bắt đầu từ ${c.monthTermLabel} (giờ VN)",
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    HorizontalDivider(color = palette.border)
+
+                    // --- Bốn trụ ---
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        c.pillars.forEach { p ->
+                            val shape = RoundedCornerShape(14.dp)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(shape)
+                                    .background(accentColor.copy(alpha = if (p.label == "Ngày") 0.14f else 0.06f))
+                                    .border(1.dp, if (p.label == "Ngày") accentColor.copy(alpha = 0.8f) else palette.border, shape)
+                                    .padding(vertical = 10.dp, horizontal = 2.dp)
+                            ) {
+                                Text(p.label, fontSize = 11.sp, color = palette.textSecondary)
+                                Text(
+                                    p.stemHan,
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = batTuElementColor(BatTuEngine.stemElement(p.stem))
+                                )
+                                Text(p.stemName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                Text(
+                                    p.branchHan,
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = batTuElementColor(BatTuEngine.branchElement(p.branch))
+                                )
+                                Text(p.branchName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    p.stemGod,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentColor,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    p.napAm,
+                                    fontSize = 10.5.sp,
+                                    color = palette.textSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = palette.border)
+
+                    // --- Tàng can ---
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "Tàng can (can ẩn trong địa chi) và Thập thần",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        c.pillars.forEach { p ->
+                            Text(
+                                "• ${p.label} ${p.branchName}: ${p.hiddenText}",
+                                color = palette.textSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = palette.border)
+
+                    // --- Ngũ hành ---
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Cân bằng Ngũ hành",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        val maxPercent = (c.elementPercent.maxOrNull() ?: 1).coerceAtLeast(1)
+                        (0 until 5).forEach { e ->
+                            val pct = c.elementPercent[e]
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    BatTuEngine.ELEMENT_VI[e],
+                                    color = palette.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.width(46.dp)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(palette.border)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth((pct / maxPercent.toFloat()).coerceIn(0.03f, 1f))
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(batTuElementColor(e))
+                                    )
+                                }
+                                Text(
+                                    "$pct%",
+                                    color = palette.textSecondary,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier
+                                        .width(42.dp)
+                                        .padding(start = 6.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            BatTuEngine.missingText(c),
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    HorizontalDivider(color = palette.border)
+
+                    // --- Luận giải ngắn ---
+                    BatTuInfoBlock(
+                        "Nhật chủ ${c.dayMasterName} ${c.dayMasterElementName} (${if (c.dayMasterYang) "dương" else "âm"})",
+                        BatTuEngine.dayMasterText(c),
+                        palette
+                    )
+                    BatTuInfoBlock("Sức mạnh Nhật chủ", BatTuEngine.strengthText(c), palette)
+                    BatTuInfoBlock("Dụng thần gợi ý", BatTuEngine.favorableText(c), palette, bodyColor = accentColor)
+
+                    if (c.notes.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            c.notes.forEach { note ->
+                                Text(
+                                    "⚠ $note",
+                                    color = Color(0xFFD9961F),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Giờ dùng để lập lá số: ${c.effectiveTimeLabel}.",
+                        color = palette.textSecondary.copy(alpha = 0.85f),
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        "Nội dung dựa trên Tiết khí, can chi và ngũ hành, mang tính tham khảo. Dụng thần ở đây chỉ là gợi ý đơn giản, không thay thế luận đoán của chuyên gia.",
+                        color = palette.textSecondary.copy(alpha = 0.75f),
+                        fontSize = 11.sp
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        GlassPillButton(
+                            onClick = { saveCard() },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.SOLID,
+                            enabled = !isSavingCard,
+                            cornerRadius = 16.dp,
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (isSavingCard) "Đang tạo..." else "Tải ảnh",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        GlassPillButton(
+                            onClick = { shareCard() },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.GLASS,
+                            enabled = !isSavingCard,
+                            cornerRadius = 16.dp,
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    "Chia sẻ",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    GlassPillButton(
+                        onClick = { stage = BatTuStage.FORM },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                Icons.Default.PersonSearch,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Tra lá số khác / xem lịch sử", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -12729,6 +13854,15 @@ fun ThoiTietAmLichApp() {
                             NatalChartSection(
                                 expanded = expandedSection == ExpandableSection.NATAL_CHART,
                                 onToggle = { toggleSection(ExpandableSection.NATAL_CHART) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled
+                            )
+                        }
+                        item(key = "bat_tu_section") {
+                            BatTuSection(
+                                expanded = expandedSection == ExpandableSection.BAT_TU,
+                                onToggle = { toggleSection(ExpandableSection.BAT_TU) },
                                 accentColor = accentCompose,
                                 palette = palette,
                                 bounceEnabled = cardBounceEnabled
