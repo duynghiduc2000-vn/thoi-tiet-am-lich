@@ -31,8 +31,8 @@ import kotlin.math.sin
 // GIỜ của máy (khớp đồng hồ đang hiện) và MÃ THỜI TIẾT đã lưu: bình minh, trưa nắng, chiều vàng, hoàng hôn, đêm, mưa.
 // Giờ lớn ở trên, ngày âm + thời tiết nằm ở phần núi phía dưới.
 //
-// KHÔNG có hai nút Nền / Trong suốt và KHÔNG có công tắc "Chữ tối": màu chữ tự đổi theo độ sáng của chính bức tranh
-// (PaintingScene.compose tính độ tương phản cho vùng chữ phía trên = bầu trời, vùng chữ phía dưới = núi gần).
+// KHÔNG có hai nút Nền / Trong suốt và KHÔNG có công tắc "Chữ tối". Chữ luôn TRẮNG, đậm, đổ bóng nổi khối (shadow trong
+// layout); để ban ngày vẫn đọc được, bức tranh có lớp phủ tối nhẹ ở phần trên và phần dưới (bước 6b trong compose).
 // Bức tranh được vẽ thành Bitmap (đã bo góc sẵn), vì vậy không cần nền riêng cho w_root.
 // Cảnh chỉ đổi khi widget được vẽ lại: PaintingWidget hẹn báo thức ~10 phút một lần (giống widget Cửa sổ).
 // Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
@@ -127,18 +127,21 @@ internal object PaintingScene {
     }
 
     // ---------------------------------------------------------------- màu chữ tự động ----------
+    /** blendARGB làm tròn alpha thành 0xFE, còn calculateContrast ném lỗi nếu nền không đục hẳn: luôn ép về đục trước khi đo. */
+    private fun opaque(c: Int) = c or 0xFF000000.toInt()
+
     /** Chọn kem hay tối, tùy màu nào tương phản tốt hơn với TẤT CẢ các màu nền mẫu của vùng chữ. */
     private fun bestText(vararg bgs: Int): Int {
-        fun score(fg: Int) = bgs.minOf { ColorUtils.calculateContrast(fg, it) }
+        fun score(fg: Int) = bgs.minOf { ColorUtils.calculateContrast(opaque(fg), opaque(it)) }
         return if (score(CREAM) >= score(INK)) CREAM else INK
     }
 
     /** Giữ màu chủ đề nhưng nếu khó đọc trên nền thì tối đi (nền sáng) hoặc sáng lên (nền tối) cho đủ tương phản. */
     private fun readableAccent(accent: Int, vararg bgs: Int): Int {
-        fun ok(x: Int) = bgs.minOf { ColorUtils.calculateContrast(x, it) } >= 3.0
+        fun ok(x: Int) = bgs.minOf { ColorUtils.calculateContrast(opaque(x), opaque(it)) } >= 3.0
         val base = ColorUtils.setAlphaComponent(accent, 0xFF)
         if (ok(base)) return base
-        val light = bgs.map { ColorUtils.calculateLuminance(it) }.average() > 0.35
+        val light = bgs.map { ColorUtils.calculateLuminance(opaque(it)) }.average() > 0.35
         val hsv = FloatArray(3)
         Color.colorToHSV(base, hsv)
         repeat(14) {
@@ -309,10 +312,17 @@ internal object PaintingScene {
         }
         drawRidge(cv, paint, NEAR, near)
 
+        // 6b. Hai lớp phủ tối nhẹ (trên + dưới) để chữ TRẮNG luôn đọc được kể cả ban ngày sáng
+        paint.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, a(Color.BLACK, 0.26f), a(Color.BLACK, 0f), Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, w, h * 0.5f, paint)
+        paint.shader = LinearGradient(0f, h * 0.6f, 0f, h, a(Color.BLACK, 0f), a(Color.BLACK, 0.36f), Shader.TileMode.CLAMP)
+        cv.drawRect(0f, h * 0.6f, w, h, paint)
+        paint.shader = null
+
         // 7. Mưa / tuyết phủ lên trên cùng
         val rainN = when (wx) { SkyWeather.DRIZZLE -> 34; SkyWeather.RAIN -> 70; SkyWeather.STORM -> 95; else -> 0 }
         if (rainN > 0) {
-            val lightSky = ColorUtils.calculateLuminance(mid) > 0.4
+            val lightSky = ColorUtils.calculateLuminance(opaque(mid)) > 0.4
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.8f
             paint.strokeCap = Paint.Cap.ROUND
@@ -342,14 +352,15 @@ internal object PaintingScene {
         paint.xfermode = null
 
         // ---- Màu chữ: vùng trên = bầu trời (đỉnh -> giữa -> gần chân trời), vùng dưới = núi gần (kể cả phần đổ bóng)
-        val topSamples = intArrayOf(ColorUtils.blendARGB(top, mid, 0.3f), mid, ColorUtils.blendARGB(mid, hor, 0.25f))
-        val botSamples = intArrayOf(near, ColorUtils.blendARGB(near, Color.BLACK, 0.18f), mtn)
-        val topText = bestText(*topSamples)
-        val botText = bestText(*botSamples)
+        // Chữ luôn TRẮNG (không còn tự đổi sang tối); chỉ màu chủ đề (ghim, số ngày âm) được chỉnh cho đủ tương phản,
+        // đo trên nền ĐÃ tính cả lớp phủ tối ở bước 6b.
+        fun dim(c: Int, f: Float) = ColorUtils.blendARGB(c, Color.BLACK, f)
+        val topSamples = intArrayOf(dim(ColorUtils.blendARGB(top, mid, 0.3f), 0.2f), dim(mid, 0.1f), dim(ColorUtils.blendARGB(mid, hor, 0.25f), 0.05f))
+        val botSamples = intArrayOf(dim(near, 0.3f), dim(mtn, 0.25f))
         return PaintingFrame(
             bitmap = bmp,
-            topText = topText, topSub = a(topText, 0.82f), topAccent = readableAccent(accent, *topSamples),
-            botText = botText, botSub = a(botText, 0.82f), botAccent = readableAccent(accent, *botSamples)
+            topText = Color.WHITE, topSub = a(Color.WHITE, 0.94f), topAccent = readableAccent(accent, *topSamples),
+            botText = Color.WHITE, botSub = a(Color.WHITE, 0.94f), botAccent = readableAccent(accent, *botSamples)
         )
     }
 }
