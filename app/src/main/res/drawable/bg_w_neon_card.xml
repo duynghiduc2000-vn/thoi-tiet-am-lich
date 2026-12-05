@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền TĨNH của widget "Neon": trời đêm tím + vài tòa nhà đen. Chỉ hiện ở danh sách chọn widget và trong tích tắc trước khi
+     NeonRenderer thay bằng cảnh thật (NeonScene). Cảnh thật mới là thứ đổi theo giờ / thời tiết. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Trời đêm: đen tím ở trên, hồng tím ở chân trời -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#FF2A0B4A"
+                android:endColor="#FF7A1F7E"
+                android:startColor="#FF0A0418" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Dãy nhà (lệch trái theo dp, canh đáy) -->
+    <item
+        android:gravity="bottom|start"
+        android:left="12dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="15dp"
+                android:height="58dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="30dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="30dp"
+                android:height="77dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="62dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="38dp"
+                android:height="49dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="107dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="34dp"
+                android:height="88dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="147dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="28dp"
+                android:height="55dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="181dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="38dp"
+                android:height="70dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="225dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="32dp"
+                android:height="51dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="263dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="29dp"
+                android:height="83dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+
+    <item
+        android:gravity="bottom|start"
+        android:left="296dp">
+        <shape android:shape="rectangle">
+            <size
+                android:width="12dp"
+                android:height="62dp" />
+            <solid android:color="#FF130A28" />
+        </shape>
+    </item>
+</layer-list>
