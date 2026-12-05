@@ -58,7 +58,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="58" />
+                    android:layout_weight="54" />
                 <TextClock
                     android:id="@+id/w_xmas_time"
                     android:layout_width="match_parent"
@@ -73,7 +73,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="30" />
+                    android:layout_weight="34" />
             </LinearLayout>
         </FrameLayout>
 
@@ -169,19 +169,13 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="12dp">
-                <ImageView
-                    android:id="@+id/w_xmas_wx"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:scaleType="fitCenter" />
                 <TextView
                     android:id="@+id/w_emoji"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
                     android:text="⛅"
-                    android:textSize="24dp"
-                    android:visibility="gone" />
+                    android:textSize="26dp" />
                 <TextView
                     android:id="@+id/w_temp"
                     android:layout_width="wrap_content"
@@ -266,7 +260,7 @@
                 android:maxLines="1"
                 android:text="Còn 20 ngày đến Giáng sinh"
                 android:textColor="#F6F0E2"
-                android:textSize="15dp" />
+                android:textSize="13dp" />
             <TextView
                 android:id="@+id/w_xmas_when"
                 android:layout_width="wrap_content"
@@ -277,7 +271,7 @@
                 android:maxLines="1"
                 android:text="25/12"
                 android:textColor="#FFC247"
-                android:textSize="17dp"
+                android:textSize="15dp"
                 android:textStyle="bold" />
         </LinearLayout>
     </FrameLayout>
