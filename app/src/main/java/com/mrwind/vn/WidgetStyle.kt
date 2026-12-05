@@ -40,6 +40,7 @@ enum class WidgetStyle(
     MONTH_CAL("Lịch tháng", "Lưới lịch tháng, giờ, âm lịch, thời tiết, câu châm ngôn", MonthCalendarWidget::class.java, false, 250),
     WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, false, 176),
     VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, false, 250),
+    VIETNAM2("Việt Nam 2", "Hải đồ đêm: bản đồ cát chuyển san hô, sóng đồng mức, chấm GPS, giờ serif đậm", Vietnam2Widget::class.java, false, 250),
     WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, false, 262),
     GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, false, 250),
     PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, false, 250),
@@ -68,6 +69,7 @@ enum class WidgetStyle(
             MONTH_CAL -> MonthCalendarRenderer
             WINDOW -> WindowRenderer
             VIETNAM -> VietnamRenderer
+            VIETNAM2 -> Vietnam2Renderer
             WEATHER -> WeatherRenderer
             GRADIENT -> GradientRenderer
             PAINTING -> PaintingRenderer
@@ -145,6 +147,7 @@ class LunarBgWidget : StyleWidgetProvider(WidgetStyle.LUNAR_BG)
 class BentoWidget : StyleWidgetProvider(WidgetStyle.BENTO)
 class MonthCalendarWidget : StyleWidgetProvider(WidgetStyle.MONTH_CAL)
 class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
+class Vietnam2Widget : StyleWidgetProvider(WidgetStyle.VIETNAM2)
 class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
 class GradientWidget : StyleWidgetProvider(WidgetStyle.GRADIENT)
 class EventWidget : StyleWidgetProvider(WidgetStyle.EVENT)
