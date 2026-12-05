@@ -33,22 +33,27 @@
             android:orientation="horizontal">
             <ImageView
                 android:id="@+id/w_pt_pin"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_w_painting_pin" />
             <TextView
                 android:id="@+id/w_loc"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="7dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
                 android:maxLines="1"
                 android:text="Nghị Đức · Chào buổi tối"
-                android:textColor="#D1CCC2"
-                android:textSize="13dp" />
+                android:textColor="#FFFFFFFF"
+                android:textSize="16dp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Giờ lớn (TextClock tự chạy). Chạm mở app đồng hồ -->
@@ -66,7 +71,11 @@
                 android:format12Hour="HH:mm"
                 android:format24Hour="HH:mm"
                 android:includeFontPadding="false"
-                android:textColor="#F6F0E2"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
+                android:textColor="#FFFFFFFF"
                 android:textSize="52dp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -78,10 +87,15 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
             android:maxLines="1"
             android:text="Thứ Sáu, 4 tháng 12"
-            android:textColor="#F6F0E2"
-            android:textSize="16dp" />
+            android:textColor="#FFFFFFFF"
+            android:textSize="17dp"
+            android:textStyle="bold" />
 
         <!-- Đẩy hàng dưới xuống đáy -->
         <LinearLayout
@@ -114,6 +128,10 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="serif"
                         android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
                         android:maxLines="1"
                         android:text="26"
                         android:textColor="#E7B84B"
@@ -127,9 +145,13 @@
                         android:layout_marginBottom="5dp"
                         android:fontFamily="serif"
                         android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
                         android:maxLines="1"
                         android:text=" / 10 ÂL"
-                        android:textColor="#F6F0E2"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="18dp" />
                 </LinearLayout>
                 <TextView
@@ -138,10 +160,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
                     android:maxLines="1"
                     android:text="Bính Ngọ"
-                    android:textColor="#D1CCC2"
-                    android:textSize="13dp" />
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="14dp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- Thời tiết: chạm để cập nhật -->
@@ -169,6 +196,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
                         android:text="⛅"
                         android:textSize="24dp"
                         android:visibility="gone" />
@@ -178,9 +209,13 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="serif"
                         android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
                         android:maxLines="1"
                         android:text="27°"
-                        android:textColor="#F6F0E2"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="34dp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -190,10 +225,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:includeFontPadding="false"
+                android:shadowColor="#8C0B1220"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="6"
                     android:maxLines="1"
                     android:text="Mây rải rác"
-                    android:textColor="#D1CCC2"
-                    android:textSize="13dp" />
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="14dp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
