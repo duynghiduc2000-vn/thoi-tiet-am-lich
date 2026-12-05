@@ -324,6 +324,18 @@
                 android:resource="@xml/widget_xmas2_info" />
         </receiver>
 
+        <!-- Widget kiểu "Rừng thông" -->
+        <receiver
+            android:name=".PineWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pine_info" />
+        </receiver>
+
         <receiver
             android:name=".TodoAlarmReceiver"
             android:directBootAware="true"
