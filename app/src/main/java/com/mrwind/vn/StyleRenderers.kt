@@ -1460,9 +1460,9 @@ object Xmas2Renderer : StyleRenderer {
         views.setTextColor(R.id.w_solar, secondary)
 
         // Chip âm lịch: viền + chữ vàng
-        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " • ${d.lunarYear}"
         views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(gold))
-        views.setTextViewText(R.id.w_lunar_line, "Âm lịch ${d.lunarDay}/${d.lunarMonth}$lunarYear")
+        views.setTextViewText(R.id.w_lunar_line, "ÂL: ${d.lunarDay}/${d.lunarMonth}$lunarYear")
         views.setTextColor(R.id.w_lunar_line, gold)
 
         // Thời tiết: emoji của máy + nhiệt độ vàng
