@@ -644,6 +644,8 @@ object VietnamMap {
         }
         islandLabel("Q.đ Hoàng Sa", hsBox, below = false)
         islandLabel("Q.đ Trường Sa", tsBox, below = true)
+        // Vùng cấm góc dưới trái: chip thời tiết của widget lấn sang đây (rộng hơn khi widget hẹp). Chip tên né ra.
+        reserved.add(RectF(0f, NH * 0.74f, NW * 0.42f, NH.toFloat()))
 
         // ---- 4. Chấm GPS: vầng sáng màu chủ đề + vòng trắng, lõi xanh đêm ----
         if (onMap) {
