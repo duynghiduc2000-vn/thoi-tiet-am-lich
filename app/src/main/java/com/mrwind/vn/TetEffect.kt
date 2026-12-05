@@ -150,9 +150,13 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
     val s = w
     val dao = kind == TetTreeKind.DAO
     val seed = if (dao) 70 else 10
-    val base = Offset(w * 1.03f, h * 0.955f)
+    // Gốc nằm trong màn hình (phía sau thanh điều hướng) để thấy rõ thân và cành vươn lên
+    val base = Offset(w * 0.96f, h * 0.955f)
+    val rBase = 0.021f * s
+    val minDist = rBase * 2.4f // khoảng cách tối thiểu giữa 2 bông -> không chồng thành mảng
 
     val pm = PathMeasure()
+    val placed = ArrayList<Offset>()
 
     fun newLimb(p0: Offset, c1: Offset, c2: Offset, p3: Offset, width: Float, depth: Int, idx: Int): TetLimb {
         val path = Path().apply {
@@ -182,52 +186,63 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
         return child
     }
 
-    fun addFlowers(limb: TetLimb, count: Int, idxBase: Int, rBase: Float) {
-        for (k in 0 until count) {
-            val t = if (k == count - 1) 1f else 0.30f + 0.70f * (k.toFloat() / count)
-            val (p, tan) = sample(limb, t)
-            val nx = -tan.y
-            val ny = tan.x
-            val off = (fxRand(idxBase + k, 41) - 0.5f) * rBase * 2.2f
-            val pos = Offset(p.x + nx * off, p.y + ny * off)
-            val r = rBase * (0.75f + 0.5f * fxRand(idxBase + k, 42))
-            val bud = fxRand(idxBase + k, 43) < (if (dao) 0.30f else 0.18f)
-            limb.flowers.add(
-                TetFlower(pos, if (bud) r * 0.55f else r, fxRand(idxBase + k, 44) * 72f, bud)
-            )
+    fun tryAddFlower(limb: TetLimb, t: Float, off: Float, idx: Int): Boolean {
+        val (p, tan) = sample(limb, t)
+        val pos = Offset(p.x - tan.y * off, p.y + tan.x * off)
+        for (q in placed) {
+            val dx = q.x - pos.x
+            val dy = q.y - pos.y
+            if (dx * dx + dy * dy < minDist * minDist) return false
+        }
+        placed.add(pos)
+        val r = rBase * (0.8f + 0.5f * fxRand(idx, 42))
+        val bud = fxRand(idx, 43) < (if (dao) 0.30f else 0.18f)
+        limb.flowers.add(TetFlower(pos, if (bud) r * 0.55f else r, fxRand(idx, 44) * 72f, bud))
+        return true
+    }
+
+    fun addFlowers(limb: TetLimb, count: Int, idxBase: Int) {
+        // Luôn thử đặt một bông ở đầu cành, các bông còn lại rải ngẫu nhiên dọc cành
+        var added = if (tryAddFlower(limb, 1f, 0f, idxBase)) 1 else 0
+        var k = 1
+        while (added < count && k < count * 6) {
+            val t = 0.35f + 0.65f * fxRand(idxBase + k, 45)
+            val off = (fxRand(idxBase + k, 41) - 0.5f) * rBase * 2.6f
+            if (tryAddFlower(limb, t, off, idxBase + k)) added++
+            k++
         }
     }
 
-    // Thân chính: đào đứng hơn, mai xòe ngang hơn
+    // Thân chính: vươn cao và xòe ra, đào đứng hơn, mai xòe ngang hơn
     val root = if (dao) {
         newLimb(
-            base, base + Offset(-0.05f * s, -0.17f * s), base + Offset(-0.20f * s, -0.28f * s),
-            base + Offset(-0.44f * s, -0.42f * s), 5f, 0, seed
+            base, base + Offset(-0.04f * s, -0.20f * s), base + Offset(-0.16f * s, -0.34f * s),
+            base + Offset(-0.40f * s, -0.54f * s), 5.5f, 0, seed
         )
     } else {
         newLimb(
-            base, base + Offset(-0.07f * s, -0.15f * s), base + Offset(-0.24f * s, -0.22f * s),
-            base + Offset(-0.52f * s, -0.34f * s), 5f, 0, seed
+            base, base + Offset(-0.08f * s, -0.18f * s), base + Offset(-0.24f * s, -0.30f * s),
+            base + Offset(-0.56f * s, -0.48f * s), 5.5f, 0, seed
         )
     }
 
-    val rBase = 0.024f * s
-    val subT = floatArrayOf(0.22f, 0.42f, 0.62f, 0.82f)
+    // Cành con dài hơn để hoa có chỗ trải ra
+    val subT = floatArrayOf(0.30f, 0.48f, 0.66f, 0.84f)
     for (i in subT.indices) {
         val side = if (i % 2 == 0) 1f else -1f
-        val len = s * (0.20f - 0.025f * i)
-        val sub = addChild(root, subT[i], side, 38f + 8f * fxRand(i, 31), len, 3.2f, 1, seed + 10 + i)
+        val len = s * (0.26f - 0.03f * i)
+        val sub = addChild(root, subT[i], side, 38f + 8f * fxRand(i, 31), len, 3.4f, 1, seed + 10 + i)
         for (j in 0..1) {
             val twSide = if (j == 0) -side else side
             val twig = addChild(
                 sub, 0.45f + 0.35f * j, twSide, 32f + 10f * fxRand(i * 3 + j, 32),
-                len * 0.45f, 2f, 2, seed + 30 + i * 2 + j
+                len * 0.5f, 2.2f, 2, seed + 30 + i * 2 + j
             )
-            addFlowers(twig, if (dao) 4 else 3, seed + 100 + (i * 2 + j) * 8, rBase)
+            addFlowers(twig, if (dao) 3 else 2, seed + 100 + (i * 2 + j) * 8)
         }
-        addFlowers(sub, if (dao) 5 else 4, seed + 200 + i * 8, rBase)
+        addFlowers(sub, if (dao) 4 else 3, seed + 200 + i * 8)
     }
-    addFlowers(root, if (dao) 4 else 3, seed + 300, rBase)
+    addFlowers(root, if (dao) 3 else 2, seed + 300)
     return root
 }
 
@@ -305,8 +320,9 @@ private val TET_FIREWORK_LAPS = intArrayOf(10, 8, 12, 9) // số lần nổ tron
 private fun DrawScope.tetFireworks(t: Float, pal: TetPalette) {
     val w = size.width
     val h = size.height
-    val reach = w * 0.28f
-    val particles = 22
+    val reach = w * 0.40f
+    val outerCount = 28
+    val innerCount = 14
 
     for (i in TET_FIREWORK_LAPS.indices) {
         val n = TET_FIREWORK_LAPS[i]
@@ -316,9 +332,12 @@ private fun DrawScope.tetFireworks(t: Float, pal: TetPalette) {
         val cycle = ((floor(raw).toInt() % n) + n) % n
         val seed = cycle + i * 20
 
-        val cx = w * (0.14f + 0.72f * fxRand(seed, 102))
-        val cy = h * (0.10f + 0.34f * fxRand(seed, 103))
+        val cx = w * (0.16f + 0.68f * fxRand(seed, 102))
+        // Ổ chẵn nổ ở vùng trên cùng, ổ lẻ nổ ở vùng giữa-dưới (thường là chỗ trống)
+        val cy = if (i % 2 == 0) h * (0.07f + 0.13f * fxRand(seed, 103))
+        else h * (0.50f + 0.22f * fxRand(seed, 103))
         val color = pal.sparks[(cycle + i) % pal.sparks.size]
+        val light = pal.sparks[3]
 
         if (local < 0.10f) {
             // Quả pháo bay lên
@@ -326,23 +345,23 @@ private fun DrawScope.tetFireworks(t: Float, pal: TetPalette) {
             val ease = 1f - (1f - p) * (1f - p)
             val ry = h + (cy - h) * ease
             drawLine(
-                color = color.copy(alpha = 0.55f),
-                start = Offset(cx, ry + 26.dp.toPx()),
+                color = color.copy(alpha = 0.7f),
+                start = Offset(cx, ry + 34.dp.toPx()),
                 end = Offset(cx, ry),
-                strokeWidth = 1.5.dp.toPx(),
+                strokeWidth = 2.dp.toPx(),
                 cap = StrokeCap.Round
             )
-            drawCircle(color = color, radius = 1.8.dp.toPx(), center = Offset(cx, ry))
-        } else if (local < 0.62f) {
-            val p = (local - 0.10f) / 0.52f
-            val fade = (1f - p).pow(1.6f)
+            drawCircle(color = light, radius = 2.4.dp.toPx(), center = Offset(cx, ry))
+        } else if (local < 0.70f) {
+            val p = (local - 0.10f) / 0.60f
+            val fade = (1f - p).pow(1.3f)
 
-            if (p < 0.25f) {
-                val flash = 1f - p / 0.25f
-                val gr = 60.dp.toPx()
+            if (p < 0.30f) {
+                val flash = 1f - p / 0.30f
+                val gr = 90.dp.toPx()
                 drawCircle(
                     brush = Brush.radialGradient(
-                        0f to color.copy(alpha = 0.45f * flash),
+                        0f to color.copy(alpha = 0.6f * flash),
                         1f to color.copy(alpha = 0f),
                         center = Offset(cx, cy),
                         radius = gr
@@ -353,27 +372,43 @@ private fun DrawScope.tetFireworks(t: Float, pal: TetPalette) {
             }
 
             val e = tetEaseOut(p)
-            val ePrev = tetEaseOut((p - 0.06f).coerceAtLeast(0f))
+            val pPrev = (p - 0.06f).coerceAtLeast(0f)
+            val ePrev = tetEaseOut(pPrev)
             val g = reach * 0.35f
-            for (j in 0 until particles) {
-                val ang = TET_TWO_PI * j / particles + (fxRand(j, 111 + cycle) - 0.5f) * 0.25f
-                val spd = reach * (0.75f + 0.25f * fxRand(j, 112 + i))
+
+            // Vòng ngoài: tia dài có đuôi
+            for (j in 0 until outerCount) {
+                val ang = TET_TWO_PI * j / outerCount + (fxRand(j, 111 + cycle) - 0.5f) * 0.20f
+                val spd = reach * (0.80f + 0.20f * fxRand(j, 112 + i))
                 val dx = cos(ang)
                 val dy = sin(ang)
-                val pPrev = (p - 0.06f).coerceAtLeast(0f)
+                val twinkle = 0.8f + 0.2f * sin(TET_TWO_PI * (p * 6f + j * 0.37f))
                 val head = Offset(cx + dx * spd * e, cy + dy * spd * e + g * p * p)
                 val tail = Offset(cx + dx * spd * ePrev, cy + dy * spd * ePrev + g * pPrev * pPrev)
                 drawLine(
-                    color = color.copy(alpha = 0.8f * fade),
+                    color = color.copy(alpha = 0.9f * fade * twinkle),
                     start = tail,
                     end = head,
-                    strokeWidth = 1.2.dp.toPx(),
+                    strokeWidth = 1.6.dp.toPx(),
                     cap = StrokeCap.Round
                 )
                 drawCircle(
-                    color = color.copy(alpha = fade),
-                    radius = 1.6.dp.toPx() * (1f - 0.5f * p),
+                    color = color.copy(alpha = fade * twinkle),
+                    radius = 2.2.dp.toPx() * (1f - 0.5f * p),
                     center = head
+                )
+            }
+
+            // Vòng trong: chấm sáng nhỏ, màu nhạt, lấp lánh
+            for (j in 0 until innerCount) {
+                val ang = TET_TWO_PI * j / innerCount + 0.2f + (fxRand(j, 121 + cycle) - 0.5f) * 0.3f
+                val spd = reach * (0.40f + 0.15f * fxRand(j, 122 + i))
+                val twinkle = 0.7f + 0.3f * sin(TET_TWO_PI * (p * 8f + j * 0.53f))
+                val pos = Offset(cx + cos(ang) * spd * e, cy + sin(ang) * spd * e + g * 0.6f * p * p)
+                drawCircle(
+                    color = light.copy(alpha = fade * twinkle),
+                    radius = 1.6.dp.toPx(),
+                    center = pos
                 )
             }
         }
@@ -423,12 +458,12 @@ fun TetCanvasEffect(
     val layerAlpha = intensity.coerceIn(0f, 1f)
 
     Box(modifier = modifier) {
-        // Lớp 1: pháo hoa (nằm sau cùng)
+        // Lớp 1: pháo hoa (nằm sau cùng), sáng hơn lớp cây một chút để vẫn thấy rõ khi nằm sau các thẻ
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    alpha = layerAlpha
+                    alpha = min(1f, layerAlpha * 1.7f)
                     compositingStrategy = CompositingStrategy.Offscreen
                 }
         ) {
