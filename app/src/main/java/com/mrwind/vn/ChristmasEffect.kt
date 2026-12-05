@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -137,21 +139,31 @@ private fun DrawScope.xmTree(t: Float, cx: Float, gy: Float, u: Float) {
             }
             drawPath(tier, if (i % 2 == 0) Color(0xFF2E7D32) else Color(0xFF388E3C))
 
-            // Tuyết đọng ở mép dưới mỗi tầng
+            // Tuyết đọng ở mép dưới mỗi tầng: các bầu dục dẹt chồng nhau thành dải tuyết
             for (k in -2..2) {
-                drawCircle(Color.White.copy(alpha = 0.85f), 0.011f * u, Offset(cx + k * hw * 0.38f, baseY))
+                val capW = hw * 0.50f
+                drawOval(
+                    Color.White.copy(alpha = 0.9f),
+                    Offset(cx + k * hw * 0.36f - capW / 2f, baseY - 0.008f * u),
+                    Size(capW, 0.017f * u)
+                )
             }
 
             // Đèn nhấp nháy
-            val fr = if (i == 3) floatArrayOf(-0.35f, 0.35f) else floatArrayOf(-0.7f, -0.25f, 0.25f, 0.7f)
+            val fr = when (i) {
+                0 -> floatArrayOf(-0.8f, -0.4f, 0f, 0.4f, 0.8f)
+                1 -> floatArrayOf(-0.7f, -0.25f, 0.25f, 0.7f)
+                2 -> floatArrayOf(-0.6f, 0f, 0.6f)
+                else -> floatArrayOf(-0.35f, 0.35f)
+            }
             for (k in fr.indices) {
                 val f = fr[k]
                 val lx = cx + f * hw
                 val ly = baseY - tierH * (1f - abs(f)) * 0.5f
                 val color = XM_LIGHT_COLORS[(i * 4 + k) % XM_LIGHT_COLORS.size]
                 val tw = 0.45f + 0.55f * (0.5f + 0.5f * xmSin(t, 10 + ((i + k) % 3) * 2, fxRand(i * 10 + k, 311)))
-                drawCircle(color.copy(alpha = 0.25f * tw), 6.dp.toPx(), Offset(lx, ly))
-                drawCircle(color.copy(alpha = tw), 2.4.dp.toPx(), Offset(lx, ly))
+                drawCircle(color.copy(alpha = 0.30f * tw), 8.dp.toPx(), Offset(lx, ly))
+                drawCircle(color.copy(alpha = tw), 3.dp.toPx(), Offset(lx, ly))
             }
         }
 
@@ -316,7 +328,7 @@ private fun DrawScope.xmSnow(t: Float, color: Color, count: Int) {
  * Lớp hiệu ứng Giáng sinh, đặt cùng chỗ với TetCanvasEffect (trước Scaffold) để nằm dưới nội dung.
  *
  * @param isActive   false -> đứng hình (tiết kiệm pin khi app ở nền / có pop-up che)
- * @param intensity  0..1, độ đậm tổng thể. Mặc định 0.5, giảm xuống nếu muốn nhạt hơn
+ * @param intensity  0..1, độ đậm tổng thể. Mặc định 0.5 (đồ vật sáng hơn 1,35 lần), giảm xuống nếu muốn nhạt hơn
  */
 @Composable
 fun ChristmasCanvasEffect(
@@ -342,25 +354,43 @@ fun ChristmasCanvasEffect(
     }
 
     val layerAlpha = intensity.coerceIn(0f, 1f)
+    // Đồ vật đứng trên thanh điều hướng sáng hơn dây đèn và tuyết một chút để không bị xám trên nền tối
+    val objectAlpha = min(1f, layerAlpha * 1.35f)
     val snowColor = if (isDark) Color.White else Color(0xFF7FB2E5)
 
-    Canvas(
-        modifier = modifier
-            .graphicsLayer {
-                alpha = layerAlpha
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
-    ) {
-        val t = progressState.value
-        val u = size.width
-        // Mặt đất nằm ngay phía trên thanh điều hướng để đồ vật như đứng trên thanh
-        val gy = size.height * 0.885f
+    Box(modifier = modifier) {
+        // Lớp 1: dây đèn + tuyết rơi
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = layerAlpha
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+        ) {
+            val t = progressState.value
+            xmGarland(t, isDark)
+            xmSnow(t, snowColor, 70)
+        }
 
-        xmGarland(t, isDark)
-        xmMounds(gy, u, isDark)
-        xmTree(t, u * 0.20f, gy, u)
-        xmGiftStack(t, u * 0.50f, gy, u)
-        xmSnowman(t, u * 0.80f, gy, u)
-        xmSnow(t, snowColor, 70)
+        // Lớp 2: cây thông, hộp quà, người tuyết đứng trên thanh điều hướng
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = objectAlpha
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+        ) {
+            val t = progressState.value
+            val w = size.width
+            val gy = size.height * 0.885f
+
+            xmMounds(gy, w, isDark)
+            // Khoảng giữa màn hình để trống vì nút "+" ở tab Nhật kí nằm ở đó
+            xmTree(t, w * 0.15f, gy, w * 0.85f)
+            xmGiftStack(t, w * 0.36f, gy, w * 0.90f)
+            xmSnowman(t, w * 0.81f, gy, w * 0.95f)
+        }
     }
 }
