@@ -1224,15 +1224,6 @@ object XmasRenderer : StyleRenderer {
         return BottomChip(text, e.dateText.take(5)) // "06/01/2027 · 29/11 ÂL" -> "06/01"
     }
 
-    /** "Nghị Đức, Lâm Đồng, Việt Nam" -> "Nghị Đức, Lâm Đồng". */
-    private fun placeOf(raw: String, fallback: String): String {
-        val parts = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
-            parts.dropLast(1)
-        } else parts
-        return trimmed.take(2).joinToString(", ").ifEmpty { fallback }
-    }
-
     /** Viền chip âm lịch vẽ sẵn bằng Bitmap (setColorFilter tô kín hình chỉ có stroke nên không dùng drawable). */
     private fun pillOutline(color: Int, w: Int = 360, h: Int = 70, stroke: Float = 2.5f): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -1282,26 +1273,16 @@ object XmasRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_lunar_line, d.lunarShort)
         views.setTextColor(R.id.w_lunar_line, accent)
 
-        // Chip thời tiết: icon vector (không nhận ra thì emoji dự phòng)
-        val kind = WeatherRenderer.kindOf(d.emoji)
-        if (kind != null) {
-            views.setImageViewResource(R.id.w_xmas_wx, WeatherRenderer.drawableOf(kind))
-            views.setInt(R.id.w_xmas_wx, "setColorFilter", if (kind == WeatherRenderer.Kind.THUNDER) GOLD else primary)
-            views.setViewVisibility(R.id.w_xmas_wx, View.VISIBLE)
-            views.setViewVisibility(R.id.w_emoji, View.GONE)
-        } else {
-            views.setTextViewText(R.id.w_emoji, d.emoji)
-            views.setViewVisibility(R.id.w_emoji, View.VISIBLE)
-            views.setViewVisibility(R.id.w_xmas_wx, View.GONE)
-        }
+        // Chip thời tiết: dùng emoji thời tiết của máy (d.emoji)
+        views.setTextViewText(R.id.w_emoji, d.emoji)
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextColor(R.id.w_temp, primary)
         views.setTextViewText(R.id.w_desc, d.desc)
         views.setTextColor(R.id.w_desc, secondary)
 
         // Chip vị trí
-        val rawLoc = try { AppPrefs.getWeather(context).locationName } catch (_: Exception) { "" }
-        views.setTextViewText(R.id.w_loc, "📍 ${placeOf(rawLoc, d.location)}")
+        // Chỉ lấy phần địa danh trước dấu phẩy đầu tiên (d.location đã được cắt sẵn như vậy)
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
         views.setTextColor(R.id.w_loc, primary)
 
         // Chip dưới cùng
