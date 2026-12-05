@@ -453,6 +453,11 @@ class WeatherSyncWorker(
         BirthdayHelper.runDailyBackgroundReminders(applicationContext)
         // Dữ liệu vừa được làm mới -> gửi cảnh báo thời tiết buổi sáng (nếu đang bật)
         WeatherAlertHelper.notifyAlertsOncePerDay(applicationContext)
+        // Tự động sao lưu 7 ngày/lần (nếu người dùng đã tích chọn)
+        try {
+            AutoBackupHelper.runIfDue(applicationContext)
+        } catch (_: Exception) {
+        }
         return Result.success()
     }
 }

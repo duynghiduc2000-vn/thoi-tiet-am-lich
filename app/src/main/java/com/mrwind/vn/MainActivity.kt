@@ -3602,7 +3602,9 @@ private data class FeatureSearchTarget(
     val section: ExpandableSection?,
     val itemKey: String,
     val keywords: List<String> = emptyList(),
-    val action: QuickToolAction? = null
+    val action: QuickToolAction? = null,
+    /** Mục tìm kiếm của một chip kiểu widget: khi chọn sẽ chuyển tới Trang chủ và chọn luôn kiểu đó. */
+    val widgetStyle: WidgetStyle? = null
 )
 
 private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
@@ -3750,7 +3752,17 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         ),
         QuickToolAction.CHECKIN
     )
-)
+) + WidgetStyle.values().map { style ->
+    // Mỗi chip kiểu widget tự có mặt trong tìm kiếm: thêm kiểu mới vào enum WidgetStyle là tìm được ngay, khỏi sửa ở đây.
+    FeatureSearchTarget(
+        label = "Widget · ${style.title}",
+        tab = MainTab.WEATHER,
+        section = null,
+        itemKey = "top_bento_editorial",
+        keywords = listOf(style.title, "widget", "kiểu widget", "ghim widget", "giao diện widget"),
+        widgetStyle = style
+    )
+}
 
 private fun normalizeForSearch(input: String): String {
     val lowered = input.trim().lowercase(Locale("vi", "VN"))
@@ -6200,6 +6212,9 @@ object TrueTime {
 /** Thay cho Calendar.getInstance(tz): lịch đã đặt sẵn theo giờ chuẩn internet. */
 fun trueCalendar(tz: TimeZone = TimeZone.getDefault()): Calendar =
     Calendar.getInstance(tz).apply { timeInMillis = TrueTime.now() }
+
+/** Mở app (công tắc GPS tắt): chỉ tải lại thời tiết nếu dữ liệu cũ hơn số phút này. */
+private const val STALE_AFTER_MIN = 60L
 
 /** Kiểm tra nhanh máy có đang nối mạng ra internet không (không tốn request). */
 private fun hasInternetNow(context: Context): Boolean {
@@ -8913,6 +8928,10 @@ fun ThoiTietAmLichApp() {
     // ----- Sao lưu & chuyển máy -----
     var backupBusy by remember { mutableStateOf(false) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
+    var autoBackupEnabled by remember { mutableStateOf(AutoBackupHelper.isEnabled(context, AutoBackupHelper.Kind.MAIN)) }
+    var autoBackupLast by remember { mutableStateOf(AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.MAIN)) }
+    var diaryAutoBackupEnabled by remember { mutableStateOf(AutoBackupHelper.isEnabled(context, AutoBackupHelper.Kind.DIARY)) }
+    var diaryAutoBackupLast by remember { mutableStateOf(AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.DIARY)) }
     var pendingRestore by remember { mutableStateOf<BackupHelper.ParsedBackup?>(null) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
@@ -9050,6 +9069,9 @@ fun ThoiTietAmLichApp() {
     var searchButtonBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingSearchTarget by remember { mutableStateOf<FeatureSearchTarget?>(null) }
     var pendingQuickToolAction by remember { mutableStateOf<QuickToolAction?>(null) }
+    // Tìm kiếm chip widget: cuộn khung "Xem trước widget" vào màn hình + ép hàng chip cuộn tới chip đang chọn
+    val widgetPreviewBringIntoView = remember { BringIntoViewRequester() }
+    var widgetChipRevealTick by remember { mutableStateOf(0) }
 
     val featureSearchResults = remember(featureSearchQuery, liXiSeason) {
         if (featureSearchQuery.isBlank()) emptyList() else searchFeatures(featureSearchQuery, liXiSeason)
@@ -9086,6 +9108,10 @@ fun ThoiTietAmLichApp() {
     }
     LaunchedEffect(pendingSearchTarget) {
         val t = pendingSearchTarget ?: return@LaunchedEffect
+        t.widgetStyle?.let {
+            selectedWidgetStyleName = it.name // chip kiểu widget: chọn luôn kiểu đó
+            widgetChipRevealTick++            // chip đã được chọn sẵn từ trước vẫn phải cuộn hàng chip tới nó
+        }
         selectedMainTab = t.tab
         delay(140)
         expandedSection = t.section
@@ -9093,6 +9119,11 @@ fun ThoiTietAmLichApp() {
         delay(160)
         val idx = (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0)
         mainListState.animateScrollToItem(idx)
+        if (t.widgetStyle != null) {
+            // Khung "Xem trước widget" nằm sâu trong một mục của danh sách: kéo nó (hàng chip ở đầu khung) vào màn hình
+            delay(120)
+            try { widgetPreviewBringIntoView.bringIntoView() } catch (_: Exception) { }
+        }
         pendingSearchTarget = null
     }
 
@@ -9619,10 +9650,10 @@ fun ThoiTietAmLichApp() {
             locationPermissionLauncher.launch(permsToRequest.toTypedArray())
         }
 
-        // Bật "Tự động cập nhật GPS khi mở app" -> lấy vị trí mới + tải lại thời tiết ngay khi vào app.
-        // Tắt -> chỉ tải lại thời tiết nếu chưa có dữ liệu hoặc dữ liệu đã cũ hơn 30 phút (không lấy GPS);
-        // còn lại giữ dữ liệu cũ, người dùng bấm làm mới khi cần. Muốn không bao giờ tự tải khi mở app: đặt = Long.MAX_VALUE.
-        val staleAfterMs = 30 * 60 * 1000L
+        // Bật "Tự động cập nhật GPS khi mở app" -> lấy vị trí mới + tải lại thời tiết khi vào app.
+        // Tắt -> chỉ tải lại thời tiết (không lấy GPS) nếu chưa có dữ liệu hoặc dữ liệu đã cũ hơn STALE_AFTER_MIN phút;
+        // còn lại giữ dữ liệu cũ, người dùng bấm làm mới khi cần.
+        val staleAfterMs = STALE_AFTER_MIN * 60 * 1000L
         val cached = AppPrefs.getWeather(context)
         val noDataYet = cached.lastUpdated == 0L
         val isStale = System.currentTimeMillis() - cached.lastUpdated > staleAfterMs
@@ -10740,6 +10771,7 @@ fun ThoiTietAmLichApp() {
                                         contentColor = palette.textPrimary,
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .bringIntoViewRequester(widgetPreviewBringIntoView)
                                             .glassHeaderSurface(palette, accentCompose, false, previewFrameShape)
                                     ) {
                                         Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 14.dp)) {
@@ -10771,6 +10803,7 @@ fun ThoiTietAmLichApp() {
                                                 accent = accentCompose,
                                                 palette = palette,
                                                 onSelect = { selectedWidgetStyleName = it.name },
+                                                revealKey = widgetChipRevealTick,
                                                 modifier = Modifier.padding(bottom = 10.dp)
                                             )
 
@@ -13173,7 +13206,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.BACKUP_RESTORE) }
                             ) {
                                 Text(
-                                    "Xuất cài đặt, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
+                                    "Sao lưu cài đặt, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -13187,15 +13220,31 @@ fun ThoiTietAmLichApp() {
                                     GlassPillButton(
                                         onClick = {
                                             backupMessage = null
-                                            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                                                addCategory(Intent.CATEGORY_OPENABLE)
-                                                type = "application/json"
-                                                putExtra(Intent.EXTRA_TITLE, BackupHelper.suggestedFileName())
-                                            }
-                                            try {
-                                                backupExportLauncher.launch(intent)
-                                            } catch (_: Exception) {
-                                                Toast.makeText(context, "Máy không mở được hộp thoại lưu file", Toast.LENGTH_LONG).show()
+                                            if (AutoBackupHelper.canWriteSilently(context)) {
+                                                val kind = AutoBackupHelper.Kind.MAIN
+                                                scope.launch {
+                                                    backupBusy = true
+                                                    val ok = AutoBackupHelper.runNow(context, kind)
+                                                    backupBusy = false
+                                                    autoBackupLast = AutoBackupHelper.lastSuccess(context, kind)
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (ok) "Đã sao lưu vào Download/${kind.folder}" else "Không sao lưu được, hãy thử lại",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            } else {
+                                                // Android 9 trở xuống chưa cấp quyền lưu trữ: dùng hộp thoại chọn nơi lưu như cũ
+                                                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                                    type = "application/json"
+                                                    putExtra(Intent.EXTRA_TITLE, BackupHelper.suggestedFileName())
+                                                }
+                                                try {
+                                                    backupExportLauncher.launch(intent)
+                                                } catch (_: Exception) {
+                                                    Toast.makeText(context, "Máy không mở được hộp thoại lưu file", Toast.LENGTH_LONG).show()
+                                                }
                                             }
                                         },
                                         enabled = !backupBusy,
@@ -13208,7 +13257,7 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📤 Xuất file", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📤 Sao lưu", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     GlassPillButton(
                                         onClick = {
@@ -13237,9 +13286,39 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📥 Nhập file", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📥 Khôi phục", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+                                AutoBackupCheckRow(
+                                    title = "Tự động sao lưu ${AutoBackupHelper.INTERVAL_DAYS} ngày/lần",
+                                    subtitle = "Lưu vào Download/${AutoBackupHelper.Kind.MAIN.folder}, chỉ giữ 1 file mới nhất (sao lưu mới sẽ xóa bản cũ). File có thông tin cá nhân nên hãy giữ cẩn thận.",
+                                    checked = autoBackupEnabled,
+                                    lastMillis = autoBackupLast,
+                                    enabled = !backupBusy,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onChange = { checked ->
+                                        autoBackupEnabled = checked
+                                        AutoBackupHelper.setEnabled(context, AutoBackupHelper.Kind.MAIN, checked)
+                                        if (checked) {
+                                            // Tích chọn xong thì sao lưu luôn bản đầu tiên để chắc chắn ghi được file
+                                            scope.launch {
+                                                backupBusy = true
+                                                val ok = AutoBackupHelper.runNow(context, AutoBackupHelper.Kind.MAIN)
+                                                backupBusy = false
+                                                autoBackupLast = AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.MAIN)
+                                                Toast.makeText(
+                                                    context,
+                                                    if (ok) "Đã bật tự động sao lưu, đã sao lưu vào Download/${AutoBackupHelper.Kind.MAIN.folder}"
+                                                    else "Đã bật nhưng chưa ghi được file (Android 9 trở xuống cần cấp quyền lưu trữ). App sẽ thử lại sau",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                )
 
                                 backupMessage?.let { msg ->
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -13271,6 +13350,20 @@ fun ThoiTietAmLichApp() {
                                                     "Hãy mở khóa tab Nhật kí (nhập mã PIN) trước khi sao lưu",
                                                     Toast.LENGTH_LONG
                                                 ).show()
+                                            } else if (AutoBackupHelper.canWriteSilently(context)) {
+                                                backupMessage = null
+                                                val kind = AutoBackupHelper.Kind.DIARY
+                                                scope.launch {
+                                                    backupBusy = true
+                                                    val ok = AutoBackupHelper.runNow(context, kind)
+                                                    backupBusy = false
+                                                    diaryAutoBackupLast = AutoBackupHelper.lastSuccess(context, kind)
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (ok) "Đã sao lưu vào Download/${kind.folder}" else "Không sao lưu được, hãy thử lại",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
                                             } else {
                                                 backupMessage = null
                                                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -13295,7 +13388,7 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📤 Xuất nhật kí", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📤 Sao lưu", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     GlassPillButton(
                                         onClick = {
@@ -13324,14 +13417,51 @@ fun ThoiTietAmLichApp() {
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("📥 Nhập nhật kí", fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("📥 Khôi phục", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+                                AutoBackupCheckRow(
+                                    title = "Tự động sao lưu nhật kí ${AutoBackupHelper.INTERVAL_DAYS} ngày/lần",
+                                    subtitle = "Lưu vào Download/${AutoBackupHelper.Kind.DIARY.folder}, chỉ giữ 1 file mới nhất. Nhật kí không được mã hóa nên hãy giữ file cẩn thận.",
+                                    checked = diaryAutoBackupEnabled,
+                                    lastMillis = diaryAutoBackupLast,
+                                    enabled = !backupBusy,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onChange = { checked ->
+                                        if (checked && diaryState.pinEnabled && !diaryState.unlocked) {
+                                            Toast.makeText(
+                                                context,
+                                                "Hãy mở khóa tab Nhật kí (nhập mã PIN) trước khi bật tự động sao lưu",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } else {
+                                            diaryAutoBackupEnabled = checked
+                                            AutoBackupHelper.setEnabled(context, AutoBackupHelper.Kind.DIARY, checked)
+                                            if (checked) {
+                                                scope.launch {
+                                                    backupBusy = true
+                                                    val ok = AutoBackupHelper.runNow(context, AutoBackupHelper.Kind.DIARY)
+                                                    backupBusy = false
+                                                    diaryAutoBackupLast = AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.DIARY)
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (ok) "Đã bật tự động sao lưu, đã sao lưu vào Download/${AutoBackupHelper.Kind.DIARY.folder}"
+                                                        else "Đã bật nhưng chưa ghi được file (Android 9 trở xuống cần cấp quyền lưu trữ). App sẽ thử lại sau",
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
 
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 Text(
-                                    "Chuyển máy: cài ứng dụng trên điện thoại mới, mở thẻ này và bấm \"Nhập file\". " +
+                                    "Chuyển máy: cài ứng dụng trên điện thoại mới, mở thẻ này và bấm \"Khôi phục\". " +
                                         "File có thông tin cá nhân (sinh nhật, ghi chú) nên hãy giữ cẩn thận. " +
                                         "Không gồm việc cần làm trong ngày và dữ liệu thời tiết tạm (sẽ tự cập nhật lại).",
                                     style = MaterialTheme.typography.bodySmall,
@@ -18323,6 +18453,59 @@ private fun SectionHairline(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/** Dòng tích chọn "Tự động sao lưu": ô tích + tiêu đề + mô tả + thời điểm sao lưu gần nhất. */
+@Composable
+private fun AutoBackupCheckRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    lastMillis: Long,
+    enabled: Boolean,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onChange(!checked) }
+    ) {
+        androidx.compose.material3.Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = androidx.compose.material3.CheckboxDefaults.colors(
+                checkedColor = accentColor,
+                uncheckedColor = palette.textSecondary
+            )
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
+            if (checked && lastMillis > 0L) {
+                Text(
+                    "Lần gần nhất: " + java.text.SimpleDateFormat(
+                        "dd/MM/yyyy HH:mm", java.util.Locale.getDefault()
+                    ).format(java.util.Date(lastMillis)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun FlatSwitchRow(
     title: String,

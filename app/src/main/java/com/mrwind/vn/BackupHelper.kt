@@ -572,7 +572,7 @@ object BackupHelper {
         }
 
         // ----- Điểm danh & huy hiệu -----
-        val badges = BadgeHelper.fromJson(root.optJSONObject("badges"))
+        val badges = BadgeHelper.fromJson(root.optJSONObject("badges"))?.let { BadgeHelper.sanitizeRestored(it) }
 
         // ----- Ngày sinh Tử vi / Can chi -----
         val tuViProvided = root.has("tuvi")
@@ -699,7 +699,7 @@ object BackupHelper {
         AppPrefs.saveBirthdays(context, data.birthdays)
         AppPrefs.saveLunarCustomEvents(context, data.lunarEvents)
         data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
-        data.badges?.let { BadgeHelper.restore(context, it) }
+        data.badges?.let { BadgeHelper.restore(context, BadgeHelper.mergeUsageLogs(BadgeHelper.load(context), it)) }
         if (data.tuViProvided) {
             val tp = context.getSharedPreferences(TUVI_PREFS, Context.MODE_PRIVATE).edit()
             val t = data.tuVi
@@ -728,5 +728,166 @@ object BackupHelper {
 
         // Đảm bảo các thao tác apply() ở trên đã được ghi xuống đĩa
         prefs.edit().commit()
+    }
+}
+
+
+/**
+ * Sao lưu thẳng vào thư mục cố định trên máy, không hiện hộp thoại chọn nơi lưu:
+ *  - Dữ liệu chung  -> Download/backup_weather
+ *  - Nhật kí        -> Download/diary
+ * Mỗi thư mục chỉ giữ 1 file mới nhất: sao lưu xong thành công thì bản cũ bị xóa.
+ * Nếu người dùng tích chọn "Tự động sao lưu", [WeatherSyncWorker] (chạy nền mỗi giờ) sẽ gọi [runIfDue]
+ * và sao lưu khi đã đủ [INTERVAL_DAYS] ngày. Dùng SharedPreferences riêng nên không lẫn vào file sao lưu.
+ */
+object AutoBackupHelper {
+    const val INTERVAL_DAYS = 7
+    private const val PREF = "auto_backup_prefs"
+
+    enum class Kind(
+        val folder: String,
+        val filePrefix: String,
+        val keyEnabled: String,
+        val keyLast: String
+    ) {
+        MAIN("backup_weather", "ThoiTietAmLich_SaoLuu_", "enabled", "last_success"),
+        DIARY("diary", "ThoiTietAmLich_NhatKi_", "diary_enabled", "diary_last_success")
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+
+    fun isEnabled(context: Context, kind: Kind): Boolean = prefs(context).getBoolean(kind.keyEnabled, false)
+
+    fun setEnabled(context: Context, kind: Kind, enabled: Boolean) {
+        prefs(context).edit().putBoolean(kind.keyEnabled, enabled).apply()
+    }
+
+    /** Thời điểm (ms) của lần sao lưu thành công gần nhất vào thư mục này; 0 nếu chưa có. */
+    fun lastSuccess(context: Context, kind: Kind): Long = prefs(context).getLong(kind.keyLast, 0L)
+
+    /** Android 10+ ghi thẳng được; Android 9 trở xuống cần quyền ghi bộ nhớ (nếu chưa có thì dùng hộp thoại chọn nơi lưu). */
+    fun canWriteSilently(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun isDue(context: Context, kind: Kind): Boolean {
+        if (!isEnabled(context, kind)) return false
+        val last = lastSuccess(context, kind)
+        val now = System.currentTimeMillis()
+        // last > now: người dùng chỉnh giờ máy lùi -> vẫn cho sao lưu lại
+        return last == 0L || last > now || now - last >= INTERVAL_DAYS * 24L * 60 * 60 * 1000
+    }
+
+    /** Gọi từ worker nền: sao lưu từng mục đã tích chọn và đã đủ hạn. */
+    suspend fun runIfDue(context: Context): Boolean {
+        var any = false
+        for (kind in Kind.values()) {
+            if (isDue(context, kind) && runNow(context, kind)) any = true
+        }
+        return any
+    }
+
+    /** Sao lưu ngay vào thư mục của [kind], thay bản cũ. Trả về true nếu thành công (nếu lỗi thì bản cũ vẫn còn). */
+    suspend fun runNow(context: Context, kind: Kind): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val name = kind.filePrefix + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".json"
+            val ok = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                writeViaMediaStore(context, kind, name)
+            } else {
+                writeLegacy(context, kind, name)
+            }
+            if (ok) prefs(context).edit().putLong(kind.keyLast, System.currentTimeMillis()).apply()
+            ok
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private suspend fun exportInto(context: Context, kind: Kind, uri: android.net.Uri): Boolean =
+        when (kind) {
+            Kind.MAIN -> BackupHelper.exportToUri(context, uri)
+            Kind.DIARY -> DiaryStore.exportAllToUri(context, uri)
+        }
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
+    private suspend fun writeViaMediaStore(context: Context, kind: Kind, name: String): Boolean {
+        val resolver = context.contentResolver
+        val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val relPath = android.os.Environment.DIRECTORY_DOWNLOADS + "/" + kind.folder
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/json")
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, relPath)
+            put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collection, values) ?: return false
+        val ok = try {
+            exportInto(context, kind, uri)
+        } catch (_: Exception) {
+            false
+        }
+        if (!ok) {
+            try {
+                resolver.delete(uri, null, null)
+            } catch (_: Exception) {
+            }
+            return false
+        }
+        try {
+            values.clear()
+            values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (_: Exception) {
+        }
+        // Ghi xong bản mới thành công -> xóa các bản cũ (chỉ xóa được file do chính app tạo)
+        try {
+            val newId = android.content.ContentUris.parseId(uri)
+            val oldIds = ArrayList<Long>()
+            resolver.query(
+                collection,
+                arrayOf(android.provider.MediaStore.Downloads._ID),
+                "${android.provider.MediaStore.Downloads.RELATIVE_PATH} = ? AND " +
+                    "${android.provider.MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
+                arrayOf("$relPath/", "${kind.filePrefix}%"),
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    if (id != newId) oldIds.add(id)
+                }
+            }
+            for (id in oldIds) {
+                try {
+                    resolver.delete(android.content.ContentUris.withAppendedId(collection, id), null, null)
+                } catch (_: Exception) {
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return true
+    }
+
+    /** Android 9 trở xuống: ghi thẳng vào Download/<thư mục>, cần quyền ghi bộ nhớ đã được cấp. */
+    private suspend fun writeLegacy(context: Context, kind: Kind, name: String): Boolean {
+        if (!canWriteSilently(context)) return false
+        val dir = java.io.File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+            kind.folder
+        )
+        if (!dir.exists() && !dir.mkdirs()) return false
+        val file = java.io.File(dir, name)
+        val ok = try {
+            exportInto(context, kind, android.net.Uri.fromFile(file))
+        } catch (_: Exception) {
+            false
+        }
+        if (!ok) {
+            file.delete()
+            return false
+        }
+        dir.listFiles { f -> f.name.startsWith(kind.filePrefix) && f.name != name }?.forEach { it.delete() }
+        return true
     }
 }

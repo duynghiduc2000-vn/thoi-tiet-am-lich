@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Neon" (4x2): nền = ảnh thành phố do NeonScene vẽ (w_neon_scene, đã bo góc; trời đổi theo giờ + thời tiết thật).
+     Hàng trên: ghim + vị trí (trái, không chip, màu chủ đề app) | tiết khí (phải, trong chip liquid glass loang màu chủ đề,
+     nằm ngay trên mặt trăng của cảnh).
+     Giữa: giờ cỡ lớn, 5 lớp TextClock chồng nhau trong w_clock (NeonRenderer bật/tắt theo giờ):
+       ĐÊM  = w_neon_t_glow (quầng neon hồng) + w_neon_t_night (mặt chữ trắng, viền sáng hồng)
+       NGÀY = w_neon_t_ex2 + w_neon_t_ex1 (hai lớp "thành" chữ lệch xuống phải) + w_neon_t_day (mặt chữ trắng) => chữ nổi khối.
+     Dưới: chip dài phủ liquid glass: ngày dương | ngày âm | icon + nhiệt độ.
+     Không có Nền / Trong suốt (cảnh là bản sắc của kiểu này). Mặc định (chưa bind, vd xem trước ở danh sách widget) = giao diện ĐÊM.
+     Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép (KHÔNG dùng <View> trơn). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- Cảnh thành phố (NeonRenderer thay bằng bitmap; src tĩnh chỉ để hiện tạm) -->
+    <ImageView
+        android:id="@+id/w_neon_scene"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_w_neon_card" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingBottom="12dp"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="12dp">
+
+        <!-- Hàng trên: vị trí | tiết khí -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Vị trí: KHÔNG bọc chip, ghim + chữ đổi theo màu chủ đề của app (NeonRenderer đặt màu) -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/w_neon_pin"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_neon_pin" />
+
+                <TextView
+                    android:id="@+id/w_loc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#8C0A1030"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="3"
+                    android:text="Nghị Đức"
+                    android:textColor="#5CE6FF"
+                    android:textSize="12dp" />
+            </LinearLayout>
+
+            <!-- Tiết khí: bọc trong chip liquid glass + loang màu chủ đề (w_neon_term_tint nhuộm bằng setColorFilter) -->
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_w_neon_chip">
+
+                <ImageView
+                    android:id="@+id/w_neon_term_tint"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_w_neon_term_tint" />
+
+                <TextView
+                    android:id="@+id/w_neon_term"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="4dp"
+                    android:text="Tiểu Tuyết"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12dp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Giờ lớn. Chỉnh cỡ chữ: đổi textSize (58dp) ở CẢ 5 lớp cho khớp nhau.
+             Lớp "thành" chữ ban ngày lệch (3dp, 6dp) và (1,5dp, 3dp) so với mặt chữ: layout_marginTop gấp đôi độ lệch dọc
+             vì FrameLayout canh giữa theo chiều dọc. -->
+        <FrameLayout
+            android:id="@+id/w_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <!-- ĐÊM: quầng neon hồng phía sau -->
+            <TextClock
+                android:id="@+id/w_neon_t_glow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:fontFamily="serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#FFFF2D95"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="40"
+                android:textColor="#FF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <!-- ĐÊM: mặt chữ trắng, viền sáng hồng -->
+            <TextClock
+                android:id="@+id/w_neon_t_night"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:fontFamily="serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#CCFF6EC7"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="14"
+                android:textColor="#FFFFFF"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <!-- NGÀY (mặc định ẩn): thành chữ sâu + đổ bóng -->
+            <TextClock
+                android:id="@+id/w_neon_t_ex2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="3dp"
+                android:layout_marginTop="6dp"
+                android:fontFamily="serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="4"
+                android:shadowRadius="8"
+                android:textColor="#14305F"
+                android:textSize="58dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- NGÀY: thành chữ nông -->
+            <TextClock
+                android:id="@+id/w_neon_t_ex1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="1.5dp"
+                android:layout_marginTop="3dp"
+                android:fontFamily="serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#2B5AA3"
+                android:textSize="58dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- NGÀY: mặt chữ trắng -->
+            <TextClock
+                android:id="@+id/w_neon_t_day"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:fontFamily="serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#FFFFFF"
+                android:textSize="58dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Chip dài liquid glass: ngày dương | ngày âm | thời tiết -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_w_neon_chip"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
+
+            <TextView
+                android:id="@+id/w_solar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="start"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T5, 3/12"
+                android:textColor="#FFFFFF"
+                android:textSize="14dp" />
+
+            <TextView
+                android:id="@+id/w_lunar_line"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.3"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="25/10 ÂL"
+                android:textColor="#FFFFFF"
+                android:textSize="14dp" />
+
+            <!-- Chạm vào để làm mới thời tiết -->
+            <LinearLayout
+                android:id="@+id/w_weather_block"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="end|center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/w_neon_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_cloud" />
+
+                <TextView
+                    android:id="@+id/w_emoji"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="🌙"
+                    android:textSize="15dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/w_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="25°"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

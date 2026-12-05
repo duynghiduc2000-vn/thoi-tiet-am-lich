@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trên chip tiết khí của widget "Neon". Drawable màu TRẮNG có alpha, NeonRenderer nhuộm bằng màu chủ đề
+     qua setColorFilter (alpha giữ nguyên => vẫn thấy kính phía dưới). Đậm hơn: tăng #70; nhạt hơn: giảm. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Vệt loang chính: đậm ở bên trái, nhạt dần sang phải -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="#28FFFFFF"
+                android:startColor="#70FFFFFF" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+
+    <!-- Ánh sáng mờ nửa trên cho có chiều sâu -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.5"
+                android:endColor="#00FFFFFF"
+                android:startColor="#22FFFFFF" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+</layer-list>

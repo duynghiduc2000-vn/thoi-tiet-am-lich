@@ -264,6 +264,42 @@
                 android:resource="@xml/widget_gradient_info" />
         </receiver>
 
+        <!-- Widget kiểu "Tranh" -->
+        <receiver
+            android:name=".PaintingWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_painting_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Neon" -->
+        <receiver
+            android:name=".NeonWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_neon_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Sự kiện" -->
+        <receiver
+            android:name=".EventWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_event_info" />
+        </receiver>
+
         <receiver
             android:name=".TodoAlarmReceiver"
             android:directBootAware="true"

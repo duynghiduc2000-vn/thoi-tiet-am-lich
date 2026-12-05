@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ghim vị trí nét mảnh của kiểu "Tranh". Màu trắng, PaintingRenderer nhuộm bằng màu chủ đề qua setColorFilter. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,21 C12,21 5,14.5 5,9.5 A7,7 0 0 1 19,9.5 C19,14.5 12,21 12,21 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M12,7.1 A2.4,2.4 0 1 1 12,11.9 A2.4,2.4 0 1 1 12,7.1 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8" />
+</vector>

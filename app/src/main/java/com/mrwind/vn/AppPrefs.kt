@@ -410,6 +410,7 @@ object AppPrefs {
             arr.put(obj)
         }
         writeString(context, "birthdays_json", arr.toString(), commitNow = true)
+        refreshEventWidgets(context)
     }
 
     fun getLastPopupDate(context: Context): String =
@@ -543,6 +544,15 @@ object AppPrefs {
             arr.put(obj)
         }
         writeString(context, KEY_LUNAR_CUSTOM_EVENTS, arr.toString(), commitNow = true)
+        refreshEventWidgets(context)
+    }
+
+    /** Vẽ lại widget kiểu "Sự kiện" ngay khi sinh nhật / giỗ đổi (không đợi chu kỳ cập nhật của launcher). */
+    private fun refreshEventWidgets(context: Context) {
+        try {
+            WidgetStyles.updateAllFixedStyles(context)
+        } catch (_: Exception) {
+        }
     }
 
     // Cảnh báo thời tiết thông minh: mưa theo giờ, nắng nóng, UV cao (mặc định tắt)

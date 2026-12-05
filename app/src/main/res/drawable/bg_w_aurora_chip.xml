@@ -1,30 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chip liquid glass (dùng cho chip tiết khí và chip âm lịch): kính trong, ánh bóng mép trên, ánh lỏng đáy, viền kính. -->
+<!-- Chip Aurora (tiết khí và âm lịch).
+     Ô LÕM kiểu mẫu: nền tối hơn thẻ ngoài, vạch sáng mảnh ở mép trên, bóng trong ở đáy, viền mảnh.
+     Loang màu chủ đề (nếu có) nằm ở ImageView riêng nên vẫn giữ nguyên.
+     Tối hơn: tăng #33 ở lớp 1. Viền rõ hơn: tăng #24 ở lớp 4. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Nền ô tối hơn thẻ -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#33000000" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Vạch sáng mảnh ở mép trên -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#14FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.14"
+                android:endColor="#00FFFFFF"
                 android:startColor="#38FFFFFF" />
             <corners android:radius="50dp" />
         </shape>
     </item>
+
+    <!-- 3. Bóng trong ở đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
-                android:angle="90"
-                android:centerColor="#00FFFFFF"
-                android:centerY="0.3"
-                android:endColor="#00FFFFFF"
-                android:startColor="#26FFFFFF" />
+                android:angle="270"
+                android:centerColor="#00000000"
+                android:centerY="0.78"
+                android:endColor="#47000000"
+                android:startColor="#00000000" />
             <corners android:radius="50dp" />
         </shape>
     </item>
+
+    <!-- 4. Viền mảnh -->
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="50dp" />
-            <stroke android:width="1dp" android:color="#4DFFFFFF" />
+            <stroke android:width="1dp" android:color="#24FFFFFF" />
         </shape>
     </item>
 </layer-list>

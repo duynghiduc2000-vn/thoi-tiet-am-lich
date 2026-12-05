@@ -139,10 +139,19 @@ object ManualEventHelper {
         prefs(context).edit().putString(KEY_EVENTS, arr.toString()).apply()
     }
 
+    /** Vẽ lại widget kiểu "Sự kiện" ngay khi danh sách sự kiện đổi (không đợi chu kỳ cập nhật của launcher). */
+    private fun refreshWidgets(context: Context) {
+        try {
+            WidgetStyles.updateAllFixedStyles(context)
+        } catch (_: Exception) {
+        }
+    }
+
     @Synchronized
     fun add(context: Context, event: ManualEvent) {
         saveAll(context, loadAll(context) + event)
         scheduleEvent(context, event)
+        refreshWidgets(context)
     }
 
     /** Thay toàn bộ sự kiện (dùng khi khôi phục từ file sao lưu) và đặt lại báo thức. */
@@ -152,6 +161,7 @@ object ManualEventHelper {
         saveAll(context, events)
         prefs(context).edit().commit()
         rescheduleAll(context)
+        refreshWidgets(context)
     }
 
     @Synchronized
@@ -164,6 +174,7 @@ object ManualEventHelper {
             NotificationManagerCompat.from(context).cancel(id.hashCode())
         } catch (_: SecurityException) {
         }
+        refreshWidgets(context)
     }
 
     /**
@@ -186,6 +197,7 @@ object ManualEventHelper {
         } catch (_: SecurityException) {
         }
         scheduleEvent(context, event)
+        refreshWidgets(context)
     }
 
     /** Sự kiện "không lặp lại" đã kết thúc thì tự xóa. Trả về true nếu có xóa. */
