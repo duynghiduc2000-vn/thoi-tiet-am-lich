@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Giáng sinh 2" (4x2): "Đêm đèn lấp lánh". Nền đỏ đen + viền vàng (bg_w_xmas2_card), dây đèn phát sáng ở mép trên
+     (ảnh tĩnh phát sáng), giờ lớn, ngày, chip âm lịch kính lõm viền vàng, thời tiết, địa điểm, cây thông.
+     Trong suốt: bỏ nền + viền, vẫn giữ dây đèn. Chỉ dùng loại view RemoteViews cho phép (KHÔNG dùng <View> trơn).
+     Id chung: w_root, w_weather_block, w_clock. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_xmas2_card">
+
+    <!-- Nội dung (chừa chỗ cho dây đèn ở trên) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:paddingBottom="12dp"
+        android:paddingEnd="18dp"
+        android:paddingStart="20dp"
+        android:paddingTop="44dp">
+
+        <!-- Trái: giờ, ngày, chip âm lịch -->
+        <LinearLayout
+            android:id="@+id/w_clock"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.25"
+            android:orientation="vertical">
+            <TextClock
+                android:id="@+id/w_x2_time"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="56dp"
+                android:autoSizeMinTextSize="26dp"
+                android:autoSizeStepGranularity="1dp"
+                android:autoSizeTextType="uniform"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:gravity="start|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#F6F0E2"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_solar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Thứ Bảy, 05/12/2026"
+                android:textColor="#B8B0A0"
+                android:textSize="13dp" />
+            <!-- Chip âm lịch: ô kính lõm + viền vàng (Bitmap) -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_w_bento_tile">
+                <ImageView
+                    android:id="@+id/w_lunar_outline"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY" />
+                <TextView
+                    android:id="@+id/w_lunar_line"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingHorizontal="10dp"
+                    android:text="Âm lịch 27/10 · Bính Ngọ"
+                    android:textColor="#F5B80F"
+                    android:textSize="12dp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Phải: thời tiết + địa điểm. Chạm để cập nhật thời tiết -->
+        <LinearLayout
+            android:id="@+id/w_weather_block"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/w_emoji"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="⛅"
+                    android:textSize="28dp" />
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+                <TextView
+                    android:id="@+id/w_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="31°C"
+                    android:textColor="#F5B80F"
+                    android:textSize="30dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/w_desc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Nhiều mây · 63%"
+                android:textColor="#B8B0A0"
+                android:textSize="12dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="46dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/w_x2_dot"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="●"
+                    android:textColor="#F5B80F"
+                    android:textSize="10dp" />
+                <TextView
+                    android:id="@+id/w_loc"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Nghị Đức"
+                    android:textColor="#F6F0E2"
+                    android:textSize="13dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Cây thông góc dưới phải -->
+    <ImageView
+        android:layout_width="32dp"
+        android:layout_height="40dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="10dp"
+        android:layout_marginEnd="14dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_xmas2_tree" />
+
+    <!-- Dây đèn mép trên: ảnh tĩnh có quầng sáng (vẽ bằng code ở Xmas2Lights) -->
+    <ImageView
+        android:id="@+id/w_xmas2_lights"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_gravity="top"
+        android:scaleType="fitXY" />
+</FrameLayout>
