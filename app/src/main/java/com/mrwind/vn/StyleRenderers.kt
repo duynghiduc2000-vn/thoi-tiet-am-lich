@@ -823,7 +823,7 @@ object VietnamRenderer : StyleRenderer {
 
         // Địa điểm: ghim + chữ hoa giãn chữ (màu chủ đề), tỉnh bên dưới
         views.setInt(R.id.w_vn_pin, "setColorFilter", accent)
-        views.setTextViewText(R.id.w_loc, d.location.uppercase())
+        views.setTextViewText(R.id.w_loc, VietnamMap.shortenPlace(d.location).uppercase())
         views.setTextColor(R.id.w_loc, accent)
         views.setTextViewText(R.id.w_vn_province, provinceOf(weather?.locationName.orEmpty()))
         views.setTextColor(R.id.w_vn_province, secondary)

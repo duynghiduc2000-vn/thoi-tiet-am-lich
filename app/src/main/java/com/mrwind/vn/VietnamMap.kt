@@ -269,6 +269,11 @@ object VietnamMap {
         return p
     }
 
+    /** Rút gọn địa danh: "Thành phố Hồ Chí Minh" -> "TP. Hồ Chí Minh", "Thị xã Sa Pa" -> "TX. Sa Pa". Dùng chung cho cả hai kiểu Việt Nam. */
+    fun shortenPlace(raw: String): String = raw.trim()
+        .replace(Regex("^(thành phố|tp\\.?)\\s+", RegexOption.IGNORE_CASE), "TP. ")
+        .replace(Regex("^(thị xã|tx\\.?)\\s+", RegexOption.IGNORE_CASE), "TX. ")
+
     /** Tọa độ hợp lệ nằm trong vùng bản đồ thì mới vẽ chấm định vị (ở nước ngoài hoặc chưa có vị trí thì bỏ qua). */
     fun isOnMap(lat: Double?, lon: Double?): Boolean {
         if (lat == null || lon == null || lat.isNaN() || lon.isNaN()) return false
@@ -411,7 +416,7 @@ object VietnamMap {
             color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
             textSize = 27f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
-        var name = rawName.ifBlank { "" }
+        var name = shortenPlace(rawName)
         while (name.length > 3 && text.measureText(name) > 230f) name = name.dropLast(2).trimEnd() + "…"
         val padX = 18f; val padY = 11f
         val pw = text.measureText(name) + padX * 2
@@ -685,11 +690,7 @@ object VietnamMap {
             color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
             textSize = 30f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-        // "Thành phố Hồ Chí Minh" -> "TP. Hồ Chí Minh"
-        // "Thị xã Sa Pa" -> "TX. Sa Pa"
-        var name = rawName
-            .replace(Regex("^(thành phố|tp\\.?)\\s+", RegexOption.IGNORE_CASE), "TP. ")
-            .replace(Regex("^(thị xã|tx\\.?)\\s+", RegexOption.IGNORE_CASE), "TX. ")
+        var name = shortenPlace(rawName)
         // Dài quá: thu nhỏ chữ (tối thiểu 24px) rồi mới cắt bằng "…"
         while (text.textSize > 24f && text.measureText(name) > 215f) text.textSize -= 1f
         while (name.length > 3 && text.measureText(name) > 215f) name = name.dropLast(2).trimEnd() + "…"
