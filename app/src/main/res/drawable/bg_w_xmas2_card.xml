@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền thẻ widget "Giáng sinh 2": đỏ đen tối + viền vàng mảnh. Chọn Trong suốt thì cả nền lẫn viền này bị bỏ.
+     Đỏ đậm hơn: tăng #33 ở lớp 2. Viền rõ hơn: tăng #99 ở lớp 3. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Nền đỏ đen -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:endColor="#FF120A0B"
+                android:startColor="#FF26110F" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Ánh đỏ nhẹ ở góc dưới trái -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.1"
+                android:centerY="1.0"
+                android:endColor="#00B3262E"
+                android:gradientRadius="80%p"
+                android:startColor="#33B3262E"
+                android:type="radial" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Viền vàng -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <stroke android:width="1.5dp" android:color="#99D4A83A" />
+        </shape>
+    </item>
+</layer-list>

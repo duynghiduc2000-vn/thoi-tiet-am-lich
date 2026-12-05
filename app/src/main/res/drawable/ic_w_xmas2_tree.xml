@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cây thông nhỏ ở góc dưới phải widget "Giáng sinh 2" -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="50dp"
+    android:viewportWidth="40"
+    android:viewportHeight="50">
+    <path android:fillColor="#6D4C41" android:pathData="M17,42h6v8h-6z" />
+    <path android:fillColor="#2E7D32" android:pathData="M20,20 L38,44 L2,44 Z" />
+    <path android:fillColor="#388E3C" android:pathData="M20,11 L34,32 L6,32 Z" />
+    <path android:fillColor="#2E7D32" android:pathData="M20,5 L30,21 L10,21 Z" />
+    <path android:fillColor="#FFD54F" android:pathData="M20,0.5 a3.2,3.2 0 1,0 0.01,0 z" />
+</vector>
