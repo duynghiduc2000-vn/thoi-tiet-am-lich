@@ -1,50 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ô Bento.
-     Kính TRONG nổi khối (không còn đáy đen): thân trắng trong, vệt bóng mép trên, ánh lỏng đáy, viền sáng.
+     Ô LÕM kiểu mẫu: nền tối hơn thẻ ngoài, vạch sáng mảnh ở mép trên, bóng trong ở đáy, viền mảnh.
      Loang màu chủ đề (nếu có) nằm ở ImageView riêng nên vẫn giữ nguyên.
-     Nổi hơn: tăng viền (#66) và vệt bóng (#4D). Trong hơn: giảm #38 / #12 ở lớp 1. -->
+     Tối hơn: tăng #33 ở lớp 1. Viền rõ hơn: tăng #24 ở lớp 4. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Nền ô tối hơn thẻ -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#33000000" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Vạch sáng mảnh ở mép trên -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#12FFFFFF"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.14"
+                android:endColor="#00FFFFFF"
                 android:startColor="#38FFFFFF" />
             <corners android:radius="20dp" />
         </shape>
     </item>
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="90"
-                android:centerColor="#00FFFFFF"
-                android:centerY="0.3"
-                android:endColor="#00FFFFFF"
-                android:startColor="#1FFFFFFF" />
-            <corners android:radius="20dp" />
-        </shape>
-    </item>
+
+    <!-- 3. Bóng trong ở đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#00FFFFFF"
-                android:centerY="0.22"
-                android:endColor="#00FFFFFF"
-                android:startColor="#4DFFFFFF" />
+                android:centerColor="#00000000"
+                android:centerY="0.78"
+                android:endColor="#47000000"
+                android:startColor="#00000000" />
             <corners android:radius="20dp" />
         </shape>
     </item>
+
+    <!-- 4. Viền mảnh -->
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="20dp" />
-            <stroke android:width="1dp" android:color="#66FFFFFF" />
-        </shape>
-    </item>
-    <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
-        <shape android:shape="rectangle">
-            <corners android:radius="19dp" />
-            <stroke android:width="1dp" android:color="#14FFFFFF" />
+            <stroke android:width="1dp" android:color="#24FFFFFF" />
         </shape>
     </item>
 </layer-list>
