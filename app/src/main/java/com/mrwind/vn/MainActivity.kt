@@ -6213,6 +6213,9 @@ object TrueTime {
 fun trueCalendar(tz: TimeZone = TimeZone.getDefault()): Calendar =
     Calendar.getInstance(tz).apply { timeInMillis = TrueTime.now() }
 
+/** Mở app (công tắc GPS tắt): chỉ tải lại thời tiết nếu dữ liệu cũ hơn số phút này. */
+private const val STALE_AFTER_MIN = 60L
+
 /** Kiểm tra nhanh máy có đang nối mạng ra internet không (không tốn request). */
 private fun hasInternetNow(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
@@ -9644,12 +9647,15 @@ fun ThoiTietAmLichApp() {
         }
 
         // Bật "Tự động cập nhật GPS khi mở app" -> lấy vị trí mới + tải lại thời tiết khi vào app.
-        // Tắt -> KHÔNG tự gọi mạng khi mở app (dữ liệu được làm mới bởi worker nền mỗi giờ hoặc khi bấm làm mới);
-        // chỉ tải một lần nếu app chưa có dữ liệu nào (lần đầu cài).
-        val noDataYet = AppPrefs.getWeather(context).lastUpdated == 0L
+        // Tắt -> chỉ tải lại thời tiết (không lấy GPS) nếu chưa có dữ liệu hoặc dữ liệu đã cũ hơn STALE_AFTER_MIN phút;
+        // còn lại giữ dữ liệu cũ, người dùng bấm làm mới khi cần.
+        val staleAfterMs = STALE_AFTER_MIN * 60 * 1000L
+        val cached = AppPrefs.getWeather(context)
+        val noDataYet = cached.lastUpdated == 0L
+        val isStale = System.currentTimeMillis() - cached.lastUpdated > staleAfterMs
         if (autoLocation && autoGpsOnOpen) {
             syncWeatherData(refreshLocation = true)
-        } else if (noDataYet) {
+        } else if (noDataYet || isStale) {
             syncWeatherData(refreshLocation = false)
         }
 
