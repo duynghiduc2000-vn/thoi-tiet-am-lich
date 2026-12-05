@@ -26,7 +26,7 @@
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1.4">
+            android:layout_weight="1.55">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -80,8 +80,9 @@
                     android:format12Hour="HH"
                     android:format24Hour="HH"
                     android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="58dp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/w_colon"
@@ -90,9 +91,10 @@
                     android:layout_marginHorizontal="1dp"
                     android:fontFamily="serif"
                     android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
                     android:text=":"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="58dp"
                     android:textStyle="bold" />
                 <TextClock
                     android:id="@+id/w_clock_min"
@@ -102,8 +104,9 @@
                     android:format12Hour="mm"
                     android:format24Hour="mm"
                     android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="58dp"
                     android:textStyle="bold" />
             </LinearLayout>
 
