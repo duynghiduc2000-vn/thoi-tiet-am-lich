@@ -107,9 +107,8 @@ class NeonWidget : StyleWidgetProvider(WidgetStyle.NEON) {
 object NeonRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_neon
 
-    // Bảng màu neon (đêm): vị trí xanh ngọc, tiết khí hồng. Ban ngày: chữ trắng + bóng tối nhẹ (đặt trong layout).
+    // Icon thời tiết xanh ngọc (neon). Vị trí lấy màu chủ đề của app; tiết khí trắng trong chip kính loang màu chủ đề.
     private const val CYAN = 0xFF5CE6FF.toInt()
-    private const val PINK = 0xFFFF8CC6.toInt()
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val STORM_YELLOW = 0xFFF4C95D.toInt()
 
@@ -132,14 +131,15 @@ object NeonRenderer : StyleRenderer {
         NIGHT_TIME_IDS.forEach { views.setViewVisibility(it, nightVis) }
         DAY_TIME_IDS.forEach { views.setViewVisibility(it, dayVis) }
 
-        // Hàng trên: vị trí (ghim + tên) | tiết khí. Đặt màu rõ ràng vì applyTextTone() có thể đã tô màu các id dùng chung.
-        val locColor = if (night) CYAN else WHITE
-        val termColor = if (night) PINK else WHITE
+        // Hàng trên: vị trí (ghim + tên, KHÔNG chip, màu chủ đề app) | tiết khí (trong chip kính loang màu chủ đề).
+        // Đặt màu rõ ràng vì applyTextTone() có thể đã tô màu các id dùng chung.
+        val accent = AppPrefs.getAccentColor(context)
         views.setTextViewText(R.id.w_loc, d.location)
-        views.setTextColor(R.id.w_loc, locColor)
-        views.setInt(R.id.w_neon_pin, "setColorFilter", locColor)
+        views.setTextColor(R.id.w_loc, accent)
+        views.setInt(R.id.w_neon_pin, "setColorFilter", accent)
         views.setTextViewText(R.id.w_neon_term, d.solarTerm)
-        views.setTextColor(R.id.w_neon_term, termColor)
+        views.setTextColor(R.id.w_neon_term, WHITE)
+        views.setInt(R.id.w_neon_term_tint, "setColorFilter", accent)
 
         // Chip kính: "T5, 3/12" | "25/10 ÂL" | icon + nhiệt độ
         val weekday = d.week.firstOrNull()?.label.orEmpty()
@@ -340,10 +340,10 @@ internal object NeonScene {
         // 4. Mặt trăng (đúng pha) ban đêm, mặt trời ban ngày
         val bodyX = 0.835f * wf
         val bodyR = 0.092f * hf
-        drawMoon(c, p, bodyX, 0.27f * hf, bodyR, lunarDay, nf * (1f - 0.95f * wx.cover))
+        drawMoon(c, p, bodyX, 0.31f * hf, bodyR, lunarDay, nf * (1f - 0.95f * wx.cover))
         val sunE = sin(PI * (minute - 350) / 720.0).toFloat()
         if (minute in 350..1070 && sunE > 0f) {
-            drawSun(c, p, bodyX, lerp(0.70f, 0.20f, sunE) * hf, bodyR, sunE, (1f - 1.05f * wx.cover).coerceAtLeast(0f))
+            drawSun(c, p, bodyX, lerp(0.72f, 0.28f, sunE) * hf, bodyR, sunE, (1f - 1.05f * wx.cover).coerceAtLeast(0f))
         }
 
         // 5. Mây
