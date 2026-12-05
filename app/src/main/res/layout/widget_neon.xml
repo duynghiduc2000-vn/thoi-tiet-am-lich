@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Kiểu "Neon" (4x2): nền = ảnh thành phố do NeonScene vẽ (w_neon_scene, đã bo góc; trời đổi theo giờ + thời tiết thật).
-     Hàng trên: ghim + vị trí (trái) | tiết khí (phải, nằm ngay trên mặt trăng của cảnh).
+     Hàng trên: ghim + vị trí (trái, không chip, màu chủ đề app) | tiết khí (phải, trong chip liquid glass loang màu chủ đề,
+     nằm ngay trên mặt trăng của cảnh).
      Giữa: giờ cỡ lớn, 5 lớp TextClock chồng nhau trong w_clock (NeonRenderer bật/tắt theo giờ):
        ĐÊM  = w_neon_t_glow (quầng neon hồng) + w_neon_t_night (mặt chữ trắng, viền sáng hồng)
        NGÀY = w_neon_t_ex2 + w_neon_t_ex1 (hai lớp "thành" chữ lệch xuống phải) + w_neon_t_day (mặt chữ trắng) => chữ nổi khối.
@@ -39,6 +40,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!-- Vị trí: KHÔNG bọc chip, ghim + chữ đổi theo màu chủ đề của app (NeonRenderer đặt màu) -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -48,8 +50,8 @@
 
                 <ImageView
                     android:id="@+id/w_neon_pin"
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_w_neon_pin" />
 
@@ -57,7 +59,7 @@
                     android:id="@+id/w_loc"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="5dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
@@ -68,24 +70,36 @@
                     android:shadowRadius="3"
                     android:text="Nghị Đức"
                     android:textColor="#5CE6FF"
-                    android:textSize="15dp" />
+                    android:textSize="12dp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/w_neon_term"
+            <!-- Tiết khí: bọc trong chip liquid glass + loang màu chủ đề (w_neon_term_tint nhuộm bằng setColorFilter) -->
+            <FrameLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:shadowColor="#8C0A1030"
-                android:shadowDx="0"
-                android:shadowDy="1"
-                android:shadowRadius="3"
-                android:text="Tiểu Tuyết"
-                android:textColor="#FF8CC6"
-                android:textSize="15dp" />
+                android:background="@drawable/bg_w_neon_chip">
+
+                <ImageView
+                    android:id="@+id/w_neon_term_tint"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_w_neon_term_tint" />
+
+                <TextView
+                    android:id="@+id/w_neon_term"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingHorizontal="11dp"
+                    android:paddingVertical="4dp"
+                    android:text="Tiểu Tuyết"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12dp" />
+            </FrameLayout>
         </LinearLayout>
 
         <!-- Giờ lớn. Chỉnh cỡ chữ: đổi textSize (58dp) ở CẢ 5 lớp cho khớp nhau.
