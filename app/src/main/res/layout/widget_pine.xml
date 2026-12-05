@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Rừng thông" (4x3).
+     [📍 vị trí ........................ ⛅ nhiệt độ · mô tả]
+     [giờ lớn / lời chào / câu châm ngôn 1 dòng        | cây thông + sao + đèn + tuyết]
+     [ô kính Dương lịch                                | ô kính Âm lịch]
+     Nền thẻ = bg_w_pine_card (xanh thông). Hai ô dưới = kính nhấn theo mẫu Bento (bg_w_bento_tile + bg_w_bento_tint).
+     Cây thông là ImageView riêng (Bitmap vẽ trong PineRenderer) nên khi Trong suốt vẫn còn.
+     Câu châm ngôn: maxLines=1, KHÔNG ellipsize, autoSize 9-12dp => co chữ cho vừa một hàng chứ không bị cắt thành "...".
+     Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_pine_card"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="14dp">
+
+    <!-- Hàng trên: vị trí | thời tiết -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_loc"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="📍 Nghị Đức"
+            android:textColor="#F2CF63"
+            android:textSize="14dp" />
+
+        <!-- Chạm để cập nhật thời tiết -->
+        <LinearLayout
+            android:id="@+id/w_weather_block"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/w_emoji"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="☀️"
+                android:textSize="14dp" />
+            <TextView
+                android:id="@+id/w_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="31° · Nắng"
+                android:textColor="#FFFFFF"
+                android:textSize="14dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Hàng giữa: giờ + lời chào + châm ngôn | cây thông -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="2dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <!-- Giờ: chạm mở app đồng hồ -->
+            <LinearLayout
+                android:id="@+id/w_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <TextClock
+                    android:id="@+id/w_pine_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:format12Hour="HH:mm"
+                    android:format24Hour="HH:mm"
+                    android:includeFontPadding="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="44dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/w_pine_greeting"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:autoSizeMaxTextSize="17dp"
+                android:autoSizeMinTextSize="11dp"
+                android:autoSizeStepGranularity="1dp"
+                android:autoSizeTextType="uniform"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Chào buổi sáng"
+                android:textColor="#FFFFFF"
+                android:textSize="17dp" />
+
+            <!-- Câu châm ngôn: 1 dòng, co chữ (9-12dp) cho vừa, không "..." -->
+            <TextView
+                android:id="@+id/w_quote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:autoSizeMaxTextSize="12dp"
+                android:autoSizeMinTextSize="9dp"
+                android:autoSizeStepGranularity="1dp"
+                android:autoSizeTextType="uniform"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Nước chảy đá mòn."
+                android:textColor="#BFE3D0"
+                android:textSize="12dp" />
+        </LinearLayout>
+
+        <!-- Cây thông + sao vàng + đèn + hạt tuyết (Bitmap, giữ nguyên khi Trong suốt) -->
+        <ImageView
+            android:id="@+id/w_pine_trees"
+            android:layout_width="104dp"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter" />
+    </LinearLayout>
+
+    <!-- Hàng dưới: hai ô kính -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <!-- Ô Dương lịch -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_w_bento_tile">
+            <ImageView
+                android:id="@+id/w_pine_tint_1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_w_bento_tint" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp">
+                <TextView
+                    android:id="@+id/w_pine_lbl_solar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Dương lịch"
+                    android:textColor="#F2CF63"
+                    android:textSize="12dp" />
+                <TextView
+                    android:id="@+id/w_solar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:autoSizeMaxTextSize="16dp"
+                    android:autoSizeMinTextSize="10dp"
+                    android:autoSizeStepGranularity="1dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Thứ Bảy, 5/12"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16dp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Ô Âm lịch -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_w_bento_tile">
+            <ImageView
+                android:id="@+id/w_pine_tint_2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_w_bento_tint" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp">
+                <TextView
+                    android:id="@+id/w_pine_lbl_lunar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Âm lịch"
+                    android:textColor="#F2CF63"
+                    android:textSize="12dp" />
+                <TextView
+                    android:id="@+id/w_lunar_line"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:autoSizeMaxTextSize="16dp"
+                    android:autoSizeMinTextSize="10dp"
+                    android:autoSizeStepGranularity="1dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="27/10 · Bính Ngọ"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16dp" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>
