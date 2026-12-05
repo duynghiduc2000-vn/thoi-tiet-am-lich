@@ -9643,16 +9643,13 @@ fun ThoiTietAmLichApp() {
             locationPermissionLauncher.launch(permsToRequest.toTypedArray())
         }
 
-        // Bật "Tự động cập nhật GPS khi mở app" -> lấy vị trí mới + tải lại thời tiết ngay khi vào app.
-        // Tắt -> chỉ tải lại thời tiết nếu chưa có dữ liệu hoặc dữ liệu đã cũ hơn 30 phút (không lấy GPS);
-        // còn lại giữ dữ liệu cũ, người dùng bấm làm mới khi cần. Muốn không bao giờ tự tải khi mở app: đặt = Long.MAX_VALUE.
-        val staleAfterMs = 30 * 60 * 1000L
-        val cached = AppPrefs.getWeather(context)
-        val noDataYet = cached.lastUpdated == 0L
-        val isStale = System.currentTimeMillis() - cached.lastUpdated > staleAfterMs
+        // Bật "Tự động cập nhật GPS khi mở app" -> lấy vị trí mới + tải lại thời tiết khi vào app.
+        // Tắt -> KHÔNG tự gọi mạng khi mở app (dữ liệu được làm mới bởi worker nền mỗi giờ hoặc khi bấm làm mới);
+        // chỉ tải một lần nếu app chưa có dữ liệu nào (lần đầu cài).
+        val noDataYet = AppPrefs.getWeather(context).lastUpdated == 0L
         if (autoLocation && autoGpsOnOpen) {
             syncWeatherData(refreshLocation = true)
-        } else if (noDataYet || isStale) {
+        } else if (noDataYet) {
             syncWeatherData(refreshLocation = false)
         }
 

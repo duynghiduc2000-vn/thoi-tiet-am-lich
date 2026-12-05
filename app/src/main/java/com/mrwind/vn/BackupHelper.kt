@@ -572,7 +572,7 @@ object BackupHelper {
         }
 
         // ----- Điểm danh & huy hiệu -----
-        val badges = BadgeHelper.fromJson(root.optJSONObject("badges"))
+        val badges = BadgeHelper.fromJson(root.optJSONObject("badges"))?.let { BadgeHelper.sanitizeRestored(it) }
 
         // ----- Ngày sinh Tử vi / Can chi -----
         val tuViProvided = root.has("tuvi")
@@ -699,7 +699,7 @@ object BackupHelper {
         AppPrefs.saveBirthdays(context, data.birthdays)
         AppPrefs.saveLunarCustomEvents(context, data.lunarEvents)
         data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
-        data.badges?.let { BadgeHelper.restore(context, it) }
+        data.badges?.let { BadgeHelper.restore(context, BadgeHelper.mergeUsageLogs(BadgeHelper.load(context), it)) }
         if (data.tuViProvided) {
             val tp = context.getSharedPreferences(TUVI_PREFS, Context.MODE_PRIVATE).edit()
             val t = data.tuVi

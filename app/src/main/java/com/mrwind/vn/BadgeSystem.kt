@@ -711,6 +711,60 @@ object BadgeHelper {
     @Synchronized
     fun restore(context: Context, state: BadgeState) = save(context, state)
 
+    /**
+     * Làm sạch dữ liệu huy hiệu đọc từ file sao lưu để chặn sửa file ăn gian:
+     *  - bỏ mọi ngày ở tương lai (so với giờ chuẩn internet);
+     *  - chỉ giữ huy hiệu mà tiến độ trong file đủ để đạt (chuỗi tốt nhất / tổng số ngày >= mốc).
+     * Huy hiệu "Quan tâm người khác" luôn được giữ vì sẽ tự đồng bộ lại theo số sinh nhật đang lưu.
+     */
+    fun sanitizeRestored(state: BadgeState): BadgeState {
+        val today = todayKey()
+        fun notFuture(k: String) = k <= today // yyyy-MM-dd nên so sánh chuỗi là đúng thứ tự ngày
+
+        val tracks = state.tracks
+            .filterValues { it.last.isEmpty() || notFuture(it.last) }
+            .mapValues { (_, s) ->
+                if (s.gapLast.isNotEmpty() && !notFuture(s.gapLast)) s.copy(gapLast = "", gapStreak = 0) else s
+            }
+
+        fun earned(id: String): Boolean {
+            val def = BadgeCatalog.byId(id) ?: return false
+            val s = tracks[def.track]
+            return when {
+                def.track == BadgeTrack.CARE -> true
+                def.track.cumulative -> (s?.total ?: 0) >= def.days
+                else -> (s?.best ?: 0) >= def.days
+            }
+        }
+
+        val unlocked = state.unlocked.filter { (id, date) -> notFuture(date) && earned(id) }
+        val repairs = state.repairs
+            .mapValues { (_, list) -> list.filter { notFuture(it) } }
+            .filterValues { it.isNotEmpty() }
+
+        return state.copy(
+            tracks = tracks,
+            unlocked = unlocked,
+            checkInDays = state.checkInDays.filter { notFuture(it) },
+            makeups = state.makeups.filter { notFuture(it) },
+            repairs = repairs
+        )
+    }
+
+    /**
+     * Khi khôi phục: gộp lịch sử dùng lượt điểm danh bù / nối chuỗi của máy hiện tại vào dữ liệu trong file,
+     * để không thể nhập lại file sao lưu cũ nhằm lấy lại các lượt đã dùng trong tháng.
+     */
+    fun mergeUsageLogs(current: BadgeState, incoming: BadgeState): BadgeState {
+        val makeups = (incoming.makeups + current.makeups).distinct().sorted().takeLast(MAX_MAKEUPS)
+        val repairs = LinkedHashMap<String, List<String>>()
+        for (k in incoming.repairs.keys + current.repairs.keys) {
+            repairs[k] = (incoming.repairs[k].orEmpty() + current.repairs[k].orEmpty())
+                .distinct().sorted().takeLast(MAX_MAKEUPS)
+        }
+        return incoming.copy(makeups = makeups, repairs = repairs)
+    }
+
     fun exportJson(context: Context): JSONObject = toJson(load(context))
 
     fun toJson(state: BadgeState): JSONObject {
