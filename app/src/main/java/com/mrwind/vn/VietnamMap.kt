@@ -497,7 +497,7 @@ object VietnamMap {
     // ---------------------------------------------------------------------------------------------
     // HẢI ĐỒ ĐÊM (kiểu "Việt Nam 2")
     // Chỉ vẽ phần ART (đất liền cát -> san hô, vòng sóng đồng mức như bản đồ độ sâu, đảo lấp lánh, chấm GPS).
-    // KHÔNG vẽ nền xanh đêm: nền là drawable của w_root nên chọn "Trong suốt" chỉ bỏ nền, art vẫn còn.
+    // KHÔNG vẽ nền: nền (kính) là drawable của w_root nên chọn "Trong suốt" chỉ bỏ nền, art vẫn còn.
     // Cửa sổ nhìn là một dải vĩ độ N_SPAN độ, tự dịch theo vị trí GPS để chấm luôn nằm trong ảnh.
     // Muốn thấy cả nước: tăng N_SPAN lên ~17.6. Muốn sóng dày/thưa: sửa N_RINGS.
     // ---------------------------------------------------------------------------------------------
@@ -509,7 +509,7 @@ object VietnamMap {
     // Khoảng cách các vòng sóng (px ảnh), xa -> gần bờ
     private val N_RINGS = floatArrayOf(92f, 72f, 54f, 38f, 24f, 12f)
 
-    fun renderNight(context: Context, accent: Int, lat: Double?, lon: Double?, darkText: Boolean): Bitmap {
+    fun renderNight(context: Context, accent: Int, lat: Double?, lon: Double?, name: String, darkText: Boolean): Bitmap {
         val g = geo(context)
         val bmp = Bitmap.createBitmap(NW, NH, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -591,15 +591,54 @@ object VietnamMap {
             val x = nx(p[0]); val y = ny(p[1])
             if (x in 0f..NW.toFloat() && y in 0f..NH.toFloat()) c.drawCircle(x, y, 2.8f, dot)
         }
-        fun squeezed(list: List<DoubleArray>, anchorLon: Double, anchorX: Float, k: Double) {
+        // Trả về khung bao các chấm nhìn thấy (null nếu cả cụm nằm ngoài ảnh)
+        fun squeezed(list: List<DoubleArray>, anchorLon: Double, anchorX: Float, k: Double): RectF? {
+            var box: RectF? = null
             for (p in list) {
-                val x = anchorX + ((p[0] - anchorLon) * sLon * k).toFloat()
+                val x = (anchorX + ((p[0] - anchorLon) * sLon * k).toFloat()).coerceIn(8f, NW - 8f)
                 val y = ny(p[1])
-                if (y in -6f..NH + 6f) c.drawCircle(x.coerceIn(8f, NW - 8f), y, 3.2f, dot)
+                if (y < -6f || y > NH + 6f) continue
+                c.drawCircle(x, y, 3.2f, dot)
+                if (y in 0f..NH.toFloat()) {
+                    val b = box
+                    if (b == null) box = RectF(x, y, x, y) else b.union(x, y)
+                }
             }
+            return box
         }
-        squeezed(g.hs, 112.0, NW * 0.84f, 0.5)
-        squeezed(g.ts, 113.3, NW * 0.80f, 0.5)
+        val hsBox = squeezed(g.hs, 112.0, NW * 0.84f, 0.5)
+        val tsBox = squeezed(g.ts, 113.3, NW * 0.80f, 0.5)
+
+        // ---- 3b. Tên hai quần đảo: Hoàng Sa nằm TRÊN cụm chấm, Trường Sa nằm DƯỚI cụm chấm (như widget Việt Nam).
+        // Thiếu chỗ ngang => thu nhỏ chữ (tối thiểu 15px) rồi mới cắt bằng "…". Thiếu chỗ dưới (cụm bị cắt ở đáy ảnh)
+        // => đẩy nhãn lên phía trên cụm. Chip tên nơi ở né các vùng này (reserved).
+        val reserved = ArrayList<RectF>()
+        val ink = if (darkText) 0xFF3A2A24.toInt() else 0xFFFFD9C8.toInt()
+        fun islandLabel(text: String, box: RectF?, below: Boolean) {
+            if (box == null) return
+            reserved.add(RectF(box.left - 12f, box.top - 12f, box.right + 12f, box.bottom + 12f))
+            val limL = NW * 0.30f; val limR = NW - 6f
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(ink, 0xE0); textAlign = Paint.Align.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+            var size = 23f
+            p.textSize = size
+            while (size > 15f && p.measureText(text) > limR - limL) { size -= 1f; p.textSize = size }
+            var t = text
+            while (t.length > 2 && p.measureText(t) > limR - limL) t = t.dropLast(2).trimEnd() + "…"
+            val half = p.measureText(t) / 2f
+            val cx = box.centerX().coerceIn(limL + half, limR - half)
+            val fm = p.fontMetrics
+            var baseline = if (below) box.bottom + 12f - fm.ascent else box.top - 12f - fm.descent
+            if (baseline + fm.descent > NH - 4f) baseline = box.top - 12f - fm.descent   // không đủ chỗ dưới => lên trên
+            if (baseline + fm.ascent < 4f) baseline = box.bottom + 12f - fm.ascent         // không đủ chỗ trên => xuống dưới
+            if (baseline + fm.descent > NH - 4f || baseline + fm.ascent < 4f) return      // hết chỗ cả hai phía => bỏ nhãn
+            c.drawText(t, cx, baseline, p)
+            reserved.add(RectF(cx - half - 6f, baseline + fm.ascent - 4f, cx + half + 6f, baseline + fm.descent + 4f))
+        }
+        islandLabel("Q.đ Hoàng Sa", hsBox, below = false)
+        islandLabel("Q.đ Trường Sa", tsBox, below = true)
 
         // ---- 4. Chấm GPS: vầng sáng màu chủ đề + vòng trắng, lõi xanh đêm ----
         if (onMap) {
@@ -615,6 +654,8 @@ object VietnamMap {
             c.drawCircle(x, y, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = 4.5f; color = Color.WHITE
             })
+            // Chip tên nơi đang ở: chỉ phần địa danh trước dấu phẩy
+            drawNameChip(c, x, y, name.substringBefore(",").trim(), accent, darkText, reserved)
         }
 
         // ---- 5. Mờ dần ở mép trái (tan vào nền) + cắt bo góc phải khớp góc thẻ ----
@@ -634,6 +675,70 @@ object VietnamMap {
         }
         c.drawPath(tr, clear); c.drawPath(br, clear)
         return bmp
+    }
+
+
+    /** Chip tên trên bản đồ, kiểu ô lõm của Bento (nền tối, vạch sáng mép trên, bóng đáy, viền mảnh) + nối về chấm GPS. */
+    private fun drawNameChip(c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>) {
+        if (rawName.isEmpty()) return
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
+            textSize = 30f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        var name = rawName
+        while (name.length > 3 && text.measureText(name) > 190f) name = name.dropLast(2).trimEnd() + "…"
+        val padX = 22f; val padY = 13f
+        val fm = text.fontMetrics
+        val pw = text.measureText(name) + padX * 2
+        val ph = (fm.descent - fm.ascent) + padY * 2
+        val gap = 36f
+        val minX = NW * 0.24f; val maxX = NW - 8f
+
+        // Ưu tiên phải-trên, rồi phải-dưới, trái-trên, trái-dưới; kẹp vào trong ảnh (không đè lên chấm vì lệch dọc >= gap)
+        val cands = listOf(
+            RectF(x + gap, y - gap - ph, x + gap + pw, y - gap),
+            RectF(x + gap, y + gap, x + gap + pw, y + gap + ph),
+            RectF(x - gap - pw, y - gap - ph, x - gap, y - gap),
+            RectF(x - gap - pw, y + gap, x - gap, y + gap + ph)
+        )
+        // Chip né nhãn + cụm chấm của hai quần đảo. Thử từng vị trí: nguyên bản trước, rồi kẹp vào trong ảnh.
+        fun clamped(r: RectF) = RectF(r).apply {
+            val dx = if (right > maxX) maxX - right else if (left < minX) minX - left else 0f
+            val dy = if (top < 6f) 6f - top else if (bottom > NH - 6f) NH - 6f - bottom else 0f
+            offset(dx, dy)
+        }
+        fun free(r: RectF) = reserved.none { RectF.intersects(it, r) }
+        val pill = cands.firstOrNull { r ->
+            r.left >= minX && r.right <= maxX && r.top >= 6f && r.bottom <= NH - 6f && free(r)
+        } ?: cands.map { clamped(it) }.firstOrNull { free(it) } ?: clamped(cands[0])
+
+        // Đường nối từ chấm tới điểm gần nhất trên chip
+        val nx = max(pill.left, min(x, pill.right)); val ny = max(pill.top, min(y, pill.bottom))
+        c.drawLine(x, y, nx, ny, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 3.5f; strokeCap = Paint.Cap.ROUND; color = withAlpha(accent, 0xD0)
+        })
+
+        val rad = pill.height() / 2f
+        fun grad(r: RectF, y1: Float, from: Int, to: Int) {
+            c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(r.left, r.top, r.left, y1, from, to, Shader.TileMode.CLAMP)
+            })
+        }
+        // 1. Nền ô lõm (tối hơn nền; chữ tối thì kính trắng)
+        grad(pill, pill.bottom,
+            if (darkText) 0xB8FFFFFF.toInt() else 0x8C0E161D.toInt(),
+            if (darkText) 0x99FFFFFF.toInt() else 0xB3080D12.toInt())
+        // 2. Loang nhẹ màu chủ đề ở nửa dưới (nhấn kính)
+        grad(pill, pill.bottom, withAlpha(accent, 0x00), withAlpha(accent, 0x44))
+        // 3. Vạch sáng mảnh ở mép trên
+        val shine = RectF(pill.left + 6f, pill.top + 3f, pill.right - 6f, pill.top + pill.height() * 0.45f)
+        grad(shine, shine.bottom, 0x4DFFFFFF, 0x00FFFFFF)
+        // 4. Viền mảnh
+        c.drawRoundRect(pill, rad, rad, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2f; color = if (darkText) 0x40000000 else 0x4DFFFFFF
+        })
+        text.setShadowLayer(3f, 0f, 1.5f, if (darkText) 0x66FFFFFF else 0xB3000000.toInt())
+        c.drawText(name, pill.left + padX, pill.centerY() - (fm.ascent + fm.descent) / 2f, text)
     }
 
 }

@@ -867,10 +867,11 @@ object VietnamRenderer : StyleRenderer {
 }
 
 // =====================================================================================
-// Kiểu "Việt Nam 2" — "Hải đồ đêm" (khung 4x3): nền xanh đêm, Việt Nam màu cát chuyển san hô, vòng sóng lan ra biển
+// Kiểu "Việt Nam 2" — "Hải đồ đêm" (khung 4x3): nền kính khói (cùng bg_w_vietnam_card), Việt Nam màu cát chuyển san hô, vòng sóng lan ra biển
 // như bản đồ độ sâu, bản đồ lớn nằm sát mép phải. Bên trái: chip địa điểm, giờ SERIF ĐẬM trắng, ngày dương, ngày âm
 // (màu cát), viên thuốc kính thời tiết. Chấm GPS lấy từ lat/lon của địa điểm đang chọn (cache thời tiết).
-// Nền xanh đêm = drawable của w_root; chọn "Trong suốt" thì chỉ bỏ nền, bản đồ (ảnh VietnamMap.renderNight) vẫn giữ.
+// Nền kính = drawable của w_root; chọn "Trong suốt" thì chỉ bỏ nền, bản đồ (ảnh VietnamMap.renderNight) vẫn giữ.
+// Ba chip (địa điểm, thời tiết, tên trên bản đồ) dùng kiểu ô lõm của Bento (bg_w_vn2_pill / vẽ trong VietnamMap).
 // =====================================================================================
 object Vietnam2Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_vietnam2
@@ -943,7 +944,7 @@ object Vietnam2Renderer : StyleRenderer {
         // Bản đồ hải đồ: chấm GPS theo lat/lon hiện tại (đổi địa điểm => cập nhật widget => vẽ lại)
         views.setImageViewBitmap(
             R.id.w_vn2_map,
-            VietnamMap.renderNight(context, accent, if (onMap) lat else null, if (onMap) lon else null, dark)
+            VietnamMap.renderNight(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
         )
     }
 }
