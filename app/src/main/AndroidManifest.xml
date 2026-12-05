@@ -300,6 +300,18 @@
                 android:resource="@xml/widget_event_info" />
         </receiver>
 
+        <!-- Widget kiểu "Giáng sinh" -->
+        <receiver
+            android:name=".XmasWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_xmas_info" />
+        </receiver>
+
         <receiver
             android:name=".TodoAlarmReceiver"
             android:directBootAware="true"
