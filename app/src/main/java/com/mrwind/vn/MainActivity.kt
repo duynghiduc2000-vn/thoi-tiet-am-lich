@@ -10401,13 +10401,14 @@ fun ThoiTietAmLichApp() {
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    // Giáng sinh (ĐANG TEST: luôn bật). Khi test xong, bọc bằng:
-                    // if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH)))
-                    ChristmasCanvasEffect(
-                        isDark = palette.isDark,
-                        isActive = canAnimateVisuals,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    // Giáng sinh: từ 20/12 đến hết 25/12 dương lịch, lặp lại mỗi năm
+                    if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH))) {
+                        ChristmasCanvasEffect(
+                            isDark = palette.isDark,
+                            isActive = canAnimateVisuals,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
                 Scaffold(
