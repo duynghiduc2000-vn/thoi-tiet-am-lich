@@ -1647,7 +1647,18 @@ object ShareCardHelper {
         val n = d.pillars.size.coerceAtLeast(1)
         val gap = 16f * s
         val colW = (contentW - gap * (n - 1)) / n
-        val boxH = 440f * s
+        // Mỗi dòng trong khung trụ: (cỡ chữ, đậm, độ mờ, khoảng cách sau). Chiều cao khung đo theo font thật
+        // (chữ Hán có dòng cao hơn chữ Latin) nên không bao giờ bị tràn xuống mép khung.
+        val lineSizes = floatArrayOf(26f, 88f, 28f, 88f, 28f, 24f, 21f)
+        val lineGaps = floatArrayOf(6f, 0f, 6f, 0f, 8f, 2f, 0f)
+        val padTop = 20f * s
+        val padBottom = 24f * s
+        var contentH = 0f
+        for (k in lineSizes.indices) {
+            val fm = paint(lineSizes[k] * s, true, 255).fontMetrics
+            contentH += (fm.descent - fm.ascent) + lineGaps[k] * s
+        }
+        val boxH = padTop + contentH + padBottom
         blocks += XamBlock(boxH, 22f * s) { c, y ->
             d.pillars.forEachIndexed { i, p ->
                 val x0 = left + i * (colW + gap)
@@ -1655,7 +1666,7 @@ object ShareCardHelper {
                 c.drawRoundRect(r, 30f * s, 30f * s, fillPaint(Color.WHITE, 40))
                 c.drawRoundRect(r, 30f * s, 30f * s, strokePaint(Color.WHITE, 90, 2.5f))
                 val cx = x0 + colW / 2f
-                var cy = y + 20f * s
+                var cy = y + padTop
                 fun line(text: String, size: Float, bold: Boolean, color: Int, alpha: Int, gapAfter: Float) {
                     val tp = paint(size * s, bold, alpha)
                     tp.color = color
