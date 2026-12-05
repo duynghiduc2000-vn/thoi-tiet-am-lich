@@ -159,14 +159,15 @@ private val TONE_PRIMARY_IDS = listOf(
     R.id.w_max, R.id.w_min, R.id.w_humidity,
     R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label,
     R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label,
-    R.id.w_ev_1_title, R.id.w_ev_2_title
+    R.id.w_ev_1_title, R.id.w_ev_2_title, R.id.w_ev_3_title
 )
 private val TONE_SECONDARY_IDS = listOf(
     R.id.w_loc, R.id.w_location, R.id.w_desc, R.id.w_hilo, R.id.w_lunar_year, R.id.w_line_weather,
     R.id.w_day_1_num, R.id.w_day_2_num, R.id.w_day_3_num, R.id.w_day_4_num,
     R.id.w_day_5_num, R.id.w_day_6_num, R.id.w_day_7_num,
-    R.id.w_ev_label, R.id.w_ev_1_date, R.id.w_ev_2_date,
-    R.id.w_ev_1_pre, R.id.w_ev_2_pre, R.id.w_ev_1_suf, R.id.w_ev_2_suf
+    R.id.w_ev_1_date, R.id.w_ev_2_date, R.id.w_ev_3_date,
+    R.id.w_ev_1_pre, R.id.w_ev_2_pre, R.id.w_ev_3_pre,
+    R.id.w_ev_1_suf, R.id.w_ev_2_suf, R.id.w_ev_3_suf
 )
 private const val TONE_DARK_PRIMARY = 0xFF1C1B1F.toInt()
 private const val TONE_DARK_SECONDARY = 0xFF4B4A52.toInt()
@@ -1086,7 +1087,7 @@ object GradientRenderer : StyleRenderer {
 
 // =====================================================================================
 // Kiểu "Sự kiện" (khung 4x3): kính khói như Bento/Aurora. Hàng 1: vị trí | chip tiết khí. Hàng 2: giờ serif lớn,
-// ngày dương, chip âm lịch | thời tiết. Hàng 3: nhãn "Sự kiện sắp tới" + 2 ô lõm (sự kiện gần nhất: giỗ, sinh nhật,
+// ngày dương, chip âm lịch | thời tiết. Hàng 3: 3 ô lõm gọn (sự kiện gần nhất: giỗ, sinh nhật,
 // lễ Tết, sự kiện thêm tay) với "còn N ngày" số vàng. Dữ liệu sự kiện lấy từ UpcomingEvents.kt.
 // =====================================================================================
 object EventRenderer : StyleRenderer {
@@ -1101,7 +1102,9 @@ object EventRenderer : StyleRenderer {
         Tile(R.id.w_ev_1_tile, R.id.w_ev_1_tint, R.id.w_ev_1_title, R.id.w_ev_1_date,
             R.id.w_ev_1_days, R.id.w_ev_1_pre, R.id.w_ev_1_num, R.id.w_ev_1_suf),
         Tile(R.id.w_ev_2_tile, R.id.w_ev_2_tint, R.id.w_ev_2_title, R.id.w_ev_2_date,
-            R.id.w_ev_2_days, R.id.w_ev_2_pre, R.id.w_ev_2_num, R.id.w_ev_2_suf)
+            R.id.w_ev_2_days, R.id.w_ev_2_pre, R.id.w_ev_2_num, R.id.w_ev_2_suf),
+        Tile(R.id.w_ev_3_tile, R.id.w_ev_3_tint, R.id.w_ev_3_title, R.id.w_ev_3_date,
+            R.id.w_ev_3_days, R.id.w_ev_3_pre, R.id.w_ev_3_num, R.id.w_ev_3_suf)
     )
 
     /** Viền chip âm lịch vẽ sẵn bằng Bitmap (giống AuroraRenderer; tránh setColorFilter tô kín hình chỉ có stroke). */
@@ -1141,9 +1144,9 @@ object EventRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_desc, d.desc)
         views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
 
-        // Hai sự kiện gần nhất. Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
-        val events = try { UpcomingEvents.next(context, 2) } catch (_: Exception) { emptyList() }
-        for (i in 0..1) bindTile(views, tiles[i], events.getOrNull(i), accent, showEmptyHint = i == 0 && events.isEmpty())
+        // Ba sự kiện gần nhất. Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
+        val events = try { UpcomingEvents.next(context, tiles.size) } catch (_: Exception) { emptyList() }
+        for (i in tiles.indices) bindTile(views, tiles[i], events.getOrNull(i), accent, showEmptyHint = i == 0 && events.isEmpty())
     }
 
     private fun bindTile(views: RemoteViews, t: Tile, e: UpcomingEvent?, accent: Int, showEmptyHint: Boolean) {
@@ -1167,12 +1170,12 @@ object EventRenderer : StyleRenderer {
             views.setViewVisibility(t.pre, View.GONE)
             views.setViewVisibility(t.suf, View.GONE)
             views.setTextViewText(t.num, "Hôm nay")
-            views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 18f)
+            views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 15f)
         } else {
             views.setViewVisibility(t.pre, View.VISIBLE)
             views.setViewVisibility(t.suf, View.VISIBLE)
             views.setTextViewText(t.num, e.daysLeft.toString())
-            views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 26f)
+            views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 22f)
         }
     }
 }
