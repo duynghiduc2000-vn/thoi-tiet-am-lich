@@ -73,9 +73,9 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:paddingHorizontal="10dp"
-                    android:text="Âm lịch 27/10 · Bính Ngọ"
+                    android:text="ÂL: 27/10 • Bính Ngọ"
                     android:textColor="#F5B80F"
-                    android:textSize="12dp" />
+                    android:textSize="11dp" />
             </FrameLayout>
         </LinearLayout>
 
@@ -121,8 +121,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:gravity="end"
+                android:gravity="start"
                 android:includeFontPadding="false"
+                android:layout_marginEnd="40dp"
                 android:maxLines="1"
                 android:text="Nhiều mây · 63%"
                 android:textColor="#B8B0A0"
