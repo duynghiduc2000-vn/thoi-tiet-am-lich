@@ -685,8 +685,14 @@ object VietnamMap {
             color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
             textSize = 30f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
+        // "Thành phố Hồ Chí Minh" -> "TP. Hồ Chí Minh"
+        // "Thị xã Sa Pa" -> "TX. Sa Pa"
         var name = rawName
-        while (name.length > 3 && text.measureText(name) > 190f) name = name.dropLast(2).trimEnd() + "…"
+            .replace(Regex("^(thành phố|tp\\.?)\\s+", RegexOption.IGNORE_CASE), "TP. ")
+            .replace(Regex("^(thị xã|tx\\.?)\\s+", RegexOption.IGNORE_CASE), "TX. ")
+        // Dài quá: thu nhỏ chữ (tối thiểu 24px) rồi mới cắt bằng "…"
+        while (text.textSize > 24f && text.measureText(name) > 215f) text.textSize -= 1f
+        while (name.length > 3 && text.measureText(name) > 215f) name = name.dropLast(2).trimEnd() + "…"
         val padX = 22f; val padY = 13f
         val fm = text.fontMetrics
         val pw = text.measureText(name) + padX * 2
