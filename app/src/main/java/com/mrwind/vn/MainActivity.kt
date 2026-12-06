@@ -9381,17 +9381,154 @@ private fun CungPhiLoadingPanel(
     }
 }
 
-/** La bàn tĩnh hình tròn: 8 cung quanh, Bắc ở trên, chạm vào một cung để xem ý nghĩa. */
+/** Hướng đầu máy đọc từ cảm biến, dùng chung cho la bàn tròn (tĩnh/thật) và la bàn thật dưới dạng lưới. */
+private class CungPhiHeadingState(hasSensor: Boolean) {
+    var azimuth by mutableStateOf(0f)
+    var hasHeading by mutableStateOf(false)
+    var accuracy by mutableStateOf(android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_HIGH)
+    val hasSensor: Boolean = hasSensor
+}
+
+/**
+ * Đọc cảm biến hướng (TYPE_ROTATION_VECTOR) khi [enabled] = true; tắt cảm biến ngay khi enabled = false
+ * hoặc khi thành phần rời màn hình. Phải đặt la bàn nằm ngang, đầu máy là hướng đọc được.
+ */
+@Composable
+private fun rememberCungPhiHeading(enabled: Boolean, frozen: Boolean = false): CungPhiHeadingState {
+    val context = LocalContext.current
+    val sensorManager = remember {
+        context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+    }
+    val rotationSensor = remember {
+        sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
+    }
+    val state = remember { CungPhiHeadingState(rotationSensor != null) }
+
+    DisposableEffect(enabled, frozen, rotationSensor) {
+        val sm = sensorManager
+        if (!enabled || sm == null || rotationSensor == null) {
+            state.hasHeading = false
+            onDispose { }
+        } else if (frozen) {
+            // Giữ hướng: ngừng đọc cảm biến nhưng giữ nguyên hướng đã đo cuối cùng
+            onDispose { }
+        } else {
+            val rot = FloatArray(9)
+            val ori = FloatArray(3)
+            var smooth = 0f
+            var first = true
+            val listener = object : android.hardware.SensorEventListener {
+                override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                    android.hardware.SensorManager.getRotationMatrixFromVector(rot, e.values)
+                    android.hardware.SensorManager.getOrientation(rot, ori)
+                    val raw = ((Math.toDegrees(ori[0].toDouble()) + 360.0) % 360.0).toFloat()
+                    if (first) {
+                        smooth = raw
+                        first = false
+                    } else {
+                        var diff = raw - smooth
+                        while (diff > 180f) diff -= 360f
+                        while (diff < -180f) diff += 360f
+                        smooth = (smooth + diff * 0.18f + 360f) % 360f
+                    }
+                    state.azimuth = smooth
+                    state.hasHeading = true
+                }
+
+                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, acc: Int) {
+                    state.accuracy = acc
+                }
+            }
+            sm.registerListener(listener, rotationSensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+            onDispose {
+                sm.unregisterListener(listener)
+            }
+        }
+    }
+    return state
+}
+
+private fun cungPhiHeadingIndex(azimuth: Float): Int = (((azimuth + 22.5f) / 45f).toInt()) % 8
+
+/** Dòng chữ dưới la bàn khi đang dùng cảm biến: đánh giá hướng đầu máy, cảnh báo cảm biến, hướng dẫn. */
+@Composable
+private fun CungPhiHeadingInfo(
+    result: CungPhiResult,
+    heading: CungPhiHeadingState,
+    palette: AdaptivePalette,
+    frozen: Boolean = false
+) {
+    if (!heading.hasSensor) {
+        Text(
+            "Điện thoại này không có cảm biến la bàn, bạn vẫn có thể xem hướng ở la bàn bên trên.",
+            color = palette.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+        return
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (heading.hasHeading) {
+            val idx = cungPhiHeadingIndex(heading.azimuth)
+            val tint = if (result.starByDirection[idx] < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR
+            Text(
+                "${if (frozen) "Đã giữ hướng" else "Đầu máy đang hướng"} ${CungPhiEngine.DIRECTION_NAME[idx]}: ${CungPhiEngine.directionVerdict(result, idx)}",
+                color = tint,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center
+            )
+        } else {
+            Text(
+                "Đang đọc cảm biến...",
+                color = palette.textSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (heading.accuracy <= android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
+            Text(
+                "Cảm biến chưa chuẩn. Hãy lắc điện thoại theo hình số 8 vài lần và tránh xa kim loại, loa, nam châm.",
+                color = CUNG_PHI_BAD_COLOR,
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+        Text(
+            "Đặt điện thoại nằm ngang trên lòng bàn tay, đầu máy hướng ra phía cửa (hoặc phía đầu giường, mặt bếp) rồi đọc kết quả. " +
+                "Độ chính xác chỉ ở mức tham khảo (khoảng vài chục độ).",
+            color = palette.textSecondary.copy(alpha = 0.8f),
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/**
+ * La bàn hình tròn: 8 cung quanh, Bắc ở trên, chạm vào một cung để xem ý nghĩa.
+ * Khi [live] = true và có cảm biến: vòng quay theo điện thoại (chữ Bắc luôn chỉ Bắc thật), mũi vàng ở mép trên là
+ * hướng đầu máy, ô giữa tạm đổi từ chữ Hán của cung sang tên hướng đang chỉ; tắt cảm biến thì trở lại như cũ.
+ */
 @Composable
 private fun CungPhiRoundCompass(
     result: CungPhiResult,
     accentColor: Color,
     palette: AdaptivePalette,
     selectedDir: Int,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    live: Boolean,
+    heading: CungPhiHeadingState,
+    frozen: Boolean = false
 ) {
     val dialSize = 300.dp
     val ringColor = palette.textSecondary.copy(alpha = 0.5f)
+    val liveOn = live && heading.hasSensor && heading.hasHeading
+    val az = if (liveOn) heading.azimuth else 0f
+    val curIdx = cungPhiHeadingIndex(az)
+    val highlight = if (liveOn && !frozen) curIdx else selectedDir
+    val azNow = rememberUpdatedState(az)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -9405,9 +9542,9 @@ private fun CungPhiRoundCompass(
                     val dist = sqrt(dx * dx + dy * dy)
                     val outer = size.width / 2f
                     if (dist > outer * 0.34f && dist <= outer) {
-                        // góc la bàn: 0 = Bắc (trên), tăng theo chiều kim đồng hồ
-                        var bearing = Math.toDegrees(Math.atan2(dx.toDouble(), -dy.toDouble()))
-                        if (bearing < 0) bearing += 360.0
+                        // góc trên màn hình: 0 = trên, tăng theo chiều kim đồng hồ; cộng góc quay để ra hướng thật
+                        var bearing = Math.toDegrees(Math.atan2(dx.toDouble(), -dy.toDouble())) + azNow.value
+                        bearing = ((bearing % 360.0) + 360.0) % 360.0
                         onSelect((((bearing + 22.5) / 45.0).toInt()) % 8)
                     }
                 }
@@ -9422,10 +9559,11 @@ private fun CungPhiRoundCompass(
             for (d in 0 until 8) {
                 val st = result.starByDirection[d]
                 val col = if (st < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR
-                val sel = d == selectedDir
+                val sel = d == highlight
+                val start = d * 45f - 22.5f - 90f - az + 0.8f
                 drawArc(
                     color = col.copy(alpha = if (sel) 0.70f else 0.28f),
-                    startAngle = d * 45f - 22.5f - 90f + 0.8f,
+                    startAngle = start,
                     sweepAngle = 43.4f,
                     useCenter = true,
                     topLeft = topLeft,
@@ -9434,7 +9572,7 @@ private fun CungPhiRoundCompass(
                 if (sel) {
                     drawArc(
                         color = col,
-                        startAngle = d * 45f - 22.5f - 90f + 0.8f,
+                        startAngle = start,
                         sweepAngle = 43.4f,
                         useCenter = true,
                         topLeft = topLeft,
@@ -9446,10 +9584,20 @@ private fun CungPhiRoundCompass(
             drawCircle(color = ringColor, radius = outer, center = c, style = Stroke(width = 3f))
             drawCircle(color = palette.cardBg, radius = inner, center = c)
             drawCircle(color = accentColor.copy(alpha = 0.85f), radius = inner, center = c, style = Stroke(width = 3f))
+            if (liveOn) {
+                // Mũi chỉ hướng đầu máy (cố định ở mép trên)
+                drawLine(
+                    color = accentColor,
+                    start = Offset(c.x, c.y - outer + 2f),
+                    end = Offset(c.x, c.y - outer + 26f),
+                    strokeWidth = 8f
+                )
+                drawCircle(color = accentColor, radius = 8f, center = Offset(c.x, c.y - outer + 4f))
+            }
         }
         val labelR = 100f
         for (d in 0 until 8) {
-            val a = Math.toRadians(d * 45.0)
+            val a = Math.toRadians(d * 45.0 - az.toDouble())
             val dx = (labelR * Math.sin(a)).toFloat()
             val dy = (-labelR * Math.cos(a)).toFloat()
             val st = result.starByDirection[d]
@@ -9474,182 +9622,58 @@ private fun CungPhiRoundCompass(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentColor)
-            Text(result.trigramName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+            if (liveOn) {
+                val tint = if (result.starByDirection[curIdx] < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR
+                Text(
+                    CungPhiEngine.DIRECTION_NAME[curIdx],
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = tint
+                )
+                Text("${az.toInt()}°", fontSize = 12.sp, color = palette.textSecondary)
+                if (frozen) {
+                    Text("Đã giữ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                }
+            } else {
+                Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                Text(result.trigramName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+            }
         }
     }
 }
 
 /**
- * La bàn thật: đọc cảm biến hướng của điện thoại (TYPE_ROTATION_VECTOR), vẽ vòng 8 hướng tô xanh/đỏ theo cung phi.
- * Vòng quay ngược chiều với điện thoại nên chữ "Bắc" luôn chỉ về phía Bắc thật; mũi tên cố định ở trên là hướng đầu máy.
- * Cảm biến chỉ chạy khi thành phần này đang hiển thị (ra khỏi màn hình thì tự tắt).
+ * La bàn thật dùng cho dạng lưới (đặt bên dưới lưới): vòng tròn 8 cung quay theo điện thoại.
+ * Dạng tròn không dùng thành phần này vì đã dùng chung vòng tròn chính.
  */
 @Composable
 private fun CungPhiLiveCompass(
     result: CungPhiResult,
+    heading: CungPhiHeadingState,
     accentColor: Color,
-    palette: AdaptivePalette
+    palette: AdaptivePalette,
+    selectedDir: Int = -1,
+    frozen: Boolean = false
 ) {
-    val context = LocalContext.current
-    var azimuth by remember { mutableStateOf(0f) }
-    var hasHeading by remember { mutableStateOf(false) }
-    var accuracy by remember { mutableStateOf(android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_HIGH) }
-    val sensorManager = remember {
-        context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
-    }
-    val rotationSensor = remember {
-        sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
-    }
-
-    DisposableEffect(rotationSensor) {
-        val sm = sensorManager
-        if (sm == null || rotationSensor == null) {
-            onDispose { }
-        } else {
-            val rot = FloatArray(9)
-            val ori = FloatArray(3)
-            var smooth = 0f
-            var first = true
-            val listener = object : android.hardware.SensorEventListener {
-                override fun onSensorChanged(e: android.hardware.SensorEvent) {
-                    android.hardware.SensorManager.getRotationMatrixFromVector(rot, e.values)
-                    android.hardware.SensorManager.getOrientation(rot, ori)
-                    val raw = ((Math.toDegrees(ori[0].toDouble()) + 360.0) % 360.0).toFloat()
-                    if (first) {
-                        smooth = raw
-                        first = false
-                    } else {
-                        var diff = raw - smooth
-                        while (diff > 180f) diff -= 360f
-                        while (diff < -180f) diff += 360f
-                        smooth = (smooth + diff * 0.18f + 360f) % 360f
-                    }
-                    azimuth = smooth
-                    hasHeading = true
-                }
-
-                override fun onAccuracyChanged(sensor: android.hardware.Sensor?, acc: Int) {
-                    accuracy = acc
-                }
-            }
-            sm.registerListener(listener, rotationSensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
-            onDispose { sm.unregisterListener(listener) }
-        }
-    }
-
-    if (rotationSensor == null) {
-        Text(
-            "Điện thoại này không có cảm biến la bàn, bạn vẫn có thể xem hướng ở la bàn bên trên.",
-            color = palette.textSecondary,
-            style = MaterialTheme.typography.bodySmall
-        )
-        return
-    }
-
-    val idx = (((azimuth + 22.5f) / 45f).toInt()) % 8
-    val star = result.starByDirection[idx]
-    val tint = if (star < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR
-    val shortNames = listOf("Bắc", "ĐB", "Đông", "ĐN", "Nam", "TN", "Tây", "TB")
-    val dialSize = 270.dp
-    val ringColor = palette.textSecondary.copy(alpha = 0.5f)
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Box(modifier = Modifier.size(dialSize), contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val c = Offset(size.width / 2f, size.height / 2f)
-                val outer = size.minDimension / 2f - 6f
-                val inner = outer * 0.52f
-                val arcTopLeft = Offset(c.x - outer, c.y - outer)
-                val arcSize = Size(outer * 2f, outer * 2f)
-                for (d in 0 until 8) {
-                    val st = result.starByDirection[d]
-                    val col = if (st < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR
-                    val current = d == idx
-                    drawArc(
-                        color = col.copy(alpha = if (current) 0.75f else 0.32f),
-                        startAngle = d * 45f - 22.5f - 90f - azimuth + 1f,
-                        sweepAngle = 43f,
-                        useCenter = true,
-                        topLeft = arcTopLeft,
-                        size = arcSize
-                    )
-                }
-                drawCircle(color = ringColor, radius = outer, center = c, style = Stroke(width = 3f))
-                drawCircle(color = palette.cardBg, radius = inner, center = c)
-                drawCircle(color = ringColor, radius = inner, center = c, style = Stroke(width = 2f))
-                // Mũi chỉ hướng đầu máy (cố định ở trên)
-                drawLine(
-                    color = accentColor,
-                    start = Offset(c.x, c.y - inner + 4f),
-                    end = Offset(c.x, c.y - outer - 2f),
-                    strokeWidth = 8f
-                )
-                drawCircle(color = accentColor, radius = 9f, center = Offset(c.x, c.y - outer + 2f))
-            }
-            // Nhãn hướng quay cùng vòng (chữ luôn nằm ngang)
-            val labelR = 108f
-            for (d in 0 until 8) {
-                val a = Math.toRadians((d * 45.0) - azimuth.toDouble())
-                val dx = (labelR * Math.sin(a)).toFloat()
-                val dy = (-labelR * Math.cos(a)).toFloat()
-                val st = result.starByDirection[d]
-                Text(
-                    shortNames[d],
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (st < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR,
-                    modifier = Modifier.offset(x = dx.dp, y = dy.dp)
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    CungPhiEngine.DIRECTION_NAME[idx],
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = tint
-                )
-                Text(
-                    "${azimuth.toInt()}°",
-                    fontSize = 12.sp,
-                    color = palette.textSecondary
-                )
-            }
-        }
-        if (hasHeading) {
-            Text(
-                "Đầu máy đang hướng ${CungPhiEngine.DIRECTION_NAME[idx]}: ${CungPhiEngine.directionVerdict(result, idx)}",
-                color = tint,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center
-            )
-        } else {
-            Text(
-                "Đang đọc cảm biến...",
-                color = palette.textSecondary,
-                style = MaterialTheme.typography.bodySmall
+        if (heading.hasSensor) {
+            // Dùng lại đúng vòng tròn chính (không cho chạm chọn, chỉ để đọc hướng)
+            CungPhiRoundCompass(
+                result = result,
+                accentColor = accentColor,
+                palette = palette,
+                selectedDir = selectedDir,
+                onSelect = { },
+                live = true,
+                heading = heading,
+                frozen = frozen
             )
         }
-        if (accuracy <= android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_LOW) {
-            Text(
-                "Cảm biến chưa chuẩn. Hãy lắc điện thoại theo hình số 8 vài lần và tránh xa kim loại, loa, nam châm.",
-                color = CUNG_PHI_BAD_COLOR,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center
-            )
-        }
-        Text(
-            "Đặt điện thoại nằm ngang trên lòng bàn tay, đầu máy hướng ra phía cửa (hoặc phía đầu giường, mặt bếp) rồi đọc kết quả. " +
-                "Độ chính xác chỉ ở mức tham khảo (khoảng vài chục độ).",
-            color = palette.textSecondary.copy(alpha = 0.8f),
-            fontSize = 11.sp,
-            textAlign = TextAlign.Center
-        )
+        CungPhiHeadingInfo(result = result, heading = heading, palette = palette, frozen = frozen)
     }
 }
 
@@ -9687,6 +9711,7 @@ private fun CungPhiSection(
     var isSavingCard by remember { mutableStateOf(false) }
     var selectedDir by remember { mutableStateOf(-1) }
     var showLiveCompass by remember { mutableStateOf(false) }
+    var holdHeading by remember { mutableStateOf(false) }
     var compassRound by remember { mutableStateOf(AppPrefs.isCungPhiRound(context)) }
 
     val activeProfile = history.firstOrNull { it.id == activeId }
@@ -10215,6 +10240,7 @@ private fun CungPhiSection(
             BatTuStage.RESULT -> {
                 val r = result ?: return@CollapsibleSectionCard
                 val name = activeProfile?.name ?: ""
+                val heading = rememberCungPhiHeading(showLiveCompass, holdHeading)
                 val shownDir = if (selectedDir in 0..7) selectedDir else CungPhiEngine.dirOfStar(r, 0)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // --- Người xem ---
@@ -10286,8 +10312,14 @@ private fun CungPhiSection(
                                 accentColor = accentColor,
                                 palette = palette,
                                 selectedDir = shownDir,
-                                onSelect = { selectedDir = it }
+                                onSelect = { selectedDir = it },
+                                live = showLiveCompass,
+                                heading = heading,
+                                frozen = holdHeading
                             )
+                        }
+                        if (showLiveCompass) {
+                            CungPhiHeadingInfo(result = r, heading = heading, palette = palette, frozen = holdHeading)
                         }
                     } else {
                         CungPhiCompass(
@@ -10299,19 +10331,24 @@ private fun CungPhiSection(
                         )
                     }
                     val shownStar = r.starByDirection[shownDir]
-                    Text(
-                        "Hướng ${CungPhiEngine.DIRECTION_NAME[shownDir]}: ${CungPhiEngine.directionVerdict(r, shownDir)}",
-                        color = if (shownStar < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    if (!(compassRound && showLiveCompass && !holdHeading)) {
+                        Text(
+                            "Hướng ${CungPhiEngine.DIRECTION_NAME[shownDir]}: ${CungPhiEngine.directionVerdict(r, shownDir)}",
+                            color = if (shownStar < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Text(
                         "Chạm vào một hướng trên la bàn để xem ý nghĩa. Ảnh tải về và chia sẻ sẽ theo dạng bạn đang chọn.",
                         color = palette.textSecondary.copy(alpha = 0.8f),
                         fontSize = 11.sp
                     )
                     GlassPillButton(
-                        onClick = { showLiveCompass = !showLiveCompass },
+                        onClick = {
+                            showLiveCompass = !showLiveCompass
+                            holdHeading = false
+                        },
                         accentColor = accentColor,
                         palette = palette,
                         style = if (showLiveCompass) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
@@ -10327,8 +10364,54 @@ private fun CungPhiSection(
                             maxLines = 1
                         )
                     }
-                    if (showLiveCompass) {
-                        CungPhiLiveCompass(result = r, accentColor = accentColor, palette = palette)
+                    if (showLiveCompass && !compassRound) {
+                        CungPhiLiveCompass(
+                            result = r,
+                            heading = heading,
+                            accentColor = accentColor,
+                            palette = palette,
+                            selectedDir = shownDir,
+                            frozen = holdHeading
+                        )
+                    }
+                    if (showLiveCompass && heading.hasSensor) {
+                        GlassPillButton(
+                            onClick = {
+                                if (!holdHeading && heading.hasHeading) {
+                                    // Giữ hướng: dừng ở hướng đầu máy đang chỉ, rồi cho chạm từng hướng để đọc ý nghĩa
+                                    selectedDir = cungPhiHeadingIndex(heading.azimuth)
+                                    holdHeading = true
+                                } else {
+                                    holdHeading = false
+                                }
+                            },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = if (holdHeading) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                            enabled = holdHeading || heading.hasHeading,
+                            cornerRadius = 14.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                        ) {
+                            Text(
+                                if (holdHeading) "Tiếp tục đo" else "Giữ hướng",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            if (holdHeading) {
+                                "Đang giữ hướng đã đo: vòng la bàn đứng yên. Bạn có thể đặt điện thoại xuống và chạm từng hướng để đọc ý nghĩa. " +
+                                    "Bấm \"Tiếp tục đo\" để đo lại."
+                            } else {
+                                "Giữ hướng: đóng băng la bàn ở hướng đầu máy đang chỉ, để bạn đặt điện thoại xuống, " +
+                                    "chạm từng hướng đọc ý nghĩa mà vòng không còn quay."
+                            },
+                            color = palette.textSecondary.copy(alpha = 0.8f),
+                            fontSize = 11.sp
+                        )
                     }
                     HorizontalDivider(color = palette.border)
 
