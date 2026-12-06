@@ -109,6 +109,22 @@ data class BatTuCardData(
     val rows: List<Pair<String, String>>
 )
 
+/** Một ô hướng trên la bàn của thẻ Cung phi. good: sao tốt (xanh) hay xấu (đỏ). */
+data class CungPhiCardCell(val direction: String, val star: String, val good: Boolean)
+
+/**
+ * Nội dung thẻ "Cung phi Bát trạch". cells gồm 8 ô theo thứ tự hàng: Tây Bắc, Bắc, Đông Bắc, Tây, Đông, Tây Nam, Nam, Đông Nam
+ * (ô giữa là cung phi). Cố ý KHÔNG chứa ngày sinh đầy đủ.
+ */
+data class CungPhiCardData(
+    val ownerLine: String,
+    val yearLine: String,
+    val trigramHan: String,
+    val trigramLine: String,
+    val cells: List<CungPhiCardCell>,
+    val rows: List<Pair<String, String>>
+)
+
 /** Nội dung thẻ ảnh "Tarot hôm nay" (một lá, lời giải chung cho tình cảm / tiền tài / công việc). */
 data class TarotShareData(
     val dateLabel: String,
@@ -1748,6 +1764,153 @@ object ShareCardHelper {
 
     suspend fun renderBatTuAsync(context: Context, data: BatTuCardData): Bitmap =
         withContext(Dispatchers.Default) { renderBatTu(context, data) }
+
+    // ---------------------------------------------------------------------
+    //  THẺ "CUNG PHI BÁT TRẠCH"
+    // ---------------------------------------------------------------------
+
+    private fun buildCungPhiBlocks(s: Float, d: CungPhiCardData, glow: Int): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("🧭 CUNG PHI BÁT TRẠCH", 50f * s, contentW, bold = true, color = XAM_GOLD), 8f * s)
+        centered(xamLayout(d.ownerLine, 34f * s, contentW, bold = true), 4f * s)
+        centered(xamLayout(d.yearLine, 26f * s, contentW, alpha = 210), 18f * s)
+
+        // La bàn 3x3: 8 hướng quanh ô cung phi ở giữa. Chiều cao ô đo theo font thật.
+        val gap = 14f * s
+        val colW = (contentW - gap * 2) / 3f
+        val sizeDir = 28f
+        val sizeStar = 25f
+        val sizeHan = 76f
+        val sizeTri = 26f
+        fun lineH(size: Float): Float {
+            val fm = paint(size * s, true, 255).fontMetrics
+            return fm.descent - fm.ascent
+        }
+        val padV = 18f * s
+        val cellH = padV * 2 + maxOf(lineH(sizeDir) + 6f * s + lineH(sizeStar), lineH(sizeHan) + lineH(sizeTri))
+        val goodColor = 0xFF7CE08A.toInt()
+        val badColor = 0xFFFF8A80.toInt()
+        // Thứ tự vẽ theo hàng; chỉ số 4 là ô giữa
+        val idxOfCell = intArrayOf(0, 1, 2, 3, -1, 4, 5, 6, 7)
+        blocks += XamBlock(cellH * 3 + gap * 2, 22f * s) { c, y ->
+            for (row in 0 until 3) {
+                for (col in 0 until 3) {
+                    val x0 = left + col * (colW + gap)
+                    val y0 = y + row * (cellH + gap)
+                    val r = RectF(x0, y0, x0 + colW, y0 + cellH)
+                    val cx = x0 + colW / 2f
+                    val ci = idxOfCell[row * 3 + col]
+                    if (ci < 0) {
+                        c.drawRoundRect(r, 30f * s, 30f * s, fillPaint(Color.WHITE, 70))
+                        c.drawRoundRect(r, 30f * s, 30f * s, strokePaint(glow, 230, 3f))
+                        val p1 = paint(sizeHan * s, true, 255)
+                        p1.color = glow
+                        val f1 = p1.fontMetrics
+                        val total = lineH(sizeHan) + lineH(sizeTri)
+                        var cy = y0 + (cellH - total) / 2f
+                        c.drawText(d.trigramHan, cx, cy - f1.ascent, p1)
+                        cy += lineH(sizeHan)
+                        val p2 = paint(sizeTri * s, true, 255)
+                        p2.color = Color.WHITE
+                        val f2 = p2.fontMetrics
+                        val fitted = TextUtils.ellipsize(d.trigramLine, p2, colW - 12f, TextUtils.TruncateAt.END).toString()
+                        c.drawText(fitted, cx, cy - f2.ascent, p2)
+                    } else {
+                        val cell = d.cells[ci]
+                        val tint = if (cell.good) goodColor else badColor
+                        c.drawRoundRect(r, 30f * s, 30f * s, fillPaint(Color.WHITE, 40))
+                        c.drawRoundRect(r, 30f * s, 30f * s, strokePaint(tint, 170, 2.5f))
+                        val total = lineH(sizeDir) + 6f * s + lineH(sizeStar)
+                        var cy = y0 + (cellH - total) / 2f
+                        val p1 = paint(sizeDir * s, true, 255)
+                        p1.color = Color.WHITE
+                        val f1 = p1.fontMetrics
+                        c.drawText(
+                            TextUtils.ellipsize(cell.direction, p1, colW - 12f, TextUtils.TruncateAt.END).toString(),
+                            cx, cy - f1.ascent, p1
+                        )
+                        cy += lineH(sizeDir) + 6f * s
+                        val p2 = paint(sizeStar * s, true, 255)
+                        p2.color = tint
+                        val f2 = p2.fontMetrics
+                        c.drawText(
+                            TextUtils.ellipsize(cell.star, p2, colW - 12f, TextUtils.TruncateAt.END).toString(),
+                            cx, cy - f2.ascent, p2
+                        )
+                    }
+                }
+            }
+        }
+
+        // Khung kính mờ: cung phi và gợi ý
+        val pad = 28f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = d.rows.map { (label, text) ->
+            xamLayout(label, 26f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 27f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 12f * s
+        val cardH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardH, 16f * s) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 44f * s, 44f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 44f * s, 44f * s, strokePaint(Color.WHITE, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+
+        centered(xamLayout("Dựa trên năm sinh theo Lập Xuân, chỉ mang tính tham khảo", 23f * s, contentW, alpha = 170), 0f)
+        return blocks
+    }
+
+    /** Vẽ thẻ ảnh Cung phi Bát trạch (1080x1350). Nên gọi ở luồng nền. */
+    fun renderCungPhi(context: Context, data: CungPhiCardData, seed: Int = Random.nextInt()): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = THEMES[rnd.nextInt(THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(0, 1, 2, 8, 12, 13).random(rnd), rnd, theme)
+
+        val areaTop = 60f
+        val areaH = 1100f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildCungPhiBlocks(s, data, theme.glow)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawFooter(canvas, appName, qrScale = 0.75f)
+        return bmp
+    }
+
+    suspend fun renderCungPhiAsync(context: Context, data: CungPhiCardData): Bitmap =
+        withContext(Dispatchers.Default) { renderCungPhi(context, data) }
 
     // ---------------------------------------------------------------------
     //  THẺ CHÚC MỪNG SINH NHẬT

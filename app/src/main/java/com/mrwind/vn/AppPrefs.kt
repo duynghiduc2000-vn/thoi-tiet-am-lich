@@ -55,6 +55,17 @@ data class BatTuProfile(
     val savedAt: Long = System.currentTimeMillis()
 )
 
+/** Một lần xem Cung phi Bát trạch đã lưu (ngày sinh dương lịch + giới tính). */
+data class CungPhiProfile(
+    val id: String,
+    val name: String,
+    val day: Int,
+    val month: Int,
+    val year: Int,
+    val isMale: Boolean,
+    val savedAt: Long = System.currentTimeMillis()
+)
+
 data class WeatherCache(
     val locationName: String = "Chưa có vị trí",
     val latitude: Double = 11.15,
@@ -660,6 +671,54 @@ object AppPrefs {
             arr.put(o)
         }
         writeString(context, KEY_BAT_TU_HISTORY, arr.toString(), commitNow = true)
+    }
+
+    // Lịch sử Cung phi Bát trạch (tối đa 10, mới nhất ở đầu danh sách)
+    private const val KEY_CUNG_PHI_HISTORY = "cung_phi_history_json"
+
+    fun getCungPhiHistory(context: Context): List<CungPhiProfile> {
+        val raw = prefs(context).getString(KEY_CUNG_PHI_HISTORY, "[]") ?: "[]"
+        val out = mutableListOf<CungPhiProfile>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val id = o.optString("id", "")
+                val d = o.optInt("day", 0)
+                val m = o.optInt("month", 0)
+                val y = o.optInt("year", 0)
+                if (id.isEmpty() || d !in 1..31 || m !in 1..12 || y !in 1900..2200) continue
+                out.add(
+                    CungPhiProfile(
+                        id = id,
+                        name = o.optString("name", ""),
+                        day = d,
+                        month = m,
+                        year = y,
+                        isMale = o.optBoolean("isMale", true),
+                        savedAt = o.optLong("savedAt", 0L)
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    fun saveCungPhiHistory(context: Context, list: List<CungPhiProfile>) {
+        val arr = JSONArray()
+        list.take(10).forEach { p ->
+            val o = JSONObject()
+            o.put("id", p.id)
+            o.put("name", p.name)
+            o.put("day", p.day)
+            o.put("month", p.month)
+            o.put("year", p.year)
+            o.put("isMale", p.isMale)
+            o.put("savedAt", p.savedAt)
+            arr.put(o)
+        }
+        writeString(context, KEY_CUNG_PHI_HISTORY, arr.toString(), commitNow = true)
     }
 
     /** Dùng cho sao lưu / khôi phục dữ liệu (xem BackupHelper). */

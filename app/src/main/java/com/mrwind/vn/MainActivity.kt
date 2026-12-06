@@ -3568,7 +3568,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "tuvi_canchi_section",
         "tarot_section",
         "natal_chart_section",
-        "bat_tu_section"
+        "bat_tu_section",
+        "cung_phi_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3648,6 +3649,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Bát Tự (Tứ Trụ)", MainTab.CALENDAR, ExpandableSection.BAT_TU, "bat_tu_section",
         listOf("bát tự", "bat tu", "tứ trụ", "tu tru", "tử bình", "lá số", "mệnh", "nhật chủ", "thập thần", "ngũ hành", "tàng can", "can chi", "giờ sinh", "dụng thần", "tiết khí", "lập xuân", "xem mệnh", "tứ trụ mệnh lý")
+    ),
+    FeatureSearchTarget(
+        "Cung phi Bát trạch", MainTab.CALENDAR, ExpandableSection.CUNG_PHI, "cung_phi_section",
+        listOf("cung phi", "bát trạch", "bat trach", "đông tứ mệnh", "tây tứ mệnh", "hướng nhà", "hướng giường", "hướng bếp", "hướng cửa", "phong thủy", "sinh khí", "thiên y", "diên niên", "phục vị", "tuyệt mệnh", "ngũ quỷ", "lục sát", "họa hại", "la bàn", "hướng tốt")
     ),
     FeatureSearchTarget(
         "Việc cần làm hôm nay", MainTab.REMINDERS, ExpandableSection.TODO, "todo_section",
@@ -4465,6 +4470,7 @@ private enum class ExpandableSection {
     TAROT,
     NATAL_CHART,
     BAT_TU,
+    CUNG_PHI,
     AGE_CALC,
     BIRTHDAY,
     HOLIDAY,
@@ -9099,6 +9105,840 @@ private fun BatTuSection(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Tra lá số khác / xem lịch sử", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================================
+//  CUNG PHI BÁT TRẠCH (nằm trong tab Tính năng)
+//  - Nhập ngày sinh (dương hoặc âm lịch) + giới tính (2 ô biểu tượng ♂ ♀) rồi bấm "Xem Cung phi".
+//  - Trước khi hiện kết quả có màn chờ ngẫu nhiên 2–4 giây (giống Tử vi, Bát Tự).
+//  - Kết quả có nút Tải ảnh và Chia sẻ. Thẻ ảnh không chứa ngày sinh đầy đủ.
+//  - Bộ tính nằm trong CungPhi.kt (CungPhiEngine). Nội dung mang tính tham khảo.
+// =====================================================================================
+
+private fun cungPhiProfileLabel(p: CungPhiProfile): String {
+    val who = if (p.name.isNotBlank()) p.name else "Cung phi"
+    val date = "${p.day.toString().padStart(2, '0')}/${p.month.toString().padStart(2, '0')}/${p.year}"
+    return "$who • $date • ${if (p.isMale) "Nam" else "Nữ"}"
+}
+
+private val CUNG_PHI_GOOD_COLOR = Color(0xFF43A047)
+private val CUNG_PHI_BAD_COLOR = Color(0xFFE53935)
+
+/** Thứ tự 9 ô la bàn theo hàng, Bắc ở trên: Tây Bắc, Bắc, Đông Bắc / Tây, giữa, Đông / Tây Nam, Nam, Đông Nam. -1 là ô giữa. */
+private val CUNG_PHI_GRID_ORDER = intArrayOf(7, 0, 1, 6, -1, 2, 5, 4, 3)
+
+private fun buildCungPhiCardData(r: CungPhiResult, name: String): CungPhiCardData {
+    val who = (if (name.isNotBlank()) "$name • " else "") + (if (r.isMale) "Nam" else "Nữ")
+    val cells = listOf(7, 0, 1, 6, 2, 5, 4, 3).map { dir ->
+        val star = r.starByDirection[dir]
+        CungPhiCardCell(CungPhiEngine.DIRECTION_NAME[dir], CungPhiEngine.STAR_NAME[star], star < 4)
+    }
+    val rows = CungPhiEngine.summaryRows(r).filter { it.first == "Cung phi" || it.first == "Gợi ý" }
+    return CungPhiCardData(
+        ownerLine = who,
+        yearLine = "Năm tính: ${r.effectiveYear} • ${r.groupName}",
+        trigramHan = r.trigramHan,
+        trigramLine = "${r.trigramName} • ${r.elementName}",
+        cells = cells,
+        rows = rows
+    )
+}
+
+/** La bàn 3x3: 8 hướng quanh ô cung phi. Chạm vào một hướng để xem ý nghĩa. */
+@Composable
+private fun CungPhiCompass(
+    result: CungPhiResult,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    selectedDir: Int,
+    onSelect: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (row in 0 until 3) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                for (col in 0 until 3) {
+                    val dir = CUNG_PHI_GRID_ORDER[row * 3 + col]
+                    val shape = RoundedCornerShape(14.dp)
+                    if (dir < 0) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(76.dp)
+                                .clip(shape)
+                                .background(accentColor.copy(alpha = 0.14f))
+                                .border(1.dp, accentColor.copy(alpha = 0.85f), shape)
+                        ) {
+                            Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                            Text(result.trigramName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        }
+                    } else {
+                        val star = result.starByDirection[dir]
+                        val tint = if (star < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR
+                        val sel = dir == selectedDir
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(76.dp)
+                                .clip(shape)
+                                .background(tint.copy(alpha = if (sel) 0.20f else 0.08f))
+                                .border(if (sel) 2.dp else 1.dp, tint.copy(alpha = if (sel) 0.95f else 0.45f), shape)
+                                .clickable { onSelect(dir) }
+                        ) {
+                            Text(
+                                CungPhiEngine.DIRECTION_NAME[dir],
+                                fontSize = 12.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1
+                            )
+                            Text(
+                                CungPhiEngine.STAR_NAME[star],
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tint,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Màn chờ "Đang tính Cung phi…": la bàn quay, các ô hướng chốt dần từng ô, kéo dài [durationMs]. */
+@Composable
+private fun CungPhiLoadingPanel(
+    result: CungPhiResult,
+    durationMs: Long,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onDone: () -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "cungphi_loading")
+    val spin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+        label = "cungphi_spin"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "cungphi_pulse"
+    )
+    var elapsed by remember { mutableStateOf(0L) }
+    val currentOnDone by rememberUpdatedState(onDone)
+    LaunchedEffect(durationMs) {
+        val start = System.currentTimeMillis()
+        while (true) {
+            val e = System.currentTimeMillis() - start
+            elapsed = e
+            if (e >= durationMs) break
+            delay(60)
+        }
+        currentOnDone()
+    }
+    val frame = (elapsed / 60L).toInt()
+    val frac = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    val message = when {
+        frac < 0.25f -> "Đang đối chiếu năm sinh theo Lập Xuân"
+        frac < 0.50f -> "Đang tính số quái"
+        frac < 0.75f -> "Đang xác định cung phi"
+        else -> "Đang lập 8 hướng Bát trạch"
+    }
+    val dots = ".".repeat((frame / 6) % 3 + 1).padEnd(3, ' ')
+    // Thứ tự chốt dần các ô hướng (theo chỉ số hướng 0..7)
+    val lockOrder = intArrayOf(0, 4, 2, 6, 1, 5, 3, 7)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 220.dp)
+            .padding(vertical = 8.dp)
+    ) {
+        Text(
+            "🧭",
+            fontSize = 40.sp,
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                }
+                .rotate(spin)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (row in 0 until 3) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (col in 0 until 3) {
+                        val dir = CUNG_PHI_GRID_ORDER[row * 3 + col]
+                        val shape = RoundedCornerShape(14.dp)
+                        if (dir < 0) {
+                            val locked = frac >= 0.85f
+                            val han = if (locked) result.trigramHan else CungPhiEngine.TRIGRAM_HAN[(frame / 2) % 8].toString()
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(64.dp)
+                                    .clip(shape)
+                                    .background(accentColor.copy(alpha = if (locked) 0.14f else 0.06f))
+                                    .border(1.dp, accentColor.copy(alpha = if (locked) 0.85f else 0.30f), shape)
+                            ) {
+                                Text(
+                                    han,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (locked) accentColor else palette.textSecondary.copy(alpha = 0.55f)
+                                )
+                            }
+                        } else {
+                            val lockFrac = 0.20f + 0.60f * lockOrder.indexOf(dir) / 8f
+                            val locked = frac >= lockFrac
+                            val star = if (locked) result.starByDirection[dir] else (frame + dir * 3) % 8
+                            val tint = if (star < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(64.dp)
+                                    .clip(shape)
+                                    .background((if (locked) tint else accentColor).copy(alpha = if (locked) 0.12f else 0.06f))
+                                    .border(
+                                        1.dp,
+                                        (if (locked) tint else accentColor).copy(alpha = if (locked) 0.7f else 0.30f),
+                                        shape
+                                    )
+                            ) {
+                                Text(
+                                    CungPhiEngine.DIRECTION_NAME[dir],
+                                    fontSize = 11.sp,
+                                    color = palette.textSecondary,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    CungPhiEngine.STAR_NAME[star],
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (locked) tint else palette.textSecondary.copy(alpha = 0.55f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(palette.border)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(frac.coerceAtLeast(0.02f))
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(accentColor)
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            "$message$dots",
+            color = palette.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CungPhiSection(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    bounceEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var history by remember { mutableStateOf(AppPrefs.getCungPhiHistory(context)) }
+    var activeId by remember { mutableStateOf(history.firstOrNull()?.id) }
+    var stage by remember { mutableStateOf(if (history.isNotEmpty()) BatTuStage.RESULT else BatTuStage.FORM) }
+    var loadingMs by remember { mutableStateOf(3000L) }
+
+    var nameText by remember { mutableStateOf("") }
+    var dayText by remember { mutableStateOf("") }
+    var monthText by remember { mutableStateOf("") }
+    var yearText by remember { mutableStateOf("") }
+    var isLunarInput by remember { mutableStateOf(false) }
+    var leapMonth by remember { mutableStateOf(false) }
+    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var isSavingCard by remember { mutableStateOf(false) }
+    var selectedDir by remember { mutableStateOf(-1) }
+
+    val activeProfile = history.firstOrNull { it.id == activeId }
+    val result = remember(activeProfile) {
+        activeProfile?.let {
+            try {
+                CungPhiEngine.calculate(it.day, it.month, it.year, it.isMale)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    val effectiveStage = if (stage != BatTuStage.FORM && result == null) BatTuStage.FORM else stage
+
+    fun renderAndSaveCard() {
+        val r = result ?: return
+        if (isSavingCard) return
+        scope.launch {
+            isSavingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderCungPhiAsync(context, buildCungPhiCardData(r, activeProfile?.name ?: ""))
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "CungPhi")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingCard = false
+            Toast.makeText(
+                context,
+                if (ok) "Đã lưu thẻ Cung phi vào thư viện ảnh" else "Không lưu được thẻ, vui lòng thử lại",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            renderAndSaveCard()
+        } else {
+            Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun saveCard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveCard()
+        }
+    }
+
+    fun shareCard() {
+        val r = result ?: return
+        if (isSavingCard) return
+        scope.launch {
+            isSavingCard = true
+            val ok = try {
+                val bmp = ShareCardHelper.renderCungPhiAsync(context, buildCungPhiCardData(r, activeProfile?.name ?: ""))
+                CardSharer.share(context, bmp, "CungPhi")
+            } catch (e: Exception) {
+                false
+            }
+            isSavingCard = false
+            if (!ok) Toast.makeText(context, "Không mở được bảng chia sẻ, vui lòng thử lại", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun submit() {
+        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val curYear = trueCalendar(tz).get(Calendar.YEAR)
+        val dIn = dayText.toIntOrNull() ?: 0
+        val mIn = monthText.toIntOrNull() ?: 0
+        val yIn = yearText.toIntOrNull() ?: 0
+        if (yIn !in 1900..curYear || mIn !in 1..12 || dIn !in 1..31) {
+            formError = "Vui lòng nhập ngày sinh hợp lệ (năm 1900–$curYear)."
+            return
+        }
+        val gender = genderChoice
+        if (gender == null) {
+            formError = "Vui lòng chọn giới tính."
+            return
+        }
+        var sd = dIn
+        var sm = mIn
+        var sy = yIn
+        if (isLunarInput) {
+            val solar = lunarToSolarOrNull(dIn, mIn, yIn, leapMonth)
+            if (solar == null) {
+                formError = "Ngày Âm lịch này không tồn tại (kiểm tra lại ngày, tháng, năm hoặc tháng nhuận)."
+                return
+            }
+            sd = solar.first
+            sm = solar.second
+            sy = solar.third
+        }
+        try {
+            val cal = trueCalendar(tz).apply {
+                isLenient = false
+                set(Calendar.YEAR, sy)
+                set(Calendar.MONTH, sm - 1)
+                set(Calendar.DAY_OF_MONTH, sd)
+            }
+            if (cal.timeInMillis > TrueTime.now()) {
+                formError = "Ngày sinh không thể ở tương lai."
+                return
+            }
+        } catch (_: Exception) {
+            formError = "Ngày tháng năm sinh không tồn tại."
+            return
+        }
+
+        val p = CungPhiProfile(
+            id = System.currentTimeMillis().toString(),
+            name = nameText.trim(),
+            day = sd,
+            month = sm,
+            year = sy,
+            isMale = gender == AuspiciousGender.MALE
+        )
+        val merged = (
+            listOf(p) + history.filterNot {
+                it.day == p.day && it.month == p.month && it.year == p.year &&
+                    it.isMale == p.isMale && it.name == p.name
+            }
+            ).take(10)
+        AppPrefs.saveCungPhiHistory(context, merged)
+        history = merged
+        activeId = p.id
+        selectedDir = -1
+        formError = null
+        loadingMs = kotlin.random.Random.nextLong(2000L, 4001L)
+        stage = BatTuStage.LOADING
+    }
+
+    CollapsibleSectionCard(
+        title = "Cung phi Bát trạch",
+        badgeText = result?.let { "${it.trigramName} • ${if (it.eastGroup) "Đông" else "Tây"}" } ?: "Chưa nhập",
+        accentColor = accentColor,
+        palette = palette,
+        bounceEnabled = bounceEnabled,
+        expanded = expanded,
+        onToggle = onToggle,
+        modifier = modifier
+    ) {
+        when (effectiveStage) {
+            BatTuStage.LOADING -> {
+                if (result != null) {
+                    CungPhiLoadingPanel(
+                        result = result,
+                        durationMs = loadingMs,
+                        accentColor = accentColor,
+                        palette = palette,
+                        onDone = { stage = BatTuStage.RESULT }
+                    )
+                }
+            }
+
+            BatTuStage.FORM -> {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Nhập ngày sinh và giới tính để biết cung phi, thuộc Đông hay Tây tứ mệnh và 8 hướng tốt xấu " +
+                            "cho cửa chính, giường, bếp, bàn làm việc. Năm sinh tính theo Lập Xuân (khoảng 4/2).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    ModernTextField(
+                        value = nameText,
+                        onValueChange = { nameText = it.take(20) },
+                        label = "Tên gọi (không bắt buộc)",
+                        accentColor = accentColor,
+                        palette = palette,
+                        marqueeLabel = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(false to "Dương lịch", true to "Âm lịch").forEach { (lunar, text) ->
+                            GlassPillButton(
+                                onClick = {
+                                    isLunarInput = lunar
+                                    if (!lunar) leapMonth = false
+                                    formError = null
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                style = if (isLunarInput == lunar) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                cornerRadius = 14.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                            ) {
+                                Text(text, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        ModernTextField(
+                            value = dayText,
+                            onValueChange = { dayText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                            label = "Ngày sinh",
+                            accentColor = accentColor,
+                            palette = palette,
+                            marqueeLabel = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ModernTextField(
+                            value = monthText,
+                            onValueChange = { monthText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                            label = "Tháng sinh",
+                            accentColor = accentColor,
+                            palette = palette,
+                            marqueeLabel = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ModernTextField(
+                            value = yearText,
+                            onValueChange = { yearText = it.filter { ch -> ch.isDigit() }.take(4); formError = null },
+                            label = "Năm sinh",
+                            accentColor = accentColor,
+                            palette = palette,
+                            marqueeLabel = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (isLunarInput) {
+                        GlassPillButton(
+                            onClick = { leapMonth = !leapMonth },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = if (leapMonth) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                            cornerRadius = 14.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
+                        ) {
+                            Text(
+                                if (leapMonth) "Tháng nhuận: Có" else "Tháng nhuận: Không",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.5.sp
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Chọn giới tính",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
+                                val isSel = genderChoice == g
+                                val iconTint = if (isSel) palette.onAccentText else accentColor
+                                GlassPillButton(
+                                    onClick = {
+                                        genderChoice = g
+                                        formError = null
+                                    },
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                    cornerRadius = 14.dp,
+                                    contentPadding = PaddingValues(0.dp),
+                                    labelTextStyle = false,
+                                    modifier = Modifier.size(46.dp)
+                                ) {
+                                    GenderSymbolIcon(
+                                        gender = g,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (formError != null) {
+                        Text(
+                            formError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    GlassPillButton(
+                        onClick = { submit() },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text("Xem Cung phi", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+
+                    if (history.isNotEmpty()) {
+                        HorizontalDivider(color = palette.border)
+                        Text(
+                            "Đã tra gần đây",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        history.forEach { item ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassPillButton(
+                                    onClick = {
+                                        activeId = item.id
+                                        selectedDir = -1
+                                        stage = BatTuStage.RESULT
+                                    },
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    style = GlassPillStyle.GLASS,
+                                    cornerRadius = 14.dp,
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                ) {
+                                    Text(
+                                        cungPhiProfileLabel(item),
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val left = history.filterNot { it.id == item.id }
+                                        AppPrefs.saveCungPhiHistory(context, left)
+                                        history = left
+                                        if (activeId == item.id) activeId = left.firstOrNull()?.id
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Xóa mục này",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            BatTuStage.RESULT -> {
+                val r = result ?: return@CollapsibleSectionCard
+                val name = activeProfile?.name ?: ""
+                val shownDir = if (selectedDir in 0..7) selectedDir else CungPhiEngine.dirOfStar(r, 0)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // --- Người xem ---
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GenderSymbolIcon(
+                                gender = if (r.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
+                                tint = accentColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (name.isNotBlank()) name else "Cung phi Bát trạch",
+                                color = accentColor,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                        Text(
+                            "Năm tính cung phi: ${r.effectiveYear} (theo Lập Xuân) • Quái số ${r.kuaNumber}",
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                    HorizontalDivider(color = palette.border)
+
+                    // --- Cung phi ---
+                    Text(
+                        "${r.trigramName} (${r.trigramHan}) • hành ${r.elementName} • ${r.groupName}",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        if (r.eastGroup) {
+                            "Đông tứ mệnh gồm Khảm, Ly, Chấn, Tốn: hợp các hướng Bắc, Nam, Đông, Đông Nam."
+                        } else {
+                            "Tây tứ mệnh gồm Càn, Khôn, Cấn, Đoài: hợp các hướng Tây, Tây Bắc, Tây Nam, Đông Bắc."
+                        },
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    // --- La bàn ---
+                    CungPhiCompass(
+                        result = r,
+                        accentColor = accentColor,
+                        palette = palette,
+                        selectedDir = shownDir,
+                        onSelect = { selectedDir = it }
+                    )
+                    val shownStar = r.starByDirection[shownDir]
+                    Text(
+                        "Hướng ${CungPhiEngine.DIRECTION_NAME[shownDir]}: ${CungPhiEngine.directionVerdict(r, shownDir)}",
+                        color = if (shownStar < 4) CUNG_PHI_GOOD_COLOR else CUNG_PHI_BAD_COLOR,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Chạm vào một hướng trên la bàn để xem ý nghĩa.",
+                        color = palette.textSecondary.copy(alpha = 0.8f),
+                        fontSize = 11.sp
+                    )
+                    HorizontalDivider(color = palette.border)
+
+                    BatTuInfoBlock(
+                        "4 hướng tốt",
+                        (0 until 4).joinToString("\n") { "• ${CungPhiEngine.starLine(r, it)}" },
+                        palette
+                    )
+                    BatTuInfoBlock(
+                        "4 hướng xấu",
+                        (4 until 8).joinToString("\n") { "• ${CungPhiEngine.starLine(r, it)}" },
+                        palette
+                    )
+                    HorizontalDivider(color = palette.border)
+                    CungPhiEngine.adviceRows(r).forEach { (title, body) ->
+                        BatTuInfoBlock(title, body, palette)
+                    }
+
+                    Text(
+                        "Bát trạch là một trường phái phong thủy, nội dung mang tính tham khảo. Nhà ở còn nhiều yếu tố khác như địa hình, bố cục và thực tế sử dụng.",
+                        color = palette.textSecondary.copy(alpha = 0.75f),
+                        fontSize = 11.sp
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        GlassPillButton(
+                            onClick = { saveCard() },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.SOLID,
+                            enabled = !isSavingCard,
+                            cornerRadius = 16.dp,
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (isSavingCard) "Đang tạo..." else "Tải ảnh",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        GlassPillButton(
+                            onClick = { shareCard() },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.GLASS,
+                            enabled = !isSavingCard,
+                            cornerRadius = 16.dp,
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    "Chia sẻ",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    GlassPillButton(
+                        onClick = { stage = BatTuStage.FORM },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                Icons.Default.PersonSearch,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Xem cho người khác / xem lịch sử", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -14112,6 +14952,15 @@ fun ThoiTietAmLichApp() {
                             BatTuSection(
                                 expanded = expandedSection == ExpandableSection.BAT_TU,
                                 onToggle = { toggleSection(ExpandableSection.BAT_TU) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled
+                            )
+                        }
+                        item(key = "cung_phi_section") {
+                            CungPhiSection(
+                                expanded = expandedSection == ExpandableSection.CUNG_PHI,
+                                onToggle = { toggleSection(ExpandableSection.CUNG_PHI) },
                                 accentColor = accentCompose,
                                 palette = palette,
                                 bounceEnabled = cardBounceEnabled
