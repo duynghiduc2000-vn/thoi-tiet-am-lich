@@ -3570,7 +3570,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "tarot_section",
         "natal_chart_section",
         "bat_tu_section",
-        "cung_phi_section"
+        "cung_phi_section",
+        "numerology_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3650,6 +3651,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Bát Tự (Tứ Trụ)", MainTab.CALENDAR, ExpandableSection.BAT_TU, "bat_tu_section",
         listOf("bát tự", "bat tu", "tứ trụ", "tu tru", "tử bình", "lá số", "mệnh", "nhật chủ", "thập thần", "ngũ hành", "tàng can", "can chi", "giờ sinh", "dụng thần", "tiết khí", "lập xuân", "xem mệnh", "tứ trụ mệnh lý")
+    ),
+    FeatureSearchTarget(
+        "Thần số học", MainTab.CALENDAR, ExpandableSection.NUMEROLOGY, "numerology_section",
+        listOf("thần số", "số học", "đường đời", "sứ mệnh", "linh hồn", "nhân cách", "pythagoras", "năm cá nhân", "biểu đồ ngày sinh")
     ),
     FeatureSearchTarget(
         "Cung phi Bát trạch", MainTab.CALENDAR, ExpandableSection.CUNG_PHI, "cung_phi_section",
@@ -4466,6 +4471,7 @@ private enum class ExpandableSection {
     NATAL_CHART,
     BAT_TU,
     CUNG_PHI,
+    NUMEROLOGY,
     AGE_CALC,
     BIRTHDAY,
     HOLIDAY,
@@ -14921,6 +14927,15 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
+                        item(key = "numerology_section") {
+                            NumerologySection(
+                                expanded = expandedSection == ExpandableSection.NUMEROLOGY,
+                                onToggle = { toggleSection(ExpandableSection.NUMEROLOGY) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled
+                            )
+                        }
                         }
 
                         if (contentTab == MainTab.REMINDERS) {
@@ -21400,7 +21415,7 @@ internal fun GlassSwitch(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ModernTextField(
+internal fun ModernTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

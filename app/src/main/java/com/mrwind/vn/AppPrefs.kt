@@ -153,6 +153,24 @@ object AppPrefs {
         prefs(context).edit().putInt("accent_color", color).apply()
     }
 
+    // Thần số học: nhớ lần nhập gần nhất để điền sẵn vào form (họ tên, ngày, tháng, năm)
+    fun getNumerologyInput(context: Context): List<String> {
+        val p = prefs(context)
+        return listOf(
+            p.getString("numerology_name", "") ?: "",
+            p.getString("numerology_day", "") ?: "",
+            p.getString("numerology_month", "") ?: "",
+            p.getString("numerology_year", "") ?: ""
+        )
+    }
+
+    fun saveNumerologyInput(context: Context, name: String, day: String, month: String, year: String) {
+        writeString(context, "numerology_name", name)
+        writeString(context, "numerology_day", day)
+        writeString(context, "numerology_month", month)
+        writeString(context, "numerology_year", year)
+    }
+
     // Nguồn (mô hình) dự báo thời tiết: "" = tự động, còn lại là id mô hình của Open-Meteo (xem WeatherModel)
     fun getWeatherModel(context: Context): String =
         prefs(context).getString("weather_model", "") ?: ""

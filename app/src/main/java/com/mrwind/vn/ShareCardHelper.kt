@@ -127,6 +127,22 @@ data class CungPhiCardData(
     val round: Boolean = false
 )
 
+/** Nội dung thẻ ảnh "Thần số học". */
+data class NumerologyCardData(
+    val ownerLine: String,
+    val dateLine: String,
+    val lifePath: Int,
+    val lifePathTitle: String,
+    /** 4 con số cốt lõi: (nhãn, số). */
+    val core: List<Pair<String, String>>,
+    /** Năm / tháng / ngày cá nhân: (nhãn, số). */
+    val cycles: List<Pair<String, String>>,
+    /** Số lần xuất hiện của từng chữ số trong biểu đồ ngày sinh, theo thứ tự 3 6 9 / 2 5 8 / 1 4 7. */
+    val gridCounts: List<Int>,
+    val gridDigits: List<Int>,
+    val rows: List<Pair<String, String>>
+)
+
 /** Nội dung thẻ ảnh "Tarot hôm nay" (một lá, lời giải chung cho tình cảm / tiền tài / công việc). */
 data class TarotShareData(
     val dateLabel: String,
@@ -1978,6 +1994,157 @@ object ShareCardHelper {
 
     suspend fun renderCungPhiAsync(context: Context, data: CungPhiCardData): Bitmap =
         withContext(Dispatchers.Default) { renderCungPhi(context, data) }
+
+    // ---------------------------------------------------------------------
+    //  THẺ "THẦN SỐ HỌC"
+    // ---------------------------------------------------------------------
+
+    private fun buildNumerologyBlocks(s: Float, d: NumerologyCardData, glow: Int, mono: Boolean): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+        val frameAlpha = if (mono) 0 else 40
+        val lineColor = if (mono) Color.WHITE else Color.WHITE
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("🔢 THẦN SỐ HỌC", 50f * s, contentW, bold = true, color = if (mono) Color.WHITE else XAM_GOLD), 8f * s)
+        centered(xamLayout(d.ownerLine, 34f * s, contentW, bold = true), 4f * s)
+        centered(xamLayout(d.dateLine, 26f * s, contentW, alpha = 210), 16f * s)
+
+        // Số đường đời: vòng tròn lớn ở giữa
+        val circleR = 92f * s
+        val lpTitle = xamLayout(d.lifePathTitle, 30f * s, contentW, bold = true, color = glow)
+        val lpLabel = xamLayout("SỐ ĐƯỜNG ĐỜI", 24f * s, contentW, alpha = 200)
+        val lpH = circleR * 2 + 10f * s + lpLabel.height + lpTitle.height
+        blocks += XamBlock(lpH, 18f * s) { c, y ->
+            val cx = left + contentW / 2f
+            val cy = y + circleR
+            c.drawCircle(cx, cy, circleR, fillPaint(Color.WHITE, frameAlpha))
+            c.drawCircle(cx, cy, circleR, strokePaint(lineColor, 200, 4f))
+            val np = paint(112f * s, true, 255)
+            val fm = np.fontMetrics
+            c.drawText(d.lifePath.toString(), cx, cy - (fm.ascent + fm.descent) / 2f, np)
+            var ty = y + circleR * 2 + 10f * s
+            drawLayoutAt(c, lpLabel, left, ty); ty += lpLabel.height
+            drawLayoutAt(c, lpTitle, left, ty)
+        }
+
+        // Hàng các con số cốt lõi
+        fun numberRow(items: List<Pair<String, String>>, numSize: Float, labelSize: Float, boxH: Float, gapAfter: Float) {
+            val n = items.size.coerceAtLeast(1)
+            val gap = 14f * s
+            val colW = (contentW - gap * (n - 1)) / n
+            blocks += XamBlock(boxH, gapAfter) { c, y ->
+                items.forEachIndexed { i, (label, num) ->
+                    val x0 = left + i * (colW + gap)
+                    val r = RectF(x0, y, x0 + colW, y + boxH)
+                    c.drawRoundRect(r, 26f * s, 26f * s, fillPaint(Color.WHITE, frameAlpha))
+                    c.drawRoundRect(r, 26f * s, 26f * s, strokePaint(lineColor, 90, 2.5f))
+                    val cx = x0 + colW / 2f
+                    val lp = paint(labelSize * s, false, 210)
+                    val lfm = lp.fontMetrics
+                    c.drawText(TextUtils.ellipsize(label, lp, colW - 12f, TextUtils.TruncateAt.END).toString(), cx, y + 12f * s - lfm.ascent, lp)
+                    val np = paint(numSize * s, true, 255).apply { color = glow }
+                    val nfm = np.fontMetrics
+                    c.drawText(num, cx, y + boxH - 12f * s - nfm.descent, np)
+                }
+            }
+        }
+        numberRow(d.core, 64f, 24f, 128f * s, 12f * s)
+        numberRow(d.cycles, 48f, 22f, 104f * s, 18f * s)
+
+        // Biểu đồ ngày sinh 3x3
+        val cell = 74f * s
+        val cg = 10f * s
+        val gridW = cell * 3 + cg * 2
+        blocks += XamBlock(cell * 3 + cg * 2, 18f * s) { c, y ->
+            val gx = left + (contentW - gridW) / 2f
+            for (row in 0 until 3) for (col in 0 until 3) {
+                val idx = row * 3 + col
+                val count = d.gridCounts.getOrElse(idx) { 0 }
+                val digit = d.gridDigits.getOrElse(idx) { 0 }
+                val x0 = gx + col * (cell + cg)
+                val y0 = y + row * (cell + cg)
+                val r = RectF(x0, y0, x0 + cell, y0 + cell)
+                c.drawRoundRect(r, 18f * s, 18f * s, fillPaint(Color.WHITE, if (count > 0) (if (mono) 0 else 55) else (if (mono) 0 else 15)))
+                c.drawRoundRect(r, 18f * s, 18f * s, strokePaint(lineColor, if (count > 0) 230 else 70, if (count > 0) 3f else 2f))
+                val tp = paint((if (count > 0) 36f else 28f) * s, true, if (count > 0) 255 else 90)
+                if (count > 0) tp.color = glow
+                val fm = tp.fontMetrics
+                c.drawText(if (count > 0) digit.toString().repeat(count) else digit.toString(), x0 + cell / 2f, y0 + cell / 2f - (fm.ascent + fm.descent) / 2f, tp)
+            }
+        }
+
+        // Khung kính: các mục diễn giải ngắn
+        val pad = 28f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = d.rows.map { (label, text) ->
+            xamLayout(label, 25f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 26f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 10f * s
+        val cardH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardH, 14f * s) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 44f * s, 44f * s, fillPaint(Color.WHITE, frameAlpha))
+            c.drawRoundRect(r, 44f * s, 44f * s, strokePaint(lineColor, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+
+        centered(xamLayout("Thần số học hệ Pythagoras, chỉ mang tính tham khảo", 22f * s, contentW, alpha = 170), 0f)
+        return blocks
+    }
+
+    /** Vẽ thẻ ảnh Thần số học (1080x1350). [mono] = true: nền đen thuần, viền trắng (giao diện Amoled). */
+    fun renderNumerology(context: Context, data: NumerologyCardData, mono: Boolean = false, seed: Int = Random.nextInt()): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = THEMES[rnd.nextInt(THEMES.size)]
+        if (mono) {
+            canvas.drawColor(Color.BLACK)
+        } else {
+            drawBackgroundGradient(canvas, theme, rnd)
+            drawDecor(canvas, listOf(0, 1, 2, 8, 12, 13).random(rnd), rnd, theme)
+        }
+        val glow = if (mono) Color.WHITE else theme.glow
+
+        val areaTop = 60f
+        val areaH = 1100f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildNumerologyBlocks(s, data, glow, mono)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawFooter(canvas, appName, qrScale = 0.75f)
+        return bmp
+    }
+
+    suspend fun renderNumerologyAsync(context: Context, data: NumerologyCardData, mono: Boolean = false): Bitmap =
+        withContext(Dispatchers.Default) { renderNumerology(context, data, mono) }
 
     // ---------------------------------------------------------------------
     //  THẺ CHÚC MỪNG SINH NHẬT
