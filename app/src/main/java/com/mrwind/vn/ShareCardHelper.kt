@@ -122,7 +122,9 @@ data class CungPhiCardData(
     val trigramHan: String,
     val trigramLine: String,
     val cells: List<CungPhiCardCell>,
-    val rows: List<Pair<String, String>>
+    val rows: List<Pair<String, String>>,
+    /** true: vẽ la bàn hình tròn; false: la bàn dạng lưới 3x3. */
+    val round: Boolean = false
 )
 
 /** Nội dung thẻ ảnh "Tarot hôm nay" (một lá, lời giải chung cho tình cảm / tiền tài / công việc). */
@@ -1782,6 +1784,61 @@ object ShareCardHelper {
         centered(xamLayout(d.ownerLine, 34f * s, contentW, bold = true), 4f * s)
         centered(xamLayout(d.yearLine, 26f * s, contentW, alpha = 210), 18f * s)
 
+        if (d.round) {
+            // La bàn hình tròn: 8 cung quanh, Bắc ở trên. cells theo thứ tự lưới (TB, B, ĐB, T, Đ, TN, N, ĐN).
+            val diameter = minOf(contentW.toFloat(), 700f * s)
+            val cellByBearing = mapOf(
+                0 to d.cells[1], 45 to d.cells[2], 90 to d.cells[4], 135 to d.cells[7],
+                180 to d.cells[6], 225 to d.cells[5], 270 to d.cells[3], 315 to d.cells[0]
+            )
+            val goodC = 0xFF7CE08A.toInt()
+            val badC = 0xFFFF8A80.toInt()
+            blocks += XamBlock(diameter, 22f * s) { c, y ->
+                val cx = left + contentW / 2f
+                val cy = y + diameter / 2f
+                val rad = diameter / 2f - 4f * s
+                val rect = RectF(cx - rad, cy - rad, cx + rad, cy + rad)
+                for (k in 0 until 8) {
+                    val bearing = k * 45
+                    val cell = cellByBearing[bearing] ?: continue
+                    val tint = if (cell.good) goodC else badC
+                    val start = bearing - 22.5f - 90f
+                    c.drawArc(rect, start + 0.8f, 43.4f, true, fillPaint(tint, 70))
+                    c.drawArc(rect, start + 0.8f, 43.4f, true, strokePaint(tint, 200, 2.5f))
+                    val a = Math.toRadians(bearing.toDouble())
+                    val tr = rad * 0.70f
+                    val tx = cx + (tr * Math.sin(a)).toFloat()
+                    val ty = cy - (tr * Math.cos(a)).toFloat()
+                    val p1 = paint(27f * s, true, 255)
+                    p1.color = Color.WHITE
+                    val f1 = p1.fontMetrics
+                    val h1 = f1.descent - f1.ascent
+                    val p2 = paint(23f * s, true, 255)
+                    p2.color = tint
+                    val f2 = p2.fontMetrics
+                    val h2 = f2.descent - f2.ascent
+                    val top = ty - (h1 + 4f * s + h2) / 2f
+                    c.drawText(cell.direction, tx, top - f1.ascent, p1)
+                    c.drawText(cell.star, tx, top + h1 + 4f * s - f2.ascent, p2)
+                }
+                val cr = rad * 0.34f
+                c.drawCircle(cx, cy, cr, fillPaint(Color.BLACK, 90))
+                c.drawCircle(cx, cy, cr, fillPaint(Color.WHITE, 40))
+                c.drawCircle(cx, cy, cr, strokePaint(glow, 230, 3f))
+                val ph = paint(66f * s, true, 255)
+                ph.color = glow
+                val fh = ph.fontMetrics
+                val hh = fh.descent - fh.ascent
+                val pt = paint(24f * s, true, 255)
+                pt.color = Color.WHITE
+                val ft = pt.fontMetrics
+                val ht = ft.descent - ft.ascent
+                val topC = cy - (hh + ht) / 2f
+                c.drawText(d.trigramHan, cx, topC - fh.ascent, ph)
+                val fitted = TextUtils.ellipsize(d.trigramLine, pt, cr * 2f - 12f, TextUtils.TruncateAt.END).toString()
+                c.drawText(fitted, cx, topC + hh - ft.ascent, pt)
+            }
+        } else {
         // La bàn 3x3: 8 hướng quanh ô cung phi ở giữa. Chiều cao ô đo theo font thật.
         val gap = 14f * s
         val colW = (contentW - gap * 2) / 3f
@@ -1847,6 +1904,8 @@ object ShareCardHelper {
                     }
                 }
             }
+        }
+
         }
 
         // Khung kính mờ: cung phi và gợi ý

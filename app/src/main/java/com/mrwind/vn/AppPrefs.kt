@@ -683,6 +683,14 @@ object AppPrefs {
     // Lịch sử Cung phi Bát trạch (tối đa 10, mới nhất ở đầu danh sách)
     private const val KEY_CUNG_PHI_HISTORY = "cung_phi_history_json"
 
+    /** Kiểu la bàn Cung phi: true = hình tròn, false = dạng lưới (mặc định). */
+    fun isCungPhiRound(context: Context): Boolean =
+        prefs(context).getBoolean("cung_phi_round", false)
+
+    fun setCungPhiRound(context: Context, round: Boolean) {
+        writeBoolean(context, "cung_phi_round", round)
+    }
+
     fun getCungPhiHistory(context: Context): List<CungPhiProfile> {
         val raw = prefs(context).getString(KEY_CUNG_PHI_HISTORY, "[]") ?: "[]"
         val out = mutableListOf<CungPhiProfile>()
