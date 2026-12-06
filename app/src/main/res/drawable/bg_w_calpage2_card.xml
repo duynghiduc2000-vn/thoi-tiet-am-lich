@@ -1,27 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nền widget kính trong xám lạnh, viền kép (theo clip). Không blur: nền màn hình hiện rõ qua lớp kính.
-     Lớp: 1 nền tối rất nhẹ giữ chữ dễ đọc, 2 thân kính trắng mỏng sáng chéo, 3 vệt sáng mép trên,
-     4 ánh mỏng mép dưới, 5 viền ngoài sáng, 6 viền trong cách mép 4dp tạo bề dày kính.
-     Chữ khó đọc trên hình nền sáng: tăng alpha ở lớp 1 (vd #1F -> #3D). Kính trong hơn: giảm alpha ở lớp 1 và 2.
-     Viền rõ hơn: tăng alpha ở lớp 5. -->
+<!-- Nền widget kính mềm, CHỈ MỘT viền mảnh (bản 3). Không blur: nền màn hình hiện qua lớp kính.
+     Lớp: 1 nền tối nhẹ giữ chữ dễ đọc, 2 thân kính sáng chéo ngả ấm nhẹ, 3 vệt sáng mép trên,
+     4 bóng mờ phía đáy tạo bề dày, 5 viền ngoài duy nhất.
+     Chữ khó đọc: tăng alpha lớp 1 (#26 -> #40). Kính trong hơn: giảm alpha lớp 1. Viền rõ/nhạt hơn: sửa alpha lớp 5. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 1. Nền tối rất nhẹ -->
+    <!-- 1. Nền tối nhẹ -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#1F000000" />
+            <solid android:color="#26000000" />
             <corners android:radius="28dp" />
         </shape>
     </item>
 
-    <!-- 2. Thân kính: sáng ở góc trên trái, nhạt giữa, sáng lại nhẹ ở góc dưới phải -->
+    <!-- 2. Thân kính: sáng góc trên trái, ngả ấm nhẹ về góc dưới phải -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="315"
-                android:centerColor="#0FFFFFFF"
-                android:endColor="#17FFFFFF"
-                android:startColor="#2EFFFFFF" />
+                android:centerColor="#14FFFFFF"
+                android:endColor="#1FFFD2A0"
+                android:startColor="#47FFFFFF" />
             <corners android:radius="28dp" />
         </shape>
     </item>
@@ -32,47 +31,33 @@
             <gradient
                 android:angle="270"
                 android:centerColor="#00FFFFFF"
-                android:centerY="0.12"
+                android:centerY="0.18"
                 android:endColor="#00FFFFFF"
-                android:startColor="#70FFFFFF" />
+                android:startColor="#5CFFFFFF" />
             <corners android:radius="28dp" />
         </shape>
     </item>
 
-    <!-- 4. Ánh mỏng mép dưới -->
+    <!-- 4. Bóng mờ phía đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="90"
-                android:centerColor="#00FFFFFF"
-                android:centerY="0.08"
-                android:endColor="#00FFFFFF"
-                android:startColor="#1AFFFFFF" />
+                android:centerColor="#00000000"
+                android:centerY="0.3"
+                android:endColor="#00000000"
+                android:startColor="#26000000" />
             <corners android:radius="28dp" />
         </shape>
     </item>
 
-    <!-- 5. Viền ngoài -->
+    <!-- 5. Viền ngoài duy nhất -->
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="28dp" />
             <stroke
                 android:width="1dp"
-                android:color="#4DFFFFFF" />
-        </shape>
-    </item>
-
-    <!-- 6. Viền trong cách mép 4dp -->
-    <item
-        android:bottom="4dp"
-        android:left="4dp"
-        android:right="4dp"
-        android:top="4dp">
-        <shape android:shape="rectangle">
-            <corners android:radius="24dp" />
-            <stroke
-                android:width="1dp"
-                android:color="#1AFFFFFF" />
+                android:color="#52FFFFFF" />
         </shape>
     </item>
 </layer-list>
