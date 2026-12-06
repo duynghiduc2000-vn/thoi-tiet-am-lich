@@ -4500,10 +4500,38 @@ internal data class AdaptivePalette(
     val textPrimary: Color,
     val textSecondary: Color,
     val border: Color,
-    val onAccentText: Color
+    val onAccentText: Color,
+    val isMono: Boolean = false
 )
 
-private fun buildAdaptivePalette(isDark: Boolean, accentColor: Color): AdaptivePalette {
+private fun buildAdaptivePalette(
+    isDark: Boolean,
+    accentColor: Color,
+    isMono: Boolean = false
+): AdaptivePalette {
+    if (isMono) {
+        val black = SolidColor(Color.Black)
+        val white = SolidColor(Color.White)
+        return AdaptivePalette(
+            isDark = true,
+            screenBg = Color.Black,
+            screenBrush = black,
+            cardBg = Color.Black,
+            liquidGlassBrush = black,
+            liquidGlassBorder = white,
+            popupBrush = black,
+            popupBorder = white,
+            popupBoxBg = Color(0xFF0A0A0A),
+            popupTextPrimary = Color.White,
+            popupTextSecondary = Color(0xFFA1A1AA),
+            subtleBg = Color(0xFF111111),
+            textPrimary = Color.White,
+            textSecondary = Color(0xFFA1A1AA),
+            border = Color.White.copy(alpha = 0.35f),
+            onAccentText = Color.Black,
+            isMono = true
+        )
+    }
     return if (isDark) {
         val screenBg = Color(0xFF09090B)
         AdaptivePalette(
@@ -11015,15 +11043,16 @@ fun ThoiTietAmLichApp() {
         }
     }
 
+    val isMono = appThemeMode == 3
     val isDark = when (appThemeMode) {
         1 -> false
-        2 -> true
+        2, 3 -> true
         else -> isSystemInDarkTheme()
     }
 
     val accentCompose = remember(accentColorInt) { Color(accentColorInt) }
-    val palette = remember(isDark, accentCompose) {
-        buildAdaptivePalette(isDark = isDark, accentColor = accentCompose)
+    val palette = remember(isDark, isMono, accentCompose) {
+        buildAdaptivePalette(isDark = isDark, accentColor = accentCompose, isMono = isMono)
     }
     // Công tắc "Chữ tối" tự theo giao diện app (sáng -> chữ tối, tối -> chữ sáng) cho tới khi người dùng tự gạt tay
     LaunchedEffect(palette.isDark) {
@@ -12498,7 +12527,7 @@ fun ThoiTietAmLichApp() {
 
                         if (contentTab == MainTab.SETTINGS) {
                         item(key = "app_and_widget_appearance_row_section") {
-                            val themeLabels = listOf("Hệ thống", "Sáng", "Tối")
+                            val themeLabels = listOf("Hệ thống", "Sáng", "Tối", "Amoled")
                             val currentThemeLabel = themeLabels.getOrElse(appThemeMode) { "Hệ thống" }
 
                             Column(
@@ -12547,9 +12576,18 @@ fun ThoiTietAmLichApp() {
                                                     softWrap = false
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
+                                                val themeRowScroll = rememberScrollState()
+                                                LaunchedEffect(appThemeMode, themeRowScroll.maxValue) {
+                                                    if (appThemeMode == themeLabels.lastIndex) {
+                                                        themeRowScroll.animateScrollTo(themeRowScroll.maxValue)
+                                                    }
+                                                }
                                                 Row(
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .weight(1f, fill = false)
+                                                        .horizontalScroll(themeRowScroll)
                                                 ) {
                                                     themeLabels.forEachIndexed { idx, label ->
                                                         val selected = appThemeMode == idx
