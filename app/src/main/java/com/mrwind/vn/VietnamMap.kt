@@ -703,23 +703,33 @@ object VietnamMap {
         val gap = 36f
         val minX = NW * 0.24f; val maxX = NW - 8f
 
-        // Ưu tiên phải-trên, rồi phải-dưới, trái-trên, trái-dưới; kẹp vào trong ảnh (không đè lên chấm vì lệch dọc >= gap)
-        val cands = listOf(
-            RectF(x + gap, y - gap - ph, x + gap + pw, y - gap),
-            RectF(x + gap, y + gap, x + gap + pw, y + gap + ph),
-            RectF(x - gap - pw, y - gap - ph, x - gap, y - gap),
-            RectF(x - gap - pw, y + gap, x - gap, y + gap + ph)
-        )
-        // Chip né nhãn + cụm chấm của hai quần đảo. Thử từng vị trí: nguyên bản trước, rồi kẹp vào trong ảnh.
+        // Thử nhiều vị trí quanh chấm: gần trước, xa dần sau (phía trên trước, rồi phía dưới, rồi hai bên).
+        // Mỗi vị trí được kẹp vào trong ảnh; chọn vị trí đầu tiên KHÔNG chạm vùng cấm (nhãn quần đảo, cụm chấm đảo,
+        // góc chip thời tiết, chính chấm GPS). Không có chỗ nào hoàn toàn trống thì chọn chỗ chạm ít nhất.
+        val blocked = ArrayList<RectF>(reserved).apply { add(RectF(x - 22f, y - 22f, x + 22f, y + 22f)) }
         fun clamped(r: RectF) = RectF(r).apply {
             val dx = if (right > maxX) maxX - right else if (left < minX) minX - left else 0f
             val dy = if (top < 6f) 6f - top else if (bottom > NH - 6f) NH - 6f - bottom else 0f
             offset(dx, dy)
         }
-        fun free(r: RectF) = reserved.none { RectF.intersects(it, r) }
-        val pill = cands.firstOrNull { r ->
-            r.left >= minX && r.right <= maxX && r.top >= 6f && r.bottom <= NH - 6f && free(r)
-        } ?: cands.map { clamped(it) }.firstOrNull { free(it) } ?: clamped(cands[0])
+        fun overlap(r: RectF): Float = blocked.sumOf { o ->
+            val w = min(r.right, o.right) - max(r.left, o.left)
+            val h = min(r.bottom, o.bottom) - max(r.top, o.top)
+            if (w > 0f && h > 0f) (w * h).toDouble() else 0.0
+        }.toFloat()
+        val cands = ArrayList<RectF>()
+        for (g in floatArrayOf(gap, gap * 2f, gap * 3f)) {
+            cands.add(RectF(x + g, y - g - ph, x + g + pw, y - g))              // trên, lệch phải
+            cands.add(RectF(x - pw / 2f, y - g - ph, x + pw / 2f, y - g))        // trên, giữa
+            cands.add(RectF(x - g - pw, y - g - ph, x - g, y - g))              // trên, lệch trái
+            cands.add(RectF(x + g, y + g, x + g + pw, y + g + ph))              // dưới, lệch phải
+            cands.add(RectF(x - pw / 2f, y + g, x + pw / 2f, y + g + ph))        // dưới, giữa
+            cands.add(RectF(x - g - pw, y + g, x - g, y + g + ph))              // dưới, lệch trái
+        }
+        cands.add(RectF(x + gap, y - ph / 2f, x + gap + pw, y + ph / 2f))        // bên phải chấm
+        cands.add(RectF(x - gap - pw, y - ph / 2f, x - gap, y + ph / 2f))        // bên trái chấm
+        val placed = cands.map { clamped(it) }
+        val pill = placed.firstOrNull { overlap(it) == 0f } ?: placed.minByOrNull { overlap(it) }!!
 
         // Đường nối từ chấm tới điểm gần nhất trên chip
         val nx = max(pill.left, min(x, pill.right)); val ny = max(pill.top, min(y, pill.bottom))
