@@ -3963,7 +3963,7 @@ private fun FeatureSearchCard(
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
-                                                Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.30f),
+                                                Color.White.copy(alpha = if (palette.isMono) 0f else if (palette.isDark) 0.06f else 0.30f),
                                                 Color.Transparent
                                             )
                                         )
@@ -4238,7 +4238,7 @@ private fun MainBottomTabBar(
         onSelect(tabs[idx])
     }
 
-    val sheenTop = if (palette.isDark) 0.07f else 0.35f
+    val sheenTop = if (palette.isMono) 0f else if (palette.isDark) 0.07f else 0.35f
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -6023,8 +6023,10 @@ private fun LiquidGlassVolumeSlider(
     val clamped = volume.coerceIn(0f, 1f)
     val percent = (clamped * 100f).roundToInt()
 
-    val glassFill = remember(palette.isDark, accentColor) {
-        if (palette.isDark) {
+    val glassFill = remember(palette.isDark, palette.isMono, accentColor) {
+        if (palette.isMono) {
+            SolidColor(Color.Black)
+        } else if (palette.isDark) {
             Brush.linearGradient(
                 listOf(
                     Color(0xFF283244).copy(alpha = 0.72f),
@@ -6044,8 +6046,8 @@ private fun LiquidGlassVolumeSlider(
         }
     }
 
-    val glassBorder = remember(palette.isDark, accentColor) {
-        Brush.linearGradient(
+    val glassBorder = remember(palette.isDark, palette.isMono, accentColor) {
+        if (palette.isMono) SolidColor(Color.White) else Brush.linearGradient(
             listOf(
                 Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.95f),
                 accentColor.copy(alpha = 0.48f),
@@ -19495,7 +19497,7 @@ private fun Modifier.glassHeaderSurface(
     expanded: Boolean,
     shape: androidx.compose.ui.graphics.Shape
 ): Modifier {
-    val sheenTop = if (palette.isDark) 0.16f else 0.50f
+    val sheenTop = if (palette.isMono) 0f else if (palette.isDark) 0.16f else 0.50f
     val borderBrush: Brush =
         if (expanded) androidx.compose.ui.graphics.SolidColor(accentColor.copy(alpha = 0.70f))
         else palette.liquidGlassBorder
@@ -20329,7 +20331,9 @@ internal fun GlassPillButton(
     )
     val dark = palette.isDark
     val fill = when (style) {
-        GlassPillStyle.GLASS -> Brush.verticalGradient(
+        GlassPillStyle.GLASS -> if (palette.isMono) {
+            Brush.verticalGradient(listOf(Color.Black, Color.Black))
+        } else Brush.verticalGradient(
             listOf(
                 if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.03f),
                 accentColor.copy(alpha = if (dark) 0.06f else 0.08f)
@@ -20340,7 +20344,7 @@ internal fun GlassPillButton(
             listOf(accentColor.copy(alpha = 0.26f), accentColor.copy(alpha = 0.18f))
         )
     }
-    val glow = when (style) {
+    val glow = if (palette.isMono) Color.Transparent else when (style) {
         GlassPillStyle.SOLID -> Color.White.copy(alpha = if (dark) 0.22f else 0.38f)
         GlassPillStyle.SOFT -> Color.White.copy(alpha = if (dark) 0.12f else 0.30f)
         GlassPillStyle.GLASS -> Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
@@ -20609,8 +20613,10 @@ private fun ScaleSliderRow(
         label = "scaleSliderRatio"
     )
 
-    val glassFill = remember(palette.isDark, accentColor) {
-        if (palette.isDark) {
+    val glassFill = remember(palette.isDark, palette.isMono, accentColor) {
+        if (palette.isMono) {
+            SolidColor(Color.Black)
+        } else if (palette.isDark) {
             Brush.linearGradient(
                 listOf(
                     Color(0xFF283244).copy(alpha = 0.72f),
@@ -20630,8 +20636,8 @@ private fun ScaleSliderRow(
         }
     }
 
-    val glassBorder = remember(palette.isDark, accentColor) {
-        Brush.linearGradient(
+    val glassBorder = remember(palette.isDark, palette.isMono, accentColor) {
+        if (palette.isMono) SolidColor(Color.White) else Brush.linearGradient(
             listOf(
                 Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.95f),
                 accentColor.copy(alpha = 0.48f),
