@@ -94,7 +94,6 @@ data class WeatherCache(
 object AppPrefs {
     private const val PREF_NAME = "thoi_tiet_am_lich_prefs"
     private const val KEY_NEXT_SEVEN_DAYS = "widget_next_seven_days_json"
-    private const val KEY_SHOW_SEVEN_DAYS = "show_seven_day_forecast"
     private const val KEY_TOP_WEATHER_BG = "top_weather_bg_enabled"
 
     private fun writeBoolean(context: Context, key: String, value: Boolean, commitNow: Boolean = false) {
@@ -146,14 +145,6 @@ object AppPrefs {
         prefs(context).edit().putFloat("bg_music_volume_v2", volume.coerceIn(0f, 1f)).apply()
     }
 
-    // Nền Widget: 0 = Kính lỏng tối, 1 = Kính lỏng sáng, 2 = Trong suốt, 3 = Theo chủ đề app, 4 = Liquid Glass
-    fun getWidgetBgMode(context: Context): Int =
-        prefs(context).getInt("widget_bg_mode", 0).coerceIn(0, 4)
-
-    fun setWidgetBgMode(context: Context, mode: Int) {
-        prefs(context).edit().putInt("widget_bg_mode", mode.coerceIn(0, 4)).apply()
-    }
-
     // Màu chủ đề App & Widget (lưu dạng Int ARGB)
     fun getAccentColor(context: Context): Int =
         prefs(context).getInt("accent_color", 0xFF4FC3F7.toInt())
@@ -161,96 +152,6 @@ object AppPrefs {
     fun setAccentColor(context: Context, color: Int) {
         prefs(context).edit().putInt("accent_color", color).apply()
     }
-
-    // Hiển thị giây chạy liên tục trên đồng hồ Widget
-    fun isShowSeconds(context: Context): Boolean =
-        prefs(context).getBoolean("show_seconds", false)
-
-    fun setShowSeconds(context: Context, show: Boolean) {
-        writeBoolean(context, "show_seconds", show)
-    }
-
-    // Hiển thị lớp hiệu ứng thời tiết trên Widget
-    fun isShowWeatherEffect(context: Context): Boolean =
-        prefs(context).getBoolean("show_weather_effect", true)
-
-    fun setShowWeatherEffect(context: Context, show: Boolean) {
-        writeBoolean(context, "show_weather_effect", show)
-    }
-
-    // Hiển thị lịch âm trên Widget (mặc định bật)
-    fun isShowLunarDate(context: Context): Boolean =
-        prefs(context).getBoolean("show_lunar_date", true)
-
-    fun setShowLunarDate(context: Context, show: Boolean) {
-        writeBoolean(context, "show_lunar_date", show)
-    }
-
-    // Hiển thị dương lịch trên Widget (mặc định bật)
-    fun isShowSolarDate(context: Context): Boolean =
-        prefs(context).getBoolean("show_solar_date", true)
-
-    fun setShowSolarDate(context: Context, show: Boolean) {
-        writeBoolean(context, "show_solar_date", show)
-    }
-
-    // Hiển thị địa điểm trên Widget (mặc định bật)
-    fun isShowLocationName(context: Context): Boolean =
-        prefs(context).getBoolean("show_location_name", true)
-
-    fun setShowLocationName(context: Context, show: Boolean) {
-        writeBoolean(context, "show_location_name", show)
-    }
-
-    // Hiển thị dự báo 7 ngày trên Widget
-    fun isShowSevenDayForecast(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_SHOW_SEVEN_DAYS, true)
-
-    fun setShowSevenDayForecast(context: Context, show: Boolean) {
-        writeBoolean(context, KEY_SHOW_SEVEN_DAYS, show)
-    }
-
-    // Hiển thị chữ ký trên Widget
-    fun isShowSignature(context: Context): Boolean =
-        prefs(context).getBoolean("show_signature", false)
-
-    fun setShowSignature(context: Context, show: Boolean) {
-        writeBoolean(context, "show_signature", show)
-    }
-
-    // Chữ ký cá nhân
-    fun getSignature(context: Context): String =
-        prefs(context).getString("signature", "Gió Độc") ?: "Gió Độc"
-
-    fun setSignature(context: Context, sig: String) {
-        writeString(context, "signature", sig)
-    }
-
-    // Thanh trượt cỡ chữ từ 1 đến 20
-    fun getClockScale(context: Context): Int = prefs(context).getInt("scale_clock", 10)
-    fun setClockScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_clock", v.coerceIn(1, 20)).apply()
-
-    fun getLunarScale(context: Context): Int = prefs(context).getInt("scale_lunar", 10)
-    fun setLunarScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_lunar", v.coerceIn(1, 20)).apply()
-
-    // Dương lịch & Chữ ký: tối đa 10 (giá trị cũ > 10 đã lưu sẽ tự bị cắt về 10 khi đọc)
-    const val SOLAR_SIG_SCALE_MAX = 10
-    fun getSolarScale(context: Context): Int = prefs(context).getInt("scale_solar", 10).coerceIn(1, SOLAR_SIG_SCALE_MAX)
-    fun setSolarScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_solar", v.coerceIn(1, SOLAR_SIG_SCALE_MAX)).apply()
-
-    fun getSigScale(context: Context): Int = prefs(context).getInt("scale_sig", 10).coerceIn(1, SOLAR_SIG_SCALE_MAX)
-    fun setSigScale(context: Context, v: Int) = prefs(context).edit().putInt("scale_sig", v.coerceIn(1, SOLAR_SIG_SCALE_MAX)).apply()
-
-    // Quy đổi mức 1..20 sang cỡ chữ sp thực tế trên Widget
-    fun clockSp(scale: Int, showSeconds: Boolean = false): Float {
-        val base = if (showSeconds) 23.5f else 26f
-        val step = if (showSeconds) 1.05f else 1.3f
-        return base + (scale - 1) * step
-    }
-
-    fun lunarSp(scale: Int): Float = 8.5f + (scale - 1) * 0.35f
-    fun solarSp(scale: Int): Float = 11f + (scale - 1) * 0.5f
-    fun sigSp(scale: Int): Float = 10f + (scale - 1) * 0.45f
 
     // Chế độ vị trí: true = tự động GPS, false = chọn địa điểm thủ công
     fun isAutoLocation(context: Context): Boolean =

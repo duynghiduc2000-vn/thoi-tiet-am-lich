@@ -115,7 +115,7 @@ data class WidgetSnapshot(
         private fun shortLocation(raw: String): String =
             raw.trim().substringBefore(",").trim().ifEmpty { "Chưa có vị trí" }
 
-        // Trùng với WeatherLunarWidget.weatherEmojiForCode (bản đó đang private)
+        // Quy đổi mã thời tiết sang emoji
         private fun emojiFor(code: Int, isDay: Boolean = true) = when (code) {
             0 -> if (isDay) "☀️" else "🌙"
             1, 2 -> "⛅"

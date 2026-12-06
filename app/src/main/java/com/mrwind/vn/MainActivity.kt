@@ -3680,18 +3680,9 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("giao diện", "hiệu ứng", "nhạc nền", "âm thanh", "sáng tối", "chế độ tối", "dark mode", "nhạc")
     ),
     FeatureSearchTarget(
-        "Giao diện, đồng hồ và nền Widget", MainTab.SETTINGS, ExpandableSection.CLOCK_THEME_BG,
-        "app_and_widget_appearance_row_section",
-        listOf("đồng hồ", "nền widget", "giao diện widget", "hh:mm", "giờ")
-    ),
-    FeatureSearchTarget(
-        "Vị trí cập nhật thời tiết & Chữ ký trên Widget", MainTab.SETTINGS, ExpandableSection.LOCATION_SIGNATURE,
+        "Vị trí cập nhật thời tiết", MainTab.SETTINGS, ExpandableSection.LOCATION,
         "location_and_signature_section",
-        listOf("vị trí", "gps", "chữ ký", "chữ kí", "địa điểm", "thành phố")
-    ),
-    FeatureSearchTarget(
-        "Kích cỡ chữ trên Widget", MainTab.SETTINGS, ExpandableSection.FONT_SCALE, "font_scale_section",
-        listOf("cỡ chữ", "kích thước chữ", "font", "phông chữ", "chữ")
+        listOf("vị trí", "gps", "địa điểm", "thành phố")
     ),
     FeatureSearchTarget(
         "Sao lưu và khôi phục", MainTab.SETTINGS, ExpandableSection.BACKUP_RESTORE, "backup_restore_section",
@@ -4460,10 +4451,8 @@ private fun TodayInfoRow(
 private enum class ExpandableSection {
     TODAY_INFO,
     APP_APPEARANCE_AUDIO,
-    CLOCK_THEME_BG,
     ACCENT_COLOR,
-    LOCATION_SIGNATURE,
-    FONT_SCALE,
+    LOCATION,
     TODO,
     LUNAR_LOOKUP,
     TUVI_CANCHI,
@@ -6433,7 +6422,7 @@ class MainActivity : ComponentActivity() {
         BirthdayHelper.runDailyBackgroundReminders(this)
         ManualEventHelper.ensureChannel(this)
         ManualEventHelper.rescheduleAll(this)
-        WeatherLunarWidget.updateAllWidgets(this)
+        WidgetHub.updateAllWidgets(this)
         val initialTasks = TodoHelper.ensureCurrentDayOrReset(this)
         TodoHelper.scheduleAllTodayAlarms(this, initialTasks)
         intent?.getStringExtra(TodoHelper.EXTRA_TASK_ID)?.let { taskId ->
@@ -10597,423 +10586,6 @@ private fun sendFeedbackViaMail(
     }
 }
 
-@Composable
-private fun WidgetClockText(
-    showSeconds: Boolean,
-    isActive: Boolean,
-    fontSize: androidx.compose.ui.unit.TextUnit,
-    color: Color
-) {
-    var clockText by remember(showSeconds) {
-        val fmt = SimpleDateFormat(if (showSeconds) "HH:mm:ss" else "HH:mm", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
-        }
-        mutableStateOf(fmt.format(Date(TrueTime.now())))
-    }
-
-    LaunchedEffect(showSeconds, isActive) {
-        val fmt = SimpleDateFormat(if (showSeconds) "HH:mm:ss" else "HH:mm", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
-        }
-        clockText = fmt.format(Date(TrueTime.now()))
-        if (!isActive) return@LaunchedEffect
-        while (true) {
-            val nowMs = TrueTime.now()
-            val waitMs = if (showSeconds) {
-                1_000L - (nowMs % 1_000L).coerceIn(0L, 999L)
-            } else {
-                60_000L - (nowMs % 60_000L).coerceIn(0L, 59_999L)
-            }
-            delay(waitMs.coerceAtLeast(250L))
-            clockText = fmt.format(Date(TrueTime.now()))
-        }
-    }
-
-    Text(
-        clockText,
-        fontSize = fontSize,
-        fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
-        letterSpacing = (fontSize.value * -0.04f).sp,
-        color = color,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Clip
-    )
-}
-
-@Composable
-private fun WidgetPreviewBox(
-    weather: WeatherCache,
-    solarToday: String,
-    lunarSummary: String,
-    widgetBgMode: Int,
-    accentColor: Color,
-    showSeconds: Boolean,
-    isClockActive: Boolean,
-    showWeatherEffect: Boolean,
-    showLunarDate: Boolean,
-    showSolarDate: Boolean,
-    showLocationName: Boolean,
-    showSevenDayForecast: Boolean,
-    sevenDayChips: List<PreviewDayChip>,
-    showSignature: Boolean,
-    signature: String,
-    clockScale: Int,
-    lunarScale: Int,
-    solarScale: Int,
-    sigScale: Int,
-    isDarkApp: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val effectiveDarkBg = when (widgetBgMode) {
-        0 -> true
-        1 -> false
-        3 -> true
-        4 -> true
-        else -> isDarkApp
-    }
-
-    val bgBrush = remember(widgetBgMode, isDarkApp, accentColor) {
-        when (widgetBgMode) {
-            0 -> Brush.linearGradient(
-                listOf(
-                    Color(0xFF18181C),
-                    accentColor.copy(alpha = 0.14f),
-                    Color(0xFF101013)
-                )
-            )
-            1 -> Brush.linearGradient(
-                listOf(
-                    Color(0xFFFFFFFF),
-                    accentColor.copy(alpha = 0.08f),
-                    Color(0xFFF1F3F6)
-                )
-            )
-            2 -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-            3 -> {
-                // Giống widget thật: kính tối + màu chủ đề đã làm tối phủ chéo từ trên-trái xuống dưới-phải
-                fun mixColor(a: Color, b: Color, t: Float) = Color(
-                    red = a.red + (b.red - a.red) * t,
-                    green = a.green + (b.green - a.green) * t,
-                    blue = a.blue + (b.blue - a.blue) * t,
-                    alpha = 1f
-                )
-                val glassBase = Color(0xFF181E29)
-                val topLeft = mixColor(glassBase, mixColor(accentColor, Color.Black, 0.20f), 0.47f).copy(alpha = 0.82f)
-                val bottomRight = mixColor(glassBase, mixColor(accentColor, Color.Black, 0.55f), 0.45f).copy(alpha = 0.78f)
-                Brush.linearGradient(listOf(topLeft, bottomRight))
-            }
-            4 -> Brush.linearGradient(
-                listOf(
-                    Color(0xFF263552).copy(alpha = 0.85f),
-                    Color(0xFF1A2438).copy(alpha = 0.72f),
-                    accentColor.copy(alpha = 0.18f),
-                    Color(0xFF0D1320).copy(alpha = 0.78f)
-                )
-            )
-            else -> if (isDarkApp) {
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF1B1B20),
-                        accentColor.copy(alpha = 0.12f),
-                        Color(0xFF111115)
-                    )
-                )
-            } else {
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFFFFFFFF),
-                        accentColor.copy(alpha = 0.08f),
-                        Color(0xFFF3F4F7)
-                    )
-                )
-            }
-        }
-    }
-
-    // Màu chữ giống widget thật: trắng / xám nhạt (nền tối), #111827 / #374151 (nền sáng)
-    val primaryText = if (effectiveDarkBg) Color.White else Color(0xFF111827)
-    val secondaryText = if (effectiveDarkBg) Color(0xFFE5E7EB) else Color(0xFF374151)
-    val chipBg = if (effectiveDarkBg) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
-    val borderColor = remember(widgetBgMode, effectiveDarkBg, accentColor) {
-        when {
-            widgetBgMode == 2 -> accentColor.copy(alpha = 0.55f)
-            widgetBgMode == 4 -> Color(0xFF90CAF9).copy(alpha = 0.55f)
-            effectiveDarkBg -> Color.White.copy(alpha = 0.16f)
-            else -> Color.Black.copy(alpha = 0.12f)
-        }
-    }
-
-    // Widget dùng đơn vị dp cho cỡ chữ (không theo cỡ chữ hệ thống) -> quy dp sang sp để giống hệt
-    val dens = LocalDensity.current
-    fun dpText(v: Float) = with(dens) { v.dp.toSp() }
-    // Khung xem trước dùng cỡ chữ CỐ ĐỊNH (không đổi theo thanh trượt cỡ chữ) để luôn đủ chỗ cho 7 ô dự báo
-    val clockSp = dpText(40f)
-    val lunarSp = dpText(11.5f)
-    val solarSp = dpText(13f)
-    val sigSp = dpText(10.5f)
-
-    val effectIsDay = remember { WeatherEffectPainter.isDaytimeNow() }
-    val sans = androidx.compose.ui.text.font.FontFamily.SansSerif
-
-    // Chuẩn hoá văn bản giống widget
-    val lunarText = remember(lunarSummary) {
-        lunarSummary.replace(" - ", "\n").replace("Ngày ", "N. ").replace("Âm:", "Âm lịch:")
-    }
-    val shortLocation = remember(weather.locationName) {
-        val t = weather.locationName.trim()
-        t.substringBefore(",").trim().ifEmpty { t }
-    }
-    val tempEmoji = if (weather.weatherCode == 0 && !effectIsDay) "🌙" else forecastEmojiForCode(weather.weatherCode)
-
-    // Nền viên nhiệt độ & ô dự báo giống drawable của widget
-    val pillShape = RoundedCornerShape(24.dp)
-    val pillBase = if (effectiveDarkBg) Color(0x590B1220) else Color(0x1F000000)
-    val pillGradient = if (effectiveDarkBg) {
-        Brush.verticalGradient(listOf(Color(0x1FFFFFFF), Color(0x08FFFFFF)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x0FFFFFFF)))
-    }
-    val chipShape = RoundedCornerShape(12.dp)
-    val chipGradient = Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x0AFFFFFF)))
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(bgBrush)
-            .then(
-                if (showWeatherEffect) {
-                    Modifier.drawBehind {
-                        drawIntoCanvas { canvas ->
-                            WeatherEffectPainter.draw(
-                                canvas.nativeCanvas,
-                                size.width,
-                                size.height,
-                                density,
-                                weather.weatherCode,
-                                effectIsDay,
-                                !effectiveDarkBg,
-                                ambientWash = widgetBgMode != 2
-                            )
-                        }
-                    }
-                } else Modifier
-            )
-            .border(1.dp, borderColor, RoundedCornerShape(28.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Hàng đầu: Âm lịch (trái) + viên nhiệt độ (phải)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    if (showLunarDate) {
-                        Text(
-                            lunarText,
-                            fontSize = lunarSp,
-                            fontFamily = sans,
-                            fontWeight = FontWeight.Light,
-                            color = accentColor,
-                            maxLines = 2
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(pillShape)
-                        .background(pillBase)
-                        .background(pillGradient)
-                        .border(1.dp, Color(0x40FFFFFF), pillShape)
-                        .padding(horizontal = 12.dp, vertical = 3.dp)
-                ) {
-                    Text(tempEmoji, fontSize = dpText(22f), maxLines = 1)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        weather.currentTemp,
-                        fontSize = dpText(26f),
-                        fontFamily = sans,
-                        fontWeight = FontWeight.Light,
-                        letterSpacing = (-0.5).sp,
-                        color = accentColor,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            // Hàng dương lịch (trái) + địa danh (phải)
-            if (showSolarDate || showLocationName) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 1.dp)
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (showSolarDate) {
-                            Text(
-                                solarToday,
-                                fontSize = solarSp,
-                                fontFamily = sans,
-                                fontWeight = FontWeight.Light,
-                                color = primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    if (showLocationName) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            shortLocation,
-                            fontSize = solarSp,
-                            fontFamily = sans,
-                            fontWeight = FontWeight.Light,
-                            color = primaryText,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Vùng giữa: đồng hồ (trái) + trạng thái / độ ẩm / cao-thấp (phải)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    contentAlignment = Alignment.CenterStart,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    WidgetClockText(
-                        showSeconds = showSeconds,
-                        isActive = isClockActive,
-                        fontSize = clockSp,
-                        color = primaryText
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        weather.description,
-                        fontSize = dpText(12f),
-                        fontFamily = sans,
-                        fontWeight = FontWeight.Medium,
-                        color = secondaryText,
-                        textAlign = TextAlign.End,
-                        maxLines = 1
-                    )
-                    Text(
-                        "💧 ${weather.humidity} • 💨 ${weather.windSpeed}",
-                        fontSize = dpText(10.5f),
-                        color = secondaryText,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                    Text(
-                        "▲ ${weather.maxTemp}  ▼${weather.minTemp}",
-                        fontSize = dpText(11.5f),
-                        fontFamily = sans,
-                        fontWeight = FontWeight.Medium,
-                        color = accentColor,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Hàng dưới cùng: 7 ô dự báo + chữ ký
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
-            ) {
-                if (showSevenDayForecast) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        sevenDayChips.take(7).forEach { chip ->
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(26.dp)
-                                    .clip(chipShape)
-                                    .then(
-                                        if (effectiveDarkBg) {
-                                            Modifier
-                                                .background(Color(0x18000000))
-                                                .background(chipGradient)
-                                                .border(1.dp, Color(0x26FFFFFF), chipShape)
-                                        } else {
-                                            Modifier
-                                                .background(chipBg)
-                                                .border(1.dp, Color.Black.copy(alpha = 0.12f), chipShape)
-                                        }
-                                    )
-                            ) {
-                                Text(
-                                    chip.dayLabel,
-                                    fontSize = dpText(7.5f),
-                                    lineHeight = dpText(9f),
-                                    fontFamily = sans,
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = (0.15f).sp,
-                                    color = secondaryText,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    chip.icon,
-                                    fontSize = dpText(12f),
-                                    lineHeight = dpText(14f),
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(top = 1.dp)
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                if (showSignature) {
-                    Text(
-                        signature.ifBlank { "Gió Độc" },
-                        fontSize = sigSp,
-                        fontFamily = sans,
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.Medium,
-                        color = accentColor,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
  * Số pop-up đang mở. Khi > 0, nền app phía sau được làm mờ (Android 12+) để pop-up kính nổi lên rõ hơn.
  * [AnimatedPopupOverlay] tự cộng / trừ; phần nội dung gốc của app đọc giá trị này ở ThoiTietAmLichApp.
@@ -11618,18 +11190,9 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    var widgetBgMode by remember { mutableIntStateOf(AppPrefs.getWidgetBgMode(context)) }
     var accentColorInt by remember { mutableIntStateOf(AppPrefs.getAccentColor(context)) }
-    var showSeconds by remember { mutableStateOf(AppPrefs.isShowSeconds(context)) }
-    var showSecondsWarningPopup by remember { mutableStateOf(false) }
     var pendingBatteryWarningTarget by remember { mutableStateOf<BatteryWarningTarget?>(null) }
-    var showWeatherEffect by remember { mutableStateOf(AppPrefs.isShowWeatherEffect(context)) }
-    var showLunarDate by remember { mutableStateOf(AppPrefs.isShowLunarDate(context)) }
-    var showSolarDate by remember { mutableStateOf(AppPrefs.isShowSolarDate(context)) }
-    var showLocationName by remember { mutableStateOf(AppPrefs.isShowLocationName(context)) }
-    var showSevenDayForecast by remember { mutableStateOf(AppPrefs.isShowSevenDayForecast(context)) }
-    var showSignature by remember { mutableStateOf(AppPrefs.isShowSignature(context)) }
-    var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyle.GLASS.name) }
+    var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyle.LUNAR_HERO.name) }
     // Lựa chọn Nền / Trong suốt của từng kiểu widget cố định (Tối giản, Âm lịch...)
     val fixedBgTransparent = remember {
         mutableStateMapOf<WidgetStyle, Boolean>().apply {
@@ -11643,23 +11206,6 @@ fun ThoiTietAmLichApp() {
         }
     }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
-    var signature by remember { mutableStateOf(AppPrefs.getSignature(context)) }
-
-    var clockScale by remember { mutableIntStateOf(AppPrefs.getClockScale(context)) }
-    var lunarScale by remember { mutableIntStateOf(AppPrefs.getLunarScale(context)) }
-    var solarScale by remember {
-        val saved = AppPrefs.getSolarScale(context)
-        val capped = saved.coerceIn(1, SOLAR_SIG_SCALE_MAX)
-        if (capped != saved) AppPrefs.setSolarScale(context, capped)
-        mutableIntStateOf(capped)
-    }
-    var sigScale by remember {
-        val saved = AppPrefs.getSigScale(context)
-        val capped = saved.coerceIn(1, SOLAR_SIG_SCALE_MAX)
-        if (capped != saved) AppPrefs.setSigScale(context, capped)
-        mutableIntStateOf(capped)
-    }
-
     var autoLocation by remember { mutableStateOf(AppPrefs.isAutoLocation(context)) }
     var autoGpsOnOpen by remember { mutableStateOf(AppPrefs.isAutoGpsOnOpen(context)) }
     var weather by remember { mutableStateOf(AppPrefs.getWeather(context)) }
@@ -12178,7 +11724,7 @@ fun ThoiTietAmLichApp() {
 
         optimizationProgress = 0.92f
         optimizationStepText = "Đang đồng bộ trạng thái Widget..."
-        WeatherLunarWidget.updateAllWidgets(appContext)
+        WidgetHub.updateAllWidgets(appContext)
         delay(450L)
 
         optimizationProgress = 1.0f
@@ -12275,7 +11821,6 @@ fun ThoiTietAmLichApp() {
         showAgeHistoryClearedPopup,
         lunarResultPopup,
         showHistoryClearedPopup,
-        showSecondsWarningPopup,
         pendingBatteryWarningTarget,
         showBirthdayPopup,
         todayBirthdays,
@@ -12317,7 +11862,6 @@ fun ThoiTietAmLichApp() {
             showAgeHistoryClearedPopup ||
             lunarResultPopup != null ||
             showHistoryClearedPopup ||
-            showSecondsWarningPopup ||
             pendingBatteryWarningTarget != null ||
             (showBirthdayPopup && todayBirthdays.isNotEmpty()) ||
             showAdminPopup ||
@@ -13656,45 +13200,18 @@ fun ThoiTietAmLichApp() {
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
-                                                if (pStyle.customizable) {
-                                                    WidgetPreviewBox(
-                                                        weather = weather,
-                                                        solarToday = solarToday,
-                                                        lunarSummary = lunarTodaySummary,
-                                                        widgetBgMode = widgetBgMode,
-                                                        accentColor = accentCompose,
-                                                        showSeconds = showSeconds,
-                                                        isClockActive = canAnimateVisuals,
-                                                        showWeatherEffect = showWeatherEffect,
-                                                        showLunarDate = showLunarDate,
-                                                        showSolarDate = showSolarDate,
-                                                        showLocationName = showLocationName,
-                                                        showSevenDayForecast = showSevenDayForecast,
-                                                        sevenDayChips = previewSevenDays,
-                                                        showSignature = showSignature,
-                                                        signature = signature,
-                                                        clockScale = clockScale,
-                                                        lunarScale = lunarScale,
-                                                        solarScale = solarScale,
-                                                        sigScale = sigScale,
-                                                        isDarkApp = palette.isDark,
-                                                        // Đổ bóng nhẹ để widget "nổi" lên khỏi giếng. WidgetPreviewBox tự clip 28dp bên trong.
-                                                        modifier = Modifier.previewSoftShadow()
-                                                    )
-                                                } else {
-                                                    WidgetStyleRemotePreview(
-                                                        style = pStyle,
-                                                        transparent = fixedBgTransparent[pStyle] == true,
-                                                        // Nền giả chỉ để "cứu" trường hợp người dùng tự chọn màu chữ trùng với màu khung
-                                                        // (chữ tối trên khung tối / chữ sáng trên khung sáng). Mặc định theo app thì không vẽ.
-                                                        backdrop = fixedBgTransparent[pStyle] == true &&
-                                                            ((fixedDarkText[pStyle] == true) == palette.isDark),
-                                                        darkText = (fixedBgTransparent[pStyle] == true || pStyle.hasFixedBackground()) &&
-                                                            fixedDarkText[pStyle] == true,
-                                                        // Widget trong suốt không đổ bóng. Bóng dùng previewSoftShadow() (chỉ vẽ BÊN NGOÀI widget, không xuyên qua nền kính thành ô vuông)
-                                                        modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.previewSoftShadow()
-                                                    )
-                                                }
+                                                WidgetStyleRemotePreview(
+                                                    style = pStyle,
+                                                    transparent = fixedBgTransparent[pStyle] == true,
+                                                    // Nền giả chỉ để "cứu" trường hợp người dùng tự chọn màu chữ trùng với màu khung
+                                                    // (chữ tối trên khung tối / chữ sáng trên khung sáng). Mặc định theo app thì không vẽ.
+                                                    backdrop = fixedBgTransparent[pStyle] == true &&
+                                                        ((fixedDarkText[pStyle] == true) == palette.isDark),
+                                                    darkText = (fixedBgTransparent[pStyle] == true || pStyle.hasFixedBackground()) &&
+                                                        fixedDarkText[pStyle] == true,
+                                                    // Widget trong suốt không đổ bóng. Bóng dùng previewSoftShadow() (chỉ vẽ BÊN NGOÀI widget, không xuyên qua nền kính thành ô vuông)
+                                                    modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.previewSoftShadow()
+                                                )
                                             }
 
                                             // Kiểu Tối giản / Âm lịch: chọn widget có nền hay trong suốt
@@ -13949,7 +13466,7 @@ fun ThoiTietAmLichApp() {
                                                 .clickable {
                                                     accentColorInt = opt.colorInt
                                                     AppPrefs.setAccentColor(context, opt.colorInt)
-                                                    WeatherLunarWidget.updateAllWidgets(context)
+                                                    WidgetHub.updateAllWidgets(context)
                                                 }
                                                 .padding(horizontal = 6.dp, vertical = 6.dp)
                                         ) {
@@ -14323,189 +13840,6 @@ fun ThoiTietAmLichApp() {
                                     }
                                 }
 
-                                CompactDualCard(
-                                        title = "Giao diện, đồng hồ và nền Widget",
-                                        badgeText = if (showSeconds) "HH:mm:ss" else "HH:mm",
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
-                                        expanded = expandedSection == ExpandableSection.CLOCK_THEME_BG,
-                                        onToggle = { toggleSection(ExpandableSection.CLOCK_THEME_BG) }
-                                    )
-
-                                AnimatedVisibility(
-                                    visible = expandedSection == ExpandableSection.CLOCK_THEME_BG,
-                                    enter = fadeIn(tween(140)) + slideInVertically(animationSpec = tween(140)) { it / 14 },
-                                    exit = fadeOut(tween(100))
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(24.dp),
-                                        color = Color.Transparent,
-                                        contentColor = palette.textPrimary,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .background(palette.liquidGlassBrush)
-                                            .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
-                                    ) {
-                                        Column(modifier = Modifier.padding(16.dp)) {
-                                            Text(
-                                                "Chỉ áp dụng cho kiểu Mr.Wind",
-                                                fontSize = 12.sp,
-                                                color = palette.textSecondary
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                            FlatSwitchRow(
-                                                title = "Hiển thị giây (chạy liên tục)",
-                                                subtitle = "Định dạng HH:mm:ss trên đồng hồ",
-                                                checked = showSeconds,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onCheckedChange = { checked ->
-                                                    if (checked) {
-                                                        showSecondsWarningPopup = true
-                                                    } else {
-                                                        showSeconds = false
-                                                        AppPrefs.setShowSeconds(context, false)
-                                                        WeatherLunarWidget.updateAllWidgets(context)
-                                                    }
-                                                }
-                                            )
-                                            SectionHairline(palette)
-
-                                            FlatSwitchRow(
-                                                title = "Hiển thị lịch âm",
-                                                subtitle = "Bật/tắt dòng thông tin Âm lịch",
-                                                checked = showLunarDate,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onCheckedChange = { checked ->
-                                                    showLunarDate = checked
-                                                    AppPrefs.setShowLunarDate(context, checked)
-                                                    WeatherLunarWidget.updateAllWidgets(context)
-                                                }
-                                            )
-                                            SectionHairline(palette)
-
-                                            FlatSwitchRow(
-                                                title = "Hiển thị dương lịch",
-                                                subtitle = "Bật/tắt dòng thứ và ngày tháng Dương lịch",
-                                                checked = showSolarDate,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onCheckedChange = { checked ->
-                                                    showSolarDate = checked
-                                                    AppPrefs.setShowSolarDate(context, checked)
-                                                    WeatherLunarWidget.updateAllWidgets(context)
-                                                }
-                                            )
-                                            SectionHairline(palette)
-
-                                            FlatSwitchRow(
-                                                title = "Hiển thị địa điểm",
-                                                subtitle = "Bật/tắt tên địa danh cập nhật thời tiết",
-                                                checked = showLocationName,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onCheckedChange = { checked ->
-                                                    showLocationName = checked
-                                                    AppPrefs.setShowLocationName(context, checked)
-                                                    WeatherLunarWidget.updateAllWidgets(context)
-                                                }
-                                            )
-                                            SectionHairline(palette)
-
-                                            FlatSwitchRow(
-                                                title = "Hiển thị dự báo thời tiết",
-                                                subtitle = "Bật/tắt dự báo thời tiết 7 ngày sắp tới",
-                                                checked = showSevenDayForecast,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onCheckedChange = { checked ->
-                                                    showSevenDayForecast = checked
-                                                    AppPrefs.setShowSevenDayForecast(context, checked)
-                                                    WeatherLunarWidget.updateAllWidgets(context)
-                                                }
-                                            )
-                                            SectionHairline(palette)
-
-                                            FlatSwitchRow(
-                                                title = "Hiển thị hiệu ứng thời tiết",
-                                                subtitle = "Nền tĩnh mô phỏng thời tiết hiện tại",
-                                                checked = showWeatherEffect,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onCheckedChange = { checked ->
-                                                    showWeatherEffect = checked
-                                                    AppPrefs.setShowWeatherEffect(context, checked)
-                                                    WeatherLunarWidget.updateAllWidgets(context)
-                                                }
-                                            )
-
-                                            Spacer(modifier = Modifier.height(14.dp))
-
-                                            Text(
-                                                "Kiểu nền Widget trên màn hình chính",
-                                                color = accentCompose,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp
-                                            )
-                                            val bgLabels = listOf(
-                                                "Mờ tối",
-                                                "Mờ sáng",
-                                                "Trong suốt",
-                                                "Màu chủ đề",
-                                                "Liquid Glass"
-                                            )
-                                            LazyRow(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                modifier = Modifier.padding(top = 8.dp)
-                                            ) {
-                                                items(bgLabels.size) { idx ->
-                                                    val selected = widgetBgMode == idx
-                                                    GlassPillButton(
-                                                        onClick = {
-                                                            widgetBgMode = idx
-                                                            AppPrefs.setWidgetBgMode(context, idx)
-                                                            WeatherLunarWidget.updateAllWidgets(context)
-                                                        },
-                                                        accentColor = accentCompose,
-                                                        palette = palette,
-                                                        style = if (selected) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-                                                        cornerRadius = 12.dp,
-                                                        contentPadding = PaddingValues(horizontal = 17.dp),
-                                                        modifier = Modifier.height(34.dp)
-                                                    ) {
-                                                        Text(
-                                                            bgLabels[idx],
-                                                            fontSize = 14.sp,
-                                                            maxLines = 1,
-                                                            softWrap = false,
-                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            Text(
-                                                "Do HyperOS 4 (hoặc các launcher trên Android 17) vẽ sai nền nên hiện tại trước khi đổi sang nền mới, hãy chuyển sang Trong suốt rồi mới chuyển nhé!",
-                                                color = palette.textSecondary,
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                modifier = Modifier
-                                                    .padding(top = 8.dp)
-                                                    .fillMaxWidth()
-                                                    .clipToBounds()
-                                                    .basicMarquee(
-                                                        iterations = Int.MAX_VALUE,
-                                                        repeatDelayMillis = 900,
-                                                        velocity = 24.dp
-                                                    )
-                                            )
-                                        }
-                                    }
-                                }
-
                             }
                         }
                         }
@@ -14513,20 +13847,14 @@ fun ThoiTietAmLichApp() {
                         if (contentTab == MainTab.SETTINGS) {
                         item(key = "location_and_signature_section") {
                             CollapsibleSectionCard(
-                                title = "Vị trí cập nhật thời tiết & Chữ ký trên Widget",
+                                title = "Vị trí cập nhật thời tiết",
                                 badgeText = if (autoLocation) "GPS" else "Tùy chọn",
                                 accentColor = accentCompose,
                                 palette = palette,
                                 bounceEnabled = cardBounceEnabled,
-                                expanded = expandedSection == ExpandableSection.LOCATION_SIGNATURE,
-                                onToggle = { toggleSection(ExpandableSection.LOCATION_SIGNATURE) }
+                                expanded = expandedSection == ExpandableSection.LOCATION,
+                                onToggle = { toggleSection(ExpandableSection.LOCATION) }
                             ) {
-                                Text(
-                                    "Chỉ áp dụng cho kiểu Mr.Wind",
-                                    fontSize = 12.sp,
-                                    color = palette.textSecondary
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
                                 FlatSwitchRow(
                                     title = "Tự động theo vị trí hiện tại (GPS)",
                                     subtitle = "Tắt để nhập tên tìm địa điểm bất kỳ",
@@ -14648,7 +13976,7 @@ fun ThoiTietAmLichApp() {
                                                     )
                                                     AppPrefs.saveWeather(context, updatedCache)
                                                     weather = updatedCache
-                                                    WeatherLunarWidget.updateAllWidgets(context)
+                                                    WidgetHub.updateAllWidgets(context)
                                                     scope.launch {
                                                         syncWeatherData(refreshLocation = false)
                                                     }
@@ -14674,114 +14002,6 @@ fun ThoiTietAmLichApp() {
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(6.dp))
-                                SectionHairline(palette)
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                FlatSwitchRow(
-                                    title = "Hiển thị chữ ký",
-                                    subtitle = "Tắt nếu không muốn hiện chữ ký dưới Widget",
-                                    checked = showSignature,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onCheckedChange = { checked ->
-                                        showSignature = checked
-                                        AppPrefs.setShowSignature(context, checked)
-                                        WeatherLunarWidget.updateAllWidgets(context)
-                                    }
-                                )
-
-                                if (showSignature) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    ModernTextField(
-                                        value = signature,
-                                        onValueChange = { newText ->
-                                            signature = newText
-                                            AppPrefs.setSignature(context, newText)
-                                            WeatherLunarWidget.updateAllWidgets(context)
-                                        },
-                                        label = "Nhập chữ ký (có dấu tiếng Việt)",
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
-                        }
-
-                        if (contentTab == MainTab.SETTINGS) {
-                        item(key = "font_scale_section") {
-                            CollapsibleSectionCard(
-                                title = "Kích cỡ chữ trên Widget",
-                                badgeText = "1 – 20",
-                                accentColor = accentCompose,
-                                palette = palette,
-                                bounceEnabled = cardBounceEnabled,
-                                expanded = expandedSection == ExpandableSection.FONT_SCALE,
-                                onToggle = { toggleSection(ExpandableSection.FONT_SCALE) }
-                            ) {
-                                Text(
-                                    "Chỉ áp dụng cho kiểu Mr.Wind",
-                                    fontSize = 12.sp,
-                                    color = palette.textSecondary
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    "Điều chỉnh mức cỡ chữ cho từng thành phần trên Widget (Đồng hồ, Lịch âm: 1–20; Dương lịch + Địa điểm, Chữ ký: 1–10).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.textSecondary
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                ScaleSliderRow(
-                                    label = "Đồng hồ",
-                                    value = clockScale,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onValueChange = { v ->
-                                        clockScale = v
-                                        AppPrefs.setClockScale(context, v)
-                                        WeatherLunarWidget.updateAllWidgets(context)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                ScaleSliderRow(
-                                    label = "Lịch âm",
-                                    value = lunarScale,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onValueChange = { v ->
-                                        lunarScale = v
-                                        AppPrefs.setLunarScale(context, v)
-                                        WeatherLunarWidget.updateAllWidgets(context)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                ScaleSliderRow(
-                                    label = "Dương lịch + Địa điểm",
-                                    value = solarScale,
-                                    maxValue = SOLAR_SIG_SCALE_MAX,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onValueChange = { v ->
-                                        solarScale = v
-                                        AppPrefs.setSolarScale(context, v)
-                                        WeatherLunarWidget.updateAllWidgets(context)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                ScaleSliderRow(
-                                    label = "Chữ ký",
-                                    value = sigScale,
-                                    maxValue = SOLAR_SIG_SCALE_MAX,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onValueChange = { v ->
-                                        sigScale = v
-                                        AppPrefs.setSigScale(context, v)
-                                        WeatherLunarWidget.updateAllWidgets(context)
-                                    }
-                                )
                             }
                         }
                         }
@@ -19623,7 +18843,7 @@ fun ThoiTietAmLichApp() {
                                                 try {
                                                     BackupHelper.restore(context, data)
                                                     pendingRestore = null
-                                                    WeatherLunarWidget.updateAllWidgets(context)
+                                                    WidgetHub.updateAllWidgets(context)
                                                     Toast.makeText(context, "Đã khôi phục dữ liệu từ file sao lưu", Toast.LENGTH_LONG).show()
                                                     // Tải lại giao diện để mọi cài đặt được áp dụng
                                                     var host: android.content.Context? = context
@@ -20262,15 +19482,13 @@ fun ThoiTietAmLichApp() {
                 }
 
                 AnimatedPopupOverlay(
-                    visible = showSecondsWarningPopup || pendingBatteryWarningTarget != null,
+                    visible = pendingBatteryWarningTarget != null,
                     onDismiss = {
-                        showSecondsWarningPopup = false
                         pendingBatteryWarningTarget = null
                     },
                     dismissOnBackdropClick = true
                 ) {
                     val closeBatteryWarningPopup = {
-                        showSecondsWarningPopup = false
                         pendingBatteryWarningTarget = null
                     }
                     LiquidGlassPopupSurface(palette = palette) {
@@ -20355,11 +19573,6 @@ fun ThoiTietAmLichApp() {
                                     palette = palette,
                                     onClick = {
                                         when {
-                                            showSecondsWarningPopup -> {
-                                                showSeconds = true
-                                                AppPrefs.setShowSeconds(context, true)
-                                                WeatherLunarWidget.updateAllWidgets(context)
-                                            }
                                             pendingBatteryWarningTarget == BatteryWarningTarget.TOP_WEATHER_BG -> {
                                                 topWeatherBgEnabled = true
                                                 context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
@@ -22044,220 +21257,6 @@ private fun ModernTextField(
             }
         }
     )
-}
-
-// Giới hạn cỡ chữ tối đa của Dương lịch và Chữ ký trên Widget (Đồng hồ, Lịch âm vẫn tối đa 20)
-private const val SOLAR_SIG_SCALE_MAX = 10
-
-@Composable
-private fun ScaleSliderRow(
-    label: String,
-    value: Int,
-    accentColor: Color,
-    palette: AdaptivePalette,
-    maxValue: Int = 20,
-    minValue: Int = 1,
-    onValueChange: (Int) -> Unit
-) {
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    val currentOnValueChange by rememberUpdatedState(onValueChange)
-    val currentValue by rememberUpdatedState(value)
-    val safeMax = maxValue.coerceAtLeast(minValue + 1)
-    val stepCount = safeMax - minValue
-    val clamped = value.coerceIn(minValue, safeMax)
-    val targetRatio = (clamped - minValue).toFloat() / stepCount.toFloat()
-    val ratio by animateFloatAsState(
-        targetValue = targetRatio,
-        animationSpec = tween(durationMillis = 90),
-        label = "scaleSliderRatio"
-    )
-
-    val glassFill = remember(palette.isDark, palette.isMono, accentColor) {
-        if (palette.isMono) {
-            SolidColor(Color.Black)
-        } else if (palette.isDark) {
-            Brush.linearGradient(
-                listOf(
-                    Color(0xFF283244).copy(alpha = 0.72f),
-                    Color(0xFF171C26).copy(alpha = 0.62f),
-                    accentColor.copy(alpha = 0.18f),
-                    Color(0xFF11151D).copy(alpha = 0.75f)
-                )
-            )
-        } else {
-            Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.92f),
-                    accentColor.copy(alpha = 0.14f),
-                    Color(0xFFEFF4FA).copy(alpha = 0.82f)
-                )
-            )
-        }
-    }
-
-    val glassBorder = remember(palette.isDark, palette.isMono, accentColor) {
-        if (palette.isMono) SolidColor(Color.White) else Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.95f),
-                accentColor.copy(alpha = 0.48f),
-                Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.65f)
-            )
-        )
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(glassFill)
-            .border(1.2.dp, glassBorder, RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 11.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 12.5.sp,
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = accentColor.copy(alpha = 0.18f),
-                    modifier = Modifier.border(
-                        width = 0.8.dp,
-                        color = accentColor.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(999.dp)
-                    )
-                ) {
-                    Text(
-                        text = "$clamped/$safeMax",
-                        fontSize = 11.5.sp,
-                        color = accentColor,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            val thumbSize = 20.dp
-            val trackHeight = 6.dp
-            val tickColorOff = if (palette.isDark) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.30f)
-            val tickColorOn = Color.White.copy(alpha = 0.70f)
-
-            BoxWithConstraints(
-                contentAlignment = Alignment.CenterStart,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp)
-                    .pointerInput(minValue, safeMax) {
-                        // Chạm: nhảy tới nấc gần nhất
-                        detectTapGestures { offset ->
-                            val thumbPx = with(density) { thumbSize.toPx() }
-                            val usable = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
-                            val r = ((offset.x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
-                            val step = minValue + (r * stepCount).roundToInt()
-                            if (step != currentValue) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnValueChange(step)
-                            }
-                        }
-                    }
-                    .pointerInput(minValue, safeMax) {
-                        // Kéo: luôn "bắt" vào từng nấc, không trượt tự do
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val thumbPx = with(density) { thumbSize.toPx() }
-                            val usable = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
-                            val r = ((change.position.x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
-                            val step = minValue + (r * stepCount).roundToInt()
-                            if (step != currentValue) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnValueChange(step)
-                            }
-                        }
-                    }
-            ) {
-                val maxWidthPx = with(density) { maxWidth.toPx() }
-                val thumbPx = with(density) { thumbSize.toPx() }
-                val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
-                val thumbOffsetPx = (ratio * usableWidthPx).roundToInt()
-
-                // Track nền
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(trackHeight)
-                        .clip(CircleShape)
-                        .background(
-                            if (palette.isDark) Color.White.copy(alpha = 0.14f)
-                            else Color.Black.copy(alpha = 0.12f)
-                        )
-                )
-
-                // Phần đã kéo
-                Box(
-                    modifier = Modifier
-                        .width(with(density) { (thumbOffsetPx + thumbPx / 2f).toDp() })
-                        .height(trackHeight)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    accentColor.copy(alpha = 0.72f),
-                                    accentColor
-                                )
-                            )
-                        )
-                )
-
-                // Các vạch khấc chia nấc
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(trackHeight)
-                ) {
-                    val usable = (size.width - thumbPx).coerceAtLeast(1f)
-                    val dotRadius = 1.3.dp.toPx()
-                    for (i in 0..stepCount) {
-                        val cx = thumbPx / 2f + usable * (i.toFloat() / stepCount.toFloat())
-                        val passed = i <= (clamped - minValue)
-                        drawCircle(
-                            color = if (passed) tickColorOn else tickColorOff,
-                            radius = dotRadius,
-                            center = Offset(cx, size.height / 2f)
-                        )
-                    }
-                }
-
-                // Núm kéo
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .offset { IntOffset(thumbOffsetPx, 0) }
-                        .size(thumbSize)
-                        .shadow(elevation = 4.dp, shape = CircleShape)
-                        .clip(CircleShape)
-                        .background(accentColor)
-                        .border(2.2.dp, Color.White, CircleShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.90f))
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
