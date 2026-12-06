@@ -57,6 +57,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -912,15 +913,12 @@ private fun NatalBlock(
     palette: AdaptivePalette,
     content: @Composable () -> Unit
 ) {
+    // Không còn khung nền riêng: các phần ngăn cách nhau bằng thanh ngang mờ (giống Bát Tự)
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.subtleBg)
-            .border(1.dp, palette.border, RoundedCornerShape(16.dp))
-            .padding(12.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
+        HorizontalDivider(color = palette.border)
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = accentColor)
         content()
     }
