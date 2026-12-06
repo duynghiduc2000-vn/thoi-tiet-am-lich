@@ -60,19 +60,18 @@ interface StyleRenderer {
         }
         views.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(context, 7001, open, flags))
 
-        // Tái dùng luôn cơ chế làm mới của widget cũ (WeatherLunarWidget.onReceive)
-        val refresh = Intent(context, WeatherLunarWidget::class.java).apply {
-            action = WeatherLunarWidget.ACTION_REFRESH_WEATHER
+        // Bấm vào khối thời tiết: gửi lệnh làm mới cho WeatherRefreshReceiver
+        val refresh = Intent(context, WeatherRefreshReceiver::class.java).apply {
+            action = WidgetHub.ACTION_REFRESH_WEATHER
         }
         val refreshPending = PendingIntent.getBroadcast(context, 7002, refresh, flags)
         views.setOnClickPendingIntent(R.id.w_weather_block, refreshPending)
         // Vùng thời tiết thứ hai (chỉ kiểu Cổ điển có): RemoteViews tự bỏ qua nếu layout không có id này
         views.setOnClickPendingIntent(R.id.w_weather_block_2, refreshPending)
 
-        // Cần đổi `private fun buildClockLaunchIntent` trong WeatherLunarWidget thành `internal fun`
         views.setOnClickPendingIntent(
             R.id.w_clock,
-            PendingIntent.getActivity(context, 7003, WeatherLunarWidget.buildClockLaunchIntent(context), flags)
+            PendingIntent.getActivity(context, 7003, WidgetHub.buildClockLaunchIntent(context), flags)
         )
     }
 }

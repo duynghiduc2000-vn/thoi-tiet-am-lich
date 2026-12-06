@@ -66,9 +66,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
 
 /**
- * Hàng chọn kiểu widget: Mr.Wind | Âm lịch | Tối giản | ...
+ * Hàng chọn kiểu widget: Âm lịch | Đồng hồ | Tối giản | ...
  * Tự dài ra khi thêm kiểu mới vào enum WidgetStyle.
- * Cả ba ô đều phủ liquid glass (GlassPillButton, cùng phong cách các nút khác):
+ * Mọi ô đều phủ liquid glass (GlassPillButton, cùng phong cách các nút khác):
  * ô đang chọn = kính pha màu nhấn + viền nhấn (SOFT), ô còn lại = kính trong (GLASS).
  */
 @Composable
@@ -200,8 +200,7 @@ internal fun WidgetStyleSwipePreview(
 }
 
 /**
- * Tên nút "có nền" của từng kiểu widget. null = kiểu đó không có lựa chọn nền
- * (Mr.Wind đã có tùy chỉnh nền riêng). Thêm kiểu mới có lựa chọn nền = thêm một dòng ở đây.
+ * Tên nút "có nền" của từng kiểu widget. null = kiểu đó không có lựa chọn nền. Thêm kiểu mới có lựa chọn nền = thêm một dòng ở đây.
  */
 internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MINIMAL -> "Nền"
@@ -330,7 +329,7 @@ fun WidgetStyleRemotePreview(
     /** true = widget đang dùng chữ tối: nền giả đổi sang tông sáng để thấy được chữ tối. Chỉ phục vụ xem trước. */
     darkText: Boolean = false
 ) {
-    val renderer = style.renderer ?: return
+    val renderer = style.renderer
     var error by remember(style) { mutableStateOf<String?>(null) }
     Box(
         modifier = modifier

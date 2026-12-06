@@ -167,7 +167,7 @@ object WeatherService {
             if (payload.hourlyJson != "[]") {
                 AppPrefs.saveHourlyForecastJson(context, payload.hourlyJson)
             }
-            WeatherLunarWidget.updateAllWidgets(context)
+            WidgetHub.updateAllWidgets(context)
             payload.cache
         } else {
             currentCache
