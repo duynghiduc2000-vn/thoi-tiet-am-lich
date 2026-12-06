@@ -23,6 +23,8 @@ enum class WidgetStyle(
     /** Chiều cao khung xem trước trong app (dp). Chiều rộng luôn là full chiều ngang khung. */
     val previewHeightDp: Int
 ) {
+    VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, 250),
+    VIETNAM2("Việt Nam 2", "Hải đồ đêm: bản đồ cát chuyển san hô, sóng đồng mức, chấm GPS, giờ serif đậm", Vietnam2Widget::class.java, 250),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
     CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, 250),
@@ -36,8 +38,6 @@ enum class WidgetStyle(
     BENTO("Bento", "Ô ghép: ngày dương, giờ, ngày âm, thời tiết", BentoWidget::class.java, 250),
     MONTH_CAL("Lịch tháng", "Lưới lịch tháng, giờ, âm lịch, thời tiết, câu châm ngôn", MonthCalendarWidget::class.java, 250),
     WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, 176),
-    VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, 250),
-    VIETNAM2("Việt Nam 2", "Hải đồ đêm: bản đồ cát chuyển san hô, sóng đồng mức, chấm GPS, giờ serif đậm", Vietnam2Widget::class.java, 250),
     WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, 262),
     GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, 250),
     PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, 250),
@@ -81,7 +81,19 @@ enum class WidgetStyle(
 object WidgetStyles {
 
     fun fromName(name: String?): WidgetStyle =
-        WidgetStyle.values().firstOrNull { it.name == name } ?: WidgetStyle.LUNAR_HERO
+        WidgetStyle.values().firstOrNull { it.name == name } ?: WidgetStyle.VIETNAM
+
+    private const val PREF_FILE = "ui_prefs"
+    private const val KEY_LAST_PINNED = "last_pinned_widget_style"
+
+    /** Kiểu widget được ghim gần nhất (chưa từng ghim thì trả về kiểu mặc định). */
+    fun getLastPinned(context: Context): WidgetStyle =
+        fromName(context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE).getString(KEY_LAST_PINNED, null))
+
+    fun setLastPinned(context: Context, style: WidgetStyle) {
+        context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LAST_PINNED, style.name).apply()
+    }
 
     /** Ghim đúng kiểu được chọn ra màn hình chính. Trả về false nếu launcher không hỗ trợ. */
     fun requestPin(context: Context, style: WidgetStyle): Boolean {
@@ -99,7 +111,9 @@ object WidgetStyles {
             callbackIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return manager.requestPinAppWidget(component, null, successCallback)
+        val requested = manager.requestPinAppWidget(component, null, successCallback)
+        if (requested) setLastPinned(context, style)
+        return requested
     }
 
     /**

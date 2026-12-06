@@ -11192,7 +11192,7 @@ fun ThoiTietAmLichApp() {
 
     var accentColorInt by remember { mutableIntStateOf(AppPrefs.getAccentColor(context)) }
     var pendingBatteryWarningTarget by remember { mutableStateOf<BatteryWarningTarget?>(null) }
-    var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyle.LUNAR_HERO.name) }
+    var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyles.getLastPinned(context).name) }
     // Lựa chọn Nền / Trong suốt của từng kiểu widget cố định (Tối giản, Âm lịch...)
     val fixedBgTransparent = remember {
         mutableStateMapOf<WidgetStyle, Boolean>().apply {
