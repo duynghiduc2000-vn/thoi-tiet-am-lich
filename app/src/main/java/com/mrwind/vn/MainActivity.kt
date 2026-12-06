@@ -13042,11 +13042,19 @@ fun ThoiTietAmLichApp() {
                                                             animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
                                                         ) { fullHeight -> -fullHeight / 6 }
                                                 ) {
-                                                LiquidGlassPopupSurface(
-                                                    palette = palette,
-                                                    cornerRadius = 26.dp,
-                                                    fillWidth = false,
-                                                    shadowElevation = 18.dp
+                                                val quickMenuShape = RoundedCornerShape(26.dp)
+                                                val quickMenuShadow = Color.Black.copy(alpha = if (palette.isDark) 0.80f else 0.38f)
+                                                Surface(
+                                                    shape = quickMenuShape,
+                                                    color = Color.Transparent,
+                                                    contentColor = palette.popupTextPrimary,
+                                                    modifier = Modifier
+                                                        .shadow(18.dp, quickMenuShape, ambientColor = quickMenuShadow, spotColor = quickMenuShadow)
+                                                        .glassMenuFrame(palette, quickMenuShape)
+                                                        .clickable(
+                                                            interactionSource = remember { MutableInteractionSource() },
+                                                            indication = null
+                                                        ) {}
                                                 ) {
                                                     Column(
                                                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -20615,6 +20623,62 @@ private fun Modifier.glassHeaderSurface(
 }
 
 /**
+ * Khung kính cho menu 3 gạch. Viền TRUNG TÍNH (trắng nhạt, không dùng màu chủ đề) và nền đục vừa phải,
+ * để các nút bên trong (viền màu chủ đề + nền đặc) nổi lên rõ, không chìm vào khung. Amoled: đen tuyền + viền trắng mảnh.
+ */
+private fun Modifier.glassMenuFrame(
+    palette: AdaptivePalette,
+    shape: androidx.compose.ui.graphics.Shape
+): Modifier {
+    val dark = palette.isDark
+    val mono = palette.isMono
+    return this
+        .clip(shape)
+        .background(palette.cardBg.copy(alpha = if (dark) 0.90f else 0.92f))
+        .background(palette.liquidGlassBrush)
+        .drawWithContent {
+            val w = size.width
+            val h = size.height
+            val pad = 2.dp.toPx()
+            if (!mono) {
+                val sheenH = minOf(h * 0.4f, 48.dp.toPx())
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = if (dark) 0.10f else 0.50f), Color.Transparent),
+                        startY = pad,
+                        endY = pad + sheenH
+                    ),
+                    topLeft = Offset(pad, pad),
+                    size = Size(w - pad * 2f, sheenH),
+                    cornerRadius = CornerRadius(24.dp.toPx())
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.18f else 0.05f)),
+                        startY = h * 0.7f,
+                        endY = h
+                    ),
+                    topLeft = Offset(0f, h * 0.7f),
+                    size = Size(w, h * 0.3f)
+                )
+            }
+            drawContent()
+            if (!mono) {
+                drawLine(
+                    color = Color.White.copy(alpha = if (dark) 0.32f else 0.80f),
+                    start = Offset(26.dp.toPx(), 1.dp.toPx()),
+                    end = Offset(w - 26.dp.toPx(), 1.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val border: Brush =
+                if (mono) SolidColor(Color.White.copy(alpha = 0.32f)) else palette.liquidGlassBorder
+            drawOutline(outline, border, style = Stroke(width = 2.6.dp.toPx()))
+        }
+}
+
+/**
  * Nền kính cho phần mở rộng bên dưới thẻ tên (ô nhập liệu...): cùng kiểu với thẻ tên đang mở
  * (nền ngả màu chủ đề, vệt sáng phía trên, viền màu chủ đề, quầng sáng mỏng). Amoled: đen tuyền + viền màu chủ đề.
  */
@@ -21363,6 +21427,14 @@ internal fun Modifier.glassSurface(
 ): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
     val dark = palette.isDark
+    val mono = palette.isMono
+    // Nút đang "bật" (viền đậm, vd. menu đang mở): thêm quầng sáng mỏng bên ngoài viền
+    val active = borderColor != null && borderColor.alpha >= 0.7f
+    val e by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(220),
+        label = "glass_surface_active"
+    )
     val fill = Brush.verticalGradient(
         listOf(
             if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.03f),
@@ -21371,22 +21443,84 @@ internal fun Modifier.glassSurface(
     )
     val glow = Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
     return this
+        .drawBehind {
+            if (!mono && e > 0.01f) {
+                val o = shape.createOutline(size, layoutDirection, this)
+                drawOutline(
+                    o,
+                    SolidColor((borderColor ?: accentColor).copy(alpha = 0.22f * e)),
+                    style = Stroke(width = 4.dp.toPx())
+                )
+            }
+        }
         .clip(shape)
         .then(if (opaqueBase) Modifier.background(palette.cardBg) else Modifier)
-        .background(fill)
-        .drawBehind {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(glow, Color.Transparent),
-                    center = Offset(size.width * 0.10f, 0f),
-                    radius = size.width * 0.8f
+        // Amoled: giữ đen tuyền, không đổ màu kính
+        .then(if (mono) Modifier else Modifier.background(fill))
+        .drawWithContent {
+            val w = size.width
+            val h = size.height
+            val pad = 1.5.dp.toPx()
+            val cr = minOf(cornerRadius.toPx(), h / 2f)
+            if (!mono) {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glow, Color.Transparent),
+                        center = Offset(w * 0.10f, 0f),
+                        radius = w * 0.8f
+                    )
                 )
-            )
+                val sheenH = minOf(h * 0.5f, 28.dp.toPx())
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = if (dark) 0.14f else 0.50f), Color.Transparent),
+                        startY = pad,
+                        endY = pad + sheenH
+                    ),
+                    topLeft = Offset(pad, pad),
+                    size = Size(w - pad * 2f, sheenH),
+                    cornerRadius = CornerRadius(maxOf(cr - pad, 0f))
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.22f else 0.06f)),
+                        startY = h * 0.65f,
+                        endY = h
+                    ),
+                    topLeft = Offset(0f, h * 0.65f),
+                    size = Size(w, h * 0.35f)
+                )
+            }
+            drawContent()
+            if (!mono) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.07f),
+                    topLeft = Offset(pad, pad),
+                    size = Size(w - pad * 2f, h - pad * 2f),
+                    cornerRadius = CornerRadius(maxOf(cr - pad, 0f)),
+                    style = Stroke(width = 0.8.dp.toPx())
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = if (dark) 0.38f else 0.80f),
+                    start = Offset(cr * 0.8f, 1.dp.toPx()),
+                    end = Offset(w - cr * 0.8f, 1.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val borderBrush: Brush = if (borderColor != null) {
+                val a = borderColor.alpha
+                Brush.linearGradient(
+                    listOf(
+                        borderColor.copy(alpha = minOf(1f, a * 1.35f)),
+                        borderColor.copy(alpha = a * 0.65f)
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(w, h)
+                )
+            } else palette.liquidGlassBorder
+            drawOutline(outline, borderBrush, style = Stroke(width = (2f + 0.6f * e).dp.toPx()))
         }
-        .then(
-            if (borderColor != null) Modifier.border(1.dp, borderColor, shape)
-            else Modifier.border(1.dp, palette.liquidGlassBorder, shape)
-        )
 }
 
 /**
