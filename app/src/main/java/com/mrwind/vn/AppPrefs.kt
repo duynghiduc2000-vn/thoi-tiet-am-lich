@@ -63,8 +63,15 @@ data class CungPhiProfile(
     val month: Int,
     val year: Int,
     val isMale: Boolean,
+    /** Người thứ hai (tùy chọn) để xem hợp hướng chung. partnerYear = 0: không có. */
+    val partnerDay: Int = 0,
+    val partnerMonth: Int = 0,
+    val partnerYear: Int = 0,
+    val partnerIsMale: Boolean = false,
     val savedAt: Long = System.currentTimeMillis()
-)
+) {
+    val hasPartner: Boolean get() = partnerYear != 0
+}
 
 data class WeatherCache(
     val locationName: String = "Chưa có vị trí",
@@ -696,6 +703,10 @@ object AppPrefs {
                         month = m,
                         year = y,
                         isMale = o.optBoolean("isMale", true),
+                        partnerDay = o.optInt("pDay", 0),
+                        partnerMonth = o.optInt("pMonth", 0),
+                        partnerYear = o.optInt("pYear", 0),
+                        partnerIsMale = o.optBoolean("pIsMale", false),
                         savedAt = o.optLong("savedAt", 0L)
                     )
                 )
@@ -715,6 +726,10 @@ object AppPrefs {
             o.put("month", p.month)
             o.put("year", p.year)
             o.put("isMale", p.isMale)
+            o.put("pDay", p.partnerDay)
+            o.put("pMonth", p.partnerMonth)
+            o.put("pYear", p.partnerYear)
+            o.put("pIsMale", p.partnerIsMale)
             o.put("savedAt", p.savedAt)
             arr.put(o)
         }

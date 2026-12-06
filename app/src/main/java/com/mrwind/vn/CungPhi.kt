@@ -172,6 +172,40 @@ object CungPhiEngine {
         return rows
     }
 
+    /** Màu hợp (bản mệnh và hành sinh ra mình) và màu nên hạn chế (hành khắc mình) theo hành của cung. */
+    fun colorAdvice(r: CungPhiResult): Pair<String, String> = when (r.elementName) {
+        "Kim" -> "Trắng, xám, ghi, ánh kim; thêm vàng, nâu" to "Đỏ, hồng, cam, tím"
+        "Mộc" -> "Xanh lá; thêm xanh dương, đen" to "Trắng, xám, ánh kim"
+        "Thủy" -> "Xanh dương, đen; thêm trắng, xám" to "Vàng, nâu"
+        "Hỏa" -> "Đỏ, hồng, cam, tím; thêm xanh lá" to "Xanh dương, đen"
+        else -> "Vàng, nâu; thêm đỏ, hồng, cam, tím" to "Xanh lá"
+    }
+
+    /** Các hướng tốt cho cả hai người, sắp theo độ tốt (Sinh Khí cao nhất). Khác nhóm Đông/Tây thì rỗng. */
+    fun sharedGoodDirections(a: CungPhiResult, b: CungPhiResult): List<Int> =
+        (0 until 8).filter { a.starByDirection[it] < 4 && b.starByDirection[it] < 4 }
+            .sortedBy { a.starByDirection[it] + b.starByDirection[it] }
+
+    /** Các dòng kết quả hợp hướng cho hai người: (tiêu đề, nội dung). */
+    fun compatibilityRows(a: CungPhiResult, b: CungPhiResult): List<Pair<String, String>> {
+        val rows = mutableListOf<Pair<String, String>>()
+        rows += "Cung của hai người" to
+            "${a.trigramName} (${a.groupName}) và ${b.trigramName} (${b.groupName})"
+        rows += "Đánh giá" to compatibilityText(a, b)
+        val shared = sharedGoodDirections(a, b)
+        if (shared.isNotEmpty()) {
+            val best = DIRECTION_NAME[shared.first()]
+            rows += "Hướng tốt chung" to shared.joinToString(", ") { DIRECTION_NAME[it] } +
+                ". Nên ưu tiên hướng $best cho cửa chính, phòng khách và bếp chung."
+        } else {
+            rows += "Hướng tốt chung" to "Không có hướng nào tốt cho cả hai. " +
+                "Cửa chính nên theo người chủ gia đình (${DIRECTION_NAME[dirOfStar(a, 0)]} nếu theo người thứ nhất, " +
+                "${DIRECTION_NAME[dirOfStar(b, 0)]} nếu theo người thứ hai); " +
+                "phòng ngủ và bàn làm việc mỗi người dùng hướng hợp mệnh của mình."
+        }
+        return rows
+    }
+
     /** Hai người cùng nhóm Đông hoặc cùng nhóm Tây thì hợp hướng nhà chung. */
     fun compatibilityText(a: CungPhiResult, b: CungPhiResult): String =
         if (a.eastGroup == b.eastGroup) {

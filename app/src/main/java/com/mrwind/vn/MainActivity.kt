@@ -9124,7 +9124,7 @@ private fun BatTuSection(
 private fun cungPhiProfileLabel(p: CungPhiProfile): String {
     val who = if (p.name.isNotBlank()) p.name else "Cung phi"
     val date = "${p.day.toString().padStart(2, '0')}/${p.month.toString().padStart(2, '0')}/${p.year}"
-    return "$who • $date • ${if (p.isMale) "Nam" else "Nữ"}"
+    return "$who • $date • ${if (p.isMale) "Nam" else "Nữ"}" + if (p.hasPartner) " + 1 người" else ""
 }
 
 private val CUNG_PHI_GOOD_COLOR = Color(0xFF43A047)
@@ -9133,13 +9133,22 @@ private val CUNG_PHI_BAD_COLOR = Color(0xFFE53935)
 /** Thứ tự 9 ô la bàn theo hàng, Bắc ở trên: Tây Bắc, Bắc, Đông Bắc / Tây, giữa, Đông / Tây Nam, Nam, Đông Nam. -1 là ô giữa. */
 private val CUNG_PHI_GRID_ORDER = intArrayOf(7, 0, 1, 6, -1, 2, 5, 4, 3)
 
-private fun buildCungPhiCardData(r: CungPhiResult, name: String): CungPhiCardData {
+private fun buildCungPhiCardData(r: CungPhiResult, name: String, partner: CungPhiResult? = null): CungPhiCardData {
     val who = (if (name.isNotBlank()) "$name • " else "") + (if (r.isMale) "Nam" else "Nữ")
     val cells = listOf(7, 0, 1, 6, 2, 5, 4, 3).map { dir ->
         val star = r.starByDirection[dir]
         CungPhiCardCell(CungPhiEngine.DIRECTION_NAME[dir], CungPhiEngine.STAR_NAME[star], star < 4)
     }
-    val rows = CungPhiEngine.summaryRows(r).filter { it.first == "Cung phi" || it.first == "Gợi ý" }
+    val rows = CungPhiEngine.summaryRows(r).filter { it.first == "Cung phi" || it.first == "Gợi ý" }.toMutableList()
+    rows.add(1, "Màu hợp mệnh" to CungPhiEngine.colorAdvice(r).first)
+    if (partner != null) {
+        val shared = CungPhiEngine.sharedGoodDirections(r, partner)
+        rows += "Hợp hướng với ${partner.trigramName}" to if (shared.isNotEmpty()) {
+            "Cùng ${r.groupName}, nên ưu tiên hướng ${CungPhiEngine.DIRECTION_NAME[shared.first()]} cho cửa chính và bếp chung."
+        } else {
+            "Khác nhóm (${r.groupName} và ${partner.groupName}), mỗi người dùng hướng hợp mệnh cho phòng riêng."
+        }
+    }
     return CungPhiCardData(
         ownerLine = who,
         yearLine = "Năm tính: ${r.effectiveYear} • ${r.groupName}",
@@ -9396,11 +9405,25 @@ private fun CungPhiSection(
     var isLunarInput by remember { mutableStateOf(false) }
     var leapMonth by remember { mutableStateOf(false) }
     var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
+    var withPartner by remember { mutableStateOf(false) }
+    var pDayText by remember { mutableStateOf("") }
+    var pMonthText by remember { mutableStateOf("") }
+    var pYearText by remember { mutableStateOf("") }
+    var pGenderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
     var formError by remember { mutableStateOf<String?>(null) }
     var isSavingCard by remember { mutableStateOf(false) }
     var selectedDir by remember { mutableStateOf(-1) }
 
     val activeProfile = history.firstOrNull { it.id == activeId }
+    val partnerResult = remember(activeProfile) {
+        activeProfile?.takeIf { it.hasPartner }?.let {
+            try {
+                CungPhiEngine.calculate(it.partnerDay, it.partnerMonth, it.partnerYear, it.partnerIsMale)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
     val result = remember(activeProfile) {
         activeProfile?.let {
             try {
@@ -9418,7 +9441,7 @@ private fun CungPhiSection(
         scope.launch {
             isSavingCard = true
             val ok = try {
-                val bmp = ShareCardHelper.renderCungPhiAsync(context, buildCungPhiCardData(r, activeProfile?.name ?: ""))
+                val bmp = ShareCardHelper.renderCungPhiAsync(context, buildCungPhiCardData(r, activeProfile?.name ?: "", partnerResult))
                 ShareCardHelper.saveToGalleryAsync(context, bmp, "CungPhi")
             } catch (e: Exception) {
                 false
@@ -9459,7 +9482,7 @@ private fun CungPhiSection(
         scope.launch {
             isSavingCard = true
             val ok = try {
-                val bmp = ShareCardHelper.renderCungPhiAsync(context, buildCungPhiCardData(r, activeProfile?.name ?: ""))
+                val bmp = ShareCardHelper.renderCungPhiAsync(context, buildCungPhiCardData(r, activeProfile?.name ?: "", partnerResult))
                 CardSharer.share(context, bmp, "CungPhi")
             } catch (e: Exception) {
                 false
@@ -9513,18 +9536,75 @@ private fun CungPhiSection(
             return
         }
 
+        var pd2 = 0
+        var pm2 = 0
+        var py2 = 0
+        var pMale = false
+        if (withPartner) {
+            val pdIn = pDayText.toIntOrNull() ?: 0
+            val pmIn = pMonthText.toIntOrNull() ?: 0
+            val pyIn = pYearText.toIntOrNull() ?: 0
+            if (pyIn !in 1900..curYear || pmIn !in 1..12 || pdIn !in 1..31) {
+                formError = "Vui lòng nhập ngày sinh hợp lệ cho người thứ hai (năm 1900–$curYear)."
+                return
+            }
+            val pGender = pGenderChoice
+            if (pGender == null) {
+                formError = "Vui lòng chọn giới tính cho người thứ hai."
+                return
+            }
+            var psd = pdIn
+            var psm = pmIn
+            var psy = pyIn
+            if (isLunarInput) {
+                val solar2 = lunarToSolarOrNull(pdIn, pmIn, pyIn, false)
+                if (solar2 == null) {
+                    formError = "Ngày Âm lịch của người thứ hai không tồn tại (nếu sinh tháng nhuận, hãy nhập ngày Dương lịch)."
+                    return
+                }
+                psd = solar2.first
+                psm = solar2.second
+                psy = solar2.third
+            }
+            try {
+                val cal2 = trueCalendar(tz).apply {
+                    isLenient = false
+                    set(Calendar.YEAR, psy)
+                    set(Calendar.MONTH, psm - 1)
+                    set(Calendar.DAY_OF_MONTH, psd)
+                }
+                if (cal2.timeInMillis > TrueTime.now()) {
+                    formError = "Ngày sinh của người thứ hai không thể ở tương lai."
+                    return
+                }
+            } catch (_: Exception) {
+                formError = "Ngày tháng năm sinh của người thứ hai không tồn tại."
+                return
+            }
+            pd2 = psd
+            pm2 = psm
+            py2 = psy
+            pMale = pGender == AuspiciousGender.MALE
+        }
+
         val p = CungPhiProfile(
             id = System.currentTimeMillis().toString(),
             name = nameText.trim(),
             day = sd,
             month = sm,
             year = sy,
-            isMale = gender == AuspiciousGender.MALE
+            isMale = gender == AuspiciousGender.MALE,
+            partnerDay = pd2,
+            partnerMonth = pm2,
+            partnerYear = py2,
+            partnerIsMale = pMale
         )
         val merged = (
             listOf(p) + history.filterNot {
                 it.day == p.day && it.month == p.month && it.year == p.year &&
-                    it.isMale == p.isMale && it.name == p.name
+                    it.isMale == p.isMale && it.name == p.name &&
+                    it.partnerDay == p.partnerDay && it.partnerMonth == p.partnerMonth &&
+                    it.partnerYear == p.partnerYear && it.partnerIsMale == p.partnerIsMale
             }
             ).take(10)
         AppPrefs.saveCungPhiHistory(context, merged)
@@ -9680,6 +9760,100 @@ private fun CungPhiSection(
                                         tint = iconTint,
                                         modifier = Modifier.size(22.dp)
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    GlassPillButton(
+                        onClick = {
+                            withPartner = !withPartner
+                            formError = null
+                        },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = if (withPartner) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                        cornerRadius = 14.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                    ) {
+                        Text(
+                            if (withPartner) "Đã thêm người thứ hai (chạm để bỏ)" else "Thêm người thứ hai để xem hợp hướng chung",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    if (withPartner) {
+                        Text(
+                            "Người thứ hai (vợ, chồng, người thân sống chung nhà). Dùng chung kiểu Dương hoặc Âm lịch ở trên.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            ModernTextField(
+                                value = pDayText,
+                                onValueChange = { pDayText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                                label = "Ngày sinh",
+                                accentColor = accentColor,
+                                palette = palette,
+                                marqueeLabel = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ModernTextField(
+                                value = pMonthText,
+                                onValueChange = { pMonthText = it.filter { ch -> ch.isDigit() }.take(2); formError = null },
+                                label = "Tháng sinh",
+                                accentColor = accentColor,
+                                palette = palette,
+                                marqueeLabel = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ModernTextField(
+                                value = pYearText,
+                                onValueChange = { pYearText = it.filter { ch -> ch.isDigit() }.take(4); formError = null },
+                                label = "Năm sinh",
+                                accentColor = accentColor,
+                                palette = palette,
+                                marqueeLabel = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "Giới tính người thứ hai",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
+                                    val isSel = pGenderChoice == g
+                                    GlassPillButton(
+                                        onClick = {
+                                            pGenderChoice = g
+                                            formError = null
+                                        },
+                                        accentColor = accentColor,
+                                        palette = palette,
+                                        style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                        cornerRadius = 14.dp,
+                                        contentPadding = PaddingValues(0.dp),
+                                        labelTextStyle = false,
+                                        modifier = Modifier.size(46.dp)
+                                    ) {
+                                        GenderSymbolIcon(
+                                            gender = g,
+                                            tint = if (isSel) palette.onAccentText else accentColor,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -9845,6 +10019,34 @@ private fun CungPhiSection(
                     HorizontalDivider(color = palette.border)
                     CungPhiEngine.adviceRows(r).forEach { (title, body) ->
                         BatTuInfoBlock(title, body, palette)
+                    }
+                    val colors = CungPhiEngine.colorAdvice(r)
+                    BatTuInfoBlock("Màu hợp mệnh (hành ${r.elementName})", colors.first, palette)
+                    BatTuInfoBlock("Màu nên hạn chế", colors.second, palette)
+                    if (partnerResult != null) {
+                        HorizontalDivider(color = palette.border)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GenderSymbolIcon(
+                                gender = if (partnerResult.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
+                                tint = accentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                "Hợp hướng với người thứ hai",
+                                color = accentColor,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+                        CungPhiEngine.compatibilityRows(r, partnerResult).forEach { (title, body) ->
+                            BatTuInfoBlock(title, body, palette)
+                        }
+                        BatTuInfoBlock(
+                            "Hướng tốt của người thứ hai",
+                            (0 until 4).joinToString("\n") { "• ${CungPhiEngine.starLine(partnerResult, it)}" },
+                            palette
+                        )
                     }
 
                     Text(
