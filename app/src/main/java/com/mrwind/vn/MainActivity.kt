@@ -6758,6 +6758,15 @@ private fun RadioDot(selected: Boolean, color: Color, size: androidx.compose.ui.
     }
 }
 
+/** Màu tên thẻ: thẻ đóng dùng màu chữ thường, thẻ mở ngả sang tông sáng của màu chủ đề. */
+private fun cardTitleColor(palette: AdaptivePalette, accentColor: Color, expanded: Boolean): Color =
+    when {
+        !expanded -> palette.textPrimary
+        palette.isMono -> accentColor // Amoled: đúng màu chủ đề, đồng bộ với viền
+        palette.isDark -> androidx.compose.ui.graphics.lerp(accentColor, Color.White, 0.45f)
+        else -> androidx.compose.ui.graphics.lerp(accentColor, Color.Black, 0.25f)
+    }
+
 /** Tên thứ trong tuần của một ngày dương lịch (dùng cho kết quả Âm sang Dương). */
 private fun weekdayNameVi(day: Int, month: Int, year: Int): String {
     return when ((jdFromDate(day, month, year) + 1) % 7) {
@@ -20535,17 +20544,6 @@ private fun Modifier.glassHeaderSurface(
     val closedBorder: Brush =
         if (mono) SolidColor(Color.White.copy(alpha = 0.32f)) else palette.liquidGlassBorder
     return this
-        // Quầng sáng mỏng bên ngoài viền khi thẻ mở (không có ở Amoled)
-        .drawBehind {
-            if (!mono && e > 0.01f) {
-                val o = shape.createOutline(size, layoutDirection, this)
-                drawOutline(
-                    o,
-                    SolidColor(accentColor.copy(alpha = 0.22f * e)),
-                    style = Stroke(width = 5.dp.toPx())
-                )
-            }
-        }
         .clip(shape)
         .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.62f else 0.42f))
         .background(palette.liquidGlassBrush)
@@ -20555,11 +20553,18 @@ private fun Modifier.glassHeaderSurface(
             val pad = 2.dp.toPx()
             val cr = minOf(h / 2f, 18.dp.toPx())
             if (!mono) {
-                if (e > 0f) drawRect(accentColor.copy(alpha = 0.10f * e))
+                if (e > 0f) drawRect(accentColor.copy(alpha = 0.20f * e))
                 val sheenH = minOf(h * 0.5f, 40.dp.toPx())
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = sheenBase * (1f + 0.5f * e)), Color.Transparent),
+                        listOf(
+                            androidx.compose.ui.graphics.lerp(
+                                Color.White.copy(alpha = sheenBase),
+                                accentColor.copy(alpha = 0.16f),
+                                e
+                            ),
+                            Color.Transparent
+                        ),
                         startY = pad,
                         endY = pad + sheenH
                     ),
@@ -20587,20 +20592,24 @@ private fun Modifier.glassHeaderSurface(
                     style = Stroke(width = 0.8.dp.toPx())
                 )
                 drawLine(
-                    color = Color.White.copy(alpha = if (palette.isDark) 0.35f else 0.80f),
+                    color = Color.White.copy(alpha = (if (palette.isDark) 0.35f else 0.80f) * (1f - e)),
                     start = Offset(cr, 1.dp.toPx()),
                     end = Offset(w - cr, 1.dp.toPx()),
                     strokeWidth = 1.dp.toPx()
                 )
             }
             val outline = shape.createOutline(size, layoutDirection, this)
-            drawOutline(outline, closedBorder, alpha = 1f - e, style = Stroke(width = 2.4.dp.toPx()))
-            drawOutline(
-                outline,
-                SolidColor(accentColor.copy(alpha = 0.85f)),
-                alpha = e,
-                style = Stroke(width = 3.0.dp.toPx())
-            )
+            // Giao diện thường: viền không đổi màu khi mở (thẻ mở nổi bằng nền, tên và chấm).
+            // Amoled: thẻ mở có viền màu chủ đề.
+            drawOutline(outline, closedBorder, alpha = 1f - (if (mono) e else 0f), style = Stroke(width = 2.4.dp.toPx()))
+            if (mono && e > 0f) {
+                drawOutline(
+                    outline,
+                    SolidColor(accentColor.copy(alpha = 0.85f)),
+                    alpha = e,
+                    style = Stroke(width = 3.0.dp.toPx())
+                )
+            }
             val sv = sweep.value
             if (!mono && sv > 0f && sv < 1f) {
                 val bandW = w * 0.28f
@@ -20781,6 +20790,9 @@ private fun CompactDualCard(
                 Box(
                     modifier = Modifier
                         .size(8.dp)
+                        .drawBehind {
+                            if (expanded) drawCircle(accentColor.copy(alpha = 0.25f), radius = 8.dp.toPx())
+                        }
                         .clip(CircleShape)
                         .background(if (expanded) accentColor else palette.textSecondary.copy(alpha = 0.55f))
                 )
@@ -20789,7 +20801,7 @@ private fun CompactDualCard(
                     text = title,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
+                    color = cardTitleColor(palette, accentColor, expanded),
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Clip,
@@ -20890,6 +20902,9 @@ internal fun CollapsibleSectionCard(
                     Box(
                         modifier = Modifier
                             .size(8.dp)
+                            .drawBehind {
+                                if (expanded) drawCircle(accentColor.copy(alpha = 0.25f), radius = 8.dp.toPx())
+                            }
                             .clip(CircleShape)
                             .background(if (expanded) accentColor else palette.textSecondary.copy(alpha = 0.55f))
                     )
@@ -20898,7 +20913,7 @@ internal fun CollapsibleSectionCard(
                         text = title,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
+                        color = cardTitleColor(palette, accentColor, expanded),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Clip,
