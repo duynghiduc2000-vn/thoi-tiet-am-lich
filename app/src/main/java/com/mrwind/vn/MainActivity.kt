@@ -200,6 +200,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -13661,9 +13662,7 @@ fun ThoiTietAmLichApp() {
                                         contentColor = palette.textPrimary,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .background(palette.liquidGlassBrush)
-                                            .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                                            .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
                                             Row(
@@ -14442,9 +14441,7 @@ fun ThoiTietAmLichApp() {
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .bringIntoViewRequester(lookupSectionBringIntoView)
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .background(palette.liquidGlassBrush)
-                                            .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                                            .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
                                             // 2 nút chọn chế độ tra cứu
@@ -14775,9 +14772,7 @@ fun ThoiTietAmLichApp() {
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .bringIntoViewRequester(ageSectionBringIntoView)
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .background(palette.liquidGlassBrush)
-                                            .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                                            .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
                                             Text(
@@ -15110,9 +15105,7 @@ fun ThoiTietAmLichApp() {
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .bringIntoViewRequester(bdaySectionBringIntoView)
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .background(palette.liquidGlassBrush)
-                                            .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                                            .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
                                             Text(
@@ -15304,9 +15297,7 @@ fun ThoiTietAmLichApp() {
                                         contentColor = palette.textPrimary,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .background(palette.liquidGlassBrush)
-                                            .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                                            .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
                                             FlatSwitchRow(
@@ -20505,26 +20496,174 @@ private fun rememberCardBounceScale(
  * lớp kính mờ + gradient liquidGlass + vệt sáng phía trên + viền gradient.
  * Khi mở rộng (expanded) viền chuyển sang màu nhấn.
  */
+@Composable
 private fun Modifier.glassHeaderSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     expanded: Boolean,
     shape: androidx.compose.ui.graphics.Shape
 ): Modifier {
-    val sheenTop = if (palette.isMono) 0f else if (palette.isDark) 0.16f else 0.50f
-    val borderBrush: Brush =
-        if (expanded) androidx.compose.ui.graphics.SolidColor(accentColor.copy(alpha = 0.70f))
-        else palette.liquidGlassBorder
+    val mono = palette.isMono
+    // e: 0 = thẻ đóng, 1 = thẻ mở (chuyển mượt)
+    val e by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(260),
+        label = "glass_header_expand"
+    )
+    // Vệt sáng quét ngang một lần khi thẻ vừa mở (không chạy lúc thẻ mới hiện ra)
+    val sweep = remember { Animatable(0f) }
+    var firstRun by remember { mutableStateOf(true) }
+    LaunchedEffect(expanded) {
+        sweep.snapTo(0f)
+        if (firstRun) {
+            firstRun = false
+            return@LaunchedEffect
+        }
+        if (expanded && !mono) sweep.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+    }
+    val sheenBase = if (mono) 0f else if (palette.isDark) 0.16f else 0.50f
+    val shadowAlpha = if (mono) 0f else if (palette.isDark) 0.20f else 0.07f
+    // Amoled: viền trắng rất mảnh, không gradient xám
+    val closedBorder: Brush =
+        if (mono) SolidColor(Color.White.copy(alpha = 0.32f)) else palette.liquidGlassBorder
     return this
+        // Quầng sáng mỏng bên ngoài viền khi thẻ mở (không có ở Amoled)
+        .drawBehind {
+            if (!mono && e > 0.01f) {
+                val o = shape.createOutline(size, layoutDirection, this)
+                drawOutline(
+                    o,
+                    SolidColor(accentColor.copy(alpha = 0.22f * e)),
+                    style = Stroke(width = 5.dp.toPx())
+                )
+            }
+        }
         .clip(shape)
-        .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.55f else 0.35f))
+        .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.62f else 0.42f))
         .background(palette.liquidGlassBrush)
-        .background(
-            Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = sheenTop), Color.Transparent)
+        .drawWithContent {
+            val w = size.width
+            val h = size.height
+            val pad = 2.dp.toPx()
+            val cr = minOf(h / 2f, 18.dp.toPx())
+            if (!mono) {
+                if (e > 0f) drawRect(accentColor.copy(alpha = 0.10f * e))
+                val sheenH = minOf(h * 0.5f, 40.dp.toPx())
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = sheenBase * (1f + 0.5f * e)), Color.Transparent),
+                        startY = pad,
+                        endY = pad + sheenH
+                    ),
+                    topLeft = Offset(pad, pad),
+                    size = Size(w - pad * 2f, sheenH),
+                    cornerRadius = CornerRadius(cr)
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = shadowAlpha)),
+                        startY = h * 0.7f,
+                        endY = h
+                    ),
+                    topLeft = Offset(0f, h * 0.7f),
+                    size = Size(w, h * 0.3f)
+                )
+            }
+            drawContent()
+            if (!mono) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.07f),
+                    topLeft = Offset(pad, pad),
+                    size = Size(w - pad * 2f, h - pad * 2f),
+                    cornerRadius = CornerRadius(maxOf(cr - pad, 0f)),
+                    style = Stroke(width = 0.8.dp.toPx())
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = if (palette.isDark) 0.35f else 0.80f),
+                    start = Offset(cr, 1.dp.toPx()),
+                    end = Offset(w - cr, 1.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            val outline = shape.createOutline(size, layoutDirection, this)
+            drawOutline(outline, closedBorder, alpha = 1f - e, style = Stroke(width = 2.4.dp.toPx()))
+            drawOutline(
+                outline,
+                SolidColor(accentColor.copy(alpha = 0.85f)),
+                alpha = e,
+                style = Stroke(width = 3.0.dp.toPx())
             )
-        )
-        .border(if (expanded) 1.5.dp else 1.2.dp, borderBrush, shape)
+            val sv = sweep.value
+            if (!mono && sv > 0f && sv < 1f) {
+                val bandW = w * 0.28f
+                val x = -bandW + (w + bandW * 2f) * sv
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.35f),
+                            Color.Transparent
+                        ),
+                        startX = x,
+                        endX = x + bandW
+                    ),
+                    topLeft = Offset(x, 0f),
+                    size = Size(bandW, h)
+                )
+            }
+        }
+}
+
+/**
+ * Nền kính cho phần mở rộng bên dưới thẻ tên (ô nhập liệu...): cùng kiểu với thẻ tên đang mở
+ * (nền ngả màu chủ đề, vệt sáng phía trên, viền màu chủ đề, quầng sáng mỏng). Amoled: đen tuyền + viền màu chủ đề.
+ */
+private fun Modifier.glassPanelSurface(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    shape: androidx.compose.ui.graphics.Shape
+): Modifier {
+    val mono = palette.isMono
+    val sheenBase = if (mono) 0f else if (palette.isDark) 0.10f else 0.40f
+    return this
+        .drawBehind {
+            if (!mono) {
+                val o = shape.createOutline(size, layoutDirection, this)
+                drawOutline(o, SolidColor(accentColor.copy(alpha = 0.14f)), style = Stroke(width = 5.dp.toPx()))
+            }
+        }
+        .clip(shape)
+        .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.62f else 0.42f))
+        .background(palette.liquidGlassBrush)
+        .drawWithContent {
+            val w = size.width
+            val pad = 2.dp.toPx()
+            if (!mono) {
+                drawRect(accentColor.copy(alpha = 0.08f))
+                val sheenH = 44.dp.toPx()
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = sheenBase), Color.Transparent),
+                        startY = pad,
+                        endY = pad + sheenH
+                    ),
+                    topLeft = Offset(pad, pad),
+                    size = Size(w - pad * 2f, sheenH),
+                    cornerRadius = CornerRadius(22.dp.toPx())
+                )
+            }
+            drawContent()
+            if (!mono) {
+                drawLine(
+                    color = Color.White.copy(alpha = if (palette.isDark) 0.30f else 0.80f),
+                    start = Offset(24.dp.toPx(), 1.dp.toPx()),
+                    end = Offset(w - 24.dp.toPx(), 1.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            val outline = shape.createOutline(size, layoutDirection, this)
+            drawOutline(outline, SolidColor(accentColor.copy(alpha = 0.75f)), style = Stroke(width = 2.8.dp.toPx()))
+        }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -20751,9 +20890,7 @@ internal fun CollapsibleSectionCard(
                 contentColor = palette.textPrimary,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(palette.liquidGlassBrush)
-                    .border(1.3.dp, accentColor.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                    .glassPanelSurface(palette, accentColor, RoundedCornerShape(24.dp))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     content()
