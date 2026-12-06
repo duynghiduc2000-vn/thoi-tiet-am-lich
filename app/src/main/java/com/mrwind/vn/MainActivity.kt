@@ -11216,6 +11216,28 @@ fun ThoiTietAmLichApp() {
     var searchResults by remember { mutableStateOf<List<WeatherService.SearchLocationResult>>(emptyList()) }
     var locationSearchMsg by remember { mutableStateOf<String?>(null) }
 
+    // Gợi ý địa điểm ngay khi đang gõ (đợi ngừng gõ ~0,45 giây mới tìm để đỡ gọi mạng liên tục).
+    // Nút "Tìm" vẫn dùng được như cũ.
+    LaunchedEffect(locationQuery, autoLocation) {
+        if (autoLocation) return@LaunchedEffect
+        val q = locationQuery.trim()
+        if (q.length < 2) {
+            searchResults = emptyList()
+            locationSearchMsg = null
+            return@LaunchedEffect
+        }
+        delay(450)
+        isSearchingLocation = true
+        locationSearchMsg = null
+        try {
+            val found = WeatherService.searchLocationsByName(q)
+            searchResults = found
+            if (found.isEmpty()) locationSearchMsg = "Không tìm thấy địa điểm phù hợp."
+        } finally {
+            isSearchingLocation = false
+        }
+    }
+
     var lookupDayInput by remember { mutableStateOf("") }
     var lookupMonthInput by remember { mutableStateOf("") }
     var lookupYearInput by remember { mutableStateOf("") }
