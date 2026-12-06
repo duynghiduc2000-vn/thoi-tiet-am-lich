@@ -7979,6 +7979,176 @@ private fun BatTuInfoBlock(title: String, body: String, palette: AdaptivePalette
     }
 }
 
+/** Phần mở rộng (mức C) của lá số: Hợp-Xung-Hình-Hại, Thần sát, Đại vận, Lưu niên. Không đưa vào thẻ ảnh chia sẻ. */
+@Composable
+private fun BatTuExtrasContent(
+    extras: BatTuExtras,
+    accentColor: Color,
+    palette: AdaptivePalette
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // --- Hợp - Xung - Hình - Hại ---
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "Hợp – Xung – Hình – Hại trong lá số",
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "Hợp: gắn kết, hỗ trợ • Xung: va chạm, biến động • Hình, Hại: trắc trở, hiểu lầm nhỏ.",
+                color = palette.textSecondary.copy(alpha = 0.85f),
+                fontSize = 11.sp
+            )
+            if (extras.relations.isEmpty()) {
+                Text(
+                    "Không có quan hệ nổi bật giữa các trụ.",
+                    color = palette.textSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                extras.relations.forEach {
+                    Text("• $it", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        HorizontalDivider(color = palette.border)
+
+        // --- Thần sát ---
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "Thần sát",
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (extras.stars.isEmpty()) {
+                Text(
+                    "Chưa thấy thần sát phổ biến nào trong lá số.",
+                    color = palette.textSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                extras.stars.forEach { star ->
+                    Column {
+                        Text(
+                            "${star.name} — ${star.where}",
+                            color = accentColor,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            star.meaning,
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = palette.border)
+
+        // --- Đại vận ---
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "Đại vận (mỗi vận 10 năm)",
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "${extras.directionText}. ${extras.startText}.",
+                color = palette.textSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                extras.currentLuckText,
+                color = accentColor,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodySmall
+            )
+            extras.luckPillars.forEach { l ->
+                val shape = RoundedCornerShape(12.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(if (l.isCurrent) accentColor.copy(alpha = 0.14f) else Color.Transparent)
+                        .border(1.dp, if (l.isCurrent) accentColor.copy(alpha = 0.8f) else palette.border, shape)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        l.han,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = batTuElementColor(BatTuEngine.stemElement(l.stem))
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "${l.canChi} • ${l.god}",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        )
+                        Text(
+                            "Từ năm ${l.startYear} • khoảng ${l.startAge} tuổi",
+                            color = palette.textSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                    if (l.isCurrent) {
+                        Text("hiện tại", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = palette.border)
+
+        // --- Lưu niên ---
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Lưu niên (năm nay và năm tới)",
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodySmall
+            )
+            extras.yearLucks.forEach { y ->
+                Column {
+                    Text(
+                        "Năm ${y.year} ${y.canChi} • ${y.stemGod} / ${y.branchGod}",
+                        color = accentColor,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Can năm là ${y.stemGod}: ${y.meaning}",
+                        color = palette.textSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (y.relations.isEmpty()) {
+                        Text(
+                            "Không va chạm đáng kể với các trụ trong lá số.",
+                            color = palette.textSecondary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        y.relations.forEach {
+                            Text("• $it", color = palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            Text(
+                "Năm Bát Tự đổi tại Lập Xuân. Đại vận, Lưu niên và Thần sát chỉ mang tính tham khảo, không thay thế luận đoán của chuyên gia.",
+                color = palette.textSecondary.copy(alpha = 0.75f),
+                fontSize = 11.sp
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BatTuSection(
@@ -8012,6 +8182,7 @@ private fun BatTuSection(
     var trueSolar by remember { mutableStateOf(false) }
     var lonText by remember { mutableStateOf("105.8") }
     var tzChoice by remember { mutableStateOf(7.0) }
+    var showExtras by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var isSavingCard by remember { mutableStateOf(false) }
 
@@ -8751,6 +8922,44 @@ private fun BatTuSection(
                     )
                     BatTuInfoBlock("Sức mạnh Nhật chủ", BatTuEngine.strengthText(c), palette)
                     BatTuInfoBlock("Dụng thần gợi ý", BatTuEngine.favorableText(c), palette, bodyColor = accentColor)
+
+                    // --- Mức C: Đại vận, Lưu niên, Thần sát, Hợp-Xung-Hình-Hại (chỉ hiện trên màn hình, không vào thẻ ảnh) ---
+                    GlassPillButton(
+                        onClick = { showExtras = !showExtras },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = if (showExtras) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (showExtras) "Ẩn Đại vận, Lưu niên & Thần sát" else "Xem Đại vận, Lưu niên & Thần sát",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (showExtras) {
+                        val todayCal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                        val ty = todayCal.get(Calendar.YEAR)
+                        val tm = todayCal.get(Calendar.MONTH) + 1
+                        val td = todayCal.get(Calendar.DAY_OF_MONTH)
+                        val extras = remember(c, ty, tm, td) {
+                            try {
+                                BatTuEngine.extras(c, ty, tm, td)
+                            } catch (_: Exception) {
+                                null
+                            }
+                        }
+                        if (extras != null) {
+                            BatTuExtrasContent(extras, accentColor, palette)
+                        } else {
+                            Text(
+                                "Không tính được phần mở rộng cho lá số này.",
+                                color = palette.textSecondary,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
 
                     if (c.notes.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
