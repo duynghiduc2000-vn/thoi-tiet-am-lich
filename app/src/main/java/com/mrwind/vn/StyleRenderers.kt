@@ -941,12 +941,13 @@ object Vietnam2Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
         views.setTextColor(R.id.w_desc, secondary)
 
-        // Hai sự kiện gần nhất (UpcomingEvents: sự kiện tự thêm trong 30 ngày tới đứng trước, không có mới đến lễ/kỷ niệm có sẵn).
+        // Ba sự kiện gần nhất (UpcomingEvents: sự kiện tự thêm trong 30 ngày tới đứng trước, không có mới đến lễ/kỷ niệm có sẵn).
         // Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
-        val events = try { UpcomingEvents.next(context, 2) } catch (_: Exception) { emptyList() }
+        val events = try { UpcomingEvents.next(context, 3) } catch (_: Exception) { emptyList() }
         val rows = arrayOf(
             intArrayOf(R.id.w_vn2_ev1, R.id.w_vn2_ev1_dot, R.id.w_vn2_ev1_t, R.id.w_vn2_ev1_d),
-            intArrayOf(R.id.w_vn2_ev2, R.id.w_vn2_ev2_dot, R.id.w_vn2_ev2_t, R.id.w_vn2_ev2_d)
+            intArrayOf(R.id.w_vn2_ev2, R.id.w_vn2_ev2_dot, R.id.w_vn2_ev2_t, R.id.w_vn2_ev2_d),
+            intArrayOf(R.id.w_vn2_ev3, R.id.w_vn2_ev3_dot, R.id.w_vn2_ev3_t, R.id.w_vn2_ev3_d)
         )
         val dayColor = if (dark) SAND_DARK else accent
         // Chip chứa cả hai dòng: cùng nền kính với hai chip kia; không có sự kiện thì ẩn cả chip
@@ -958,9 +959,10 @@ object Vietnam2Renderer : StyleRenderer {
             if (ev == null) { views.setViewVisibility(box, View.GONE); continue }
             views.setViewVisibility(box, View.VISIBLE)
             views.setInt(dotId, "setColorFilter", dayColor)
-            views.setTextViewText(titleId, ev.title)
+            // Ngày hiện ở cuối dòng (dd/MM) thay cho đếm ngược; bỏ ngày dính cuối tên ("... 22/12") cho khỏi lặp và đỡ bị cắt "…"
+            views.setTextViewText(titleId, ev.title.replace(Regex("\\s+\\d{1,2}/\\d{1,2}$"), ""))
             views.setTextColor(titleId, primary)
-            views.setTextViewText(daysId, if (ev.daysLeft <= 0) "Hôm nay" else "${ev.daysLeft} ngày")
+            views.setTextViewText(daysId, ev.dateText.take(5)) // "06/01/2027 · 29/11 ÂL" -> "06/01"
             views.setTextColor(daysId, dayColor)
         }
 
