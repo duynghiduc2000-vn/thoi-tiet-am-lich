@@ -1,7 +1,9 @@
 name: Xoa file thua
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - new-2
 
 permissions:
   contents: write
