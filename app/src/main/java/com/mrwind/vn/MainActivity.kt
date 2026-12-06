@@ -3629,8 +3629,8 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("lịch", "lịch tháng", "lịch âm", "tờ lịch", "xé lịch", "rằm", "mùng 1", "ngày giỗ", "ngày lễ", "hoàng đạo", "xem ngày")
     ),
     FeatureSearchTarget(
-        "Tra cứu lịch âm", MainTab.CALENDAR, ExpandableSection.LUNAR_LOOKUP, "lunar_and_age_row_section",
-        listOf("tra cứu", "lịch âm", "đổi ngày", "âm lịch", "dương lịch")
+        "Tra cứu ngày", MainTab.CALENDAR, ExpandableSection.LUNAR_LOOKUP, "lunar_and_age_row_section",
+        listOf("tra cứu", "tra cứu ngày", "lịch âm", "đổi ngày", "âm lịch", "dương lịch", "dương sang âm", "âm sang dương", "đổi âm dương")
     ),
     FeatureSearchTarget(
         "Tính tuổi", MainTab.CALENDAR, ExpandableSection.AGE_CALC, "lunar_and_age_row_section",
@@ -6515,7 +6515,8 @@ internal val ACCENT_OPTIONS = listOf(
 
 private data class LunarResultPopupData(
     val solarLabel: String,
-    val lunarSummary: String
+    val lunarSummary: String,
+    val title: String = "Thông báo lịch âm"
 )
 
 private data class AgeResultPopupData(
@@ -6735,6 +6736,38 @@ private fun canChiYear(lunarYear: Int): String {
     val yearCanIndex = (lunarYear + 6) % 10
     val yearChiIndex = (lunarYear + 8) % 12
     return "${CAN_NAMES[(yearCanIndex + 10) % 10]} ${CHI_NAMES[(yearChiIndex + 12) % 12]}"
+}
+
+/** Nút chọn dạng radio: vòng tròn, chọn rồi thì có chấm đặc ở giữa. */
+@Composable
+private fun RadioDot(selected: Boolean, color: Color, size: androidx.compose.ui.unit.Dp = 18.dp) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .border(1.8.dp, color, CircleShape)
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(size * 0.5f)
+                    .background(color, CircleShape)
+            )
+        }
+    }
+}
+
+/** Tên thứ trong tuần của một ngày dương lịch (dùng cho kết quả Âm sang Dương). */
+private fun weekdayNameVi(day: Int, month: Int, year: Int): String {
+    return when ((jdFromDate(day, month, year) + 1) % 7) {
+        0 -> "Chủ nhật"
+        1 -> "Thứ hai"
+        2 -> "Thứ ba"
+        3 -> "Thứ tư"
+        4 -> "Thứ năm"
+        5 -> "Thứ sáu"
+        else -> "Thứ bảy"
+    }
 }
 
 private fun convertSolarToLunarSummary(day: Int, month: Int, year: Int): String {
@@ -11255,6 +11288,8 @@ fun ThoiTietAmLichApp() {
     var lookupMonthInput by remember { mutableStateOf("") }
     var lookupYearInput by remember { mutableStateOf("") }
     var lookupError by remember { mutableStateOf<String?>(null) }
+    var lookupLunarToSolar by remember { mutableStateOf(false) }   // false: Dương sang Âm, true: Âm sang Dương
+    var lookupLeapMonth by remember { mutableStateOf(false) }
     var lunarHistory by remember { mutableStateOf(AppPrefs.getLunarHistory(context)) }
     var lunarResultPopup by remember { mutableStateOf<LunarResultPopupData?>(null) }
     var showHistoryClearedPopup by remember { mutableStateOf(false) }
@@ -12680,6 +12715,37 @@ fun ThoiTietAmLichApp() {
             solarLabel = "Dương lịch: $solarFormatted",
             lunarSummary = summary
         )
+    }
+
+    /** Âm sang Dương: trả về false nếu ngày âm không tồn tại. Lưu lịch sử theo ngày dương tìm được. */
+    fun performLunarToSolarLookup(lunarDay: Int, lunarMonth: Int, lunarYear: Int, leap: Boolean): Boolean {
+        val solar = lunarToSolarOrNull(lunarDay, lunarMonth, lunarYear, leap) ?: return false
+        val sd = solar.first
+        val sm = solar.second
+        val sy = solar.third
+        val lunarSummary = convertSolarToLunarSummary(sd, sm, sy)
+        val solarFormatted = "${sd.toString().padStart(2, '0')}/${sm.toString().padStart(2, '0')}/$sy"
+        val lunarFormatted = "$lunarDay/$lunarMonth/$lunarYear" + if (leap) " (nhuận)" else ""
+        val newItem = LunarLookupHistoryItem(
+            id = UUID.randomUUID().toString(),
+            solarDay = sd,
+            solarMonth = sm,
+            solarYear = sy,
+            lunarSummary = lunarSummary
+        )
+        val updatedHistory = (listOf(newItem) + lunarHistory.filterNot {
+            it.solarDay == sd && it.solarMonth == sm && it.solarYear == sy
+        }).take(20)
+        lunarHistory = updatedHistory
+        AppPrefs.saveLunarHistory(context, updatedHistory)
+        val canChiPart = lunarSummary.substringAfter(" • ", "")
+        lunarResultPopup = LunarResultPopupData(
+            solarLabel = "Âm lịch: $lunarFormatted",
+            lunarSummary = "Dương lịch: ${weekdayNameVi(sd, sm, sy)}, ngày $solarFormatted" +
+                if (canChiPart.isNotEmpty()) " • $canChiPart" else "",
+            title = "Thông báo ngày dương"
+        )
+        return true
     }
 
     fun performAgeCalculation(day: Int, month: Int, year: Int) {
@@ -14122,14 +14188,11 @@ fun ThoiTietAmLichApp() {
                                                 color = palette.textSecondary
                                             )
                                         }
-                                        if (selected) {
-                                            Icon(
-                                                Icons.Default.CheckCircle,
-                                                contentDescription = "Đang dùng",
-                                                tint = accentCompose,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
+                                        RadioDot(
+                                            selected = selected,
+                                            color = if (selected) accentCompose else palette.textSecondary,
+                                            size = 20.dp
+                                        )
                                     }
                                 }
                             }
@@ -14358,7 +14421,7 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 CompactDualCard(
-                                        title = "Tra cứu lịch âm",
+                                        title = "Tra cứu ngày",
                                         badgeText = "${lunarHistory.size} lưu",
                                         accentColor = accentCompose,
                                         palette = palette,
@@ -14384,8 +14447,51 @@ fun ThoiTietAmLichApp() {
                                             .border(1.3.dp, accentCompose.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
+                                            // 2 nút chọn chế độ tra cứu
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                listOf(false to "Dương sang Âm", true to "Âm sang Dương").forEach { (toSolar, text) ->
+                                                    val selected = lookupLunarToSolar == toSolar
+                                                    GlassPillButton(
+                                                        onClick = {
+                                                            lookupLunarToSolar = toSolar
+                                                            if (!toSolar) lookupLeapMonth = false
+                                                            lookupError = null
+                                                        },
+                                                        accentColor = accentCompose,
+                                                        palette = palette,
+                                                        style = GlassPillStyle.GLASS,
+                                                        cornerRadius = 14.dp,
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .height(40.dp)
+                                                    ) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            RadioDot(
+                                                                selected = selected,
+                                                                color = if (selected) accentCompose else palette.textSecondary
+                                                            )
+                                                            Spacer(modifier = Modifier.width(6.dp))
+                                                            Text(
+                                                                text,
+                                                                color = if (selected) accentCompose else palette.textPrimary,
+                                                                fontWeight = FontWeight.Bold,
+                                                                fontSize = 13.5.sp,
+                                                                maxLines = 1
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(10.dp))
                                             Text(
-                                                "Nhập ngày, tháng, năm dương lịch và bấm Tìm kiếm để xem thông báo lịch âm.",
+                                                if (lookupLunarToSolar) {
+                                                    "Nhập ngày, tháng, năm âm lịch (chọn tháng nhuận nếu có) và bấm Tìm kiếm để xem ngày dương lịch."
+                                                } else {
+                                                    "Nhập ngày, tháng, năm dương lịch và bấm Tìm kiếm để xem thông báo lịch âm."
+                                                },
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = palette.textSecondary
                                             )
@@ -14457,6 +14563,26 @@ fun ThoiTietAmLichApp() {
                                                 )
                                             }
 
+                                            if (lookupLunarToSolar) {
+                                                Spacer(modifier = Modifier.height(8.dp))
+                                                GlassPillButton(
+                                                    onClick = { lookupLeapMonth = !lookupLeapMonth },
+                                                    accentColor = accentCompose,
+                                                    palette = palette,
+                                                    style = if (lookupLeapMonth) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                                    cornerRadius = 14.dp,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(40.dp)
+                                                ) {
+                                                    Text(
+                                                        if (lookupLeapMonth) "Tháng nhuận: Có" else "Tháng nhuận: Không",
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 13.5.sp
+                                                    )
+                                                }
+                                            }
+
                                             if (lookupError != null) {
                                                 Text(
                                                     lookupError!!,
@@ -14473,6 +14599,20 @@ fun ThoiTietAmLichApp() {
                                                     val d = lookupDayInput.toIntOrNull() ?: 0
                                                     val m = lookupMonthInput.toIntOrNull() ?: 0
                                                     val y = lookupYearInput.toIntOrNull() ?: 0
+                                                    if (lookupLunarToSolar) {
+                                                        if (y !in 1900..2100 || m !in 1..12 || d !in 1..30) {
+                                                            lookupError = "Vui lòng nhập ngày âm (1–30), tháng (1–12), năm (1900–2100) hợp lệ."
+                                                            return@GlassPillButton
+                                                        }
+                                                        val ok = try {
+                                                            performLunarToSolarLookup(d, m, y, lookupLeapMonth)
+                                                        } catch (_: Exception) {
+                                                            false
+                                                        }
+                                                        lookupError = if (ok) null else
+                                                            "Ngày âm lịch này không tồn tại (kiểm tra lại ngày, tháng, năm hoặc tháng nhuận)."
+                                                        return@GlassPillButton
+                                                    }
                                                     if (y !in 1900..2100 || m !in 1..12 || d !in 1..31) {
                                                         lookupError = "Vui lòng nhập ngày (1–31), tháng (1–12), năm (1900–2100) hợp lệ."
                                                         return@GlassPillButton
@@ -14580,6 +14720,8 @@ fun ThoiTietAmLichApp() {
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
                                                                 .clickable {
+                                                                    lookupLunarToSolar = false
+                                                                    lookupLeapMonth = false
                                                                     lookupDayInput = item.solarDay.toString()
                                                                     lookupMonthInput = item.solarMonth.toString()
                                                                     lookupYearInput = item.solarYear.toString()
@@ -19551,7 +19693,7 @@ fun ThoiTietAmLichApp() {
                             Spacer(modifier = Modifier.height(14.dp))
 
                             Text(
-                                "Thông báo lịch âm",
+                                data?.title ?: "Thông báo lịch âm",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = palette.popupTextPrimary,
                                 fontWeight = FontWeight.Bold,
@@ -19653,7 +19795,7 @@ fun ThoiTietAmLichApp() {
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Text(
-                                "Toàn bộ lịch sử tra cứu lịch âm đã được xóa thành công.",
+                                "Toàn bộ lịch sử tra cứu ngày đã được xóa thành công.",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = palette.popupTextSecondary,
                                 textAlign = TextAlign.Center
