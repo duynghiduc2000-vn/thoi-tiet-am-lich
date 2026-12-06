@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Người tuyết" (4x2).
+     Trái: địa điểm (ghim + tên, màu chủ đề) / giờ serif đậm / ngày / chip âm lịch (kính nhấn màu chủ đề).
+     Phải: vòng tròn nhiệt độ (kính nhấn màu chủ đề + vòng nét đứt), người tuyết + chồng quà.
+     Phía sau: vầng đèn tỏa + hạt tuyết (w_snow_back).
+     Nền thẻ = kính (bg_w_snowman_card) chỉ nằm ở w_root; chế độ Trong suốt bỏ nền này, còn mọi hình (vầng đèn, tuyết,
+     người tuyết, quà) nằm ở ImageView riêng nên được giữ lại. Hình vẽ bằng code trong SnowmanRenderer.
+     Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_snowman_card">
+
+    <!-- Vầng đèn tỏa sau người tuyết + hạt tuyết rơi -->
+    <ImageView
+        android:id="@+id/w_snow_back"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:paddingBottom="12dp"
+        android:paddingEnd="12dp"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp">
+
+        <!-- Cột trái -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.15"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <!-- Địa điểm -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <ImageView
+                    android:id="@+id/w_snow_pin"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_w_snow_pin" />
+                <TextView
+                    android:id="@+id/w_loc"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.04"
+                    android:maxLines="1"
+                    android:text="Nghị Đức"
+                    android:textColor="#F2A06B"
+                    android:textSize="15dp" />
+            </LinearLayout>
+
+            <!-- Giờ serif đậm, tự co theo khung. Chạm mở app đồng hồ -->
+            <TextClock
+                android:id="@+id/w_clock"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="62dp"
+                android:autoSizeMinTextSize="28dp"
+                android:autoSizeStepGranularity="2dp"
+                android:autoSizeTextType="uniform"
+                android:fontFamily="serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:gravity="start|center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:shadowColor="#66000000"
+                android:shadowDx="0"
+                android:shadowDy="3"
+                android:shadowRadius="8"
+                android:textColor="#F6F0E2"
+                android:textSize="52dp"
+                android:textStyle="bold" />
+
+            <!-- Ngày dương -->
+            <TextView
+                android:id="@+id/w_solar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Thứ Bảy, 5 tháng 12"
+                android:textColor="#F6F0E2"
+                android:textSize="15dp" />
+
+            <!-- Chip âm lịch: kính + loang màu chủ đề -->
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:background="@drawable/bg_w_snowman_chip">
+                <ImageView
+                    android:id="@+id/w_snow_chip_tint"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_w_snowman_chip_tint" />
+                <TextView
+                    android:id="@+id/w_lunar_line"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingBottom="5dp"
+                    android:paddingEnd="13dp"
+                    android:paddingStart="13dp"
+                    android:paddingTop="5dp"
+                    android:text="27/10 Âm lịch"
+                    android:textColor="#F6F0E2"
+                    android:textSize="14dp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Cột phải: người tuyết + quà (ảnh neo góc dưới phải) và vòng nhiệt độ ở góc trên trái -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/w_snow_art"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitEnd" />
+
+            <!-- Vòng nhiệt độ: chạm để cập nhật thời tiết -->
+            <FrameLayout
+                android:id="@+id/w_weather_block"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="2dp">
+                <ImageView
+                    android:id="@+id/w_snow_ring"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitCenter" />
+                <FrameLayout
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_w_snowman_orb">
+                    <ImageView
+                        android:id="@+id/w_snow_orb_tint"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/bg_w_snowman_orb_tint" />
+                    <TextView
+                        android:id="@+id/w_temp"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:fontFamily="serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:shadowColor="#66000000"
+                        android:shadowDx="0"
+                        android:shadowDy="1"
+                        android:shadowRadius="3"
+                        android:text="31°"
+                        android:textColor="#F6F0E2"
+                        android:textSize="17dp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+            </FrameLayout>
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

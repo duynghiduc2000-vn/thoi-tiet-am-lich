@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kim phút widget Giáng sinh (vàng, mảnh) + chấm tâm. AnalogClock vẽ kim phút sau kim giờ nên chấm tâm nằm trên cùng. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="400dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <path
+        android:pathData="M200,200 L200,77"
+        android:strokeColor="#FFFFC247"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.5" />
+    <path
+        android:fillColor="#FFFFC247"
+        android:pathData="M190,200 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5" />
+</vector>

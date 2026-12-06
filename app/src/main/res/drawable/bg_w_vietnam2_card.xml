@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nền kính dùng chung (widget Mr.Wind cũ).
+<!-- Nền thẻ widget Việt Nam 2 (cùng kính khói với Việt Nam).
      Kính khói trung tính kiểu "viền khối": lớp phủ xám tối nhẹ, thân trắng trong, vệt sáng mép trên,
      bóng mờ ở đáy, viền ngoài + 2 viền trong mờ tạo bề dày mép kính. Không ngả xanh, không loang màu chủ đề.
      Tối/sáng hơn: sửa #33000000 ở lớp 1 (đậm = chữ dễ đọc hơn). Viền rõ hơn: tăng #47 ở lớp 6. -->

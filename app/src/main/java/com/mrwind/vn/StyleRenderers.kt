@@ -8,8 +8,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -17,6 +20,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Một "renderer" = một kiểu widget: biết layout nào và đổ dữ liệu vào ra sao.
@@ -819,7 +823,7 @@ object VietnamRenderer : StyleRenderer {
 
         // Địa điểm: ghim + chữ hoa giãn chữ (màu chủ đề), tỉnh bên dưới
         views.setInt(R.id.w_vn_pin, "setColorFilter", accent)
-        views.setTextViewText(R.id.w_loc, d.location.uppercase())
+        views.setTextViewText(R.id.w_loc, VietnamMap.shortenPlace(d.location).uppercase())
         views.setTextColor(R.id.w_loc, accent)
         views.setTextViewText(R.id.w_vn_province, provinceOf(weather?.locationName.orEmpty()))
         views.setTextColor(R.id.w_vn_province, secondary)
@@ -858,6 +862,114 @@ object VietnamRenderer : StyleRenderer {
         views.setImageViewBitmap(
             R.id.w_vn_map,
             VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
+        )
+    }
+}
+
+// =====================================================================================
+// Kiểu "Việt Nam 2" — "Hải đồ đêm" (khung 4x3): nền kính khói (cùng bg_w_vietnam_card), Việt Nam màu cát chuyển san hô, vòng sóng lan ra biển
+// như bản đồ độ sâu, bản đồ lớn nằm sát mép phải. Bên trái: chip địa điểm, giờ SERIF ĐẬM trắng, ngày dương, ngày âm
+// (màu cát), viên thuốc kính thời tiết. Chấm GPS lấy từ lat/lon của địa điểm đang chọn (cache thời tiết).
+// Nền kính = drawable của w_root; chọn "Trong suốt" thì chỉ bỏ nền, bản đồ (ảnh VietnamMap.renderNight) vẫn giữ.
+// Ba chip (địa điểm, thời tiết, tên trên bản đồ) dùng kiểu ô lõm của Bento (bg_w_vn2_pill / vẽ trong VietnamMap).
+// =====================================================================================
+object Vietnam2Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_vietnam2
+
+    private val WHITE = 0xFFFFFFFF.toInt()
+    private val WHITE_SOFT = 0xFFD5E3EA.toInt()   // chữ phụ trên nền xanh đêm
+    private val SAND = 0xFFEBCFA0.toInt()         // dòng âm lịch (đúng màu mẫu)
+    private val SAND_DARK = 0xFF8A4B1F.toInt()    // dòng âm lịch khi Trong suốt + Chữ tối
+
+    private fun Any?.asDouble(): Double? = when (this) {
+        is Number -> this.toDouble()
+        is String -> this.trim().toDoubleOrNull()
+        else -> null
+    }
+
+    /** "Nghị Đức, Lâm Đồng" -> "Lâm Đồng". Bỏ phần tên nước ở cuối nếu có. */
+    private fun provinceOf(locationName: String): String {
+        val parts = locationName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
+            parts.dropLast(1)
+        } else parts
+        return trimmed.getOrNull(1).orEmpty()
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.VIETNAM2, R.drawable.bg_w_vietnam2_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.VIETNAM2)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.VIETNAM2) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.VIETNAM2)
+        val primary = if (dark) TONE_DARK_PRIMARY else WHITE
+        val secondary = if (dark) TONE_DARK_SECONDARY else WHITE_SOFT
+
+        // Hai viên thuốc kính (chip địa điểm + thời tiết): đặt rõ cả hai chiều vì launcher giữ view cũ
+        val pillRes = if (dark) R.drawable.bg_w_vn2_pill_dark else R.drawable.bg_w_vn2_pill
+        views.setInt(R.id.w_vn2_chip, "setBackgroundResource", pillRes)
+        views.setInt(R.id.w_weather_block, "setBackgroundResource", pillRes)
+
+        val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
+        val lat = weather?.latitude.asDouble()
+        val lon = weather?.longitude.asDouble()
+        val onMap = VietnamMap.isOnMap(lat, lon)
+
+        // Chip địa điểm: chấm màu chủ đề + "Nghị Đức, Lâm Đồng"
+        views.setInt(R.id.w_vn2_dot, "setColorFilter", accent)
+        val province = provinceOf(weather?.locationName.orEmpty())
+        views.setTextViewText(R.id.w_loc, if (province.isBlank()) d.location else "${d.location}, $province")
+        views.setTextColor(R.id.w_loc, primary)
+
+        // Giờ (TextClock tự chạy, serif đậm đặt trong layout): hai chữ số + dấu hai chấm cùng màu
+        views.setTextColor(R.id.w_clock_hour, primary)
+        views.setTextColor(R.id.w_colon, primary)
+        views.setTextColor(R.id.w_clock_min, primary)
+
+        // Ngày dương + ngày âm (màu cát)
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        views.setTextColor(R.id.w_solar, primary)
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, if (dark) SAND_DARK else SAND)
+
+        // Thời tiết trong viên thuốc kính
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Ba sự kiện gần nhất (UpcomingEvents: sự kiện tự thêm trong 30 ngày tới đứng trước, không có mới đến lễ/kỷ niệm có sẵn).
+        // Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
+        val events = try { UpcomingEvents.next(context, 3) } catch (_: Exception) { emptyList() }
+        val rows = arrayOf(
+            intArrayOf(R.id.w_vn2_ev1, R.id.w_vn2_ev1_dot, R.id.w_vn2_ev1_t, R.id.w_vn2_ev1_d),
+            intArrayOf(R.id.w_vn2_ev2, R.id.w_vn2_ev2_dot, R.id.w_vn2_ev2_t, R.id.w_vn2_ev2_d),
+            intArrayOf(R.id.w_vn2_ev3, R.id.w_vn2_ev3_dot, R.id.w_vn2_ev3_t, R.id.w_vn2_ev3_d)
+        )
+        val dayColor = if (dark) SAND_DARK else accent
+        // Chip chứa cả hai dòng: cùng nền kính với hai chip kia; không có sự kiện thì ẩn cả chip
+        views.setInt(R.id.w_vn2_events, "setBackgroundResource", pillRes)
+        views.setViewVisibility(R.id.w_vn2_events, if (events.isEmpty()) View.GONE else View.VISIBLE)
+        for (i in rows.indices) {
+            val ev = events.getOrNull(i)
+            val (box, dotId, titleId, daysId) = rows[i].toList()
+            if (ev == null) { views.setViewVisibility(box, View.GONE); continue }
+            views.setViewVisibility(box, View.VISIBLE)
+            views.setInt(dotId, "setColorFilter", dayColor)
+            // Ngày hiện ở cuối dòng (dd/MM) thay cho đếm ngược; bỏ ngày dính cuối tên ("... 22/12") cho khỏi lặp và đỡ bị cắt "…"
+            views.setTextViewText(titleId, ev.title.replace(Regex("\\s+\\d{1,2}/\\d{1,2}$"), ""))
+            views.setTextColor(titleId, primary)
+            views.setTextViewText(daysId, ev.dateText.take(5)) // "06/01/2027 · 29/11 ÂL" -> "06/01"
+            views.setTextColor(daysId, dayColor)
+        }
+
+        // Bản đồ hải đồ: chấm GPS theo lat/lon hiện tại (đổi địa điểm => cập nhật widget => vẽ lại)
+        views.setImageViewBitmap(
+            R.id.w_vn2_map,
+            VietnamMap.renderNight(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
         )
     }
 }
@@ -1177,5 +1289,366 @@ object EventRenderer : StyleRenderer {
             views.setTextViewText(t.num, e.daysLeft.toString())
             views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 22f)
         }
+    }
+}
+
+// =====================================================================================
+// Kiểu "Giáng sinh" (khung 4x3): đồng hồ kim có 12 bóng đèn quanh mặt, ngôi sao ở đỉnh (12 giờ); bên phải 4 chip
+// (ngày dương, âm lịch, thời tiết, vị trí); chip dưới cùng đếm ngày Giáng sinh trong tháng 12 (1/12..25/12); các ngày còn lại của năm thì chip này
+// chuyển sang sự kiện sắp tới gần nhất (UpcomingEvents: sự kiện người dùng thêm đứng trước, không có mới đến lễ hằng năm).
+// Nền thẻ = kính, đồng hồ + các chip = ô lõm (cùng bộ drawable bg_w_bento_*). Mặt đồng hồ vẽ bằng Bitmap (XmasDial),
+// kim là AnalogClock nên tự chạy theo phút. Chữ Sáng / Tối: bật kim + chữ tối khi Trong suốt.
+// =====================================================================================
+object XmasRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_xmas
+
+    /** Ngày đếm ngược tới: 25/12. Muốn đếm tới đêm Giáng sinh thì đổi XMAS_DAY thành 24. */
+    private const val XMAS_MONTH = Calendar.DECEMBER
+    private const val XMAS_DAY = 25
+
+    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val GOLD = Color.parseColor("#FFC247")
+    private val GOLD_DARK = Color.parseColor("#B7791F")
+
+    private class BottomChip(val text: String, val whenText: String)
+
+    private fun pad(n: Int) = n.toString().padStart(2, '0')
+
+    private fun bottomChip(context: Context): BottomChip {
+        val now = trueCalendar(VN_TZ)
+        val m = now.get(Calendar.MONTH)
+        val d = now.get(Calendar.DAY_OF_MONTH)
+        val xmasText = "${pad(XMAS_DAY)}/${pad(XMAS_MONTH + 1)}"
+
+        // Từ 1/12 đến hết 25/12: đếm ngược Giáng sinh. Các ngày còn lại trong năm: sự kiện sắp tới gần nhất.
+        if (m == XMAS_MONTH && d <= XMAS_DAY) {
+            val left = XMAS_DAY - d
+            return if (left <= 0) BottomChip("Hôm nay là Giáng sinh", xmasText)
+            else BottomChip("Còn $left ngày đến Giáng sinh", xmasText)
+        }
+
+        val e = (try { UpcomingEvents.next(context, 1).firstOrNull() } catch (_: Exception) { null })
+            ?: return BottomChip("Chưa có sự kiện sắp tới", "")
+        val text = if (e.daysLeft <= 0) "Hôm nay: ${e.title}" else "Còn ${e.daysLeft} ngày đến ${e.title}"
+        return BottomChip(text, e.dateText.take(5)) // "06/01/2027 · 29/11 ÂL" -> "06/01"
+    }
+
+    /** Viền chip âm lịch vẽ sẵn bằng Bitmap (setColorFilter tô kín hình chỉ có stroke nên không dùng drawable). */
+    private fun pillOutline(color: Int, w: Int = 360, h: Int = 70, stroke: Float = 2.5f): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            this.color = Color.argb(0xB3, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        val r = h / 2f
+        Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+        return bmp
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.XMAS, R.drawable.bg_w_bento_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.XMAS)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.XMAS) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.XMAS)
+        val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+        val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+        val gold = if (dark) GOLD_DARK else GOLD
+
+        // Đồng hồ: mặt số (Bitmap) + kim (AnalogClock sáng / tối; đặt rõ cả hai chiều vì launcher giữ view cũ)
+        views.setImageViewBitmap(R.id.w_xmas_dial, XmasDial.render(dark))
+        views.setViewVisibility(R.id.w_xmas_hands, if (dark) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.w_xmas_hands_dark, if (dark) View.VISIBLE else View.GONE)
+        views.setTextColor(R.id.w_xmas_time, secondary)
+
+        // Chip ngày dương (loang màu chủ đề) + chip dưới
+        views.setInt(R.id.w_xmas_date_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_xmas_date_tint, "setImageAlpha", 140)
+        views.setInt(R.id.w_xmas_chip_tint, "setColorFilter", accent)
+        views.setInt(R.id.w_xmas_chip_tint, "setImageAlpha", 80)
+        val c = trueCalendar(VN_TZ)
+        views.setTextViewText(R.id.w_xmas_weekday, d.weekdayFull)
+        views.setTextColor(R.id.w_xmas_weekday, secondary)
+        views.setTextViewText(
+            R.id.w_xmas_date,
+            "${pad(c.get(Calendar.DAY_OF_MONTH))}/${pad(c.get(Calendar.MONTH) + 1)}/${c.get(Calendar.YEAR)}"
+        )
+        views.setTextColor(R.id.w_xmas_date, primary)
+
+        // Chip âm lịch: viền + chữ màu chủ đề
+        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(accent))
+        views.setTextViewText(R.id.w_lunar_line, d.lunarShort)
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        // Chip thời tiết: dùng emoji thời tiết của máy (d.emoji)
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, d.desc)
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Chip vị trí
+        // Chỉ lấy phần địa danh trước dấu phẩy đầu tiên (d.location đã được cắt sẵn như vậy)
+        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
+        views.setTextColor(R.id.w_loc, primary)
+
+        // Chip dưới cùng
+        val chip = bottomChip(context)
+        views.setTextViewText(R.id.w_xmas_text, chip.text)
+        views.setTextColor(R.id.w_xmas_text, primary)
+        views.setTextViewText(R.id.w_xmas_when, chip.whenText)
+        views.setTextColor(R.id.w_xmas_when, gold)
+    }
+}
+
+/**
+ * Mặt đồng hồ Giáng sinh: 11 bóng đèn màu + ngôi sao ở 12 giờ, mặt kính lõm, vạch giờ, số 12/3/6/9.
+ * Bitmap vuông; tâm mặt = tâm ảnh, bán kính mặt = 0,4225 cạnh (khớp với kim vẽ trong xmas_hand_*.xml, khung 400x400).
+ * Muốn đổi màu bóng đèn: sửa BULBS. Giờ số nhỏ dưới tâm là TextClock trong layout.
+ */
+internal object XmasDial {
+    private val BULBS = intArrayOf(
+        0xFFFF5252.toInt(), // đỏ
+        0xFFFFD740.toInt(), // vàng
+        0xFF40C4FF.toInt(), // xanh dương
+        0xFF69F0AE.toInt(), // xanh lá
+        0xFFFF80AB.toInt()  // hồng
+    )
+
+    fun render(dark: Boolean, size: Int = 520): Bitmap {
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val s = size.toFloat()
+        val c = s / 2f
+        val faceR = s * 0.4225f
+        val ringR = s * 0.4425f
+        val bulbR = s * 0.058f
+        val dotR = s * 0.026f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // ---- Mặt kính lõm: nền tối, thân sáng chéo, vệt sáng mép trên, bóng đáy, viền ----
+        p.style = Paint.Style.FILL
+        p.color = 0x33000000
+        cv.drawCircle(c, c, faceR, p)
+        p.shader = LinearGradient(c - faceR, c - faceR, c + faceR, c + faceR, 0x38FFFFFF, 0x0AFFFFFF, Shader.TileMode.CLAMP)
+        cv.drawCircle(c, c, faceR, p)
+        p.shader = LinearGradient(
+            0f, c - faceR, 0f, c + faceR,
+            intArrayOf(0x38FFFFFF, 0x00FFFFFF, 0x00000000, 0x40000000),
+            floatArrayOf(0f, 0.16f, 0.78f, 1f), Shader.TileMode.CLAMP
+        )
+        cv.drawCircle(c, c, faceR, p)
+        p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.009f
+        p.color = 0x8CFFFFFF.toInt()
+        cv.drawCircle(c, c, faceR, p)
+
+        val ink = if (dark) 0xFF1C1B1F.toInt() else 0xFFFFFFFF.toInt()
+        fun inkA(a: Int) = (ink and 0x00FFFFFF) or (a shl 24)
+
+        // ---- Cung sáng trang trí ở góc trên trái ----
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = s * 0.017f
+        p.color = inkA(0x80)
+        val arcR = faceR * 0.87f
+        cv.drawArc(RectF(c - arcR, c - arcR, c + arcR, c + arcR), 218f, 41f, false, p)
+
+        // ---- 12 vạch giờ ----
+        p.strokeWidth = s * 0.011f
+        p.color = inkA(0xB0)
+        for (i in 0 until 12) {
+            val a = Math.toRadians(i * 30.0)
+            val sin = Math.sin(a).toFloat(); val cos = Math.cos(a).toFloat()
+            cv.drawLine(c + sin * faceR * 0.68f, c - cos * faceR * 0.68f, c + sin * faceR * 0.79f, c - cos * faceR * 0.79f, p)
+        }
+
+        // ---- Số 12 / 3 / 6 / 9 ----
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkA(0xE6)
+            textSize = s * 0.072f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        val fm = tp.fontMetrics
+        val numR = faceR * 0.48f
+        val numbers = listOf(0 to "12", 3 to "3", 6 to "6", 9 to "9")
+        for ((h, label) in numbers) {
+            val a = Math.toRadians(h * 30.0)
+            cv.drawText(label, c + Math.sin(a).toFloat() * numR, c - Math.cos(a).toFloat() * numR - (fm.ascent + fm.descent) / 2f, tp)
+        }
+
+        // ---- 11 bóng đèn (giờ 1..11) + ngôi sao ở 12 giờ ----
+        p.style = Paint.Style.FILL
+        for (i in 1 until 12) {
+            val a = Math.toRadians(i * 30.0)
+            val x = c + Math.sin(a).toFloat() * ringR
+            val y = c - Math.cos(a).toFloat() * ringR
+            val color = BULBS[(i - 1) % BULBS.size]
+            p.color = (color and 0x00FFFFFF) or (0x55 shl 24) // quầng mờ
+            cv.drawCircle(x, y, bulbR, p)
+            p.color = color
+            cv.drawCircle(x, y, dotR, p)
+        }
+        // Ngôi sao: đĩa sáng lớn hơn bóng một chút, sao vàng 5 cánh
+        val sx = c
+        val sy = c - ringR
+        val discR = bulbR * 1.25f
+        p.color = 0x70FFFFFF
+        cv.drawCircle(sx, sy, discR, p)
+        val star = Path()
+        val outer = discR * 0.78f
+        val inner = outer * 0.45f
+        for (k in 0 until 10) {
+            val r = if (k % 2 == 0) outer else inner
+            val a = Math.toRadians(-90.0 + k * 36.0)
+            val px = sx + Math.cos(a).toFloat() * r
+            val py = sy + Math.sin(a).toFloat() * r
+            if (k == 0) star.moveTo(px, py) else star.lineTo(px, py)
+        }
+        star.close()
+        p.color = 0xFFFFC857.toInt()
+        cv.drawPath(star, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.006f
+        p.strokeJoin = Paint.Join.ROUND
+        p.color = 0xFFFFE9A8.toInt()
+        cv.drawPath(star, p)
+        return bmp
+    }
+}
+
+// =====================================================================================
+// Kiểu "Giáng sinh 2" (khung 4x2) "Đêm đèn lấp lánh": nền đỏ đen + viền vàng, dây đèn phát sáng (ảnh tĩnh) ở mép trên, giờ lớn, ngày dương, chip âm lịch (ô kính lõm + viền vàng), thời tiết (emoji của máy),
+// địa điểm (chỉ lấy phần trước dấu phẩy đầu tiên), cây thông. Trong suốt: bỏ nền + viền vàng, vẫn giữ dây đèn.
+// =====================================================================================
+object Xmas2Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_xmas2
+
+    private val GOLD = Color.parseColor("#F5B80F")
+    private val GOLD_DARK = Color.parseColor("#B7791F")
+
+    private fun pad(n: Int) = n.toString().padStart(2, '0')
+
+    private fun pillOutline(color: Int, w: Int = 360, h: Int = 64, stroke: Float = 2.5f): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            this.color = Color.argb(0xE6, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        val r = h / 2f
+        Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+        return bmp
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        // Nền đỏ đen + viền vàng cùng nằm trong bg_w_xmas2_card nên Trong suốt bỏ cả hai
+        applyWidgetBackground(context, views, WidgetStyle.XMAS2, R.drawable.bg_w_xmas2_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.XMAS2)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.XMAS2) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.XMAS2)
+        val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+        val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+        val gold = if (dark) GOLD_DARK else GOLD
+
+        // Dây đèn: ảnh tĩnh phát sáng
+        views.setImageViewBitmap(R.id.w_xmas2_lights, Xmas2Lights.render(dark))
+
+        // Giờ (TextClock tự chạy) + ngày dương
+        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        views.setTextColor(R.id.w_x2_time, primary)
+        views.setTextViewText(
+            R.id.w_solar,
+            "${d.weekdayFull}, ${pad(c.get(Calendar.DAY_OF_MONTH))}/${pad(c.get(Calendar.MONTH) + 1)}/${c.get(Calendar.YEAR)}"
+        )
+        views.setTextColor(R.id.w_solar, secondary)
+
+        // Chip âm lịch: viền + chữ vàng
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " • ${d.lunarYear}"
+        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(gold))
+        views.setTextViewText(R.id.w_lunar_line, "ÂL: ${d.lunarDay}/${d.lunarMonth}$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, gold)
+
+        // Thời tiết: emoji của máy + nhiệt độ vàng
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, "${d.temp}C")
+        views.setTextColor(R.id.w_temp, gold)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.humidity.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Địa điểm: d.location đã là phần trước dấu phẩy đầu tiên
+        views.setTextViewText(R.id.w_loc, d.location)
+        views.setTextColor(R.id.w_loc, primary)
+        views.setTextColor(R.id.w_x2_dot, gold)
+    }
+}
+
+/**
+ * Dây đèn mép trên của "Giáng sinh 2": dây võng 3 nhịp, 9 bóng màu treo bên dưới, mỗi bóng có quầng sáng tỏa (RadialGradient).
+ * Ảnh tĩnh (không nhấp nháy). Bitmap tỉ lệ ~ 7,4:1 (khớp khung 46dp x ~340dp).
+ * Sáng hơn / tỏa rộng hơn: tăng 0xCC (độ đậm quầng) hoặc 0.20f (bán kính quầng).
+ */
+internal object Xmas2Lights {
+    private val COLORS = intArrayOf(
+        0xFFFF5252.toInt(), 0xFFFFD740.toInt(), 0xFF40C4FF.toInt(),
+        0xFF69F0AE.toInt(), 0xFFFF80AB.toInt()
+    )
+
+    fun render(dark: Boolean, w: Int = 1000, h: Int = 135): Bitmap {
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val wf = w.toFloat(); val hf = h.toFloat()
+        val wire = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = hf * 0.022f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = if (dark) 0xCC546E7A.toInt() else 0xCC90A4AE.toInt()
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+        // Mỗi nhịp: điểm đầu, điểm điều khiển (võng xuống), điểm cuối
+        val segs = arrayOf(
+            floatArrayOf(0.02f, 0.20f, 0.205f, 0.80f, 0.39f, 0.20f),
+            floatArrayOf(0.39f, 0.20f, 0.565f, 0.80f, 0.74f, 0.20f),
+            floatArrayOf(0.74f, 0.20f, 0.87f, 0.72f, 0.98f, 0.20f)
+        )
+        val path = Path()
+        path.moveTo(segs[0][0] * wf, segs[0][1] * hf)
+        for (sg in segs) path.quadTo(sg[2] * wf, sg[3] * hf, sg[4] * wf, sg[5] * hf)
+        cv.drawPath(path, wire)
+
+        var n = 0
+        for (sg in segs) {
+            for (t in floatArrayOf(0.2f, 0.5f, 0.8f)) {
+                val u = 1f - t
+                val x = (u * u * sg[0] + 2f * u * t * sg[2] + t * t * sg[4]) * wf
+                val y = (u * u * sg[1] + 2f * u * t * sg[3] + t * t * sg[5]) * hf
+                val by = y + hf * 0.10f // bóng treo dưới dây
+                val color = COLORS[n % COLORS.size]
+                val rgb = color and 0x00FFFFFF
+                cv.drawLine(x, y, x, by, wire)
+                // Quầng sáng tỏa mềm
+                val glowR = hf * 0.20f
+                fill.shader = RadialGradient(
+                    x, by, glowR,
+                    intArrayOf(rgb or (0xCC shl 24), rgb or (0x55 shl 24), rgb),
+                    floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
+                )
+                cv.drawCircle(x, by, glowR, fill)
+                fill.shader = null
+                // Vỏ bóng + lõi sáng
+                fill.color = color
+                cv.drawCircle(x, by, hf * 0.062f, fill)
+                fill.color = 0xB3FFFFFF.toInt()
+                cv.drawCircle(x - hf * 0.015f, by - hf * 0.018f, hf * 0.02f, fill)
+                n++
+            }
+        }
+        return bmp
     }
 }

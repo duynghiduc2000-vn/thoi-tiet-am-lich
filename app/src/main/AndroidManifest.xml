@@ -228,6 +228,18 @@
                 android:resource="@xml/widget_vietnam_info" />
         </receiver>
 
+        <!-- Widget kiểu "Việt Nam 2" (Hải đồ đêm) -->
+        <receiver
+            android:name=".Vietnam2Widget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_vietnam2_info" />
+        </receiver>
+
         <!-- Widget kiểu "Cửa sổ" -->
         <receiver
             android:name=".WindowWidget"
@@ -298,6 +310,54 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_event_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Giáng sinh" -->
+        <receiver
+            android:name=".XmasWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_xmas_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Giáng sinh 2" -->
+        <receiver
+            android:name=".Xmas2Widget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_xmas2_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Rừng thông" -->
+        <receiver
+            android:name=".PineWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pine_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Người tuyết" -->
+        <receiver
+            android:name=".SnowmanWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_snowman_info" />
         </receiver>
 
         <receiver

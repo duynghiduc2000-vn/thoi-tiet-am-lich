@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hộp quà ở chip dưới cùng của widget Giáng sinh -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#E5484D" android:pathData="M4,11h16v10h-16z" />
+    <path android:fillColor="#F26D72" android:pathData="M3,8h18v3h-18z" />
+    <path android:fillColor="#FFD9DC" android:pathData="M11,8h2v13h-2z" />
+    <path android:fillColor="#FFD9DC" android:pathData="M12,8 C12,8 9,3 7,5 C5.5,6.5 8,8 12,8 Z" />
+    <path android:fillColor="#FFD9DC" android:pathData="M12,8 C12,8 15,3 17,5 C18.5,6.5 16,8 12,8 Z" />
+</vector>

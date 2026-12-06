@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trên chip âm lịch (trắng có alpha, nhuộm bằng setColorFilter trong SnowmanRenderer). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#4DFFFFFF"
+                android:centerX="0.1"
+                android:centerY="0.8"
+                android:endColor="#12FFFFFF"
+                android:gradientRadius="100%p"
+                android:startColor="#B0FFFFFF"
+                android:type="radial" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.95"
+                android:centerY="0.1"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="50%p"
+                android:startColor="#40FFFFFF"
+                android:type="radial" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+</layer-list>

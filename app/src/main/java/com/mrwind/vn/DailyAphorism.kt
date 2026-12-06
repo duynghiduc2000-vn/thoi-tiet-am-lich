@@ -73,20 +73,31 @@ object DailyAphorism {
         "Cười lên nào, mai lại là một ngày mới."
     )
 
+    /** Câu "ngắn" cho widget chỉ có 1 dòng (Rừng thông): chỉ lấy câu có tối đa chừng này ký tự. Muốn nhiều/ít câu hơn: đổi số. */
+    private const val SHORT_MAX_LEN = 26
+    private val SHORT_QUOTES: List<String> by lazy { QUOTES.filter { it.length <= SHORT_MAX_LEN }.ifEmpty { QUOTES } }
+
     private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
 
     /** Câu châm ngôn của hôm nay (giờ VN). */
     fun today(): String {
         val cal = Calendar.getInstance(VN_TZ)
-        val idx = indexFor(cal)
-        val yesterday = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
-        val yIdx = indexFor(yesterday)
-        // Tránh trùng câu hôm qua
-        return QUOTES[if (idx == yIdx) (idx + 1) % QUOTES.size else idx]
+        return pick(QUOTES, cal)
     }
 
-    private fun indexFor(cal: Calendar): Int {
+    /** Câu châm ngôn NGẮN của hôm nay (giờ VN), lấy từ [QUOTES] nhưng chỉ những câu <= [SHORT_MAX_LEN] ký tự. */
+    fun todayShort(): String = pick(SHORT_QUOTES, Calendar.getInstance(VN_TZ))
+
+    private fun pick(list: List<String>, cal: Calendar): String {
+        val idx = indexFor(cal, list.size)
+        val yesterday = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+        val yIdx = indexFor(yesterday, list.size)
+        // Tránh trùng câu hôm qua
+        return list[if (idx == yIdx) (idx + 1) % list.size else idx]
+    }
+
+    private fun indexFor(cal: Calendar, size: Int): Int {
         val seed = cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR)
-        return Random(seed).nextInt(QUOTES.size)
+        return Random(seed).nextInt(size)
     }
 }

@@ -40,11 +40,16 @@ enum class WidgetStyle(
     MONTH_CAL("Lịch tháng", "Lưới lịch tháng, giờ, âm lịch, thời tiết, câu châm ngôn", MonthCalendarWidget::class.java, false, 250),
     WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, false, 176),
     VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, false, 250),
+    VIETNAM2("Việt Nam 2", "Hải đồ đêm: bản đồ cát chuyển san hô, sóng đồng mức, chấm GPS, giờ serif đậm", Vietnam2Widget::class.java, false, 250),
     WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, false, 262),
     GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, false, 250),
     PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, false, 250),
     NEON("Neon", "Thành phố neon về đêm, giờ phát sáng, trời đổi theo giờ và thời tiết", NeonWidget::class.java, false, 176),
-    EVENT("Sự kiện", "Giờ serif, ngày âm, thời tiết và 3 sự kiện gần nhất còn bao nhiêu ngày", EventWidget::class.java, false, 230);
+    EVENT("Sự kiện", "Giờ serif, ngày âm, thời tiết và 3 sự kiện gần nhất còn bao nhiêu ngày", EventWidget::class.java, false, 230),
+    XMAS("Giáng sinh", "Đồng hồ kim 12 bóng đèn, ngày âm, thời tiết, đếm ngày Giáng sinh", XmasWidget::class.java, false, 250),
+    XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, false, 172),
+    PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, false, 250),
+    SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, false, 176);
 
     /** Bộ vẽ của kiểu cố định. GLASS = null vì đã có code riêng trong WeatherLunarWidget. */
     val renderer: StyleRenderer?
@@ -64,11 +69,16 @@ enum class WidgetStyle(
             MONTH_CAL -> MonthCalendarRenderer
             WINDOW -> WindowRenderer
             VIETNAM -> VietnamRenderer
+            VIETNAM2 -> Vietnam2Renderer
             WEATHER -> WeatherRenderer
             GRADIENT -> GradientRenderer
             PAINTING -> PaintingRenderer
             NEON -> NeonRenderer
             EVENT -> EventRenderer
+            XMAS -> XmasRenderer
+            XMAS2 -> Xmas2Renderer
+            PINE -> PineRenderer
+            SNOWMAN -> SnowmanRenderer
         }
 }
 
@@ -137,9 +147,14 @@ class LunarBgWidget : StyleWidgetProvider(WidgetStyle.LUNAR_BG)
 class BentoWidget : StyleWidgetProvider(WidgetStyle.BENTO)
 class MonthCalendarWidget : StyleWidgetProvider(WidgetStyle.MONTH_CAL)
 class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
+class Vietnam2Widget : StyleWidgetProvider(WidgetStyle.VIETNAM2)
 class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
 class GradientWidget : StyleWidgetProvider(WidgetStyle.GRADIENT)
 class EventWidget : StyleWidgetProvider(WidgetStyle.EVENT)
+class XmasWidget : StyleWidgetProvider(WidgetStyle.XMAS)
+class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
+class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
+class SnowmanWidget : StyleWidgetProvider(WidgetStyle.SNOWMAN)
 
 /**
  * Widget kiểu "Cửa sổ": ngoài việc cập nhật như các kiểu khác, còn tự làm mới cảnh ngoài cửa sổ mỗi ~10 phút

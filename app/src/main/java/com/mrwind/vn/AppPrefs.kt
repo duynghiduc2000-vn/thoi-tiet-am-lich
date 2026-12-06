@@ -38,6 +38,23 @@ data class AgeHistoryItem(
     val calculatedAt: Long = System.currentTimeMillis()
 )
 
+/** Một lần lập lá số Bát Tự đã lưu (ngày giờ dương lịch theo đồng hồ lúc sinh). hour = -1: không rõ giờ sinh. */
+data class BatTuProfile(
+    val id: String,
+    val name: String,
+    val day: Int,
+    val month: Int,
+    val year: Int,
+    val hour: Int,
+    val minute: Int,
+    val isMale: Boolean,
+    val tzOffsetHours: Double = 7.0,
+    val trueSolarTime: Boolean = false,
+    val longitudeDeg: Double = 105.0,
+    val lateTyNextDay: Boolean = true,
+    val savedAt: Long = System.currentTimeMillis()
+)
+
 data class WeatherCache(
     val locationName: String = "Chưa có vị trí",
     val latitude: Double = 11.15,
@@ -584,6 +601,66 @@ object AppPrefs {
 
     fun getHourlyForecastJson(context: Context): String =
         prefs(context).getString("weather_hourly_json", "[]") ?: "[]"
+
+    // Lịch sử lá số Bát Tự (tối đa 10, mới nhất ở đầu danh sách)
+    private const val KEY_BAT_TU_HISTORY = "bat_tu_history_json"
+
+    fun getBatTuHistory(context: Context): List<BatTuProfile> {
+        val raw = prefs(context).getString(KEY_BAT_TU_HISTORY, "[]") ?: "[]"
+        val out = mutableListOf<BatTuProfile>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val id = o.optString("id", "")
+                val d = o.optInt("day", 0)
+                val m = o.optInt("month", 0)
+                val y = o.optInt("year", 0)
+                if (id.isEmpty() || d !in 1..31 || m !in 1..12 || y !in 1900..2200) continue
+                out.add(
+                    BatTuProfile(
+                        id = id,
+                        name = o.optString("name", ""),
+                        day = d,
+                        month = m,
+                        year = y,
+                        hour = o.optInt("hour", -1),
+                        minute = o.optInt("minute", 0),
+                        isMale = o.optBoolean("isMale", true),
+                        tzOffsetHours = o.optDouble("tz", 7.0),
+                        trueSolarTime = o.optBoolean("trueSolar", false),
+                        longitudeDeg = o.optDouble("lon", 105.0),
+                        lateTyNextDay = o.optBoolean("lateTy", true),
+                        savedAt = o.optLong("savedAt", 0L)
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    fun saveBatTuHistory(context: Context, list: List<BatTuProfile>) {
+        val arr = JSONArray()
+        list.take(10).forEach { p ->
+            val o = JSONObject()
+            o.put("id", p.id)
+            o.put("name", p.name)
+            o.put("day", p.day)
+            o.put("month", p.month)
+            o.put("year", p.year)
+            o.put("hour", p.hour)
+            o.put("minute", p.minute)
+            o.put("isMale", p.isMale)
+            o.put("tz", p.tzOffsetHours)
+            o.put("trueSolar", p.trueSolarTime)
+            o.put("lon", p.longitudeDeg)
+            o.put("lateTy", p.lateTyNextDay)
+            o.put("savedAt", p.savedAt)
+            arr.put(o)
+        }
+        writeString(context, KEY_BAT_TU_HISTORY, arr.toString(), commitNow = true)
+    }
 
     /** Dùng cho sao lưu / khôi phục dữ liệu (xem BackupHelper). */
     fun backupPrefs(context: Context): android.content.SharedPreferences = prefs(context)
