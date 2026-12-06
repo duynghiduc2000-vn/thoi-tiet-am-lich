@@ -158,7 +158,8 @@ object WeatherService {
             lat = lat,
             lon = lon,
             locationName = locName,
-            forecastDays = 8
+            forecastDays = 8,
+            modelId = AppPrefs.getWeatherModel(context)
         )
 
         if (payload != null) {
@@ -182,7 +183,8 @@ object WeatherService {
                 lat = cached.latitude,
                 lon = cached.longitude,
                 locationName = cached.locationName,
-                forecastDays = safeDays
+                forecastDays = safeDays,
+                modelId = AppPrefs.getWeatherModel(context)
             )?.dailyItems ?: emptyList()
         }
 
@@ -278,11 +280,29 @@ object WeatherService {
         return out
     }
 
+    /**
+     * Lấy dự báo theo nguồn người dùng chọn. Nếu nguồn đó lỗi hoặc không có dữ liệu cho vị trí này
+     * thì tự quay về chế độ Tự động để app không bị trống thời tiết.
+     */
     private fun fetchCombinedForecast(
         lat: Double,
         lon: Double,
         locationName: String,
-        forecastDays: Int
+        forecastDays: Int,
+        modelId: String = ""
+    ): CombinedForecastPayload? {
+        if (modelId.isNotEmpty()) {
+            fetchForecastOnce(lat, lon, locationName, forecastDays, modelId)?.let { return it }
+        }
+        return fetchForecastOnce(lat, lon, locationName, forecastDays, "")
+    }
+
+    private fun fetchForecastOnce(
+        lat: Double,
+        lon: Double,
+        locationName: String,
+        forecastDays: Int,
+        modelId: String
     ): CombinedForecastPayload? {
         return try {
             val safeDays = forecastDays.coerceIn(2, 14)
@@ -291,7 +311,8 @@ object WeatherService {
                     "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
                     "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,uv_index" +
                     "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-                    "&timezone=Asia%2FBangkok&forecast_days=$safeDays"
+                    "&timezone=Asia%2FBangkok&forecast_days=$safeDays" +
+                    (if (modelId.isNotEmpty()) "&models=$modelId" else "")
 
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -309,6 +330,10 @@ object WeatherService {
 
             val root = JSONObject(body)
             val current = root.optJSONObject("current") ?: return null
+            // Mô hình được chọn không có dữ liệu hiện tại cho vị trí này -> trả null để quay về Tự động
+            if (modelId.isNotEmpty() &&
+                (current.isNull("temperature_2m") || current.isNull("weather_code"))
+            ) return null
             val daily = root.optJSONObject("daily")
             val hourly = root.optJSONObject("hourly")
 

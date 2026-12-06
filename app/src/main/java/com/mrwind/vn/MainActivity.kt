@@ -3685,6 +3685,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("vị trí", "gps", "địa điểm", "thành phố")
     ),
     FeatureSearchTarget(
+        "Nguồn thời tiết", MainTab.SETTINGS, ExpandableSection.WEATHER_SOURCE, "weather_source_section",
+        listOf("nguồn", "mô hình", "dự báo", "ecmwf", "gfs", "icon", "jma", "open-meteo", "thời tiết")
+    ),
+    FeatureSearchTarget(
         "Sao lưu và khôi phục", MainTab.SETTINGS, ExpandableSection.BACKUP_RESTORE, "backup_restore_section",
         listOf("sao lưu", "khôi phục", "chuyển máy", "đổi điện thoại", "xuất file", "nhập file", "backup", "restore", "dữ liệu")
     ),
@@ -4453,6 +4457,7 @@ private enum class ExpandableSection {
     APP_APPEARANCE_AUDIO,
     ACCENT_COLOR,
     LOCATION,
+    WEATHER_SOURCE,
     TODO,
     LUNAR_LOOKUP,
     TUVI_CANCHI,
@@ -11210,6 +11215,7 @@ fun ThoiTietAmLichApp() {
     var autoGpsOnOpen by remember { mutableStateOf(AppPrefs.isAutoGpsOnOpen(context)) }
     var weather by remember { mutableStateOf(AppPrefs.getWeather(context)) }
     var isSyncing by remember { mutableStateOf(false) }
+    var weatherModelId by remember { mutableStateOf(AppPrefs.getWeatherModel(context)) }
 
     var locationQuery by remember { mutableStateOf("") }
     var isSearchingLocation by remember { mutableStateOf(false) }
@@ -14024,6 +14030,66 @@ fun ThoiTietAmLichApp() {
                                     }
                                 }
 
+                            }
+                        }
+                        }
+
+                        if (contentTab == MainTab.SETTINGS) {
+                        item(key = "weather_source_section") {
+                            CollapsibleSectionCard(
+                                title = "Nguồn thời tiết",
+                                badgeText = WeatherModel.fromId(weatherModelId).shortLabel,
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled,
+                                expanded = expandedSection == ExpandableSection.WEATHER_SOURCE,
+                                onToggle = { toggleSection(ExpandableSection.WEATHER_SOURCE) }
+                            ) {
+                                Text(
+                                    "Chọn mô hình dự báo. Chọn xong app tự tải lại thời tiết. Nếu nguồn đã chọn không có dữ liệu cho vị trí của bạn, app tự dùng chế độ Tự động.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                WeatherModel.values().forEachIndexed { idx, model ->
+                                    val selected = model.id == weatherModelId
+                                    if (idx > 0) SectionHairline(palette)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                if (!selected) {
+                                                    weatherModelId = model.id
+                                                    AppPrefs.setWeatherModel(context, model.id)
+                                                    scope.launch { syncWeatherData(refreshLocation = false) }
+                                                }
+                                            }
+                                            .padding(vertical = 10.dp, horizontal = 4.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                model.label,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) accentCompose else palette.textPrimary
+                                            )
+                                            Text(
+                                                model.desc,
+                                                fontSize = 11.sp,
+                                                color = palette.textSecondary
+                                            )
+                                        }
+                                        if (selected) {
+                                            Icon(
+                                                Icons.Default.CheckCircle,
+                                                contentDescription = "Đang dùng",
+                                                tint = accentCompose,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                         }

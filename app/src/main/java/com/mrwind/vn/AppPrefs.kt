@@ -153,6 +153,14 @@ object AppPrefs {
         prefs(context).edit().putInt("accent_color", color).apply()
     }
 
+    // Nguồn (mô hình) dự báo thời tiết: "" = tự động, còn lại là id mô hình của Open-Meteo (xem WeatherModel)
+    fun getWeatherModel(context: Context): String =
+        prefs(context).getString("weather_model", "") ?: ""
+
+    fun setWeatherModel(context: Context, id: String) {
+        writeString(context, "weather_model", id)
+    }
+
     // Chế độ vị trí: true = tự động GPS, false = chọn địa điểm thủ công
     fun isAutoLocation(context: Context): Boolean =
         prefs(context).getBoolean("auto_location", true)
