@@ -1,79 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nền thẻ widget Việt Nam 2 (cùng kính khói với Việt Nam).
-     Kính khói trung tính kiểu "viền khối": lớp phủ xám tối nhẹ, thân trắng trong, vệt sáng mép trên,
-     bóng mờ ở đáy, viền ngoài + 2 viền trong mờ tạo bề dày mép kính. Không ngả xanh, không loang màu chủ đề.
-     Tối/sáng hơn: sửa #33000000 ở lớp 1 (đậm = chữ dễ đọc hơn). Viền rõ hơn: tăng #47 ở lớp 6. -->
+<!-- Nền widget kính kiểu thư mục Xiaomi (không blur thật vì widget không đọc được hình nền phía sau).
+     Lớp: 1 nền tối nhẹ giữ chữ dễ đọc, 2 thân kính sáng chéo ngả ấm, 3 ánh ấm ở đáy, 4 vệt sáng mép trên,
+     5 viền ngoài sáng, 6-7 hai viền trong mờ tạo bề dày.
+     Tối/sáng hơn: sửa alpha ở lớp 1. Ánh ấm: sửa màu ở lớp 3. Viền rõ hơn: tăng alpha ở lớp 5. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 1. Lớp phủ xám khói trung tính -->
+    <!-- 1. Nền tối nhẹ -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#33000000" />
+            <solid android:color="#2E000000" />
             <corners android:radius="28dp" />
         </shape>
     </item>
 
-    <!-- 2. Thân kính: sáng ở góc trên trái, nhạt dần xuống dưới phải -->
+    <!-- 2. Thân kính: sáng ở góc trên trái, ngả ấm về góc dưới phải -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="315"
-                android:endColor="#0AFFFFFF"
-                android:startColor="#24FFFFFF" />
+                android:centerColor="#1CFFFFFF"
+                android:endColor="#2EFFAA5A"
+                android:startColor="#4DFFFFFF" />
             <corners android:radius="28dp" />
         </shape>
     </item>
 
-    <!-- 3. Vệt sáng mép trên -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:centerColor="#00FFFFFF"
-                android:centerY="0.16"
-                android:endColor="#00FFFFFF"
-                android:startColor="#47FFFFFF" />
-            <corners android:radius="28dp" />
-        </shape>
-    </item>
-
-    <!-- 4. Ánh lỏng mỏng ở đáy -->
+    <!-- 3. Ánh ấm ở đáy -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="90"
                 android:centerColor="#00FFFFFF"
-                android:centerY="0.2"
+                android:centerY="0.4"
                 android:endColor="#00FFFFFF"
-                android:startColor="#1AFFFFFF" />
+                android:startColor="#38FFAA5A" />
             <corners android:radius="28dp" />
         </shape>
     </item>
 
-    <!-- 5. Bóng tối mờ sát đáy: cảm giác kính có độ dày -->
+    <!-- 4. Vệt sáng mép trên -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:centerColor="#00000000"
-                android:centerY="0.82"
-                android:endColor="#2E000000"
-                android:startColor="#00000000" />
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.14"
+                android:endColor="#00FFFFFF"
+                android:startColor="#66FFFFFF" />
             <corners android:radius="28dp" />
         </shape>
     </item>
 
-    <!-- 6. Viền ngoài -->
+    <!-- 5. Viền ngoài -->
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="28dp" />
             <stroke
                 android:width="1dp"
-                android:color="#47FFFFFF" />
+                android:color="#61FFFFFF" />
         </shape>
     </item>
 
-    <!-- 7. Viền trong thứ nhất -->
+    <!-- 6. Viền trong thứ nhất -->
     <item
         android:bottom="1dp"
         android:left="1dp"
@@ -83,11 +71,11 @@
             <corners android:radius="27dp" />
             <stroke
                 android:width="1dp"
-                android:color="#1FFFFFFF" />
+                android:color="#26FFFFFF" />
         </shape>
     </item>
 
-    <!-- 8. Viền trong thứ hai (mờ hơn) -->
+    <!-- 7. Viền trong thứ hai (mờ hơn) -->
     <item
         android:bottom="2dp"
         android:left="2dp"
