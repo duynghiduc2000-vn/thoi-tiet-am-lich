@@ -214,6 +214,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -11323,6 +11324,7 @@ fun ThoiTietAmLichApp() {
     var diaryAutoBackupLast by remember { mutableStateOf(AutoBackupHelper.lastSuccess(context, AutoBackupHelper.Kind.DIARY)) }
     var pendingRestore by remember { mutableStateOf<BackupHelper.ParsedBackup?>(null) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
 
     var feedbackCategory by remember { mutableStateOf(FeedbackCategory.BUG) }
     var feedbackMessageInput by remember { mutableStateOf("") }
@@ -11435,11 +11437,8 @@ fun ThoiTietAmLichApp() {
     var featureSearchQuery by remember { mutableStateOf("") }
 
     // Back của hệ thống ở màn hình chính (đăng ký sớm nên có độ ưu tiên thấp nhất: pop-up / trình soạn mở sau sẽ nhận Back trước).
-    // Thứ tự: đóng ô tìm kiếm -> thu gọn thẻ đang mở -> về tab Trang chủ. Chỉ khi ở Trang chủ và không mở gì nữa thì Back mới thoát app.
-    BackHandler(
-        enabled = showFeatureSearch || diaryState.searchOpen || expandedSection != null ||
-            selectedMainTab != MainTab.WEATHER
-    ) {
+    // Thứ tự: đóng ô tìm kiếm -> thu gọn thẻ đang mở -> về tab Trang chủ. Ở Trang chủ và không mở gì nữa thì hỏi xác nhận trước khi thoát app.
+    BackHandler {
         when {
             showFeatureSearch -> {
                 focusManager.clearFocus()
@@ -11451,7 +11450,8 @@ fun ThoiTietAmLichApp() {
                 diaryState.searchOpen = false
             }
             expandedSection != null -> expandedSection = null
-            else -> selectedMainTab = MainTab.WEATHER
+            selectedMainTab != MainTab.WEATHER -> selectedMainTab = MainTab.WEATHER
+            else -> showExitConfirm = true
         }
     }
     var searchCardBounds by remember { mutableStateOf(Rect.Zero) }
@@ -12753,9 +12753,45 @@ fun ThoiTietAmLichApp() {
                     animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
                     label = "popup_backdrop_blur"
                 )
+                // Vuốt ngang ở vùng trống để đổi tab (trái = tab sau, phải = tab trước).
+                // Chạy ở pass Main nên các vùng có cử chỉ riêng (vuốt đổi widget, vuốt đổi tháng, danh sách cuộn ngang/dọc...)
+                // xử lý trước; hễ vùng đó đã "ăn" cử chỉ thì đoạn này tự bỏ qua, hai cơ chế vuốt không giẫm lên nhau.
+                val tabSwipeEnabled = !hasBlockingPopup && !showFeatureSearch && !diaryState.searchOpen &&
+                    diaryState.editor == null && contentTab == selectedMainTab
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .pointerInput(tabSwipeEnabled, selectedMainTab) {
+                            if (!tabSwipeEnabled) return@pointerInput
+                            val commitDistance = 80.dp.toPx()
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val slop = viewConfiguration.touchSlop
+                                var dx = 0f
+                                var dy = 0f
+                                var horizontal = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.isConsumed) break // vùng con đã nhận cử chỉ này
+                                    if (!change.pressed) {
+                                        if (horizontal && abs(dx) > commitDistance) {
+                                            val next = selectedMainTab.ordinal + if (dx < 0) 1 else -1
+                                            MainTab.entries.getOrNull(next)?.let { selectedMainTab = it }
+                                        }
+                                        break
+                                    }
+                                    val delta = change.positionChange()
+                                    dx += delta.x
+                                    dy += delta.y
+                                    if (!horizontal) {
+                                        if (abs(dy) > slop && abs(dy) > abs(dx)) break // vuốt dọc: nhường cho trang cuộn
+                                        if (abs(dx) > slop && abs(dx) > abs(dy) * 1.5f) horizontal = true
+                                    }
+                                    if (horizontal) change.consume()
+                                }
+                            }
+                        }
                         .then(if (popupBlurRadius > 0.dp) Modifier.blur(popupBlurRadius) else Modifier)
                 ) {
                 // Hiệu ứng thời tiết nền: phủ toàn màn hình, dùng chung cho mọi tab
@@ -18955,6 +18991,66 @@ fun ThoiTietAmLichApp() {
                                         .height(48.dp)
                                 ) {
                                     Text("Khôi phục", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up xác nhận thoát app: hiện khi Back (nút / vuốt cạnh) ở Trang chủ mà không còn gì đang mở
+                AnimatedPopupOverlay(
+                    visible = showExitConfirm,
+                    onDismiss = { showExitConfirm = false },
+                    onBack = { showExitConfirm = false },
+                    dismissOnBackdropClick = true
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                "Bạn muốn thoát ứng dụng rồi ư?",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    onClick = { showExitConfirm = false },
+                                    cornerRadius = 16.dp,
+                                    contentColor = palette.popupTextPrimary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("Ở lại", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                GlassPopupFilledButton(
+                                    palette = palette,
+                                    onClick = {
+                                        showExitConfirm = false
+                                        var host: android.content.Context? = context
+                                        while (host is android.content.ContextWrapper && host !is android.app.Activity) {
+                                            host = host.baseContext
+                                        }
+                                        (host as? android.app.Activity)?.finish()
+                                    },
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("OK", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
