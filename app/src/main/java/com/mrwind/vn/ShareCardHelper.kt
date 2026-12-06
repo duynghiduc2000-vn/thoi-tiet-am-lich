@@ -1798,13 +1798,21 @@ object ShareCardHelper {
                 val cy = y + diameter / 2f
                 val rad = diameter / 2f - 4f * s
                 val rect = RectF(cx - rad, cy - rad, cx + rad, cy + rad)
+                val innerR = rad * 0.34f
+                val innerRect = RectF(cx - innerR, cy - innerR, cx + innerR, cy + innerR)
                 for (k in 0 until 8) {
                     val bearing = k * 45
                     val cell = cellByBearing[bearing] ?: continue
                     val tint = if (cell.good) goodC else badC
                     val start = bearing - 22.5f - 90f
-                    c.drawArc(rect, start + 0.8f, 43.4f, true, fillPaint(tint, 70))
-                    c.drawArc(rect, start + 0.8f, 43.4f, true, strokePaint(tint, 200, 2.5f))
+                    // Mỗi cung là một dải hình vành khuyên (không chạm tới tâm) để không có đường nào chạy xuyên ô giữa
+                    val ringPath = android.graphics.Path().apply {
+                        arcTo(rect, start + 0.8f, 43.4f, true)
+                        arcTo(innerRect, start + 0.8f + 43.4f, -43.4f, false)
+                        close()
+                    }
+                    c.drawPath(ringPath, fillPaint(tint, 70))
+                    c.drawPath(ringPath, strokePaint(tint, 200, 2.5f))
                     val a = Math.toRadians(bearing.toDouble())
                     val tr = rad * 0.70f
                     val tx = cx + (tr * Math.sin(a)).toFloat()
