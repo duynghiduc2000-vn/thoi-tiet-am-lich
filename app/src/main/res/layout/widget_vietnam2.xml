@@ -82,7 +82,7 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="40dp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/w_colon"
@@ -94,7 +94,7 @@
                     android:letterSpacing="-0.03"
                     android:text=":"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="40dp"
                     android:textStyle="bold" />
                 <TextClock
                     android:id="@+id/w_clock_min"
@@ -106,7 +106,7 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="40dp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -139,7 +139,7 @@
                 android:textColor="#EBCFA0"
                 android:textSize="12dp" />
 
-            <!-- Hai sự kiện gần nhất (UpcomingEvents) trong MỘT chip kính (cùng kiểu chip địa điểm / thời tiết) -->
+            <!-- Ba sự kiện gần nhất (UpcomingEvents) trong MỘT chip kính (cùng kiểu chip địa điểm / thời tiết) -->
             <LinearLayout
                 android:id="@+id/w_vn2_events"
                 android:layout_width="match_parent"
@@ -185,7 +185,7 @@
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="0 ngày"
+                        android:text="06/12"
                         android:textColor="#F08A68"
                         android:textSize="12dp"
                         android:textStyle="bold" />
@@ -225,7 +225,47 @@
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="0 ngày"
+                        android:text="06/12"
+                        android:textColor="#F08A68"
+                        android:textSize="12dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/w_vn2_ev3"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+                    <ImageView
+                        android:id="@+id/w_vn2_ev3_dot"
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_w_vn2_dot" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev3_t"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="7dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Sự kiện"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12dp" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev3_d"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="06/12"
                         android:textColor="#F08A68"
                         android:textSize="12dp"
                         android:textStyle="bold" />
