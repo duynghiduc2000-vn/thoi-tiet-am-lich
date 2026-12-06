@@ -39,14 +39,14 @@ import kotlin.math.sin
  *  - Tuyết rơi
  *
  * Chạy trên Canvas, một vòng lặp 60s (mọi chuyển động dùng t * số nguyên nên lặp liền mạch).
- * Hiệu ứng lặp lại mỗi năm vì chỉ phụ thuộc ngày dương lịch: 20/12 -> 25/12.
+ * Hiệu ứng lặp lại mỗi năm vì chỉ phụ thuộc ngày dương lịch: 15/12 -> 25/12.
  */
 
 private const val XM_TWO_PI = (2.0 * PI).toFloat()
 private const val XM_DEG_TO_RAD = (PI / 180.0).toFloat()
 
-/** Dùng sau khi test xong: true khi hôm nay nằm trong 20/12 -> 25/12 dương lịch (month: 1..12). */
-fun christmasIsSeason(month: Int, day: Int): Boolean = month == 12 && day in 20..25
+/** true khi hôm nay nằm trong 15/12 -> 25/12 dương lịch (month: 1..12). */
+fun christmasIsSeason(month: Int, day: Int): Boolean = month == 12 && day in 15..25
 
 private val XM_LIGHT_COLORS = listOf(
     Color(0xFFFF5252), Color(0xFFFFD740), Color(0xFF40C4FF), Color(0xFF69F0AE), Color(0xFFFF80AB)

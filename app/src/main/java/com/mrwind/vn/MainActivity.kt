@@ -13217,7 +13217,7 @@ fun ThoiTietAmLichApp() {
                             modifier = Modifier.fillMaxSize()
                         )
                     }
-                    // Giáng sinh: từ 20/12 đến hết 25/12 dương lịch, lặp lại mỗi năm
+                    // Giáng sinh: từ 15/12 đến hết 25/12 dương lịch, lặp lại mỗi năm
                     if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH))) {
                         ChristmasCanvasEffect(
                             isDark = palette.isDark,
