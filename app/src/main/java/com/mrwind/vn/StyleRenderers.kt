@@ -941,6 +941,29 @@ object Vietnam2Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
         views.setTextColor(R.id.w_desc, secondary)
 
+        // Hai sự kiện gần nhất (UpcomingEvents: sự kiện tự thêm trong 30 ngày tới đứng trước, không có mới đến lễ/kỷ niệm có sẵn).
+        // Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
+        val events = try { UpcomingEvents.next(context, 2) } catch (_: Exception) { emptyList() }
+        val rows = arrayOf(
+            intArrayOf(R.id.w_vn2_ev1, R.id.w_vn2_ev1_dot, R.id.w_vn2_ev1_t, R.id.w_vn2_ev1_d),
+            intArrayOf(R.id.w_vn2_ev2, R.id.w_vn2_ev2_dot, R.id.w_vn2_ev2_t, R.id.w_vn2_ev2_d)
+        )
+        val dayColor = if (dark) SAND_DARK else accent
+        // Chip chứa cả hai dòng: cùng nền kính với hai chip kia; không có sự kiện thì ẩn cả chip
+        views.setInt(R.id.w_vn2_events, "setBackgroundResource", pillRes)
+        views.setViewVisibility(R.id.w_vn2_events, if (events.isEmpty()) View.GONE else View.VISIBLE)
+        for (i in rows.indices) {
+            val ev = events.getOrNull(i)
+            val (box, dotId, titleId, daysId) = rows[i].toList()
+            if (ev == null) { views.setViewVisibility(box, View.GONE); continue }
+            views.setViewVisibility(box, View.VISIBLE)
+            views.setInt(dotId, "setColorFilter", dayColor)
+            views.setTextViewText(titleId, ev.title)
+            views.setTextColor(titleId, primary)
+            views.setTextViewText(daysId, if (ev.daysLeft <= 0) "Hôm nay" else "${ev.daysLeft} ngày")
+            views.setTextColor(daysId, dayColor)
+        }
+
         // Bản đồ hải đồ: chấm GPS theo lat/lon hiện tại (đổi địa điểm => cập nhật widget => vẽ lại)
         views.setImageViewBitmap(
             R.id.w_vn2_map,
