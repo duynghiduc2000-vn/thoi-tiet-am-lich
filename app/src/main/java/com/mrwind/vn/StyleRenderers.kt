@@ -191,6 +191,28 @@ internal fun applyTextTone(context: Context, views: RemoteViews, style: WidgetSt
     TONE_SECONDARY_IDS.forEach { views.setTextColor(it, secondary) }
 }
 
+/**
+ * Chạm vào bản đồ => mở Google Maps (dùng cho ba kiểu Việt Nam, Việt Nam 2, Việt Nam 3).
+ * Có vị trí hợp lệ trong bản đồ thì mở đúng điểm đó, không thì mở toàn cảnh Việt Nam.
+ * Dùng liên kết https của Google Maps (không gắn cứng package): máy có app Google Maps thì mở app, không thì mở trình duyệt.
+ * Phải gọi SAU khi đặt click cho w_root (view con luôn ăn chạm trước view cha nên không xung đột).
+ */
+internal fun attachMapClick(context: Context, views: RemoteViews, viewId: Int, lat: Double?, lon: Double?, requestCode: Int) {
+    val uri = if (VietnamMap.isOnMap(lat, lon)) {
+        "https://www.google.com/maps/search/?api=1&query=" +
+            String.format(Locale.US, "%.6f,%.6f", lat, lon)
+    } else {
+        "https://www.google.com/maps/@16.0,106.0,5z"
+    }
+    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    views.setOnClickPendingIntent(
+        viewId,
+        PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    )
+}
+
 // =====================================================================================
 // Kiểu "Âm lịch": ngày âm là tâm điểm (số lớn màu chủ đề), đồng hồ và thời tiết bên phải
 // =====================================================================================
@@ -862,6 +884,7 @@ object VietnamRenderer : StyleRenderer {
             R.id.w_vn_map,
             VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
         )
+        attachMapClick(context, views, R.id.w_vn_map, lat, lon, 7011)
     }
 }
 
@@ -970,6 +993,96 @@ object Vietnam2Renderer : StyleRenderer {
             R.id.w_vn2_map,
             VietnamMap.renderNight(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
         )
+        attachMapClick(context, views, R.id.w_map_hit, lat, lon, 7012)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Việt Nam 3" — Bản đồ nhiệt độ cả nước (khung 4x3): nền kính + chip kính y hệt Việt Nam 2.
+// Trái trên: chip vị trí, giờ serif lớn, ngày dương, âm lịch (vàng kem). Trái dưới: thẻ thời tiết.
+// Nửa phải: bản đồ nhiệt (VietnamMap.renderTemperature) từ dữ liệu NationalTemps (cập nhật mỗi lần đồng bộ,
+// lỗi mạng thì giữ lần trước, chưa có thì chỉ hình bản đồ trắng mờ) + ghim vị trí + chú giải 15°-35°.
+// Chọn "Trong suốt" thì chỉ bỏ nền, bản đồ vẫn giữ.
+// =====================================================================================
+object Vietnam3Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_vietnam3
+
+    private val WHITE = 0xFFFFFFFF.toInt()
+    private val WHITE_SOFT = 0xFFD5E3EA.toInt()
+    private val CREAM = 0xFFEBCFA0.toInt()        // dòng âm lịch vàng kem
+    private val CREAM_DARK = 0xFF8A4B1F.toInt()   // khi Trong suốt + Chữ tối
+
+    private fun Any?.asDouble(): Double? = when (this) {
+        is Number -> this.toDouble()
+        is String -> this.trim().toDoubleOrNull()
+        else -> null
+    }
+
+    /** "Nghị Đức, Lâm Đồng" -> "Lâm Đồng". Bỏ phần tên nước ở cuối nếu có. */
+    private fun provinceOf(locationName: String): String {
+        val parts = locationName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
+            parts.dropLast(1)
+        } else parts
+        return trimmed.getOrNull(1).orEmpty()
+    }
+
+    /** "32°C" -> 32.0; "--°C" -> null. */
+    private fun parseTemp(s: String?): Double? =
+        Regex("-?\\d+(?:[.,]\\d+)?").find(s.orEmpty())?.value?.replace(',', '.')?.toDoubleOrNull()
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.VIETNAM3, R.drawable.bg_w_vietnam2_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.VIETNAM3)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.VIETNAM3) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.VIETNAM3)
+        val primary = if (dark) TONE_DARK_PRIMARY else WHITE
+        val secondary = if (dark) TONE_DARK_SECONDARY else WHITE_SOFT
+
+        // Chip địa điểm + thẻ thời tiết: kính y hệt Việt Nam 2 (đặt rõ cả hai chiều vì launcher giữ view cũ)
+        val pillRes = if (dark) R.drawable.bg_w_vn2_pill_dark else R.drawable.bg_w_vn2_pill
+        views.setInt(R.id.w_vn3_chip, "setBackgroundResource", pillRes)
+        views.setInt(R.id.w_weather_block, "setBackgroundResource", pillRes)
+
+        val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
+        val lat = weather?.latitude.asDouble()
+        val lon = weather?.longitude.asDouble()
+        val onMap = VietnamMap.isOnMap(lat, lon)
+
+        views.setInt(R.id.w_vn3_dot, "setColorFilter", accent)
+        val province = provinceOf(weather?.locationName.orEmpty())
+        views.setTextViewText(R.id.w_loc, if (province.isBlank()) d.location else "${d.location}, $province")
+        views.setTextColor(R.id.w_loc, primary)
+
+        views.setTextColor(R.id.w_clock_hour, primary)
+        views.setTextColor(R.id.w_colon, primary)
+        views.setTextColor(R.id.w_clock_min, primary)
+
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        views.setTextColor(R.id.w_solar, primary)
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, if (dark) CREAM_DARK else CREAM)
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Bản đồ nhiệt: dữ liệu cả nước đọc từ cache (không cần mạng)
+        val points = try { NationalTemps.load(context) } catch (_: Exception) { emptyList() }
+        views.setImageViewBitmap(
+            R.id.w_vn3_map,
+            VietnamMap.renderTemperature(
+                context, points,
+                if (onMap) lat else null, if (onMap) lon else null,
+                parseTemp(weather?.currentTemp), dark
+            )
+        )
+        attachMapClick(context, views, R.id.w_map_hit, lat, lon, 7013)
     }
 }
 

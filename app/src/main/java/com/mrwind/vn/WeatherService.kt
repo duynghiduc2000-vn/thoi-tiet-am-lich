@@ -162,6 +162,13 @@ object WeatherService {
             modelId = AppPrefs.getWeatherModel(context)
         )
 
+        // Nhiệt độ cả nước cho bản đồ nhiệt (kiểu Việt Nam 3): cập nhật mỗi lần đồng bộ, lỗi mạng thì giữ dữ liệu lần trước
+        val nationalUpdated = try {
+            NationalTemps.sync(context, AppPrefs.getWeatherModel(context))
+        } catch (_: Throwable) {
+            false
+        }
+
         if (payload != null) {
             AppPrefs.saveWeather(context, payload.cache)
             saveSevenDaysToPrefs(context, payload.dailyItems)
@@ -171,6 +178,7 @@ object WeatherService {
             WidgetHub.updateAllWidgets(context)
             payload.cache
         } else {
+            if (nationalUpdated) WidgetHub.updateAllWidgets(context)
             currentCache
         }
     }
