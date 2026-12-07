@@ -165,6 +165,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -11280,6 +11281,12 @@ fun ThoiTietAmLichApp() {
             WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTwelveHour(context, it)) }
         }
     }
+    // Nút "Việc cần làm" của từng kiểu (Việt Nam 2, Việt Nam 3, Sự kiện): false = chip Sự kiện, true = chip Việc cần làm
+    val fixedTodoMode = remember {
+        mutableStateMapOf<WidgetStyle, Boolean>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTodoMode(context, it)) }
+        }
+    }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
     var autoLocation by remember { mutableStateOf(AppPrefs.isAutoLocation(context)) }
     var autoGpsOnOpen by remember { mutableStateOf(AppPrefs.isAutoGpsOnOpen(context)) }
@@ -13408,6 +13415,7 @@ fun ThoiTietAmLichApp() {
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
+                                                key(fixedTodoMode[pStyle] == true) {
                                                 WidgetStyleRemotePreview(
                                                     style = pStyle,
                                                     transparent = fixedBgTransparent[pStyle] == true,
@@ -13421,6 +13429,7 @@ fun ThoiTietAmLichApp() {
                                                     // Widget trong suốt không đổ bóng. Bóng dùng previewSoftShadow() (chỉ vẽ BÊN NGOÀI widget, không xuyên qua nền kính thành ô vuông)
                                                     modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.previewSoftShadow()
                                                 )
+                                                }
                                             }
 
                                             // Kiểu Tối giản / Âm lịch: chọn widget có nền hay trong suốt
@@ -13453,6 +13462,21 @@ fun ThoiTietAmLichApp() {
                                                     onChange = { value ->
                                                         WidgetBgPrefs.setDarkText(context, widgetStyle, value)
                                                         fixedDarkText[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
+                                            }
+
+                                            // Nút "Việc cần làm": chip dưới widget đổi từ Sự kiện sang 3 việc cần làm gần nhất trong ngày
+                                            if (widgetStyle.supportsTodoMode()) {
+                                                WidgetTodoModeChip(
+                                                    active = fixedTodoMode[widgetStyle] == true,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setTodoMode(context, widgetStyle, value)
+                                                        fixedTodoMode[widgetStyle] = value
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)

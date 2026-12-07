@@ -96,6 +96,10 @@ object TodoHelper {
         return loadRawTasks(context)
     }
 
+    /** Việc của HÔM NAY, chỉ đọc (không reset, không ghi gì): dùng cho widget. Sang ngày mới mà chưa reset thì trả về rỗng. */
+    fun peekTodayTasks(context: Context): List<TodoTaskItem> =
+        if ((prefs(context).getString(KEY_DATE, "") ?: "") == todayKey()) loadRawTasks(context) else emptyList()
+
     private fun loadRawTasks(context: Context): List<TodoTaskItem> {
         val raw = prefs(context).getString(KEY_TASKS, "[]") ?: "[]"
         val out = mutableListOf<TodoTaskItem>()
@@ -135,6 +139,7 @@ object TodoHelper {
             .putString(KEY_DATE, todayKey())
             .putString(KEY_TASKS, arr.toString())
         if (commitNow) editor.commit() else editor.apply()
+        TodoWidgetData.refreshWidgets(context) // widget đang ở chế độ Việc cần làm: thêm / sửa / xong / bỏ qua / tới giờ đều vẽ lại
     }
 
     fun scheduleAllTodayAlarms(context: Context, tasks: List<TodoTaskItem>) {
@@ -281,6 +286,7 @@ object TodoHelper {
             .putString(KEY_TASKS, "[]")
             .remove(KEY_PENDING_POPUP_ID)
             .apply()
+        TodoWidgetData.refreshWidgets(context)
     }
 
     fun ensureChannel(context: Context) {
