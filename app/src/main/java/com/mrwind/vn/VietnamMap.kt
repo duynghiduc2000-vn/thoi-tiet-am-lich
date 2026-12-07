@@ -1062,27 +1062,8 @@ object VietnamMap {
                     s = TU / 2.96f, minX = TW * 0.10f, maxX = TW - 8f, maxY = maxBottom + 6f
                 )?.let { taken.add(RectF(it).apply { inset(-3f, -3f) }) }
             }
-            if (!hasData) return@run
-            val cityDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = ink }
-            for (name in listOf(NationalTemps.NAME_HANOI, NationalTemps.NAME_DANANG, NationalTemps.NAME_HCM)) {
-                val p = points.firstOrNull { it.name == name } ?: continue
-                // Người dùng đang đứng ngay thành phố này: đã có nhãn của ghim, khỏi lặp
-                if (onMap && lat != null && lon != null && abs(lat - p.lat) < 0.5 && abs(lon - p.lon) < 0.5) continue
-                val x = tx(p.lon); val y = ty(p.lat)
-                if (y > maxBottom) continue
-                c.drawCircle(x, y, 1.5f * TU, cityDot)
-                val t = "${p.temp.roundToInt()}°"
-                val w = txt.measureText(t)
-                val gx = 4.5f * TU
-                val gy = 3.5f * TU
-                val r = place(listOf(
-                    RectF(x + gx, y - textH / 2f, x + gx + w, y + textH / 2f),
-                    RectF(x - gx - w, y - textH / 2f, x - gx, y + textH / 2f),
-                    RectF(x - w / 2f, y - gy - textH, x + w / 2f, y - gy),
-                    RectF(x - w / 2f, y + gy, x + w / 2f, y + gy + textH)
-                ))
-                putText(t, r, txt)
-            }
+            // Đã bỏ chấm + nhiệt độ của 3 thành phố lớn (Hà Nội, Đà Nẵng, TP.HCM): bản đồ chỉ hiện nhiệt độ nơi đang ở.
+            // Muốn bật lại: lấy vòng lặp for (name in listOf(NationalTemps.NAME_HANOI, ...)) từ bản cũ.
         }
 
         // ---- 6. Ghim vị trí: chấm trắng r5 viền nền đậm + vòng sóng r6 -> r20 mờ dần.

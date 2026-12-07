@@ -178,7 +178,7 @@ class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC) {
         private const val ACTION_AMPM_TICK = "com.mrwind.vn.ACTION_CLASSIC_AMPM_TICK"
 
         fun currentAmPm(): String =
-            if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM) "AM" else "PM"
+            if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM) "SA" else "CH"
 
         private fun tickIntent(context: Context): PendingIntent {
             val intent = Intent(context, ClassicWidget::class.java).apply { action = ACTION_AMPM_TICK }
