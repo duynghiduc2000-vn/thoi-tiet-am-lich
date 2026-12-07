@@ -411,6 +411,7 @@ internal fun PersonalInfoSection(
     var bio by remember { mutableStateOf(saved?.bio ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val hasDate = day in 1..31 && month in 1..12 && year > 0
     val nameKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
@@ -591,20 +592,37 @@ internal fun PersonalInfoSection(
 
             // ----- Nút Lưu / Sửa -----
             if (locked) {
-                GlassPillButton(
-                    onClick = {
-                        editing = true
-                        error = null
-                    },
-                    accentColor = accentColor,
-                    palette = palette,
-                    style = GlassPillStyle.GLASS,
-                    cornerRadius = 16.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Sửa", fontWeight = FontWeight.Bold)
+                    GlassPillButton(
+                        onClick = {
+                            editing = true
+                            error = null
+                        },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Text("Sửa", fontWeight = FontWeight.Bold)
+                    }
+                    GlassPillButton(
+                        onClick = { showDeleteConfirm = true },
+                        accentColor = MaterialTheme.colorScheme.error,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Text("Xóa", fontWeight = FontWeight.Bold)
+                    }
                 }
             } else {
                 GlassPillButton(
@@ -654,6 +672,76 @@ internal fun PersonalInfoSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textSecondary
             )
+        }
+    }
+
+    if (showDeleteConfirm) {
+        LiquidGlassDialog(palette = palette, onDismissRequest = { showDeleteConfirm = false }) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(22.dp)
+            ) {
+                Text(
+                    "Xóa thông tin cá nhân?",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.popupTextPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "Toàn bộ thông tin trong mục này sẽ bị xóa khỏi máy và không thể hoàn tác. Bạn sẽ không nhận lời chúc sinh nhật nữa. File sao lưu đã tạo trước đó (nếu có) không bị ảnh hưởng.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.popupTextPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    GlassPillButton(
+                        onClick = { showDeleteConfirm = false },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                    ) {
+                        Text("Hủy", fontWeight = FontWeight.Bold)
+                    }
+                    GlassPillButton(
+                        onClick = {
+                            PersonalInfoStore.clear(context)
+                            PersonalInfoHelper.cancelNotification(context)
+                            saved = null
+                            lastName = ""
+                            middleName = ""
+                            firstName = ""
+                            day = 0
+                            month = 0
+                            year = 0
+                            gender = null
+                            hobbies = ""
+                            bio = ""
+                            error = null
+                            editing = true
+                            showDeleteConfirm = false
+                        },
+                        accentColor = MaterialTheme.colorScheme.error,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                    ) {
+                        Text("Xóa", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 
