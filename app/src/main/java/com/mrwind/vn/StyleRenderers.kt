@@ -1094,6 +1094,29 @@ object Vietnam3Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
         views.setTextColor(R.id.w_desc, secondary)
 
+        // Ba sự kiện gần nhất trong MỘT chip kính (giống Việt Nam 2): không có sự kiện thì ẩn cả chip.
+        // Đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
+        val events = try { UpcomingEvents.next(context, 3) } catch (_: Exception) { emptyList() }
+        val rows = arrayOf(
+            intArrayOf(R.id.w_vn2_ev1, R.id.w_vn2_ev1_dot, R.id.w_vn2_ev1_t, R.id.w_vn2_ev1_d),
+            intArrayOf(R.id.w_vn2_ev2, R.id.w_vn2_ev2_dot, R.id.w_vn2_ev2_t, R.id.w_vn2_ev2_d),
+            intArrayOf(R.id.w_vn2_ev3, R.id.w_vn2_ev3_dot, R.id.w_vn2_ev3_t, R.id.w_vn2_ev3_d)
+        )
+        val dayColor = if (dark) CREAM_DARK else accent
+        views.setInt(R.id.w_vn2_events, "setBackgroundResource", pillRes)
+        views.setViewVisibility(R.id.w_vn2_events, if (events.isEmpty()) View.GONE else View.VISIBLE)
+        for (i in rows.indices) {
+            val ev = events.getOrNull(i)
+            val (box, dotId, titleId, daysId) = rows[i].toList()
+            if (ev == null) { views.setViewVisibility(box, View.GONE); continue }
+            views.setViewVisibility(box, View.VISIBLE)
+            views.setInt(dotId, "setColorFilter", dayColor)
+            views.setTextViewText(titleId, ev.title.replace(Regex("\\s+\\d{1,2}/\\d{1,2}$"), ""))
+            views.setTextColor(titleId, primary)
+            views.setTextViewText(daysId, ev.dateText.take(5)) // "06/01/2027 · 29/11 ÂL" -> "06/01"
+            views.setTextColor(daysId, dayColor)
+        }
+
         // Bản đồ nhiệt: dữ liệu cả nước đọc từ cache (không cần mạng)
         val points = try { NationalTemps.load(context) } catch (_: Exception) { emptyList() }
         views.setImageViewBitmap(
