@@ -689,22 +689,24 @@ object VietnamMap {
 
 
     /** Chip tên trên bản đồ, kiểu ô lõm của Bento (nền tối, vạch sáng mép trên, bóng đáy, viền mảnh) + nối về chấm GPS. */
-    private fun drawNameChip(c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>) {
-        if (rawName.isEmpty()) return
+    private fun drawNameChip(
+        c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>,
+        s: Float = 1f, minX: Float = NW * 0.24f, maxX: Float = NW - 8f, maxY: Float = NH.toFloat()
+    ): RectF? {
+        if (rawName.isEmpty()) return null
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
-            textSize = 30f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textSize = 30f * s; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         var name = shortenPlace(rawName)
         // Dài quá: thu nhỏ chữ (tối thiểu 24px) rồi mới cắt bằng "…"
-        while (text.textSize > 24f && text.measureText(name) > 215f) text.textSize -= 1f
-        while (name.length > 3 && text.measureText(name) > 215f) name = name.dropLast(2).trimEnd() + "…"
-        val padX = 22f; val padY = 13f
+        while (text.textSize > 24f * s && text.measureText(name) > 215f * s) text.textSize -= 1f
+        while (name.length > 3 && text.measureText(name) > 215f * s) name = name.dropLast(2).trimEnd() + "…"
+        val padX = 22f * s; val padY = 13f * s
         val fm = text.fontMetrics
         val pw = text.measureText(name) + padX * 2
         val ph = (fm.descent - fm.ascent) + padY * 2
-        val gap = 36f
-        val minX = NW * 0.24f; val maxX = NW - 8f
+        val gap = 36f * s
 
         // Thử nhiều vị trí quanh chấm: gần trước, xa dần sau (phía trên trước, rồi phía dưới, rồi hai bên).
         // Mỗi vị trí được kẹp vào trong ảnh; chọn vị trí đầu tiên KHÔNG chạm vùng cấm (nhãn quần đảo, cụm chấm đảo,
@@ -712,7 +714,7 @@ object VietnamMap {
         val blocked = ArrayList<RectF>(reserved).apply { add(RectF(x - 22f, y - 22f, x + 22f, y + 22f)) }
         fun clamped(r: RectF) = RectF(r).apply {
             val dx = if (right > maxX) maxX - right else if (left < minX) minX - left else 0f
-            val dy = if (top < 6f) 6f - top else if (bottom > NH - 6f) NH - 6f - bottom else 0f
+            val dy = if (top < 6f) 6f - top else if (bottom > maxY - 6f) maxY - 6f - bottom else 0f
             offset(dx, dy)
         }
         fun overlap(r: RectF): Float = blocked.sumOf { o ->
@@ -761,6 +763,7 @@ object VietnamMap {
         })
         text.setShadowLayer(3f, 0f, 1.5f, if (darkText) 0x66FFFFFF else 0xB3000000.toInt())
         c.drawText(name, pill.left + padX, pill.centerY() - (fm.ascent + fm.descent) / 2f, text)
+        return pill
     }
 
     // =============================================================================================
@@ -909,13 +912,16 @@ object VietnamMap {
     }
 
     /**
+     * @param accent   màu chủ đề (đường nối + ánh chip tên)
+     * @param name     tên nơi đang ở cho chip trên bản đồ (chỉ phần trước dấu phẩy)
      * @param points   điểm đo cả nước (rỗng = chưa từng có dữ liệu => chỉ vẽ hình bản đồ trắng mờ, không lớp nhiệt / nhãn số / chú giải)
      * @param lat,lon  vị trí người dùng (null hoặc ngoài bản đồ => không ghim)
      * @param userTemp nhiệt độ hiện tại tại vị trí người dùng (null => ghim không nhãn, không vào lớp nhiệt)
      * @param darkText true khi widget Trong suốt + Chữ tối (nét và chữ đổi sang tông tối)
      */
     fun renderTemperature(
-        context: Context, points: List<TempPoint>, lat: Double?, lon: Double?, userTemp: Double?, darkText: Boolean
+        context: Context, accent: Int, points: List<TempPoint>, lat: Double?, lon: Double?, userTemp: Double?,
+        name: String, darkText: Boolean
     ): Bitmap {
         val g = geo(context)
         val bmp = Bitmap.createBitmap(TW, TH, Bitmap.Config.ARGB_8888)
@@ -1035,8 +1041,8 @@ object VietnamMap {
         islandLabel("Trường Sa", boxOf(g.ts), below = true)
 
         // ---- 5. Nhãn số: nhãn vị trí người dùng trước (ưu tiên), rồi 3 thành phố ----
-        if (hasData) {
-            if (onMap && userTemp != null) {
+        run {
+            if (hasData && onMap && userTemp != null) {
                 val t = "${userTemp.roundToInt()}°"
                 val w = txt.measureText(t)
                 val gap = 9f * TU
@@ -1049,6 +1055,14 @@ object VietnamMap {
                 ))
                 putText(t, r, txt)
             }
+            // Chip tên nơi đang ở (kiểu ô lõm giống Việt Nam 2) + đường nối về ghim; né nhãn, quần đảo, chú giải
+            if (onMap) {
+                drawNameChip(
+                    c, userX, userY, name.substringBefore(",").trim(), accent, darkText, taken,
+                    s = TU / 2.96f, minX = TW * 0.10f, maxX = TW - 8f, maxY = maxBottom + 6f
+                )?.let { taken.add(RectF(it).apply { inset(-3f, -3f) }) }
+            }
+            if (!hasData) return@run
             val cityDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = ink }
             for (name in listOf(NationalTemps.NAME_HANOI, NationalTemps.NAME_DANANG, NationalTemps.NAME_HCM)) {
                 val p = points.firstOrNull { it.name == name } ?: continue

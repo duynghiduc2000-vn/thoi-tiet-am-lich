@@ -1077,9 +1077,9 @@ object Vietnam3Renderer : StyleRenderer {
         views.setImageViewBitmap(
             R.id.w_vn3_map,
             VietnamMap.renderTemperature(
-                context, points,
+                context, accent, points,
                 if (onMap) lat else null, if (onMap) lon else null,
-                parseTemp(weather?.currentTemp), dark
+                parseTemp(weather?.currentTemp), d.location, dark
             )
         )
         attachMapClick(context, views, R.id.w_map_hit, lat, lon, 7013)
