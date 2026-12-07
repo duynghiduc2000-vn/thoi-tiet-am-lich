@@ -1068,6 +1068,8 @@ object BirthdayHelper {
     }
 
     fun notifyTodayBirthdaysOncePerDay(context: Context) {
+        // Chúc mừng sinh nhật của chính người dùng (Thông tin cá nhân), 1 lần/ngày
+        PersonalInfoHelper.notifyBirthdayOncePerDay(context)
         notifyTodayHolidaysOncePerDay(context)
         notifyLunarUsefulInfoOncePerDay(context)
 

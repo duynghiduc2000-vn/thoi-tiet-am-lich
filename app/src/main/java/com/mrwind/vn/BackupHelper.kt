@@ -12,7 +12,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Sao lưu & chuyển máy: xuất / nhập cài đặt, lịch sử, ghi chú ngày Âm lịch,
+ * Sao lưu & chuyển máy: xuất / nhập cài đặt, thông tin cá nhân, lịch sử, ghi chú ngày Âm lịch,
  * sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra một file JSON.
  *
  * - File chỉ chứa dữ liệu của người dùng, KHÔNG chứa mật khẩu hay khoá nào.
@@ -116,7 +116,9 @@ object BackupHelper {
         /** Có ngày sinh xem Tử vi / Can chi trong file (chỉ có nghĩa khi file có mục này). */
         val hasTuVi: Boolean = false,
         /** Số lần rút bài Tarot trong file (0 nếu file cũ không có mục này). */
-        val tarotHistory: Int = 0
+        val tarotHistory: Int = 0,
+        /** Có Thông tin cá nhân trong file. */
+        val hasPersonalInfo: Boolean = false
     ) {
         val historyTotal: Int get() = lunarHistory + ageHistory + goodBadHistory + tarotHistory
     }
@@ -150,7 +152,11 @@ object BackupHelper {
         /** Khi [tuViProvided] = true: null nghĩa là file không có ngày sinh (xóa ngày sinh trên máy). */
         internal val tuVi: TuViData? = null,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên lịch sử Tarot hiện có trên máy. */
-        internal val tarotHistory: JSONArray? = null
+        internal val tarotHistory: JSONArray? = null,
+        /** false = file sao lưu cũ không có mục này -> giữ nguyên Thông tin cá nhân hiện có trên máy. */
+        internal val personalInfoProvided: Boolean = false,
+        /** Khi [personalInfoProvided] = true: null nghĩa là file không có thông tin (xóa thông tin trên máy). */
+        internal val personalInfo: PersonalInfo? = null
     )
 
     fun suggestedFileName(): String {
@@ -286,7 +292,25 @@ object BackupHelper {
         // Ngày sinh Tử vi / Can chi (object rỗng = chưa nhập)
         root.put("tuvi", readTuViJson(context))
 
+        // Thông tin cá nhân (object rỗng = chưa lưu)
+        root.put("personalInfo", readPersonalInfoJson(context))
+
         return root.toString(2)
+    }
+
+    private fun readPersonalInfoJson(context: Context): JSONObject {
+        val o = JSONObject()
+        val p = PersonalInfoStore.load(context) ?: return o
+        o.put("lastName", p.lastName)
+            .put("middleName", p.middleName)
+            .put("firstName", p.firstName)
+            .put("day", p.day)
+            .put("month", p.month)
+            .put("year", p.year)
+            .put("male", p.isMale)
+            .put("hobbies", p.hobbies)
+            .put("bio", p.bio)
+        return o
     }
 
     private fun readTuViJson(context: Context): JSONObject {
@@ -586,6 +610,28 @@ object BackupHelper {
             }
         }
 
+        // ----- Thông tin cá nhân -----
+        val personalProvided = root.has("personalInfo")
+        var personal: PersonalInfo? = null
+        root.optJSONObject("personalInfo")?.let { o ->
+            val d = intIn(o, "day", 1, 31)
+            val m = intIn(o, "month", 1, 12)
+            val y = intIn(o, "year", 1900, 2200)
+            if (d != null && m != null && y != null) {
+                personal = PersonalInfoStore.sanitize(
+                    lastName = str(o, "lastName", PersonalInfoStore.MAX_NAME),
+                    middleName = str(o, "middleName", PersonalInfoStore.MAX_NAME),
+                    firstName = str(o, "firstName", PersonalInfoStore.MAX_NAME),
+                    day = d,
+                    month = m,
+                    year = y,
+                    isMale = o.optBoolean("male", true),
+                    hobbies = str(o, "hobbies", PersonalInfoStore.MAX_HOBBIES),
+                    bio = str(o, "bio", PersonalInfoStore.MAX_BIO)
+                )
+            }
+        }
+
         val settingsCount = put.keys.count { it !in LOCATION_KEYS } + if (LOCATION_KEYS.all { it in put }) 1 else 0
         val summary = Summary(
             settings = settingsCount,
@@ -599,7 +645,8 @@ object BackupHelper {
             badges = badges?.unlocked?.size ?: 0,
             hasBadges = badges != null,
             hasTuVi = tuVi != null,
-            tarotHistory = tarot?.length() ?: 0
+            tarotHistory = tarot?.length() ?: 0,
+            hasPersonalInfo = personal != null
         )
         return ParsedBackup(
             exportedAt = root.optLong("exportedAt", 0L),
@@ -616,7 +663,9 @@ object BackupHelper {
             badges = badges,
             tuViProvided = tuViProvided,
             tuVi = tuVi,
-            tarotHistory = tarot
+            tarotHistory = tarot,
+            personalInfoProvided = personalProvided,
+            personalInfo = personal
         )
     }
 
@@ -712,6 +761,10 @@ object BackupHelper {
                 tp.clear()
             }
             tp.commit()
+        }
+        if (data.personalInfoProvided) {
+            val pi = data.personalInfo
+            if (pi != null) PersonalInfoStore.save(context, pi) else PersonalInfoStore.clear(context)
         }
         AppPrefs.saveLunarHistory(context, data.lunarHistory)
         AppPrefs.saveAgeHistory(context, data.ageHistory)

@@ -3579,6 +3579,7 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
     MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
     MainTab.SETTINGS to listOf(
+        "personal_info_section",
         "accent_color_section",
         "app_and_widget_appearance_row_section",
         "location_and_signature_section",
@@ -3679,6 +3680,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Cảnh báo thời tiết thông minh", MainTab.REMINDERS, null, "weather_alert_section",
         listOf("cảnh báo", "mưa", "áo mưa", "nắng nóng", "uv", "tia cực tím", "thông báo thời tiết")
+    ),
+    FeatureSearchTarget(
+        "Thông tin cá nhân", MainTab.SETTINGS, ExpandableSection.PERSONAL_INFO, "personal_info_section",
+        listOf("thông tin cá nhân", "họ tên", "họ và tên", "tên", "ngày sinh", "giới tính", "sở thích", "mô tả", "giới thiệu", "sinh nhật của tôi", "hồ sơ", "profile")
     ),
     FeatureSearchTarget(
         "Màu chủ đề", MainTab.SETTINGS, ExpandableSection.ACCENT_COLOR, "accent_color_section",
@@ -4469,6 +4474,7 @@ private fun TodayInfoRow(
 private enum class ExpandableSection {
     TODAY_INFO,
     APP_APPEARANCE_AUDIO,
+    PERSONAL_INFO,
     ACCENT_COLOR,
     LOCATION,
     WEATHER_SOURCE,
@@ -11622,6 +11628,19 @@ fun ThoiTietAmLichApp() {
     var showBirthdayPopup by remember { mutableStateOf(false) }
     // Pop-up sinh nhật admin Mr.Wind: RIÊNG, tách khỏi pop-up sinh nhật người thân
     var showAdminPopup by remember { mutableStateOf(false) }
+    // Pop-up chúc mừng sinh nhật của CHÍNH người dùng (Cài đặt > Thông tin cá nhân), chỉ hiện 1 lần/ngày
+    var showPersonalBirthdayPopup by remember { mutableStateOf(false) }
+    var personalBirthdayInfo by remember { mutableStateOf<PersonalInfo?>(null) }
+    fun triggerPersonalBirthday() {
+        PersonalInfoHelper.notifyBirthdayOncePerDay(context)
+        if (PersonalInfoHelper.shouldShowPopupToday(context)) {
+            personalBirthdayInfo = PersonalInfoStore.load(context)
+            if (personalBirthdayInfo != null) {
+                PersonalInfoHelper.markPopupShownToday(context)
+                showPersonalBirthdayPopup = true
+            }
+        }
+    }
     // Thẻ chúc mừng sinh nhật (tạo để lưu rồi gửi)
     var bdayCardName by remember { mutableStateOf<String?>(null) }
     var bdayCardDate by remember { mutableStateOf("") }
@@ -11854,6 +11873,7 @@ fun ThoiTietAmLichApp() {
                     ) {
                         showAdminPopup = true
                     }
+                    triggerPersonalBirthday()
                 }
                 Lifecycle.Event.ON_PAUSE,
                 Lifecycle.Event.ON_STOP -> {
@@ -11916,6 +11936,7 @@ fun ThoiTietAmLichApp() {
         showBirthdayPopup,
         todayBirthdays,
         showAdminPopup,
+        showPersonalBirthdayPopup,
         showMonthDetail,
         showCalendarSync,
         showCheckInPopup,
@@ -11956,6 +11977,7 @@ fun ThoiTietAmLichApp() {
             pendingBatteryWarningTarget != null ||
             (showBirthdayPopup && todayBirthdays.isNotEmpty()) ||
             showAdminPopup ||
+            showPersonalBirthdayPopup ||
             showMonthDetail ||
             showCalendarSync ||
             showCheckInPopup ||
@@ -12090,6 +12112,7 @@ fun ThoiTietAmLichApp() {
         ) {
             showAdminPopup = true
         }
+        triggerPersonalBirthday()
 
         // Xin quyền khi vào app: thông báo (Android 13+) và vị trí (nếu đang bật tự động theo GPS).
         // Gộp vào 1 lần xin để 2 hộp thoại không đè nhau; xin xong sẽ tự cập nhật vị trí.
@@ -13622,6 +13645,19 @@ fun ThoiTietAmLichApp() {
                                     accent = accentCompose
                                 )
                             }
+                        }
+
+                        if (contentTab == MainTab.SETTINGS) {
+                        item(key = "personal_info_section") {
+                            PersonalInfoSection(
+                                expanded = expandedSection == ExpandableSection.PERSONAL_INFO,
+                                onToggle = { toggleSection(ExpandableSection.PERSONAL_INFO) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled,
+                                onSaved = { triggerPersonalBirthday() }
+                            )
+                        }
                         }
 
                         if (contentTab == MainTab.SETTINGS) {
@@ -15628,7 +15664,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.BACKUP_RESTORE) }
                             ) {
                                 Text(
-                                    "Sao lưu cài đặt, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
+                                    "Sao lưu cài đặt, thông tin cá nhân, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -19199,7 +19235,8 @@ fun ThoiTietAmLichApp() {
                                         "• Lịch sử: ${sm.historyTotal}\n" +
                                         "• Ghi chú ngày Âm lịch: ${sm.notes}" +
                                         (if (sm.hasBadges) "\n• Điểm danh & huy hiệu: ${sm.badges} huy hiệu" else "") +
-                                        (if (sm.hasTuVi) "\n• Ngày sinh xem Tử vi / Can chi" else ""),
+                                        (if (sm.hasTuVi) "\n• Ngày sinh xem Tử vi / Can chi" else "") +
+                                        (if (sm.hasPersonalInfo) "\n• Thông tin cá nhân" else ""),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.popupTextPrimary
                                 )
@@ -20226,6 +20263,31 @@ fun ThoiTietAmLichApp() {
                                 )
                             }
                         }
+                    }
+                }
+
+                // Pop-up chúc mừng sinh nhật người dùng: hiện sau khi các pop-up sinh nhật khác đã đóng.
+                // Chỉ đóng bằng nút OK (hoặc Back), không có nút X.
+                AnimatedPopupOverlay(
+                    visible = showPersonalBirthdayPopup && personalBirthdayInfo != null &&
+                        !(showBirthdayPopup && todayBirthdays.isNotEmpty()) && !showAdminPopup,
+                    onDismiss = {
+                        PersonalInfoHelper.cancelNotification(context)
+                        showPersonalBirthdayPopup = false
+                    },
+                    dismissOnBackdropClick = false
+                ) {
+                    personalBirthdayInfo?.let { info ->
+                        PersonalBirthdayPopupContent(
+                            info = info,
+                            solarToday = solarToday,
+                            palette = palette,
+                            accent = accentCompose,
+                            onOk = {
+                                PersonalInfoHelper.cancelNotification(context)
+                                showPersonalBirthdayPopup = false
+                            }
+                        )
                     }
                 }
 
@@ -21993,7 +22055,7 @@ internal fun ModernTextField(
 }
 
 @Composable
-private fun GenderSymbolIcon(
+internal fun GenderSymbolIcon(
     gender: AuspiciousGender,
     tint: Color,
     modifier: Modifier = Modifier
