@@ -254,6 +254,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -11442,6 +11444,10 @@ fun ThoiTietAmLichApp() {
     var manualCheckTick by remember { mutableIntStateOf(0) }
     var manualCheckNotes by remember { mutableStateOf("") }
     var showChangelogPopup by remember { mutableStateOf(false) }
+    // Pop-up "Đã cập nhật lên phiên bản mới!" + changelogs (đúng 1 lần sau khi cập nhật)
+    var showUpdatedPopup by remember { mutableStateOf(false) }
+    var updatedVersion by remember { mutableStateOf("") }
+    var updatedNotes by remember { mutableStateOf<String?>(null) }
 
     fun attemptInstallUpdate() {
         val f = updateFile ?: return
@@ -11959,6 +11965,19 @@ fun ThoiTietAmLichApp() {
     }
 
     val canAnimateVisuals = isAppResumed && !hasBlockingPopup
+
+    // Lần mở app đầu tiên sau khi cập nhật: hiện changelogs 1 lần (đợi các pop-up khác đóng xong mới hiện)
+    val blockingPopupState = androidx.compose.runtime.rememberUpdatedState(hasBlockingPopup)
+    LaunchedEffect(Unit) {
+        val version = UpdateHelper.versionToAnnounce(appContext) ?: return@LaunchedEffect
+        val notes = UpdateHelper.fetchNotesForInstalled(appContext)
+        delay(3500L)
+        snapshotFlow { blockingPopupState.value }.first { !it }
+        updatedVersion = version
+        updatedNotes = notes?.let { UpdateHelper.prettyNotes(it) }
+        showUpdatedPopup = true
+        UpdateHelper.markVersionAnnounced(appContext)
+    }
 
     val previewSevenDays = remember(weather) {
         resolvePreviewSevenDays(context, weather.weatherCode)
@@ -16423,6 +16442,70 @@ fun ThoiTietAmLichApp() {
                             GlassPopupFilledButton(
                                 palette = palette,
                                 onClick = { showChangelogPopup = false },
+                                cornerRadius = 16.dp,
+                                containerColor = accentCompose,
+                                contentColor = palette.onAccentText,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                Text("Ok", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up "Đã cập nhật lên phiên bản mới!" + changelogs (hiện 1 lần sau khi cập nhật)
+                AnimatedPopupOverlay(
+                    visible = showUpdatedPopup,
+                    onDismiss = { showUpdatedPopup = false },
+                    onBack = { showUpdatedPopup = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(24.dp)
+                        ) {
+                            Text("🎉", fontSize = 40.sp)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Đã cập nhật lên phiên bản mới!",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = accentCompose,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Phiên bản $updatedVersion",
+                                fontSize = 14.sp,
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 300.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 12.dp)
+                            ) {
+                                Text(
+                                    text = updatedNotes
+                                        ?: "Không tải được nội dung thay đổi lúc này (có thể do chưa có mạng). " +
+                                            "Bạn có thể xem lại trong mục Tải xuống phiên bản mới ở tab Cài đặt.",
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    color = palette.popupTextSecondary,
+                                    textAlign = TextAlign.Start,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(18.dp))
+                            GlassPopupFilledButton(
+                                palette = palette,
+                                onClick = { showUpdatedPopup = false },
                                 cornerRadius = 16.dp,
                                 containerColor = accentCompose,
                                 contentColor = palette.onAccentText,

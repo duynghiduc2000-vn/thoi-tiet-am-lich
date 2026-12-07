@@ -35,6 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -55,6 +56,9 @@ class UpdateFileProvider : FileProvider()
 object UpdateHelper {
     private const val PREFS = "update_prefs"
     private const val KEY_LAST_CHECK = "last_check_date"
+    private const val KEY_LAST_ANNOUNCED = "last_announced_version"
+    private const val RELEASES_API =
+        "https://api.github.com/repos/duynghiduc2000-vn/thoi-tiet-am-lich/releases?per_page=30"
     private const val LATEST_API =
         "https://api.github.com/repos/duynghiduc2000-vn/thoi-tiet-am-lich/releases/latest"
     private const val MAX_APK_BYTES = 200L * 1024L * 1024L
@@ -77,6 +81,82 @@ object UpdateHelper {
     fun shouldCheckToday(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_LAST_CHECK, "") != BadgeHelper.todayKey()
+
+    // ---------- Pop-up "Đã cập nhật lên phiên bản mới" (hiện đúng 1 lần sau mỗi lần cập nhật) ----------
+
+    /**
+     * Trả về tên phiên bản đang cài nếu đây là lần mở app đầu tiên sau khi cập nhật lên phiên bản này;
+     * ngược lại trả về null (đã báo rồi, hoặc vừa cài mới hoàn toàn).
+     * App cũ chưa lưu mốc nào: nếu thời điểm cập nhật cách thời điểm cài lần đầu hơn 1 phút thì coi là
+     * "đã cập nhật" (để người đang dùng bản cũ vẫn thấy pop-up ở lần cập nhật đầu tiên).
+     */
+    fun versionToAnnounce(context: Context): String? {
+        val installed = installedVersionName(context)
+        if (installed.isBlank()) return null
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val last = sp.getString(KEY_LAST_ANNOUNCED, "") ?: ""
+        if (last == installed) return null
+        if (last.isEmpty()) {
+            val wasUpdated = try {
+                val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+                pi.lastUpdateTime - pi.firstInstallTime > 60_000L
+            } catch (_: Exception) {
+                false
+            }
+            if (!wasUpdated) {
+                sp.edit().putString(KEY_LAST_ANNOUNCED, installed).apply()
+                return null
+            }
+        }
+        return installed
+    }
+
+    /** Ghi nhớ đã báo phiên bản đang cài, các lần mở sau sẽ không hiện lại. */
+    fun markVersionAnnounced(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LAST_ANNOUNCED, installedVersionName(context)).apply()
+    }
+
+    /** Tải changelogs của đúng phiên bản đang cài từ GitHub Releases. Lỗi mạng / không thấy -> null. */
+    suspend fun fetchNotesForInstalled(context: Context): String? = withContext(Dispatchers.IO) {
+        val installed = installedVersionName(context)
+        var conn: HttpURLConnection? = null
+        try {
+            conn = open(RELEASES_API)
+            if (conn.responseCode != 200) return@withContext null
+            val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+            for (i in 0 until arr.length()) {
+                val r = arr.optJSONObject(i) ?: continue
+                if (r.optBoolean("draft")) continue
+                val tag = r.optString("tag_name", "")
+                if (!isNewer(tag, installed) && !isNewer(installed, tag)) {
+                    val body = r.optString("body", "").trim()
+                    return@withContext body.ifEmpty { null }
+                }
+            }
+            null
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    /** Làm gọn Markdown của GitHub cho dễ đọc trong pop-up: bỏ #, **, đổi gạch đầu dòng thành •. */
+    fun prettyNotes(raw: String): String =
+        raw.replace("\r\n", "\n")
+            .lines()
+            .joinToString("\n") { line ->
+                line.replace(Regex("^\\s{0,3}#{1,6}\\s*"), "")
+                    .replace(Regex("^(\\s*)[-*+]\\s+"), "$1• ")
+                    .replace("**", "")
+                    .replace("__", "")
+                    .replace("`", "")
+            }
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
 
     private fun markCheckedToday(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
