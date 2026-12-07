@@ -23,6 +23,9 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Bản đồ Việt Nam cho widget kiểu "Việt Nam".
@@ -686,22 +689,24 @@ object VietnamMap {
 
 
     /** Chip tên trên bản đồ, kiểu ô lõm của Bento (nền tối, vạch sáng mép trên, bóng đáy, viền mảnh) + nối về chấm GPS. */
-    private fun drawNameChip(c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>) {
-        if (rawName.isEmpty()) return
+    private fun drawNameChip(
+        c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>,
+        s: Float = 1f, minX: Float = NW * 0.24f, maxX: Float = NW - 8f, maxY: Float = NH.toFloat()
+    ): RectF? {
+        if (rawName.isEmpty()) return null
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
-            textSize = 30f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textSize = 30f * s; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         var name = shortenPlace(rawName)
         // Dài quá: thu nhỏ chữ (tối thiểu 24px) rồi mới cắt bằng "…"
-        while (text.textSize > 24f && text.measureText(name) > 215f) text.textSize -= 1f
-        while (name.length > 3 && text.measureText(name) > 215f) name = name.dropLast(2).trimEnd() + "…"
-        val padX = 22f; val padY = 13f
+        while (text.textSize > 24f * s && text.measureText(name) > 215f * s) text.textSize -= 1f
+        while (name.length > 3 && text.measureText(name) > 215f * s) name = name.dropLast(2).trimEnd() + "…"
+        val padX = 22f * s; val padY = 13f * s
         val fm = text.fontMetrics
         val pw = text.measureText(name) + padX * 2
         val ph = (fm.descent - fm.ascent) + padY * 2
-        val gap = 36f
-        val minX = NW * 0.24f; val maxX = NW - 8f
+        val gap = 36f * s
 
         // Thử nhiều vị trí quanh chấm: gần trước, xa dần sau (phía trên trước, rồi phía dưới, rồi hai bên).
         // Mỗi vị trí được kẹp vào trong ảnh; chọn vị trí đầu tiên KHÔNG chạm vùng cấm (nhãn quần đảo, cụm chấm đảo,
@@ -709,7 +714,7 @@ object VietnamMap {
         val blocked = ArrayList<RectF>(reserved).apply { add(RectF(x - 22f, y - 22f, x + 22f, y + 22f)) }
         fun clamped(r: RectF) = RectF(r).apply {
             val dx = if (right > maxX) maxX - right else if (left < minX) minX - left else 0f
-            val dy = if (top < 6f) 6f - top else if (bottom > NH - 6f) NH - 6f - bottom else 0f
+            val dy = if (top < 6f) 6f - top else if (bottom > maxY - 6f) maxY - 6f - bottom else 0f
             offset(dx, dy)
         }
         fun overlap(r: RectF): Float = blocked.sumOf { o ->
@@ -758,6 +763,354 @@ object VietnamMap {
         })
         text.setShadowLayer(3f, 0f, 1.5f, if (darkText) 0x66FFFFFF else 0xB3000000.toInt())
         c.drawText(name, pill.left + padX, pill.centerY() - (fm.ascent + fm.descent) / 2f, text)
+        return pill
+    }
+
+    // =============================================================================================
+    // BẢN ĐỒ NHIỆT ĐỘ (kiểu "Việt Nam 3")
+    // Cùng phép chiếu equirectangular + cùng ảnh bóng đất liền (vietnam_map_white.png) như các kiểu khác,
+    // chỉ khác tỉ lệ và khung ảnh. Đơn vị TU = số px ảnh trên 1dp (ảnh cao 650px ~ widget cao 250dp) để cỡ chữ 11,
+    // bán kính 5, thanh chú giải 6x110... đặt đúng theo dp. Đổi cỡ bản đồ: sửa T_S (px/độ vĩ).
+    // Thứ tự vẽ: đáy 8% -> lớp nhiệt (hình tròn bán kính 2° kinh độ, làm mờ Gaussian, cắt theo đất liền)
+    //  -> viền -> quần đảo -> nhãn số -> ghim vị trí -> chú giải.
+    // =============================================================================================
+    private const val TW = 420
+    private const val TH = 650
+    private const val TU = 2.6f
+    private const val T_PADL = 6f
+    private const val T_PADT = 6f
+    private const val T_S = 29.5
+    private const val T_DS = 4              // lớp nhiệt tính ở độ phân giải 1/4 rồi phóng lên (blur nhanh, mượt hơn)
+    private val T_SLON: Double = T_S * COS15
+
+    private fun tx(lon: Double): Float = (T_PADL + (lon - LON0) * T_SLON).toFloat()
+    private fun ty(lat: Double): Float = (T_PADT + (LAT0 - lat) * T_S).toFloat()
+
+    // Bảng màu nhiệt độ: nội suy tuyến tính giữa các mốc; <15° giữ xanh lạnh, >=35° đỏ
+    private val T_STOP_T = doubleArrayOf(15.0, 22.0, 27.0, 32.0, 35.0)
+    private val T_STOP_C = intArrayOf(
+        0xFF4DA3FF.toInt(), 0xFF4DE0C0.toInt(), 0xFFFFD84D.toInt(), 0xFFFF9340.toInt(), 0xFFFF4D4D.toInt()
+    )
+
+    private fun lerpColor(a: Int, b: Int, f: Float): Int {
+        fun ch(s: Int): Int {
+            val x = (a shr s) and 0xFF
+            val y = (b shr s) and 0xFF
+            return x + ((y - x) * f).roundToInt()
+        }
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    fun tempColor(t: Double): Int {
+        if (t.isNaN() || t <= T_STOP_T.first()) return T_STOP_C.first()
+        if (t >= T_STOP_T.last()) return T_STOP_C.last()
+        var i = 0
+        while (i < T_STOP_T.size - 2 && t > T_STOP_T[i + 1]) i++
+        val f = ((t - T_STOP_T[i]) / (T_STOP_T[i + 1] - T_STOP_T[i])).toFloat()
+        return lerpColor(T_STOP_C[i], T_STOP_C[i + 1], f)
+    }
+
+    private class HeatDot(val x: Float, val y: Float, val color: Int)
+
+    /** Một lượt box blur theo một đường (ARGB nhân alpha sẵn, ngoài ảnh coi là trong suốt). */
+    private fun boxBlurLine(src: IntArray, dst: IntArray, start: Int, stride: Int, n: Int, r: Int) {
+        val win = 2 * r + 1
+        var sa = 0; var sr = 0; var sg = 0; var sb = 0
+        for (k in 0..min(r, n - 1)) {
+            val p = src[start + k * stride]
+            sa += p ushr 24; sr += (p shr 16) and 0xFF; sg += (p shr 8) and 0xFF; sb += p and 0xFF
+        }
+        for (i in 0 until n) {
+            dst[start + i * stride] = ((sa / win) shl 24) or ((sr / win) shl 16) or ((sg / win) shl 8) or (sb / win)
+            val add = i + r + 1
+            if (add < n) {
+                val p = src[start + add * stride]
+                sa += p ushr 24; sr += (p shr 16) and 0xFF; sg += (p shr 8) and 0xFF; sb += p and 0xFF
+            }
+            val rem = i - r
+            if (rem >= 0) {
+                val p = src[start + rem * stride]
+                sa -= p ushr 24; sr -= (p shr 16) and 0xFF; sg -= (p shr 8) and 0xFF; sb -= p and 0xFF
+            }
+        }
+    }
+
+    private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
+        val tmp = IntArray(px.size)
+        for (y in 0 until h) boxBlurLine(px, tmp, y * w, 1, w, r)
+        for (x in 0 until w) boxBlurLine(tmp, px, x, w, h, r)
+    }
+
+    /** Vẽ các hình tròn bán kính 2° kinh độ rồi làm mờ cả nhóm (độ lệch ~ 1/3 bán kính; 3 lượt box blur ~ Gaussian). */
+    private fun heatBitmap(dots: List<HeatDot>): Bitmap {
+        val lw = (TW + T_DS - 1) / T_DS
+        val lh = (TH + T_DS - 1) / T_DS
+        val rr = (2.0 * T_SLON / T_DS).toFloat()
+        val sigma = rr / 3f
+        val px = IntArray(lw * lh)
+        for (d in dots) {
+            val cx = d.x / T_DS
+            val cy = d.y / T_DS
+            val x0 = max(0, (cx - rr).toInt()); val x1 = min(lw - 1, (cx + rr).toInt() + 1)
+            val y0 = max(0, (cy - rr).toInt()); val y1 = min(lh - 1, (cy + rr).toInt() + 1)
+            for (yy in y0..y1) for (xx in x0..x1) {
+                val dx = xx + 0.5f - cx
+                val dy = yy + 0.5f - cy
+                if (dx * dx + dy * dy <= rr * rr) px[yy * lw + xx] = d.color or (0xFF shl 24)
+            }
+        }
+        val boxW = sqrt(4f * sigma * sigma + 1f)
+        val r = max(1, (boxW.toInt() - 1) / 2)
+        repeat(3) { boxBlur(px, lw, lh, r) }
+        // Bỏ nhân alpha trước khi đưa vào Bitmap
+        for (i in px.indices) {
+            val p = px[i]
+            val a = p ushr 24
+            if (a == 0) { px[i] = 0; continue }
+            val rch = min(255, (((p shr 16) and 0xFF) * 255 + a / 2) / a)
+            val gch = min(255, (((p shr 8) and 0xFF) * 255 + a / 2) / a)
+            val bch = min(255, ((p and 0xFF) * 255 + a / 2) / a)
+            px[i] = (a shl 24) or (rch shl 16) or (gch shl 8) or bch
+        }
+        return Bitmap.createBitmap(px, lw, lh, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun ringPathT(r: DoubleArray): Path? {
+        val p = Path()
+        var lx = 0f; var ly = 0f; var n = 0
+        var i = 0
+        while (i + 1 < r.size) {
+            val x = tx(r[i]); val y = ty(r[i + 1])
+            i += 2
+            if (n == 0) { p.moveTo(x, y); lx = x; ly = y; n++ }
+            else if (abs(x - lx) + abs(y - ly) >= 0.8f) { p.lineTo(x, y); lx = x; ly = y; n++ }
+        }
+        if (n < 3) return null
+        p.close()
+        return p
+    }
+
+    /** Mặt nạ đất liền (trắng + alpha) theo phép chiếu của kiểu này; dùng cho đáy, cắt lớp nhiệt và viền. */
+    private fun landMaskT(context: Context, g: Geo): Bitmap {
+        val m = Bitmap.createBitmap(TW, TH, Bitmap.Config.ARGB_8888)
+        val mc = Canvas(m)
+        val img = landBitmap(context)
+        if (img != null) {
+            val mat = Matrix().apply {
+                postScale((T_SLON / IMG_KX).toFloat(), (T_S / IMG_KY).toFloat())
+                postTranslate(
+                    (T_PADL + (IMG_LON_REF - IMG_X_REF / IMG_KX - LON0) * T_SLON).toFloat(),
+                    (T_PADT + (LAT0 - IMG_LAT_TOP) * T_S).toFloat()
+                )
+            }
+            mc.drawBitmap(img, mat, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        } else {
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.WHITE }
+            for (r in g.rings) ringPathT(r)?.let { mc.drawPath(it, fill) }
+        }
+        return m
+    }
+
+    /**
+     * @param accent   màu chủ đề (đường nối + ánh chip tên)
+     * @param name     tên nơi đang ở cho chip trên bản đồ (chỉ phần trước dấu phẩy)
+     * @param points   điểm đo cả nước (rỗng = chưa từng có dữ liệu => chỉ vẽ hình bản đồ trắng mờ, không lớp nhiệt / nhãn số / chú giải)
+     * @param lat,lon  vị trí người dùng (null hoặc ngoài bản đồ => không ghim)
+     * @param userTemp nhiệt độ hiện tại tại vị trí người dùng (null => ghim không nhãn, không vào lớp nhiệt)
+     * @param darkText true khi widget Trong suốt + Chữ tối (nét và chữ đổi sang tông tối)
+     */
+    fun renderTemperature(
+        context: Context, accent: Int, points: List<TempPoint>, lat: Double?, lon: Double?, userTemp: Double?,
+        name: String, darkText: Boolean
+    ): Bitmap {
+        val g = geo(context)
+        val bmp = Bitmap.createBitmap(TW, TH, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val ink = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
+        val hasData = points.isNotEmpty()
+
+        val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 11f * TU
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            color = ink
+            setShadowLayer(3f, 0f, 1f, if (darkText) 0x66FFFFFF else 0x66000000)
+        }
+        val fm = txt.fontMetrics
+        val textH = fm.descent - fm.ascent
+        val baseOff = -(fm.ascent + fm.descent) / 2f
+
+        // ---- Hình học chú giải (tính trước để các nhãn né ra) ----
+        val barW = 110f * TU
+        val barH = 6f * TU
+        val legRight = TW - 14f * TU
+        val legLeft = legRight - barW
+        val legLabelBase = TH - 12f * TU
+        val legBarBottom = legLabelBase + fm.ascent - 3f * TU
+        val legBarTop = legBarBottom - barH
+        val maxBottom = if (hasData) legBarTop - 6f else TH - 4f
+
+        val userX = if (lon != null) tx(lon) else 0f
+        val userY = if (lat != null) ty(lat) else 0f
+        val onMap = isOnMap(lat, lon) && userX in 6f..(TW - 6f) && userY in 6f..maxBottom
+
+        // ---- 1. Mặt nạ + đáy: hình Việt Nam trắng 8% ----
+        val mask = landMaskT(context, g)
+        c.drawBitmap(mask, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(withAlpha(ink, 0x14), PorterDuff.Mode.SRC_IN)
+        })
+
+        // ---- 2. Lớp nhiệt: tròn bán kính 2° -> Gaussian blur -> cắt theo đường viền đất liền ----
+        if (hasData) {
+            val dots = ArrayList<HeatDot>()
+            for (p in points.sortedByDescending { it.lat }) dots.add(HeatDot(tx(p.lon), ty(p.lat), tempColor(p.temp)))
+            if (onMap && userTemp != null) dots.add(HeatDot(userX, userY, tempColor(userTemp)))
+            val small = heatBitmap(dots)
+            val layer = Bitmap.createBitmap(TW, TH, Bitmap.Config.ARGB_8888)
+            val lc = Canvas(layer)
+            lc.drawBitmap(
+                small, Matrix().apply { setScale(T_DS.toFloat(), T_DS.toFloat()) },
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+            lc.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+            c.drawBitmap(layer, 0f, 0f, Paint().apply { alpha = 0xF2 })
+            small.recycle(); layer.recycle()
+        }
+
+        // ---- 3. Viền trắng mảnh 85%, nối nét bo tròn (mở rộng mặt nạ theo 12 hướng rồi trừ chính mặt nạ) ----
+        run {
+            val ring = Bitmap.createBitmap(TW, TH, Bitmap.Config.ARGB_8888)
+            val rc = Canvas(ring)
+            val tint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+            }
+            val rw = 0.8f * TU
+            for (k in 0 until 12) {
+                val a = Math.PI * 2 * k / 12
+                rc.drawBitmap(mask, (cos(a) * rw).toFloat(), (sin(a) * rw).toFloat(), tint)
+            }
+            rc.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) })
+            c.drawBitmap(ring, 0f, 0f, Paint().apply {
+                colorFilter = PorterDuffColorFilter(withAlpha(ink, 0xD9), PorterDuff.Mode.SRC_IN)
+            })
+            ring.recycle()
+        }
+        mask.recycle()
+
+        // ---- Công cụ đặt nhãn: né nhau, né chú giải, kẹp trong ảnh ----
+        val taken = ArrayList<RectF>()
+        if (hasData) taken.add(RectF(legLeft - 6f, legBarTop - 6f, legRight + 6f, TH.toFloat()))
+        fun fit(r: RectF): RectF {
+            val dx = if (r.left < 4f) 4f - r.left else if (r.right > TW - 4f) TW - 4f - r.right else 0f
+            val dy = if (r.top < 4f) 4f - r.top else if (r.bottom > maxBottom) maxBottom - r.bottom else 0f
+            return RectF(r).apply { offset(dx, dy) }
+        }
+        fun place(cands: List<RectF>): RectF {
+            val fitted = cands.map { fit(it) }
+            return fitted.firstOrNull { r -> taken.none { RectF.intersects(it, r) } } ?: fitted[0]
+        }
+        fun putText(t: String, r: RectF, paint: Paint) {
+            c.drawText(t, r.left, r.centerY() + baseOff, paint)
+            taken.add(RectF(r).apply { inset(-3f, -3f) })
+        }
+
+        // ---- 4. Quần đảo: chấm trắng 75%, nhãn cỡ 11 trắng 70%, không tô nhiệt ----
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = withAlpha(ink, 0xBF) }
+        val islandPaint = Paint(txt).apply { color = withAlpha(ink, 0xB3) }
+        fun boxOf(list: List<DoubleArray>): RectF? {
+            var b: RectF? = null
+            for (p in list) {
+                val x = tx(p[0]); val y = ty(p[1])
+                if (x < 0f || x > TW || y < 0f || y > TH) continue
+                c.drawCircle(x, y, 1.2f * TU, dotPaint)
+                val cur = b
+                if (cur == null) b = RectF(x, y, x, y) else cur.union(x, y)
+            }
+            return b
+        }
+        fun islandLabel(text: String, box: RectF?, below: Boolean) {
+            if (box == null) return
+            taken.add(RectF(box).apply { inset(-8f, -8f) })
+            val w = islandPaint.measureText(text)
+            val cx = box.centerX().coerceIn(4f + w / 2f, TW - 4f - w / 2f)
+            var top = if (below) box.bottom + 8f else box.top - 8f - textH
+            if (top + textH > maxBottom) top = box.top - 8f - textH      // hết chỗ dưới => lên trên cụm chấm
+            val r = RectF(cx - w / 2f, top, cx + w / 2f, top + textH)
+            putText(text, r, islandPaint)
+        }
+        islandLabel("Hoàng Sa", boxOf(g.hs), below = false)
+        islandLabel("Trường Sa", boxOf(g.ts), below = true)
+
+        // ---- 5. Nhãn số: nhãn vị trí người dùng trước (ưu tiên), rồi 3 thành phố ----
+        run {
+            if (hasData && onMap && userTemp != null) {
+                val t = "${userTemp.roundToInt()}°"
+                val w = txt.measureText(t)
+                val gap = 9f * TU
+                val x = userX; val y = userY
+                val r = place(listOf(
+                    RectF(x + gap, y - textH / 2f, x + gap + w, y + textH / 2f),
+                    RectF(x - gap - w, y - textH / 2f, x - gap, y + textH / 2f),
+                    RectF(x - w / 2f, y - gap - textH, x + w / 2f, y - gap),
+                    RectF(x - w / 2f, y + gap, x + w / 2f, y + gap + textH)
+                ))
+                putText(t, r, txt)
+            }
+            // Chip tên nơi đang ở (kiểu ô lõm giống Việt Nam 2) + đường nối về ghim; né nhãn, quần đảo, chú giải
+            if (onMap) {
+                drawNameChip(
+                    c, userX, userY, name.substringBefore(",").trim(), accent, darkText, taken,
+                    s = TU / 2.96f, minX = TW * 0.10f, maxX = TW - 8f, maxY = maxBottom + 6f
+                )?.let { taken.add(RectF(it).apply { inset(-3f, -3f) }) }
+            }
+            if (!hasData) return@run
+            val cityDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = ink }
+            for (name in listOf(NationalTemps.NAME_HANOI, NationalTemps.NAME_DANANG, NationalTemps.NAME_HCM)) {
+                val p = points.firstOrNull { it.name == name } ?: continue
+                // Người dùng đang đứng ngay thành phố này: đã có nhãn của ghim, khỏi lặp
+                if (onMap && lat != null && lon != null && abs(lat - p.lat) < 0.5 && abs(lon - p.lon) < 0.5) continue
+                val x = tx(p.lon); val y = ty(p.lat)
+                if (y > maxBottom) continue
+                c.drawCircle(x, y, 1.5f * TU, cityDot)
+                val t = "${p.temp.roundToInt()}°"
+                val w = txt.measureText(t)
+                val gx = 4.5f * TU
+                val gy = 3.5f * TU
+                val r = place(listOf(
+                    RectF(x + gx, y - textH / 2f, x + gx + w, y + textH / 2f),
+                    RectF(x - gx - w, y - textH / 2f, x - gx, y + textH / 2f),
+                    RectF(x - w / 2f, y - gy - textH, x + w / 2f, y - gy),
+                    RectF(x - w / 2f, y + gy, x + w / 2f, y + gy + textH)
+                ))
+                putText(t, r, txt)
+            }
+        }
+
+        // ---- 6. Ghim vị trí: chấm trắng r5 viền nền đậm + vòng sóng r6 -> r20 mờ dần.
+        // RemoteViews chỉ nhận ảnh tĩnh nên vẽ 3 "khung hình" của sóng lan chồng lên nhau (không lặp 2,4 giây được). ----
+        if (onMap) {
+            val wave = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * TU }
+            for (ph in floatArrayOf(0.15f, 0.5f, 0.85f)) {
+                wave.color = withAlpha(ink, (0x99 * (1f - ph)).toInt())
+                c.drawCircle(userX, userY, (6f + 14f * ph) * TU, wave)
+            }
+            c.drawCircle(userX, userY, 5f * TU, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF16132E.toInt() })
+            c.drawCircle(userX, userY, 3.3f * TU, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        }
+
+        // ---- 7. Chú giải: thanh bo tròn cao 6, dài 110, đúng dải màu; hai đầu "15°" và "35°" ----
+        if (hasData) {
+            val pos = FloatArray(T_STOP_T.size) { ((T_STOP_T[it] - 15.0) / 20.0).toFloat() }
+            c.drawRoundRect(
+                RectF(legLeft, legBarTop, legRight, legBarBottom), barH / 2f, barH / 2f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(legLeft, 0f, legRight, 0f, T_STOP_C, pos, Shader.TileMode.CLAMP)
+                }
+            )
+            val legPaint = Paint(txt).apply { color = withAlpha(ink, 0xCC) }
+            c.drawText("15°", legLeft, legLabelBase, legPaint.apply { textAlign = Paint.Align.LEFT })
+            c.drawText("35°", legRight, legLabelBase, legPaint.apply { textAlign = Paint.Align.RIGHT })
+        }
+        return bmp
     }
 
 }
