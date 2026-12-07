@@ -128,6 +128,7 @@ object BankQr {
         Bank("Timo", "963388"),
         Bank("Liobank", "963369"),
         Bank("MoMo", "971025"),
+        Bank("ZaloPay", "971101"),
         Bank("Viettel Money", "971005"),
         Bank("VNPT Money", "971011")
     )
