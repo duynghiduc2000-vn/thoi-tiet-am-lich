@@ -325,8 +325,9 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Chừa chỗ cho bản đồ ở bên phải -->
+        <!-- Chừa chỗ cho bản đồ ở bên phải; cũng là vùng chạm mở Google Maps -->
         <LinearLayout
+            android:id="@+id/w_map_hit"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
