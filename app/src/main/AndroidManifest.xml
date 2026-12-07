@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Cho phép người dùng chọn "Không hạn chế pin" để thời tiết/nhắc việc không bị hệ thống tắt ngầm (không bắt buộc) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Đồng bộ lịch: chỉ ĐỌC Lịch hệ thống (tài khoản Google / Mi). Xin quyền khi bấm Kết nối lần đầu -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Mở khóa nhật kí bằng vân tay -->
