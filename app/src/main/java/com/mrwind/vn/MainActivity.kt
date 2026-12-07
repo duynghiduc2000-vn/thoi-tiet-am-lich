@@ -3581,6 +3581,7 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "app_and_widget_appearance_row_section",
         "location_and_signature_section",
         "font_scale_section",
+        "permissions_section",
         "backup_restore_section",
         "bug_report_section",
         "bottom_contact_button_row"
@@ -3694,6 +3695,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Nguồn thời tiết", MainTab.SETTINGS, ExpandableSection.WEATHER_SOURCE, "weather_source_section",
         listOf("nguồn", "mô hình", "dự báo", "ecmwf", "gfs", "icon", "jma", "open-meteo", "thời tiết")
+    ),
+    FeatureSearchTarget(
+        "Quyền", MainTab.SETTINGS, ExpandableSection.PERMISSIONS, "permissions_section",
+        listOf("quyền", "thông báo", "vị trí", "pin", "tiết kiệm pin", "tự khởi chạy", "chạy nền", "permission")
     ),
     FeatureSearchTarget(
         "Sao lưu và khôi phục", MainTab.SETTINGS, ExpandableSection.BACKUP_RESTORE, "backup_restore_section",
@@ -4476,6 +4481,7 @@ private enum class ExpandableSection {
     AGE_CALC,
     BIRTHDAY,
     HOLIDAY,
+    PERMISSIONS,
     BACKUP_RESTORE,
     BUG_REPORT
 }
@@ -15575,6 +15581,23 @@ fun ThoiTietAmLichApp() {
                         }
 
                         if (contentTab == MainTab.SETTINGS) {
+                        item(key = "permissions_section") {
+                            CollapsibleSectionCard(
+                                title = "Quyền",
+                                badgeText = "Cho phép",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled,
+                                expanded = expandedSection == ExpandableSection.PERMISSIONS,
+                                onToggle = { toggleSection(ExpandableSection.PERMISSIONS) }
+                            ) {
+                                PermissionsSectionContent(
+                                    accentColor = accentCompose,
+                                    palette = palette
+                                )
+                            }
+                        }
+
                         item(key = "backup_restore_section") {
                             CollapsibleSectionCard(
                                 title = "Sao lưu và khôi phục",
