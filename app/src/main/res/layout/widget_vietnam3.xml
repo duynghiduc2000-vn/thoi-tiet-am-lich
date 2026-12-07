@@ -71,7 +71,7 @@
                     android:id="@+id/w_clock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
                     <TextClock
@@ -84,7 +84,7 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="-0.03"
                         android:textColor="#FFFFFF"
-                        android:textSize="48dp" />
+                        android:textSize="40dp" />
                     <TextView
                         android:id="@+id/w_colon"
                         android:layout_width="wrap_content"
@@ -95,7 +95,7 @@
                         android:letterSpacing="-0.03"
                         android:text=":"
                         android:textColor="#FFFFFF"
-                        android:textSize="48dp" />
+                        android:textSize="40dp" />
                     <TextClock
                         android:id="@+id/w_clock_min"
                         android:layout_width="wrap_content"
@@ -106,7 +106,7 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="-0.03"
                         android:textColor="#FFFFFF"
-                        android:textSize="48dp" />
+                        android:textSize="40dp" />
                 </LinearLayout>
 
                 <!-- Thứ, ngày tháng -->
@@ -114,14 +114,14 @@
                     android:id="@+id/w_solar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Thứ Hai, 7 tháng 12"
                     android:textColor="#FFFFFF"
-                    android:textSize="14dp"
+                    android:textSize="13dp"
                     android:textStyle="bold" />
 
                 <!-- Âm lịch + can chi (vàng kem) -->
@@ -129,7 +129,7 @@
                     android:id="@+id/w_lunar_line"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
@@ -137,6 +137,139 @@
                     android:text="29/10 Âm lịch · Bính Ngọ"
                     android:textColor="#EBCFA0"
                     android:textSize="12dp" />
+
+            <!-- Ba sự kiện gần nhất (UpcomingEvents) trong MỘT chip kính (cùng kiểu chip địa điểm / thời tiết) -->
+            <LinearLayout
+                android:id="@+id/w_vn2_events"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_w_vn2_pill"
+                android:orientation="vertical"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="7dp"
+                android:visibility="gone">
+                <LinearLayout
+                    android:id="@+id/w_vn2_ev1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+                    <ImageView
+                        android:id="@+id/w_vn2_ev1_dot"
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_w_vn2_dot" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev1_t"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="7dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Sự kiện"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12dp" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev1_d"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="06/12"
+                        android:textColor="#F08A68"
+                        android:textSize="12dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/w_vn2_ev2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+                    <ImageView
+                        android:id="@+id/w_vn2_ev2_dot"
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_w_vn2_dot" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev2_t"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="7dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Sự kiện"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12dp" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev2_d"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="06/12"
+                        android:textColor="#F08A68"
+                        android:textSize="12dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/w_vn2_ev3"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+                    <ImageView
+                        android:id="@+id/w_vn2_ev3_dot"
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_w_vn2_dot" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev3_t"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="7dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Sự kiện"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12dp" />
+                    <TextView
+                        android:id="@+id/w_vn2_ev3_d"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="06/12"
+                        android:textColor="#F08A68"
+                        android:textSize="12dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
             </LinearLayout>
 
             <!-- Thẻ thời tiết kính: neo đáy cột trái, chạm để cập nhật -->
@@ -148,19 +281,19 @@
                 android:background="@drawable/bg_w_vn2_pill"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp">
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp">
                 <TextView
                     android:id="@+id/w_emoji"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
                     android:text="🌧️"
-                    android:textSize="22dp" />
+                    android:textSize="18dp" />
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="7dp"
                     android:orientation="vertical">
                     <TextView
                         android:id="@+id/w_temp"
@@ -171,7 +304,7 @@
                         android:maxLines="1"
                         android:text="32°"
                         android:textColor="#FFFFFF"
-                        android:textSize="20dp"
+                        android:textSize="18dp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/w_desc"
