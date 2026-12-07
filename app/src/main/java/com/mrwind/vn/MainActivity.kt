@@ -11274,6 +11274,12 @@ fun ThoiTietAmLichApp() {
             WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isDarkText(context, it)) }
         }
     }
+    // Nút "12h AM/PM" của từng kiểu widget có hỗ trợ (hiện chỉ Cổ điển)
+    val fixedTwelveHour = remember {
+        mutableStateMapOf<WidgetStyle, Boolean>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTwelveHour(context, it)) }
+        }
+    }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
     var autoLocation by remember { mutableStateOf(AppPrefs.isAutoLocation(context)) }
     var autoGpsOnOpen by remember { mutableStateOf(AppPrefs.isAutoGpsOnOpen(context)) }
@@ -13411,6 +13417,7 @@ fun ThoiTietAmLichApp() {
                                                         ((fixedDarkText[pStyle] == true) == palette.isDark),
                                                     darkText = (fixedBgTransparent[pStyle] == true || pStyle.hasFixedBackground()) &&
                                                         fixedDarkText[pStyle] == true,
+                                                    twelveHour = fixedTwelveHour[pStyle] == true,
                                                     // Widget trong suốt không đổ bóng. Bóng dùng previewSoftShadow() (chỉ vẽ BÊN NGOÀI widget, không xuyên qua nền kính thành ô vuông)
                                                     modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.previewSoftShadow()
                                                 )
@@ -13429,7 +13436,14 @@ fun ThoiTietAmLichApp() {
                                                         fixedBgTransparent[widgetStyle] = value
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
-                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                                                    toggleLabel = if (widgetStyle.supportsTwelveHour()) "12h AM/PM" else null,
+                                                    toggleChecked = fixedTwelveHour[widgetStyle] == true,
+                                                    onToggleChange = { value ->
+                                                        WidgetBgPrefs.setTwelveHour(context, widgetStyle, value)
+                                                        fixedTwelveHour[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    }
                                                 )
                                                 WidgetTextToneRow(
                                                     visible = fixedBgTransparent[widgetStyle] == true,

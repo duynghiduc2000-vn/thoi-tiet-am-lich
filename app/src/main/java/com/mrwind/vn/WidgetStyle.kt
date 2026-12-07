@@ -153,7 +153,6 @@ class CalendarPageWidget : StyleWidgetProvider(WidgetStyle.CALENDAR)
 class CalendarPage2Widget : StyleWidgetProvider(WidgetStyle.CALENDAR2)
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
 class Minimal2Widget : StyleWidgetProvider(WidgetStyle.MINIMAL2)
-class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC)
 class AuroraWidget : StyleWidgetProvider(WidgetStyle.AURORA)
 class LunarBgWidget : StyleWidgetProvider(WidgetStyle.LUNAR_BG)
 class BentoWidget : StyleWidgetProvider(WidgetStyle.BENTO)
@@ -168,6 +167,74 @@ class XmasWidget : StyleWidgetProvider(WidgetStyle.XMAS)
 class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
 class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
 class SnowmanWidget : StyleWidgetProvider(WidgetStyle.SNOWMAN)
+
+/**
+ * Widget "Cổ điển". Chữ AM/PM là TextView tĩnh (không dùng TextClock vì TextClock hiện "SA/CH" theo ngôn ngữ máy),
+ * nên cần vẽ lại đúng lúc 12:00 và 00:00. Báo thức KHÔNG chính xác, chỉ hẹn khi đang bật 12h và còn widget trên màn hình.
+ */
+class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC) {
+
+    companion object {
+        private const val ACTION_AMPM_TICK = "com.mrwind.vn.ACTION_CLASSIC_AMPM_TICK"
+
+        fun currentAmPm(): String =
+            if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM) "AM" else "PM"
+
+        private fun tickIntent(context: Context): PendingIntent {
+            val intent = Intent(context, ClassicWidget::class.java).apply { action = ACTION_AMPM_TICK }
+            return PendingIntent.getBroadcast(
+                context, 7120, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        /** Hẹn lần vẽ lại kế tiếp (12:00 hoặc 00:00) nếu đang bật 12h và có widget; ngược lại hủy báo thức. */
+        fun syncAmPmAlarm(context: Context) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            try {
+                val hasWidget = AppWidgetManager.getInstance(context)
+                    .getAppWidgetIds(ComponentName(context, ClassicWidget::class.java)).isNotEmpty()
+                if (!hasWidget || !WidgetBgPrefs.isTwelveHour(context, WidgetStyle.CLASSIC)) {
+                    am.cancel(tickIntent(context))
+                    return
+                }
+                val c = java.util.Calendar.getInstance().apply {
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 1)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }
+                if (c.get(java.util.Calendar.HOUR_OF_DAY) < 12) {
+                    c.set(java.util.Calendar.HOUR_OF_DAY, 12)
+                } else {
+                    c.set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    c.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                }
+                am.set(AlarmManager.RTC, c.timeInMillis, tickIntent(context))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        try {
+            (context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.cancel(tickIntent(context))
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            // Tới 12:00 / 00:00, hoặc người dùng đổi giờ / múi giờ: vẽ lại để AM/PM đúng (bind sẽ hẹn lần kế tiếp)
+            ACTION_AMPM_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, ClassicWidget::class.java))
+                if (ids.isNotEmpty()) manager.updateAppWidget(ids, WidgetStyle.CLASSIC.renderer.build(context))
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
 
 /**
  * Widget kiểu "Cửa sổ": ngoài việc cập nhật như các kiểu khác, còn tự làm mới cảnh ngoài cửa sổ mỗi ~10 phút

@@ -95,6 +95,15 @@ object WidgetBgPrefs {
             .edit().putBoolean(key(style), value).apply()
     }
 
+    // ---- Đồng hồ 12h (AM/PM). Hiện chỉ kiểu Cổ điển dùng (xem supportsTwelveHour). ----
+    fun isTwelveHour(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean("twelve_hour_${style.name}", false)
+
+    fun setTwelveHour(context: Context, style: WidgetStyle, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("twelve_hour_${style.name}", value).apply()
+    }
+
     // ---- Chữ tối (cho hình nền sáng). Chỉ có tác dụng khi widget đang ở chế độ Trong suốt. ----
     private fun darkKey(style: WidgetStyle) = "dark_text_${style.name}"
     private fun touchedKey(style: WidgetStyle) = "dark_text_touched_${style.name}"
@@ -479,6 +488,19 @@ object ClassicRenderer : StyleRenderer {
         // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, hai thẻ giờ - phút vẫn giữ nguyên
         applyWidgetBackground(context, views, WidgetStyle.CLASSIC, R.drawable.bg_w_classic_card)
         val line = (accent and 0x00FFFFFF) or 0x66000000
+
+        // Đồng hồ 12h (AM/PM): đặt rõ CẢ HAI chiều vì launcher giữ view cũ. Ép cả format12Hour lẫn format24Hour
+        // để kết quả không phụ thuộc cài đặt 12/24h của máy. "hh" luôn 2 chữ số nên ô giờ không đổi độ rộng.
+        val twelve = WidgetBgPrefs.isTwelveHour(context, WidgetStyle.CLASSIC)
+        val hourFmt = if (twelve) "hh" else "HH"
+        views.setCharSequence(R.id.w_clock_hour, "setFormat12Hour", hourFmt)
+        views.setCharSequence(R.id.w_clock_hour, "setFormat24Hour", hourFmt)
+        views.setViewVisibility(R.id.w_ampm, if (twelve) View.VISIBLE else View.GONE)
+        if (twelve) {
+            views.setTextViewText(R.id.w_ampm, ClassicWidget.currentAmPm())
+            views.setTextColor(R.id.w_ampm, accent)
+        }
+        ClassicWidget.syncAmPmAlarm(context)
 
         // Màu chủ đề: dấu hai chấm, nhiệt độ, hai đường kẻ
         views.setTextColor(R.id.w_colon, accent)

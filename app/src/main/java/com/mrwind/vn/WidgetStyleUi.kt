@@ -228,6 +228,9 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     else -> null
 }
 
+/** Kiểu có nút "12h AM/PM" cạnh Nền / Trong suốt. Hiện chỉ Cổ điển. Thêm kiểu = thêm vào đây + xử lý trong renderer. */
+internal fun WidgetStyle.supportsTwelveHour(): Boolean = this == WidgetStyle.CLASSIC
+
 /**
  * Kiểu có nền RIÊNG, cố định (không có hai nút Nền / Trong suốt) nhưng VẪN có công tắc "Chữ tối".
  * Hiện chỉ có Gradient. Thêm kiểu tương tự = thêm một dòng ở đây.
@@ -245,13 +248,19 @@ internal fun WidgetBackgroundChips(
     accent: Color,
     palette: AdaptivePalette,
     onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Nút bật / tắt thứ ba (vd "12h AM/PM"). null = không có. */
+    toggleLabel: String? = null,
+    toggleChecked: Boolean = false,
+    onToggleChange: (Boolean) -> Unit = {}
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Có nút thứ ba thì thu hẹp lề chữ một chút để cả ba nút vừa một hàng
+        val hPad = if (toggleLabel != null) 14.dp else 18.dp
         listOf(false to solidLabel, true to "Trong suốt").forEach { (value, label) ->
             val isSel = transparent == value
             GlassPillButton(
@@ -260,7 +269,7 @@ internal fun WidgetBackgroundChips(
                 palette = palette,
                 style = if (isSel) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
                 cornerRadius = 50.dp,
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 7.dp),
+                contentPadding = PaddingValues(horizontal = hPad, vertical = 7.dp),
                 labelTextStyle = false
             ) {
                 Text(
@@ -268,6 +277,24 @@ internal fun WidgetBackgroundChips(
                     fontSize = 12.5.sp,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                     color = if (isSel) accent else palette.textPrimary
+                )
+            }
+        }
+        if (toggleLabel != null) {
+            GlassPillButton(
+                onClick = { onToggleChange(!toggleChecked) },
+                accentColor = accent,
+                palette = palette,
+                style = if (toggleChecked) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                cornerRadius = 50.dp,
+                contentPadding = PaddingValues(horizontal = hPad, vertical = 7.dp),
+                labelTextStyle = false
+            ) {
+                Text(
+                    toggleLabel,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (toggleChecked) FontWeight.Bold else FontWeight.Medium,
+                    color = if (toggleChecked) accent else palette.textPrimary
                 )
             }
         }
@@ -328,7 +355,9 @@ fun WidgetStyleRemotePreview(
      */
     backdrop: Boolean = transparent,
     /** true = widget đang dùng chữ tối: nền giả đổi sang tông sáng để thấy được chữ tối. Chỉ phục vụ xem trước. */
-    darkText: Boolean = false
+    darkText: Boolean = false,
+    /** Chỉ để bản xem trước vẽ lại khi bật / tắt 12h (renderer tự đọc giá trị từ WidgetBgPrefs). */
+    twelveHour: Boolean = false
 ) {
     val renderer = style.renderer
     var error by remember(style) { mutableStateOf<String?>(null) }
@@ -354,7 +383,7 @@ fun WidgetStyleRemotePreview(
                 }
             },
             update = { frame ->
-                frame.tag = transparent to darkText // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
+                frame.tag = Triple(transparent, darkText, twelveHour) // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
                 frame.removeAllViews()
                 try {
                     frame.addView(renderer.build(frame.context).apply(frame.context, frame))
