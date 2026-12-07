@@ -72,12 +72,14 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Dấu hai chấm + chữ AM/PM nhỏ ngay dưới (chỉ hiện khi bật 12h). Dấu hai chấm luôn nằm chính giữa;
-             w_ampm ẩn (GONE) thì khung này cao / rộng đúng bằng dấu hai chấm như trước. -->
+        <!-- Dấu hai chấm + chữ AM/PM nhỏ ngay dưới (chỉ hiện khi bật 12h). Khung cao tối thiểu 56dp, dấu hai chấm luôn nằm chính giữa.
+             Lưu ý: layout_gravity=center + marginTop thì chữ nằm thấp hơn tâm khung đúng bằng marginTop (không phải bị thu hẹp),
+             nên khung phải đủ cao (minHeight) để chữ AM/PM không bị cắt. -->
         <FrameLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="6dp">
+            android:layout_marginHorizontal="6dp"
+            android:minHeight="56dp">
             <TextView
                 android:id="@+id/w_colon"
                 android:layout_width="wrap_content"
@@ -94,7 +96,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layout_marginTop="36dp"
+                android:layout_marginTop="16dp"
                 android:fontFamily="serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
