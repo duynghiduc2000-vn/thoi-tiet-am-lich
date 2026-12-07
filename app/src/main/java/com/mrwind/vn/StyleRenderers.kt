@@ -95,6 +95,24 @@ object WidgetBgPrefs {
             .edit().putBoolean(key(style), value).apply()
     }
 
+    // ---- Đồng hồ 12h (AM/PM). Hiện chỉ kiểu Cổ điển dùng (xem supportsTwelveHour). ----
+    fun isTwelveHour(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean("twelve_hour_${style.name}", false)
+
+    fun setTwelveHour(context: Context, style: WidgetStyle, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("twelve_hour_${style.name}", value).apply()
+    }
+
+    // ---- Chip dưới widget: false = Sự kiện (mặc định), true = Việc cần làm. Dùng cho Việt Nam 2, Việt Nam 3, Sự kiện. ----
+    fun isTodoMode(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean("todo_mode_${style.name}", false)
+
+    fun setTodoMode(context: Context, style: WidgetStyle, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("todo_mode_${style.name}", value).apply()
+    }
+
     // ---- Chữ tối (cho hình nền sáng). Chỉ có tác dụng khi widget đang ở chế độ Trong suốt. ----
     private fun darkKey(style: WidgetStyle) = "dark_text_${style.name}"
     private fun touchedKey(style: WidgetStyle) = "dark_text_touched_${style.name}"
@@ -189,6 +207,70 @@ internal fun applyTextTone(context: Context, views: RemoteViews, style: WidgetSt
     val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
     TONE_PRIMARY_IDS.forEach { views.setTextColor(it, primary) }
     TONE_SECONDARY_IDS.forEach { views.setTextColor(it, secondary) }
+}
+
+/**
+ * Chạm vào bản đồ => mở Google Maps (dùng cho ba kiểu Việt Nam, Việt Nam 2, Việt Nam 3).
+ * Có vị trí hợp lệ trong bản đồ thì mở đúng điểm đó, không thì mở toàn cảnh Việt Nam.
+ * Dùng liên kết https của Google Maps (không gắn cứng package): máy có app Google Maps thì mở app, không thì mở trình duyệt.
+ * Phải gọi SAU khi đặt click cho w_root (view con luôn ăn chạm trước view cha nên không xung đột).
+ */
+internal fun attachMapClick(context: Context, views: RemoteViews, viewId: Int, lat: Double?, lon: Double?, requestCode: Int) {
+    val uri = if (VietnamMap.isOnMap(lat, lon)) {
+        "https://www.google.com/maps/search/?api=1&query=" +
+            String.format(Locale.US, "%.6f,%.6f", lat, lon)
+    } else {
+        "https://www.google.com/maps/@16.0,106.0,5z"
+    }
+    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    views.setOnClickPendingIntent(
+        viewId,
+        PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    )
+}
+
+/**
+ * Chip 3 dòng của Việt Nam 2 / Việt Nam 3 (id w_vn2_events, w_vn2_ev1..3): Sự kiện sắp tới HOẶC Việc cần làm trong ngày
+ * tùy nút "Việc cần làm" dưới khung xem trước. Việc cần làm: không có việc nào thì chip để trống (giữ nguyên kích thước).
+ * Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
+ */
+internal fun bindEventChip(context: Context, views: RemoteViews, style: WidgetStyle, pillRes: Int, primary: Int, dayColor: Int) {
+    val rows = arrayOf(
+        intArrayOf(R.id.w_vn2_ev1, R.id.w_vn2_ev1_dot, R.id.w_vn2_ev1_t, R.id.w_vn2_ev1_d),
+        intArrayOf(R.id.w_vn2_ev2, R.id.w_vn2_ev2_dot, R.id.w_vn2_ev2_t, R.id.w_vn2_ev2_d),
+        intArrayOf(R.id.w_vn2_ev3, R.id.w_vn2_ev3_dot, R.id.w_vn2_ev3_t, R.id.w_vn2_ev3_d)
+    )
+    val todo = WidgetBgPrefs.isTodoMode(context, style)
+    // Mỗi dòng: (tiêu đề, chữ bên phải)
+    val items: List<Pair<String, String>> = if (todo) {
+        try { TodoWidgetData.next(context, 3).map { it.title to it.timeFormatted } } catch (_: Exception) { emptyList() }
+    } else {
+        try {
+            UpcomingEvents.next(context, 3).map {
+                // bỏ ngày dính cuối tên ("... 22/12") cho khỏi lặp; "06/01/2027 · 29/11 ÂL" -> "06/01"
+                it.title.replace(Regex("\\s+\\d{1,2}/\\d{1,2}$"), "") to it.dateText.take(5)
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+    views.setInt(R.id.w_vn2_events, "setBackgroundResource", pillRes)
+    views.setViewVisibility(R.id.w_vn2_events, if (!todo && items.isEmpty()) View.GONE else View.VISIBLE)
+    for (i in rows.indices) {
+        val item = items.getOrNull(i)
+        val (box, dotId, titleId, rightId) = rows[i].toList()
+        if (item == null) {
+            // Việc cần làm trống: giữ chip nguyên cỡ, các dòng ẩn đi (INVISIBLE giữ chỗ)
+            views.setViewVisibility(box, if (todo && items.isEmpty()) View.INVISIBLE else View.GONE)
+            continue
+        }
+        views.setViewVisibility(box, View.VISIBLE)
+        views.setInt(dotId, "setColorFilter", dayColor)
+        views.setTextViewText(titleId, item.first)
+        views.setTextColor(titleId, primary)
+        views.setTextViewText(rightId, item.second)
+        views.setTextColor(rightId, dayColor)
+    }
 }
 
 // =====================================================================================
@@ -457,6 +539,19 @@ object ClassicRenderer : StyleRenderer {
         // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, hai thẻ giờ - phút vẫn giữ nguyên
         applyWidgetBackground(context, views, WidgetStyle.CLASSIC, R.drawable.bg_w_classic_card)
         val line = (accent and 0x00FFFFFF) or 0x66000000
+
+        // Đồng hồ 12h (AM/PM): đặt rõ CẢ HAI chiều vì launcher giữ view cũ. Ép cả format12Hour lẫn format24Hour
+        // để kết quả không phụ thuộc cài đặt 12/24h của máy. "hh" luôn 2 chữ số nên ô giờ không đổi độ rộng.
+        val twelve = WidgetBgPrefs.isTwelveHour(context, WidgetStyle.CLASSIC)
+        val hourFmt = if (twelve) "hh" else "HH"
+        views.setCharSequence(R.id.w_clock_hour, "setFormat12Hour", hourFmt)
+        views.setCharSequence(R.id.w_clock_hour, "setFormat24Hour", hourFmt)
+        views.setViewVisibility(R.id.w_ampm, if (twelve) View.VISIBLE else View.GONE)
+        if (twelve) {
+            views.setTextViewText(R.id.w_ampm, ClassicWidget.currentAmPm())
+            views.setTextColor(R.id.w_ampm, accent)
+        }
+        ClassicWidget.syncAmPmAlarm(context)
 
         // Màu chủ đề: dấu hai chấm, nhiệt độ, hai đường kẻ
         views.setTextColor(R.id.w_colon, accent)
@@ -862,6 +957,7 @@ object VietnamRenderer : StyleRenderer {
             R.id.w_vn_map,
             VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
         )
+        attachMapClick(context, views, R.id.w_vn_map, lat, lon, 7011)
     }
 }
 
@@ -940,36 +1036,107 @@ object Vietnam2Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
         views.setTextColor(R.id.w_desc, secondary)
 
-        // Ba sự kiện gần nhất (UpcomingEvents: sự kiện tự thêm trong 30 ngày tới đứng trước, không có mới đến lễ/kỷ niệm có sẵn).
-        // Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
-        val events = try { UpcomingEvents.next(context, 3) } catch (_: Exception) { emptyList() }
-        val rows = arrayOf(
-            intArrayOf(R.id.w_vn2_ev1, R.id.w_vn2_ev1_dot, R.id.w_vn2_ev1_t, R.id.w_vn2_ev1_d),
-            intArrayOf(R.id.w_vn2_ev2, R.id.w_vn2_ev2_dot, R.id.w_vn2_ev2_t, R.id.w_vn2_ev2_d),
-            intArrayOf(R.id.w_vn2_ev3, R.id.w_vn2_ev3_dot, R.id.w_vn2_ev3_t, R.id.w_vn2_ev3_d)
-        )
-        val dayColor = if (dark) SAND_DARK else accent
-        // Chip chứa cả hai dòng: cùng nền kính với hai chip kia; không có sự kiện thì ẩn cả chip
-        views.setInt(R.id.w_vn2_events, "setBackgroundResource", pillRes)
-        views.setViewVisibility(R.id.w_vn2_events, if (events.isEmpty()) View.GONE else View.VISIBLE)
-        for (i in rows.indices) {
-            val ev = events.getOrNull(i)
-            val (box, dotId, titleId, daysId) = rows[i].toList()
-            if (ev == null) { views.setViewVisibility(box, View.GONE); continue }
-            views.setViewVisibility(box, View.VISIBLE)
-            views.setInt(dotId, "setColorFilter", dayColor)
-            // Ngày hiện ở cuối dòng (dd/MM) thay cho đếm ngược; bỏ ngày dính cuối tên ("... 22/12") cho khỏi lặp và đỡ bị cắt "…"
-            views.setTextViewText(titleId, ev.title.replace(Regex("\\s+\\d{1,2}/\\d{1,2}$"), ""))
-            views.setTextColor(titleId, primary)
-            views.setTextViewText(daysId, ev.dateText.take(5)) // "06/01/2027 · 29/11 ÂL" -> "06/01"
-            views.setTextColor(daysId, dayColor)
-        }
+        // Chip dưới: Sự kiện sắp tới hoặc Việc cần làm (nút dưới khung xem trước)
+        bindEventChip(context, views, WidgetStyle.VIETNAM2, pillRes, primary, if (dark) SAND_DARK else accent)
 
         // Bản đồ hải đồ: chấm GPS theo lat/lon hiện tại (đổi địa điểm => cập nhật widget => vẽ lại)
         views.setImageViewBitmap(
             R.id.w_vn2_map,
             VietnamMap.renderNight(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
         )
+        attachMapClick(context, views, R.id.w_map_hit, lat, lon, 7012)
+    }
+}
+
+// =====================================================================================
+// Kiểu "Việt Nam 3" — Bản đồ nhiệt độ cả nước (khung 4x3): nền kính + chip kính y hệt Việt Nam 2.
+// Trái trên: chip vị trí, giờ serif lớn, ngày dương, âm lịch (vàng kem). Trái dưới: thẻ thời tiết.
+// Nửa phải: bản đồ nhiệt (VietnamMap.renderTemperature) từ dữ liệu NationalTemps (cập nhật mỗi lần đồng bộ,
+// lỗi mạng thì giữ lần trước, chưa có thì chỉ hình bản đồ trắng mờ) + ghim vị trí + chú giải 15°-35°.
+// Chọn "Trong suốt" thì chỉ bỏ nền, bản đồ vẫn giữ.
+// =====================================================================================
+object Vietnam3Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_vietnam3
+
+    private val WHITE = 0xFFFFFFFF.toInt()
+    private val WHITE_SOFT = 0xFFD5E3EA.toInt()
+    private val CREAM = 0xFFEBCFA0.toInt()        // dòng âm lịch vàng kem
+    private val CREAM_DARK = 0xFF8A4B1F.toInt()   // khi Trong suốt + Chữ tối
+
+    private fun Any?.asDouble(): Double? = when (this) {
+        is Number -> this.toDouble()
+        is String -> this.trim().toDoubleOrNull()
+        else -> null
+    }
+
+    /** "Nghị Đức, Lâm Đồng" -> "Lâm Đồng". Bỏ phần tên nước ở cuối nếu có. */
+    private fun provinceOf(locationName: String): String {
+        val parts = locationName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
+            parts.dropLast(1)
+        } else parts
+        return trimmed.getOrNull(1).orEmpty()
+    }
+
+    /** "32°C" -> 32.0; "--°C" -> null. */
+    private fun parseTemp(s: String?): Double? =
+        Regex("-?\\d+(?:[.,]\\d+)?").find(s.orEmpty())?.value?.replace(',', '.')?.toDoubleOrNull()
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.VIETNAM3, R.drawable.bg_w_vietnam2_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.VIETNAM3)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.VIETNAM3) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.VIETNAM3)
+        val primary = if (dark) TONE_DARK_PRIMARY else WHITE
+        val secondary = if (dark) TONE_DARK_SECONDARY else WHITE_SOFT
+
+        // Chip địa điểm + thẻ thời tiết: kính y hệt Việt Nam 2 (đặt rõ cả hai chiều vì launcher giữ view cũ)
+        val pillRes = if (dark) R.drawable.bg_w_vn2_pill_dark else R.drawable.bg_w_vn2_pill
+        views.setInt(R.id.w_vn3_chip, "setBackgroundResource", pillRes)
+        views.setInt(R.id.w_weather_block, "setBackgroundResource", pillRes)
+
+        val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
+        val lat = weather?.latitude.asDouble()
+        val lon = weather?.longitude.asDouble()
+        val onMap = VietnamMap.isOnMap(lat, lon)
+
+        views.setInt(R.id.w_vn3_dot, "setColorFilter", accent)
+        val province = provinceOf(weather?.locationName.orEmpty())
+        views.setTextViewText(R.id.w_loc, if (province.isBlank()) d.location else "${d.location}, $province")
+        views.setTextColor(R.id.w_loc, primary)
+
+        views.setTextColor(R.id.w_clock_hour, primary)
+        views.setTextColor(R.id.w_colon, primary)
+        views.setTextColor(R.id.w_clock_min, primary)
+
+        views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
+        views.setTextColor(R.id.w_solar, primary)
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, if (dark) CREAM_DARK else CREAM)
+
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Chip dưới: Sự kiện sắp tới hoặc Việc cần làm (nút dưới khung xem trước)
+        bindEventChip(context, views, WidgetStyle.VIETNAM3, pillRes, primary, if (dark) CREAM_DARK else accent)
+
+        // Bản đồ nhiệt: dữ liệu cả nước đọc từ cache (không cần mạng)
+        val points = try { NationalTemps.load(context) } catch (_: Exception) { emptyList() }
+        views.setImageViewBitmap(
+            R.id.w_vn3_map,
+            VietnamMap.renderTemperature(
+                context, accent, points,
+                if (onMap) lat else null, if (onMap) lon else null,
+                parseTemp(weather?.currentTemp), d.location, dark
+            )
+        )
+        attachMapClick(context, views, R.id.w_map_hit, lat, lon, 7013)
     }
 }
 
@@ -1256,8 +1423,36 @@ object EventRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
 
         // Ba sự kiện gần nhất. Phải đặt rõ cả hai chiều (hiện / ẩn) vì launcher giữ lại view cũ khi cập nhật.
-        val events = try { UpcomingEvents.next(context, tiles.size) } catch (_: Exception) { emptyList() }
-        for (i in tiles.indices) bindTile(views, tiles[i], events.getOrNull(i), accent, showEmptyHint = i == 0 && events.isEmpty())
+        if (WidgetBgPrefs.isTodoMode(context, WidgetStyle.EVENT)) {
+            // Nút "Việc cần làm": 3 việc gần nhất còn lại trong ngày (xong / qua giờ thì việc dưới được đẩy lên)
+            val tasks = try { TodoWidgetData.next(context, tiles.size) } catch (_: Exception) { emptyList() }
+            for (i in tiles.indices) bindTodoTile(views, tiles[i], tasks.getOrNull(i), accent, blank = i == 0 && tasks.isEmpty())
+        } else {
+            val events = try { UpcomingEvents.next(context, tiles.size) } catch (_: Exception) { emptyList() }
+            for (i in tiles.indices) bindTile(views, tiles[i], events.getOrNull(i), accent, showEmptyHint = i == 0 && events.isEmpty())
+        }
+    }
+
+    /** Ô việc cần làm: tên việc, "Hôm nay", giờ to bên phải. Không có việc nào thì ô đầu để trống (INVISIBLE giữ chỗ), hai ô sau ẩn. */
+    private fun bindTodoTile(views: RemoteViews, t: Tile, task: TodoTaskItem?, accent: Int, blank: Boolean) {
+        views.setInt(t.tint, "setColorFilter", accent)
+        views.setInt(t.tint, "setImageAlpha", 96)
+        views.setTextColor(t.num, accent)
+        if (task == null) {
+            views.setViewVisibility(t.box, if (blank) View.INVISIBLE else View.GONE)
+            views.setTextViewText(t.title, "")
+            views.setTextViewText(t.date, "")
+            views.setViewVisibility(t.daysBox, View.GONE)
+            return
+        }
+        views.setViewVisibility(t.box, View.VISIBLE)
+        views.setViewVisibility(t.daysBox, View.VISIBLE)
+        views.setTextViewText(t.title, task.title)
+        views.setTextViewText(t.date, "Hôm nay")
+        views.setViewVisibility(t.pre, View.GONE)
+        views.setViewVisibility(t.suf, View.GONE)
+        views.setTextViewText(t.num, task.timeFormatted)
+        views.setTextViewTextSize(t.num, TypedValue.COMPLEX_UNIT_DIP, 18f)
     }
 
     private fun bindTile(views: RemoteViews, t: Tile, e: UpcomingEvent?, accent: Int, showEmptyHint: Boolean) {
