@@ -235,6 +235,18 @@
                 android:resource="@xml/widget_vietnam2_info" />
         </receiver>
 
+        <!-- Widget kiểu "Việt Nam 3" (Bản đồ nhiệt độ) -->
+        <receiver
+            android:name=".Vietnam3Widget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_vietnam3_info" />
+        </receiver>
+
         <!-- Widget kiểu "Cửa sổ" -->
         <receiver
             android:name=".WindowWidget"
