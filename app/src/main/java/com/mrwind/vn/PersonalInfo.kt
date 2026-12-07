@@ -66,7 +66,11 @@ data class PersonalInfo(
     val year: Int,
     val isMale: Boolean,
     val hobbies: String,
-    val bio: String
+    val bio: String,
+    /** Mã QR ngân hàng (VietQR): mã BIN, số tài khoản, tên chủ tài khoản. Trống cả ba = không có QR. */
+    val bankBin: String = "",
+    val bankAccount: String = "",
+    val bankHolder: String = ""
 ) {
     /** Họ tên đầy đủ: Họ + Tên đệm + Tên (bỏ phần trống). */
     val fullName: String
@@ -85,6 +89,9 @@ object PersonalInfoStore {
     private const val K_MALE = "is_male"
     private const val K_HOBBIES = "hobbies"
     private const val K_BIO = "bio"
+    private const val K_BANK_BIN = "bank_bin"
+    private const val K_BANK_ACC = "bank_account"
+    private const val K_BANK_HOLDER = "bank_holder"
 
     // Mốc chống lặp (pop-up / thông báo chỉ 1 lần trong ngày sinh nhật). Không đưa vào file sao lưu.
     private const val K_POPUP_DATE = "last_popup_date"
@@ -106,7 +113,10 @@ object PersonalInfoStore {
         year: Int,
         isMale: Boolean,
         hobbies: String,
-        bio: String
+        bio: String,
+        bankBin: String = "",
+        bankAccount: String = "",
+        bankHolder: String = ""
     ): PersonalInfo? {
         val first = firstName.trim().take(MAX_NAME)
         if (first.isEmpty()) return null
@@ -121,6 +131,8 @@ object PersonalInfoStore {
         } catch (_: Exception) {
             return null
         }
+        // QR ngân hàng: chỉ giữ khi đủ + hợp lệ cả ba, ngược lại bỏ hết
+        val bank = BankQr.sanitize(bankBin, bankAccount, bankHolder)
         return PersonalInfo(
             lastName = lastName.trim().take(MAX_NAME),
             middleName = middleName.trim().take(MAX_NAME),
@@ -130,7 +142,10 @@ object PersonalInfoStore {
             year = year,
             isMale = isMale,
             hobbies = hobbies.trim().take(MAX_HOBBIES),
-            bio = bio.trim().take(MAX_BIO)
+            bio = bio.trim().take(MAX_BIO),
+            bankBin = bank?.first ?: "",
+            bankAccount = bank?.second ?: "",
+            bankHolder = bank?.third ?: ""
         )
     }
 
@@ -148,7 +163,10 @@ object PersonalInfoStore {
                 year = p.getInt(K_YEAR, 0),
                 isMale = p.getBoolean(K_MALE, true),
                 hobbies = p.getString(K_HOBBIES, "") ?: "",
-                bio = p.getString(K_BIO, "") ?: ""
+                bio = p.getString(K_BIO, "") ?: "",
+                bankBin = p.getString(K_BANK_BIN, "") ?: "",
+                bankAccount = p.getString(K_BANK_ACC, "") ?: "",
+                bankHolder = p.getString(K_BANK_HOLDER, "") ?: ""
             )
         } catch (_: Exception) {
             null
@@ -168,6 +186,9 @@ object PersonalInfoStore {
                 .putBoolean(K_MALE, info.isMale)
                 .putString(K_HOBBIES, info.hobbies)
                 .putString(K_BIO, info.bio)
+                .putString(K_BANK_BIN, info.bankBin)
+                .putString(K_BANK_ACC, info.bankAccount)
+                .putString(K_BANK_HOLDER, info.bankHolder)
                 .commit()
         } catch (_: Exception) {
         }
@@ -180,6 +201,7 @@ object PersonalInfoStore {
                 .remove(K_SAVED).remove(K_LAST).remove(K_MIDDLE).remove(K_FIRST)
                 .remove(K_DAY).remove(K_MONTH).remove(K_YEAR).remove(K_MALE)
                 .remove(K_HOBBIES).remove(K_BIO)
+                .remove(K_BANK_BIN).remove(K_BANK_ACC).remove(K_BANK_HOLDER)
                 .commit()
         } catch (_: Exception) {
         }
@@ -409,6 +431,9 @@ internal fun PersonalInfoSection(
     var gender by remember { mutableStateOf<AuspiciousGender?>(saved?.let { if (it.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE }) }
     var hobbies by remember { mutableStateOf(saved?.hobbies ?: "") }
     var bio by remember { mutableStateOf(saved?.bio ?: "") }
+    var bankBin by remember { mutableStateOf(saved?.bankBin ?: "") }
+    var bankAccount by remember { mutableStateOf(saved?.bankAccount ?: "") }
+    var bankHolder by remember { mutableStateOf(saved?.bankHolder ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -582,6 +607,35 @@ internal fun PersonalInfoSection(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // ----- Tạo mã QR ngân hàng: đang sửa -> 3 ô nhập; đã lưu -> mã QR + tên ngân hàng, STK, tên chủ tài khoản -----
+            if (!locked) {
+                Text("Tạo mã QR ngân hàng", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                Text(
+                    "Không bắt buộc. Để trống cả ba ô thì sẽ không có mã QR.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+                BankQrEditor(
+                    bankBin = bankBin,
+                    onBankBin = { bankBin = it; error = null },
+                    account = bankAccount,
+                    onAccount = { bankAccount = it; error = null },
+                    holder = bankHolder,
+                    onHolder = { bankHolder = it; error = null },
+                    accentColor = accentColor,
+                    palette = palette
+                )
+            } else if (saved != null && saved!!.bankBin.isNotEmpty()) {
+                Text("Mã QR ngân hàng", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                BankQrDisplay(
+                    bankBin = saved!!.bankBin,
+                    account = saved!!.bankAccount,
+                    holder = saved!!.bankHolder,
+                    accentColor = accentColor,
+                    palette = palette
+                )
+            }
+
             if (error != null) {
                 Text(
                     error!!,
@@ -632,10 +686,15 @@ internal fun PersonalInfoSection(
                             firstName.isBlank() -> error = "Vui lòng nhập tên của bạn."
                             !hasDate -> error = "Vui lòng chọn ngày tháng năm sinh."
                             g == null -> error = "Vui lòng chọn giới tính."
+                            // QR ngân hàng: để trống cả ba hoặc điền đủ và hợp lệ
+                            (bankBin.isNotEmpty() || bankAccount.isNotEmpty() || bankHolder.isNotBlank()) &&
+                                BankQr.sanitize(bankBin, bankAccount, bankHolder) == null ->
+                                error = "Mã QR ngân hàng: hãy chọn ngân hàng, nhập số tài khoản (6-19 số) và tên chủ tài khoản, hoặc để trống cả ba ô."
                             else -> {
                                 val info = PersonalInfoStore.sanitize(
                                     lastName, middleName, firstName, day, month, year,
-                                    g == AuspiciousGender.MALE, hobbies, bio
+                                    g == AuspiciousGender.MALE, hobbies, bio,
+                                    bankBin, bankAccount, bankHolder
                                 )
                                 if (info == null) {
                                     error = "Ngày tháng năm sinh không hợp lệ."
@@ -647,6 +706,9 @@ internal fun PersonalInfoSection(
                                     firstName = info.firstName
                                     hobbies = info.hobbies
                                     bio = info.bio
+                                    bankBin = info.bankBin
+                                    bankAccount = info.bankAccount
+                                    bankHolder = info.bankHolder
                                     error = null
                                     editing = false
                                     focusManager.clearFocus()
@@ -726,6 +788,9 @@ internal fun PersonalInfoSection(
                             gender = null
                             hobbies = ""
                             bio = ""
+                            bankBin = ""
+                            bankAccount = ""
+                            bankHolder = ""
                             error = null
                             editing = true
                             showDeleteConfirm = false

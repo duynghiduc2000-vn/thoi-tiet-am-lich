@@ -310,6 +310,9 @@ object BackupHelper {
             .put("male", p.isMale)
             .put("hobbies", p.hobbies)
             .put("bio", p.bio)
+            .put("bankBin", p.bankBin)
+            .put("bankAccount", p.bankAccount)
+            .put("bankHolder", p.bankHolder)
         return o
     }
 
@@ -627,7 +630,10 @@ object BackupHelper {
                     year = y,
                     isMale = o.optBoolean("male", true),
                     hobbies = str(o, "hobbies", PersonalInfoStore.MAX_HOBBIES),
-                    bio = str(o, "bio", PersonalInfoStore.MAX_BIO)
+                    bio = str(o, "bio", PersonalInfoStore.MAX_BIO),
+                    bankBin = str(o, "bankBin", 6),
+                    bankAccount = str(o, "bankAccount", BankQr.MAX_ACCOUNT),
+                    bankHolder = str(o, "bankHolder", BankQr.MAX_HOLDER)
                 )
             }
         }
