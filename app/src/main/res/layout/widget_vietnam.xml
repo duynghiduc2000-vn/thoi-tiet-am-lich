@@ -51,7 +51,7 @@
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:letterSpacing="0.16"
                     android:maxLines="1"
@@ -71,8 +71,9 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Lâm Đồng"
-                android:textColor="#B8B0A0"
-                android:textSize="13dp" />
+                android:textColor="#FFFFFF"
+                android:textSize="13dp"
+                android:textStyle="bold" />
 
             <!-- Giờ : phút. Chạm mở app đồng hồ -->
             <LinearLayout
@@ -86,12 +87,12 @@
                     android:id="@+id/w_clock_hour"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
+                    android:fontFamily="serif"
                     android:format12Hour="HH"
                     android:format24Hour="HH"
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
-                    android:textColor="#F6F0E2"
+                    android:textColor="#FFFFFF"
                     android:textSize="52dp"
                     android:textStyle="bold" />
                 <TextView
@@ -99,7 +100,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="1dp"
-                    android:fontFamily="sans-serif"
+                    android:fontFamily="serif"
                     android:includeFontPadding="false"
                     android:text=":"
                     android:textColor="#F08A68"
@@ -109,12 +110,12 @@
                     android:id="@+id/w_clock_min"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
+                    android:fontFamily="serif"
                     android:format12Hour="mm"
                     android:format24Hour="mm"
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
-                    android:textColor="#F6F0E2"
+                    android:textColor="#FFFFFF"
                     android:textSize="52dp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -126,11 +127,11 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Thứ 6, 4/12"
-                android:textColor="#F6F0E2"
+                android:textColor="#FFFFFF"
                 android:textSize="14dp"
                 android:textStyle="bold" />
 
@@ -146,7 +147,8 @@
                 android:maxLines="1"
                 android:text="26/10 ÂL · Bính Ngọ"
                 android:textColor="#F08A68"
-                android:textSize="13dp" />
+                android:textSize="13dp"
+                android:textStyle="bold" />
 
             <!-- Tọa độ -->
             <TextView
@@ -159,8 +161,9 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="≈ 11,1°B · 107,7°Đ"
-                android:textColor="#B8B0A0"
-                android:textSize="11dp" />
+                android:textColor="#FFFFFF"
+                android:textSize="11dp"
+                android:textStyle="bold" />
 
             <!-- Đẩy khối thời tiết xuống đáy cột (co lại về 0 khi widget thấp) -->
             <LinearLayout
@@ -206,7 +209,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="31°"
-                        android:textColor="#F6F0E2"
+                        android:textColor="#FFFFFF"
                         android:textSize="30dp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -220,8 +223,9 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Trời nắng · 32° / 20°"
-                    android:textColor="#B8B0A0"
-                    android:textSize="13dp" />
+                    android:textColor="#FFFFFF"
+                    android:textSize="13dp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
