@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.view.View
 import android.widget.RemoteViews
 import java.util.Locale
 import java.util.TimeZone
@@ -16,7 +17,7 @@ import java.util.TimeZone
 //   - Chip nhiệt độ "32°C": kính, chữ nhiệt độ theo màu chủ đề (cao / thấp cũng theo màu chủ đề).
 //   - Địa điểm chỉ lấy phần trước dấu phẩy đầu tiên.
 //   - Giờ dùng font serif đậm (TextClock "HH:mm" trong layout).
-//   - Chip kính dự báo 7 ngày (dd/MM + icon), bắt đầu từ ngày mai như ảnh mẫu.
+//   - Chip kính dự báo 7 ngày (dd/MM + icon + nhiệt độ cao màu chủ đề), bắt đầu từ ngày mai như ảnh mẫu.
 // Nền / Trong suốt: chỉ đổi nền thẻ ngoài (bg_w_glass_soft); các chip kính vẫn giữ.
 // Chỉ dùng dữ liệu có sẵn (WidgetSnapshot + AppPrefs.getWeather cho tốc độ gió) nên không cần sửa WidgetSnapshot.
 // =====================================================================================
@@ -32,6 +33,11 @@ object MrWindRenderer : StyleRenderer {
     private val iconIds = listOf(
         R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon,
         R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon
+    )
+
+    private val tempIds = listOf(
+        R.id.w_day_1_temp, R.id.w_day_2_temp, R.id.w_day_3_temp, R.id.w_day_4_temp,
+        R.id.w_day_5_temp, R.id.w_day_6_temp, R.id.w_day_7_temp
     )
 
     /** Viền chip âm lịch vẽ sẵn bằng Bitmap (tránh setColorFilter làm launcher tô kín hình chỉ có stroke). Độ đậm viền: sửa alpha 0x80. */
@@ -110,6 +116,14 @@ object MrWindRenderer : StyleRenderer {
             val icon = saved.getOrNull(i)?.split("|")?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: d.emoji
             views.setTextViewText(labelIds[i], dayLabel(saved, i, cal))
             views.setTextViewText(iconIds[i], icon)
+
+            // Nhiệt độ cao (màu chủ đề). Dữ liệu cũ chưa có (trước lần cập nhật thời tiết kế tiếp) hoặc "--°" thì để trống
+            // nhưng vẫn giữ chỗ (INVISIBLE) để chip không co lại; đặt rõ cả hai chiều vì launcher giữ view cũ.
+            val hi = saved.getOrNull(i)?.split("|")?.getOrNull(2)?.trim().orEmpty()
+            val ok = hi.isNotEmpty() && !hi.contains("--")
+            views.setTextViewText(tempIds[i], if (ok) hi else "")
+            views.setTextColor(tempIds[i], accent)
+            views.setViewVisibility(tempIds[i], if (ok) View.VISIBLE else View.INVISIBLE)
         }
     }
 }
