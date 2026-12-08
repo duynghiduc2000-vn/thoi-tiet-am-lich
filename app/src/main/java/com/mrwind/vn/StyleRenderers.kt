@@ -662,6 +662,32 @@ object BentoRenderer : StyleRenderer {
     }
 }
 
+/**
+ * Viền chip âm lịch (Aurora, Sự kiện) vẽ ĐÚNG kích thước chip: đo chữ rồi cộng padding, nên bitmap luôn khớp chip
+ * dù launcher co giãn ImageView hay chỉ vẽ đúng cỡ gốc. Trước đây dùng bitmap cố định 360x60, chip dài hơn thì viền
+ * ngắn hơn chip và lòi ra "khung vàng nhỏ" dưới chữ. [textDp], [padHDp], [padVDp] phải khớp với TextView w_lunar_line.
+ */
+internal fun lunarChipOutline(context: Context, text: String, color: Int, textDp: Float, padHDp: Float, padVDp: Float): Bitmap {
+    val density = context.resources.displayMetrics.density
+    val measure = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = textDp * density
+        typeface = Typeface.DEFAULT
+    }
+    val fm = measure.fontMetrics
+    val w = Math.ceil((measure.measureText(text) + 2 * padHDp * density).toDouble()).toInt().coerceAtLeast(24)
+    val h = Math.ceil(((fm.descent - fm.ascent) + 2 * padVDp * density).toDouble()).toInt().coerceAtLeast(16)
+    val stroke = (0.9f * density).coerceAtLeast(2f)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = stroke
+        this.color = Color.argb(0xB3, Color.red(color), Color.green(color), Color.blue(color))
+    }
+    val r = h / 2f
+    Canvas(bmp).drawRoundRect(RectF(stroke, stroke, w - stroke, h - stroke), r, r, paint)
+    return bmp
+}
+
 // =====================================================================================
 // Kiểu "Aurora" (khung 4x3): kính mờ tối; giờ serif lớn (dấu : màu chủ đề), chip tiết khí (kính pha màu chủ đề),
 // chip âm lịch (kính + viền màu chủ đề), thời tiết ở góc phải, dải 7 ngày liquid glass nổi khối.
@@ -697,7 +723,7 @@ object AuroraRenderer : StyleRenderer {
 
         // Các lớp nhuộm màu chủ đề: chip tiết khí, viền chip âm lịch, dải 7 ngày
         views.setInt(R.id.w_term_tint, "setColorFilter", accent)
-        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(accent))
+        // Viền chip âm lịch: vẽ sau khi biết chữ (hàm lunarChipOutline)
         views.setInt(R.id.w_strip_tint, "setColorFilter", accent)
 
         // Chữ màu chủ đề
@@ -712,6 +738,10 @@ object AuroraRenderer : StyleRenderer {
 
         val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
         views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+        views.setImageViewBitmap(
+            R.id.w_lunar_outline,
+            lunarChipOutline(context, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear", accent, 12f, 11f, 4f)
+        )
 
         views.setTextViewText(R.id.w_emoji, d.emoji)
         views.setTextViewText(R.id.w_temp, d.temp)
@@ -1404,7 +1434,7 @@ object EventRenderer : StyleRenderer {
 
         // Chip tiết khí (kính pha màu chủ đề) + viền chip âm lịch
         views.setInt(R.id.w_term_tint, "setColorFilter", accent)
-        views.setImageViewBitmap(R.id.w_lunar_outline, pillOutline(accent))
+        // Viền chip âm lịch: vẽ sau khi biết chữ (hàm lunarChipOutline)
 
         // Chữ màu chủ đề
         views.setTextColor(R.id.w_colon, accent)
@@ -1417,6 +1447,10 @@ object EventRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
         val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
         views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
+        views.setImageViewBitmap(
+            R.id.w_lunar_outline,
+            lunarChipOutline(context, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear", accent, 12f, 11f, 3f)
+        )
 
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextViewText(R.id.w_desc, d.desc)
