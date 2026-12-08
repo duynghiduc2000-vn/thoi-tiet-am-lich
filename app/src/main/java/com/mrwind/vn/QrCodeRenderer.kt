@@ -73,7 +73,7 @@ object QrCodeRenderer : StyleRenderer {
         val n = m.size
         val module = maxOf(4, 420 / n)
         val qr = n * module
-        val pad = (qr * 0.04f).toInt()
+        val pad = (qr * 0.06f).toInt()
         val size = qr + pad * 2
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
