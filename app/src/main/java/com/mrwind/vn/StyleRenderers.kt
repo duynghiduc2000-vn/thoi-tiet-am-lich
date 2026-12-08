@@ -908,7 +908,8 @@ object VietnamRenderer : StyleRenderer {
         val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.VIETNAM) && transparent &&
             WidgetBgPrefs.isDarkText(context, WidgetStyle.VIETNAM)
         val primary = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
-        val secondary = if (dark) TONE_DARK_SECONDARY else TONE_LIGHT_SECONDARY
+        val secondary = if (dark) TONE_DARK_SECONDARY else 0xFFFFFFFF.toInt() // chữ phụ: trắng
+        val clockColor = if (dark) TONE_DARK_PRIMARY else 0xFFFFFFFF.toInt()
         views.setInt(R.id.w_vn_divider, "setBackgroundColor", if (dark) 0x33000000 else 0x33FFFFFF)
 
         val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
@@ -925,9 +926,12 @@ object VietnamRenderer : StyleRenderer {
 
         // Giờ (TextClock tự chạy): dấu hai chấm màu chủ đề
         views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_clock_hour, clockColor)
+        views.setTextColor(R.id.w_clock_min, clockColor)
 
         // Ngày dương + ngày âm kèm can chi (màu chủ đề)
-        views.setTextViewText(R.id.w_solar, d.solarShort) // gọn: "Thứ 6, 4/12"
+        val wd = d.solarShort.substringBefore(",").replace("Chủ Nhật", "CN").replace("Thứ ", "T.") // "T.3" / "CN"
+        views.setTextViewText(R.id.w_solar, "$wd, ${d.dayOfMonth} tháng ${d.monthNum}") // "T.3, 8 tháng 12"
         val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
         views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
         views.setTextColor(R.id.w_lunar_line, accent)
