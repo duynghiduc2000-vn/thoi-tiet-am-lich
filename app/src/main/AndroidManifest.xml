@@ -369,6 +369,18 @@
                 android:resource="@xml/widget_snowman_info" />
         </receiver>
 
+        <!-- Widget kiểu "Mã QR" -->
+        <receiver
+            android:name=".QrCodeWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_qrcode_info" />
+        </receiver>
+
         <receiver
             android:name=".TodoAlarmReceiver"
             android:directBootAware="true"
