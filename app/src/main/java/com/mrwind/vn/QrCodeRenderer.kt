@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.view.View
 import android.widget.RemoteViews
 
@@ -64,18 +65,26 @@ object QrCodeRenderer : StyleRenderer {
         return 0.2126f * lin(Color.red(c)) + 0.7152f * lin(Color.green(c)) + 0.0722f * lin(Color.blue(c))
     }
 
-    /** Vẽ ma trận QR thành bitmap vuông nền trong suốt (nền trắng + bo góc do drawable của chip lo). */
-    private fun qrBitmap(m: Array<BooleanArray>, ink: Int): Bitmap {
+    /**
+     * Chip Mã QR hoàn chỉnh: ô vuông nền trắng bo góc + mã nhuộm [ink], lề trắng mỏng đều bốn phía (~1,3 ô mã; thấy khó quét thì tăng 0.04f lên 0.06f).
+     * ImageView bên layout cao hết khung và rộng theo tỉ lệ ảnh nên ô luôn vuông, không thừa trên / dưới.
+     */
+    private fun chipBitmap(m: Array<BooleanArray>, ink: Int): Bitmap {
         val n = m.size
-        val module = maxOf(4, 480 / n)
-        val size = n * module
+        val module = maxOf(4, 420 / n)
+        val qr = n * module
+        val pad = (qr * 0.04f).toInt()
+        val size = qr + pad * 2
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+        val radius = size * 0.17f
+        cv.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, bg)
         val p = Paint().apply { color = ink; style = Paint.Style.FILL; isAntiAlias = false }
         for (r in 0 until n) for (c in 0 until n) {
             if (m[r][c]) cv.drawRect(
-                (c * module).toFloat(), (r * module).toFloat(),
-                ((c + 1) * module).toFloat(), ((r + 1) * module).toFloat(), p
+                (pad + c * module).toFloat(), (pad + r * module).toFloat(),
+                (pad + (c + 1) * module).toFloat(), (pad + (r + 1) * module).toFloat(), p
             )
         }
         return bmp
@@ -91,6 +100,11 @@ object QrCodeRenderer : StyleRenderer {
         val primary = if (dark) DARK_PRIMARY else LIGHT_PRIMARY
         val secondary = if (dark) DARK_SECONDARY else LIGHT_SECONDARY
 
+        // Đồng hồ (TextClock tự chạy) + ngày dương ở cạnh dưới chip thông tin
+        views.setTextColor(R.id.w_clock, primary)
+        views.setTextViewText(R.id.w_solar, d.solarShort)
+        views.setTextColor(R.id.w_solar, primary)
+
         // Thông tin ngân hàng từ mục Thông tin cá nhân. Phải đặt rõ cả hai chiều hiện / ẩn (launcher giữ view cũ khi cập nhật).
         val info = try { PersonalInfoStore.load(context) } catch (_: Throwable) { null }
         val bin = info?.bankBin.orEmpty()
@@ -101,7 +115,9 @@ object QrCodeRenderer : StyleRenderer {
 
         if (matrix == null) {
             // Chưa có thông tin ngân hàng: để trống ô mã, chip thông tin chỉ hiện hướng dẫn
-            views.setViewVisibility(R.id.w_qr_chip, View.INVISIBLE)
+            // Ảnh trong suốt vuông (không phải ảnh rỗng) để ô vẫn giữ nguyên chỗ, chip thông tin không bị giãn ra
+            views.setImageViewBitmap(R.id.w_qr_img, Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888))
+            views.setViewVisibility(R.id.w_qr_img, View.INVISIBLE)
             views.setTextViewText(R.id.w_qr_bank, "Chưa có mã QR")
             views.setTextColor(R.id.w_qr_bank, primary)
             views.setTextViewText(R.id.w_qr_acc, "Mã QR")
@@ -110,10 +126,10 @@ object QrCodeRenderer : StyleRenderer {
             views.setTextColor(R.id.w_qr_holder, secondary)
             return
         }
-        views.setViewVisibility(R.id.w_qr_chip, View.VISIBLE)
+        views.setViewVisibility(R.id.w_qr_img, View.VISIBLE)
 
-        // Chip Mã QR: màu mã theo màu chủ đề
-        views.setImageViewBitmap(R.id.w_qr_img, qrBitmap(matrix, qrInk(accent)))
+        // Chip Mã QR: ô trắng vuông + màu mã theo màu chủ đề
+        views.setImageViewBitmap(R.id.w_qr_img, chipBitmap(matrix, qrInk(accent)))
 
         // Chip thông tin: 3 hàng
         views.setTextViewText(R.id.w_qr_bank, bankName)
