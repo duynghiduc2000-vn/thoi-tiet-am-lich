@@ -11343,6 +11343,7 @@ fun ThoiTietAmLichApp() {
     var showAgeHistoryClearedPopup by remember { mutableStateOf(false) }
 
     var todoTasks by remember { mutableStateOf(TodoHelper.ensureCurrentDayOrReset(context)) }
+    var todoAlarmMode by remember { mutableStateOf(TodoHelper.isAlarmMode(context)) }
     var todoHourInput by remember { mutableStateOf("") }
     var todoMinuteInput by remember { mutableStateOf("") }
     var todoTitleInput by remember { mutableStateOf("") }
@@ -14336,6 +14337,47 @@ fun ThoiTietAmLichApp() {
                                         color = palette.textSecondary
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
+
+                                    // Công tắc gạt: báo như báo thức / thông báo thường
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            "Báo như báo thức",
+                                            fontSize = 13.5.sp,
+                                            color = palette.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        GlassSwitch(
+                                            checked = todoAlarmMode,
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            onCheckedChange = { checked ->
+                                                todoAlarmMode = checked
+                                                TodoHelper.setAlarmMode(context, checked)
+                                                if (checked) {
+                                                    // Cần quyền báo thức chính xác + thông báo toàn màn hình (Android 14+)
+                                                    if (!TodoHelper.canScheduleExactAlarms(context)) {
+                                                        TodoHelper.openExactAlarmSettings(context)
+                                                    } else if (!TodoHelper.canUseFullScreenIntent(context)) {
+                                                        TodoHelper.openFullScreenIntentSettings(context)
+                                                    }
+                                                }
+                                            }
+                                        )
+                                    }
+                                    Text(
+                                        "Bật: tới giờ app báo như báo thức — bật sáng màn hình, chuông + rung (kêu cả khi máy để im lặng), có nút Đã xong / Báo lại 5 phút / Tắt. " +
+                                            "Tắt: chỉ hiện thông báo thường như hiện tại.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textSecondary,
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
 
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),

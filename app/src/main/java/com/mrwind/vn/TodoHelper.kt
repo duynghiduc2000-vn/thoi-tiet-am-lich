@@ -1,12 +1,16 @@
 package com.mrwind.vn
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -39,11 +43,18 @@ object TodoHelper {
     private const val KEY_PENDING_POPUP_ID = "todo_pending_popup_id"
     private const val CHANNEL_ID = "mrwind_todo_alarm_channel"
     private const val RESET_REQUEST_CODE = 8800
+    private const val KEY_ALARM_MODE = "todo_alarm_mode"
+    private const val ALARM_CHANNEL_ID = "mrwind_todo_alarm_ring_channel"
+    private const val ALARM_RING_TIMEOUT_MS = 2 * 60 * 1000L   // tự ngừng kêu sau 2 phút nếu không ai bấm
+    private const val SNOOZE_MS = 5 * 60 * 1000L               // "Báo lại" sau 5 phút
 
     const val MAX_TASKS_PER_DAY = 10
     const val ACTION_TRIGGER_TASK = "com.mrwind.vn.ACTION_TRIGGER_TASK"
     const val ACTION_DAILY_RESET = "com.mrwind.vn.ACTION_DAILY_RESET"
     const val EXTRA_TASK_ID = "extra_task_id"
+    const val EXTRA_SNOOZED = "extra_snoozed"
+    const val ACTION_ALARM_SNOOZE = "com.mrwind.vn.ACTION_TODO_ALARM_SNOOZE"
+    const val ACTION_ALARM_STOP = "com.mrwind.vn.ACTION_TODO_ALARM_STOP"
 
     internal val receiverExecutor = Executors.newSingleThreadExecutor()
 
@@ -289,6 +300,136 @@ object TodoHelper {
         TodoWidgetData.refreshWidgets(context)
     }
 
+    // ---------- Chế độ "Báo như báo thức" (công tắc trong mục Việc cần làm) ----------
+    fun isAlarmMode(context: Context): Boolean = prefs(context).getBoolean(KEY_ALARM_MODE, false)
+
+    fun setAlarmMode(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ALARM_MODE, enabled).apply()
+    }
+
+    fun canUseFullScreenIntent(context: Context): Boolean = canUseFullScreenIntentSafe(context)
+
+    /** Android 14+: quyền "Thông báo toàn màn hình" do người dùng tự cấp trong Cài đặt. */
+    fun openFullScreenIntentSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun alarmSoundUri(): Uri =
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+
+    private fun ensureAlarmChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            val channel = NotificationChannel(
+                ALARM_CHANNEL_ID,
+                "Báo thức việc cần làm",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Chuông + rung như báo thức khi tới giờ việc cần làm"
+                setSound(
+                    alarmSoundUri(),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 800, 600, 800, 600, 800)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    private fun receiverPi(context: Context, action: String, taskId: String, code: Int): PendingIntent {
+        val i = Intent(context, TodoAlarmReceiver::class.java).apply {
+            this.action = action
+            putExtra(EXTRA_TASK_ID, taskId)
+        }
+        return PendingIntent.getBroadcast(
+            context, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    /** Thông báo kiểu báo thức: chuông luồng báo thức, rung, kêu lặp tới khi bấm (tối đa 2 phút), mở màn hình báo thức. */
+    fun showAlarmNotification(context: Context, task: TodoTaskItem) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        ensureAlarmChannel(context)
+
+        val ringIntent = Intent(context, TodoAlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TASK_ID, task.id)
+        }
+        val ringPi = PendingIntent.getActivity(
+            context, task.id.hashCode(), ringIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, ALARM_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle("⏰ Việc cần làm (${task.timeFormatted})")
+            .setContentText(task.title)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("${task.timeFormatted} — ${task.title}"))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(ringPi)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setTimeoutAfter(ALARM_RING_TIMEOUT_MS)
+            .addAction(0, "Báo lại 5 phút", receiverPi(context, ACTION_ALARM_SNOOZE, task.id, task.id.hashCode() + 1))
+            .addAction(0, "Tắt", receiverPi(context, ACTION_ALARM_STOP, task.id, task.id.hashCode() + 2))
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            builder.setSound(alarmSoundUri(), AudioManager.STREAM_ALARM)
+                .setVibrate(longArrayOf(0, 800, 600, 800, 600, 800))
+        }
+        if (canUseFullScreenIntentSafe(context)) {
+            builder.setFullScreenIntent(ringPi, true)
+        }
+
+        val notification = builder.build()
+        notification.flags = notification.flags or Notification.FLAG_INSISTENT // lặp chuông + rung như báo thức
+        try {
+            NotificationManagerCompat.from(context).notify(task.id.hashCode(), notification)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    /** Tắt chuông (xóa thông báo báo thức), không đổi trạng thái việc. */
+    fun stopAlarm(context: Context, taskId: String) = cancelTaskNotification(context, taskId)
+
+    /** Báo lại sau 5 phút: tắt chuông hiện tại và đặt báo thức mới cho đúng việc này. */
+    fun snoozeAlarm(context: Context, taskId: String) {
+        cancelTaskNotification(context, taskId)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, TodoAlarmReceiver::class.java).apply {
+            action = ACTION_TRIGGER_TASK
+            putExtra(EXTRA_TASK_ID, taskId)
+            putExtra(EXTRA_SNOOZED, true)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context, taskId.hashCode() + 7, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        setAlarmClockSafe(context, alarmManager, System.currentTimeMillis() + SNOOZE_MS, pi)
+    }
+
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -371,14 +512,28 @@ object TodoHelper {
                 val tasks = ensureCurrentDayOrReset(appCtx)
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
                 val matched = tasks.find { it.id == taskId } ?: return
+                // Báo lại mà việc đã làm xong trong lúc chờ thì thôi
+                if (intent.getBooleanExtra(EXTRA_SNOOZED, false) && matched.isDone) return
                 val triggeredTask = matched.copy(triggeredToday = true)
                 val updated = tasks.map {
                     if (it.id == taskId) triggeredTask else it
                 }
                 saveTasks(appCtx, updated, commitNow = true)
                 setPendingPopupTaskId(appCtx, taskId, commitNow = true)
-                showSystemPopupNotification(appCtx, triggeredTask)
+                if (isAlarmMode(appCtx)) {
+                    showAlarmNotification(appCtx, triggeredTask)
+                } else {
+                    showSystemPopupNotification(appCtx, triggeredTask)
+                }
                 scheduleMidnightReset(appCtx)
+            }
+            ACTION_ALARM_SNOOZE -> {
+                val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+                snoozeAlarm(appCtx, taskId)
+            }
+            ACTION_ALARM_STOP -> {
+                val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+                stopAlarm(appCtx, taskId)
             }
         }
     }
