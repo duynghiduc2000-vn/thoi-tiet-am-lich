@@ -9,13 +9,12 @@ import android.view.View
 import android.widget.RemoteViews
 
 // =====================================================================================
-// Kiểu "Mã QR" (khung 4x3): 3 chip.
+// Kiểu "Mã QR" (khung 4x2): 2 chip.
 //  - Chip Mã QR (trái, nền trắng, KHÔNG phủ kính): mã VietQR vẽ bằng code, màu mã theo màu chủ đề (được làm đậm
 //    nếu màu chủ đề quá sáng để vẫn quét được trên nền trắng).
 //  - Chip thông tin (phải trên, kính): tên ngân hàng / số tài khoản / tên chủ tài khoản.
-//  - Chip đồng hồ (phải dưới, kính): giờ serif đậm + ngày dương.
-// Dữ liệu lấy từ mục "Tạo mã QR ngân hàng" trong Thông tin cá nhân (PersonalInfoStore). Chưa nhập thì chip Mã QR và
-// chip thông tin bị ẩn (INVISIBLE: giữ nguyên chỗ), chỉ còn đồng hồ + ngày dương.
+// Dữ liệu lấy từ mục "Tạo mã QR ngân hàng" trong Thông tin cá nhân (PersonalInfoStore). Chưa nhập thì chip Mã QR bị ẩn
+// (INVISIBLE: giữ nguyên chỗ) và chip thông tin hiện dòng hướng dẫn.
 // Nền Nền / Trong suốt: chỉ đổi nền thẻ ngoài w_root, các chip vẫn giữ nguyên.
 // =====================================================================================
 object QrCodeRenderer : StyleRenderer {
@@ -92,11 +91,6 @@ object QrCodeRenderer : StyleRenderer {
         val primary = if (dark) DARK_PRIMARY else LIGHT_PRIMARY
         val secondary = if (dark) DARK_SECONDARY else LIGHT_SECONDARY
 
-        // Chip đồng hồ: giờ (TextClock tự chạy) + ngày dương
-        views.setTextColor(R.id.w_clock, primary)
-        views.setTextViewText(R.id.w_solar, d.solarShort)
-        views.setTextColor(R.id.w_solar, primary)
-
         // Thông tin ngân hàng từ mục Thông tin cá nhân. Phải đặt rõ cả hai chiều hiện / ẩn (launcher giữ view cũ khi cập nhật).
         val info = try { PersonalInfoStore.load(context) } catch (_: Throwable) { null }
         val bin = info?.bankBin.orEmpty()
@@ -106,12 +100,17 @@ object QrCodeRenderer : StyleRenderer {
         val matrix = if (bankName != null && account.isNotEmpty() && holder.isNotEmpty()) matrixFor(bin, account) else null
 
         if (matrix == null) {
+            // Chưa có thông tin ngân hàng: để trống ô mã, chip thông tin chỉ hiện hướng dẫn
             views.setViewVisibility(R.id.w_qr_chip, View.INVISIBLE)
-            views.setViewVisibility(R.id.w_qr_info, View.INVISIBLE)
+            views.setTextViewText(R.id.w_qr_bank, "Chưa có mã QR")
+            views.setTextColor(R.id.w_qr_bank, primary)
+            views.setTextViewText(R.id.w_qr_acc, "Mã QR")
+            views.setTextColor(R.id.w_qr_acc, accent)
+            views.setTextViewText(R.id.w_qr_holder, "Cài đặt › Thông tin cá nhân")
+            views.setTextColor(R.id.w_qr_holder, secondary)
             return
         }
         views.setViewVisibility(R.id.w_qr_chip, View.VISIBLE)
-        views.setViewVisibility(R.id.w_qr_info, View.VISIBLE)
 
         // Chip Mã QR: màu mã theo màu chủ đề
         views.setImageViewBitmap(R.id.w_qr_img, qrBitmap(matrix, qrInk(accent)))

@@ -48,7 +48,7 @@ enum class WidgetStyle(
     XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, 172),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
-    QR_CODE("Mã QR", "Mã QR ngân hàng, thông tin tài khoản, giờ serif đậm và ngày dương", QrCodeWidget::class.java, 250);
+    QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176);
 
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
