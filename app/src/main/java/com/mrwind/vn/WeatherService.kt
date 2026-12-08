@@ -73,7 +73,8 @@ object WeatherService {
         if (dailyItems.size <= 1) return
         val sevenNext = dailyItems.drop(1).take(7).map { day ->
             val icon = weatherEmojiForWidgetCode(day.weatherCode)
-            "${day.dateLabel}|$icon"
+            // Phần thứ 3 = nhiệt độ cao của ngày (widget Mr.Wind dùng). Các chỗ đọc cũ chỉ lấy 2 phần đầu nên không ảnh hưởng.
+            "${day.dateLabel}|$icon|${day.maxTemp}"
         }
         if (sevenNext.isNotEmpty()) {
             AppPrefs.saveNextSevenDaysForecast(context, sevenNext)

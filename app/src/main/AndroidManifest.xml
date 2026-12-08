@@ -165,6 +165,18 @@
                 android:resource="@xml/widget_classic_info" />
         </receiver>
 
+        <!-- Widget kiểu "Mr.Wind" -->
+        <receiver
+            android:name=".MrWindWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mrwind_info" />
+        </receiver>
+
         <!-- Widget kiểu "Aurora" -->
         <receiver
             android:name=".AuroraWidget"
@@ -367,6 +379,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_snowman_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Mã QR" -->
+        <receiver
+            android:name=".QrCodeWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_qrcode_info" />
         </receiver>
 
         <receiver

@@ -49,13 +49,15 @@ class UpdateFileProvider : FileProvider()
 
 // =====================================================================================
 //  TỰ ĐỘNG CẬP NHẬT TỪ GITHUB RELEASES
-//  - Mỗi ngày (giờ Việt Nam) lần đầu mở app: hỏi GitHub API bản release mới nhất.
+//  - Mỗi lần mở app mới (kể cả khi vuốt xóa đa nhiệm rồi mở lại): hỏi GitHub API bản release mới nhất.
 //  - So số phiên bản của tag (vd "v10", "10.1") với versionName đang cài.
 //  - Có bản mới -> pop-up hỏi; đồng ý thì tải file .apk về bộ nhớ đệm rồi mở trình cài đặt của Android.
 // =====================================================================================
 object UpdateHelper {
     private const val PREFS = "update_prefs"
-    private const val KEY_LAST_CHECK = "last_check_date"
+    /** Đã kiểm tra thành công trong lần chạy (process) này chưa. Biến tĩnh nên reset khi app bị xóa khỏi đa nhiệm. */
+    @Volatile
+    private var checkedThisLaunch = false
     private const val KEY_LAST_ANNOUNCED = "last_announced_version"
     private const val RELEASES_API =
         "https://api.github.com/repos/duynghiduc2000-vn/thoi-tiet-am-lich/releases?per_page=30"
@@ -77,10 +79,12 @@ object UpdateHelper {
         ""
     }
 
-    /** Hôm nay đã kiểm tra thành công chưa (mỗi ngày chỉ kiểm tra 1 lần). */
-    fun shouldCheckToday(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_LAST_CHECK, "") != BadgeHelper.todayKey()
+    /**
+     * Có cần kiểm tra cập nhật không: mỗi lần mở app mới kiểm tra 1 lần (không còn giới hạn 1 lần/ngày).
+     * Giữ tên cũ để MainActivity không phải sửa. Xoay màn hình / tạo lại Activity trong cùng lần chạy
+     * thì không hỏi lại GitHub; kiểm tra lỗi mạng thì được thử lại.
+     */
+    fun shouldCheckToday(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = !checkedThisLaunch
 
     // ---------- Pop-up "Đã cập nhật lên phiên bản mới" (hiện đúng 1 lần sau mỗi lần cập nhật) ----------
 
@@ -158,9 +162,8 @@ object UpdateHelper {
             .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
 
-    private fun markCheckedToday(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_LAST_CHECK, BadgeHelper.todayKey()).apply()
+    private fun markCheckedToday(@Suppress("UNUSED_PARAMETER") context: Context) {
+        checkedThisLaunch = true
     }
 
     private fun numbers(s: String): List<Int> =
@@ -196,8 +199,8 @@ object UpdateHelper {
     }
 
     /**
-     * Hỏi GitHub bản release mới nhất. Chỉ đánh dấu "đã kiểm tra hôm nay" khi hỏi GitHub thành công;
-     * lỗi mạng thì lần mở app sau sẽ thử lại.
+     * Hỏi GitHub bản release mới nhất. Chỉ đánh dấu "đã kiểm tra lần mở này" khi hỏi GitHub thành công;
+     * lỗi mạng thì lần mở app sau (hoặc lần dựng lại giao diện) sẽ thử lại.
      */
     suspend fun checkLatest(context: Context): UpdateCheck = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null

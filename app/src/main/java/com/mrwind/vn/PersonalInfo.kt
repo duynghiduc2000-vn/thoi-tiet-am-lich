@@ -190,6 +190,7 @@ object PersonalInfoStore {
                 .putString(K_BANK_ACC, info.bankAccount)
                 .putString(K_BANK_HOLDER, info.bankHolder)
                 .commit()
+            refreshQrWidgets(context)
         } catch (_: Exception) {
         }
     }
@@ -203,7 +204,22 @@ object PersonalInfoStore {
                 .remove(K_HOBBIES).remove(K_BIO)
                 .remove(K_BANK_BIN).remove(K_BANK_ACC).remove(K_BANK_HOLDER)
                 .commit()
+            refreshQrWidgets(context)
         } catch (_: Exception) {
+        }
+    }
+
+    /** Vẽ lại widget Mã QR (nếu có trên màn hình) để mã và thông tin ngân hàng khớp dữ liệu vừa lưu / xóa. */
+    private fun refreshQrWidgets(context: Context) {
+        try {
+            val app = context.applicationContext
+            val ids = android.appwidget.AppWidgetManager.getInstance(app)
+                .getAppWidgetIds(android.content.ComponentName(app, WidgetStyle.QR_CODE.providerClass))
+            if (ids.isNotEmpty()) {
+                android.appwidget.AppWidgetManager.getInstance(app)
+                    .updateAppWidget(ids, WidgetStyle.QR_CODE.renderer.build(app))
+            }
+        } catch (_: Throwable) {
         }
     }
 

@@ -47,7 +47,9 @@ enum class WidgetStyle(
     XMAS("Giáng sinh", "Đồng hồ kim 12 bóng đèn, ngày âm, thời tiết, đếm ngày Giáng sinh", XmasWidget::class.java, 250),
     XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, 172),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
-    SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176);
+    SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
+    QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
+    MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176);
 
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
@@ -77,6 +79,8 @@ enum class WidgetStyle(
             XMAS2 -> Xmas2Renderer
             PINE -> PineRenderer
             SNOWMAN -> SnowmanRenderer
+            QR_CODE -> QrCodeRenderer
+            MR_WIND -> MrWindRenderer
         }
 }
 
@@ -167,6 +171,8 @@ class XmasWidget : StyleWidgetProvider(WidgetStyle.XMAS)
 class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
 class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
 class SnowmanWidget : StyleWidgetProvider(WidgetStyle.SNOWMAN)
+class QrCodeWidget : StyleWidgetProvider(WidgetStyle.QR_CODE)
+class MrWindWidget : StyleWidgetProvider(WidgetStyle.MR_WIND)
 
 /**
  * Widget "Cổ điển". Chữ AM/PM là TextView tĩnh (không dùng TextClock vì TextClock hiện "SA/CH" theo ngôn ngữ máy),
