@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kiểu "Mã QR" (4x3): 3 chip.
-     [Chip Mã QR trắng, không kính, bên trái, cao hết khung] | [Chip thông tin QR (kính): ngân hàng / STK / chủ TK]
-                                                              | [Chip đồng hồ (kính): giờ serif đậm + ngày dương]
-     Nền widget + hai chip bên phải dùng đúng kính của Bento (bg_w_bento_card / bg_w_bento_tile).
-     Chưa nhập thông tin ngân hàng: chip Mã QR và chip thông tin được ẩn (INVISIBLE, giữ nguyên chỗ), chỉ còn đồng hồ + ngày.
-     Id chung: w_root, w_weather_block (không dùng), w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
+<!-- Kiểu "Mã QR" (4x2): 2 chip.
+     [Chip Mã QR trắng, không kính, gần vuông] | [Chip thông tin QR (kính): ngân hàng / STK / chủ TK]
+     Nền widget + chip thông tin dùng đúng kính của Bento (bg_w_bento_card / bg_w_bento_tile).
+     Chưa nhập thông tin ngân hàng: chip Mã QR ẩn (INVISIBLE, giữ chỗ), chip thông tin hiện dòng hướng dẫn.
+     Id chung: w_root. Chỉ dùng loại view RemoteViews cho phép. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
@@ -13,136 +12,78 @@
     android:orientation="horizontal"
     android:padding="10dp">
 
-    <!-- Chip Mã QR: nền trắng, mã nhuộm theo màu chủ đề (bitmap vẽ bằng code) -->
+    <!-- Chip Mã QR: nền trắng, mã nhuộm theo màu chủ đề (bitmap vẽ bằng code).
+         Trọng số 0.62 so với chip thông tin để chip gần vuông ở khung 4x2. -->
     <FrameLayout
         android:id="@+id/w_qr_chip"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1"
+        android:layout_weight="0.62"
         android:background="@drawable/bg_w_qr_chip">
         <ImageView
             android:id="@+id/w_qr_img"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:padding="11dp"
+            android:padding="9dp"
             android:scaleType="fitCenter" />
     </FrameLayout>
 
-    <!-- Cột phải -->
+    <!-- Chip thông tin QR: 3 hàng -->
     <LinearLayout
+        android:id="@+id/w_qr_info"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_marginStart="8dp"
-        android:layout_weight="1.15"
-        android:orientation="vertical">
-
-        <!-- Chip thông tin QR: 3 hàng -->
-        <LinearLayout
-            android:id="@+id/w_qr_info"
+        android:layout_weight="1"
+        android:background="@drawable/bg_w_bento_tile"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="6dp">
+        <TextView
+            android:id="@+id/w_qr_bank"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_w_bento_tile"
-            android:gravity="center_vertical"
-            android:orientation="vertical"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="6dp">
-            <TextView
-                android:id="@+id/w_qr_bank"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:autoSizeMaxTextSize="12dp"
-                android:autoSizeMinTextSize="7dp"
-                android:autoSizeStepGranularity="1dp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="MB Bank"
-                android:textColor="#F6F0E2"
-                android:textSize="12dp" />
-            <TextView
-                android:id="@+id/w_qr_acc"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:autoSizeMaxTextSize="22dp"
-                android:autoSizeMinTextSize="9dp"
-                android:autoSizeStepGranularity="1dp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="3231121997"
-                android:textColor="#E7B84B"
-                android:textSize="22dp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/w_qr_holder"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:autoSizeMaxTextSize="11dp"
-                android:autoSizeMinTextSize="7dp"
-                android:autoSizeStepGranularity="1dp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="NGUYEN VAN A"
-                android:textColor="#B8B0A0"
-                android:textSize="11dp" />
-        </LinearLayout>
-
-        <!-- Chip đồng hồ: giờ serif đậm + ngày dương (nếu đủ chỗ). Chạm mở app đồng hồ -->
-        <LinearLayout
-            android:id="@+id/w_qr_clock_chip"
+            android:layout_height="wrap_content"
+            android:autoSizeMaxTextSize="13dp"
+            android:autoSizeMinTextSize="7dp"
+            android:autoSizeStepGranularity="1dp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="MB Bank"
+            android:textColor="#F6F0E2"
+            android:textSize="13dp" />
+        <TextView
+            android:id="@+id/w_qr_acc"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="8dp"
-            android:layout_weight="1.3"
-            android:background="@drawable/bg_w_bento_tile"
-            android:gravity="center_vertical"
-            android:orientation="vertical"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="6dp">
-            <TextClock
-                android:id="@+id/w_clock"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:autoSizeMaxTextSize="52dp"
-                android:autoSizeMinTextSize="24dp"
-                android:autoSizeStepGranularity="2dp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="serif"
-                android:format12Hour="HH:mm"
-                android:format24Hour="HH:mm"
-                android:gravity="start|center_vertical"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:shadowColor="#66000000"
-                android:shadowDx="0"
-                android:shadowDy="3"
-                android:shadowRadius="8"
-                android:textColor="#F6F0E2"
-                android:textSize="44dp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/w_solar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:autoSizeMaxTextSize="14dp"
-                android:autoSizeMinTextSize="8dp"
-                android:autoSizeStepGranularity="1dp"
-                android:autoSizeTextType="uniform"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="Thứ 3, 8/12"
-                android:textColor="#F6F0E2"
-                android:textSize="14dp" />
-        </LinearLayout>
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:autoSizeMaxTextSize="24dp"
+            android:autoSizeMinTextSize="9dp"
+            android:autoSizeStepGranularity="1dp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="3231121997"
+            android:textColor="#E7B84B"
+            android:textSize="24dp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/w_qr_holder"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:autoSizeMaxTextSize="12dp"
+            android:autoSizeMinTextSize="7dp"
+            android:autoSizeStepGranularity="1dp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="NGUYEN VAN A"
+            android:textColor="#B8B0A0"
+            android:textSize="12dp" />
     </LinearLayout>
 </LinearLayout>
