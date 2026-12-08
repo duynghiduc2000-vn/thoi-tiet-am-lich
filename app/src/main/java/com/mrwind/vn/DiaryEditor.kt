@@ -85,6 +85,7 @@ import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Pause
@@ -1429,6 +1430,8 @@ private fun DiaryEditorScreen(
     // (để xóa nền xong mà nội dung y như lúc mở thì không bị tính là "chưa lưu")
     var bgRandomUsed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var bgDirtyBeforeRandom by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // Pop-up chọn Tải ảnh / Chia sẻ khi bấm nút tải thẻ nhật kí
+    var showDownloadPopup by remember { mutableStateOf(false) }
     // Khối thời tiết: hiện thành một khung riêng ở đầu khung nhập giống ảnh chèn, KHÔNG nằm trong chữ của bài
     // (không sửa được, không vào thẻ chia sẻ, không tính vào giới hạn ký tự). Được lưu kèm bài và hiện lại khi mở bài.
     var weatherHeader by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -1655,22 +1658,40 @@ private fun DiaryEditorScreen(
         }
     }
 
+    suspend fun renderCardBitmap(): Bitmap = ShareCardHelper.renderDiaryAsync(
+        context,
+        DiaryStore.fullDateLabel(s.date),
+        // Thẻ chỉ giữ phần chữ: ảnh chèn thủ công trong khung nhập bị loại bỏ
+        buf.plainText(),
+        buf.plainRuns(),
+        s.bg,
+        s.photo
+    )
+
     fun renderAndSaveCard() {
         if (s.busy) return
         s.busy = true
         scope.launch {
             try {
-                val bmp = ShareCardHelper.renderDiaryAsync(
-                    context,
-                    DiaryStore.fullDateLabel(s.date),
-                    // Thẻ chỉ giữ phần chữ: ảnh chèn thủ công trong khung nhập bị loại bỏ
-                    buf.plainText(),
-                    buf.plainRuns(),
-                    s.bg,
-                    s.photo
-                )
+                val bmp = renderCardBitmap()
                 val ok = ShareCardHelper.saveToGalleryAsync(context, bmp, "NhatKi")
                 toast(if (ok) "Đã tải thẻ nhật kí về máy ✓" else "Không lưu được thẻ, hãy thử lại")
+            } catch (_: Exception) {
+                toast("Không tạo được thẻ nhật kí")
+            } finally {
+                s.busy = false
+            }
+        }
+    }
+
+    fun renderAndShareCard() {
+        if (s.busy) return
+        s.busy = true
+        scope.launch {
+            try {
+                val bmp = renderCardBitmap()
+                val ok = CardSharer.share(context, bmp, "NhatKi")
+                if (!ok) toast("Không mở được bảng chia sẻ, vui lòng thử lại")
             } catch (_: Exception) {
                 toast("Không tạo được thẻ nhật kí")
             } finally {
@@ -1687,6 +1708,19 @@ private fun DiaryEditorScreen(
         }
     }
 
+    // Tải thẻ về máy (có xin quyền lưu ảnh trên Android cũ)
+    fun saveCardToGallery() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            renderAndSaveCard()
+        }
+    }
+
+    // Bấm nút tải thẻ: kiểm tra độ dài rồi mở pop-up Tải ảnh / Chia sẻ
     fun downloadCard() {
         val len = buf.plainText().length
         if (len <= DiaryStore.CARD_MIN_EXCLUSIVE) {
@@ -1697,14 +1731,8 @@ private fun DiaryEditorScreen(
             toast("Nhật kí dài quá ${DiaryStore.CARD_MAX} ký tự nên chưa tạo được thẻ (hiện có $len)")
             return
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        } else {
-            renderAndSaveCard()
-        }
+        focusManager.clearFocus()
+        showDownloadPopup = true
     }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -1816,6 +1844,8 @@ private fun DiaryEditorScreen(
         } else if (s.showSavedAsk) {
             s.showSavedAsk = false
             closeEditor()
+        } else if (showDownloadPopup) {
+            showDownloadPopup = false
         } else if (s.cropSource != null) s.cropSource = null
         else if (s.showUnsaved) s.showUnsaved = false
         else if (pickerMode != 0) pickerMode = 0
@@ -2305,6 +2335,67 @@ private fun DiaryEditorScreen(
             }
         }
 
+        // Pop-up khi bấm nút tải thẻ nhật kí: Tải ảnh | Chia sẻ | Đóng
+        AnimatedPopupOverlay(handleBack = false,
+            visible = showDownloadPopup,
+            onDismiss = { showDownloadPopup = false },
+            dismissOnBackdropClick = true
+        ) {
+            LiquidGlassPopupSurface(palette = palette) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Thẻ nhật kí",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.popupTextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Bạn muốn tải thẻ về máy hay chia sẻ trực tiếp?",
+                        fontSize = 14.sp,
+                        color = palette.popupTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = {
+                                showDownloadPopup = false
+                                saveCardToGallery()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Tải ảnh", fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Button(
+                            onClick = {
+                                showDownloadPopup = false
+                                renderAndShareCard()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Chia sẻ", fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showDownloadPopup = false },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text("Đóng", fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+            }
+        }
+
         // Cảnh báo chưa lưu khi bấm Trở về
         AnimatedPopupOverlay(handleBack = false,
             visible = s.showUnsaved,
@@ -2510,6 +2601,11 @@ private fun DiaryEditorScreen(
             accent = accent,
             onCancel = { s.cropSource = null },
             onDone = { cropped ->
+                // Chọn ảnh làm nền cũng hiện nút "Xóa nền" giống nền ngẫu nhiên
+                if (!bgRandomUsed) {
+                    bgDirtyBeforeRandom = s.bgDirty
+                    bgRandomUsed = true
+                }
                 s.photo = cropped
                 s.photoChanged = true
                 s.bg = DiaryBgSpec(2, Random.nextInt(), 0, 0)
