@@ -2369,7 +2369,7 @@ private fun DiaryEditorScreen(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Tải ảnh", fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Tải thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                         Button(
                             onClick = {
