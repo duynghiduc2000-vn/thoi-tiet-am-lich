@@ -21,8 +21,8 @@ object TrongDongRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_trongdong
 
     /** Độ đậm của trống đồng (0-255). Muốn nhạt hơn/đậm hơn chỉ sửa hai số này. */
-    private const val DRUM_ALPHA = 76
-    private const val DRUM_ALPHA_DARK = 58
+    private const val DRUM_ALPHA = 108
+    private const val DRUM_ALPHA_DARK = 80
 
     /** Bản đồ giữ nguyên cỡ (1.0) và đẩy sang phải 11% cạnh trống cho khỏi sát chữ bên trái. Chỉnh hai số này nếu muốn. */
     private const val MAP_SCALE = 1.0f
