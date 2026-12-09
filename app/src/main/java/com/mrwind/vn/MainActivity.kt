@@ -3577,7 +3577,7 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "cung_phi_section",
         "numerology_section"
     ),
-    MainTab.REMINDERS to listOf("todo_section", "birthday_and_holiday_row_section", "weather_alert_section"),
+    MainTab.REMINDERS to listOf("todo_section", "ledger_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
     MainTab.SETTINGS to listOf(
         "personal_info_section",
@@ -3669,6 +3669,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Việc cần làm hôm nay", MainTab.REMINDERS, ExpandableSection.TODO, "todo_section",
         listOf("công việc", "todo", "việc cần làm", "ghi chú", "nhắc việc")
+    ),
+    FeatureSearchTarget(
+        "Sổ thu chi", MainTab.REMINDERS, ExpandableSection.LEDGER, "ledger_section",
+        listOf("sổ thu chi", "thu chi", "chi tiêu", "tiền", "ngân sách", "tài chính", "lương", "ngày lương", "lì xì", "quỹ", "kế toán")
     ),
     FeatureSearchTarget(
         "Nhắc ngày sinh nhật", MainTab.REMINDERS, ExpandableSection.BIRTHDAY, "birthday_and_holiday_row_section",
@@ -4480,6 +4484,7 @@ private enum class ExpandableSection {
     LOCATION,
     WEATHER_SOURCE,
     TODO,
+    LEDGER,
     LUNAR_LOOKUP,
     TUVI_CANCHI,
     TAROT,
@@ -12635,6 +12640,9 @@ fun ThoiTietAmLichApp() {
     // ----- Nhắc điểm danh -----
     LaunchedEffect(Unit) { CheckInReminder.ensureScheduled(appContext) }
 
+    // ----- Nhắc ngày nhận lương (Sổ thu chi) -----
+    LaunchedEffect(Unit) { LedgerPayday.ensureScheduled(appContext) }
+
     fun applyReminderEnabled(enabled: Boolean) {
         reminderEnabled = enabled
         CheckInReminder.setEnabled(appContext, enabled)
@@ -14567,6 +14575,21 @@ fun ThoiTietAmLichApp() {
                                         }
                                     }
                                 }
+                            }
+                        }
+                        }
+
+                        if (contentTab == MainTab.REMINDERS) {
+                        item(key = "ledger_section") {
+                            CollapsibleSectionCard(
+                                title = "Sổ thu chi",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled,
+                                expanded = expandedSection == ExpandableSection.LEDGER,
+                                onToggle = { toggleSection(ExpandableSection.LEDGER) }
+                            ) {
+                                LedgerCardContent(accent = accentCompose, palette = palette)
                             }
                         }
                         }
@@ -16855,6 +16878,82 @@ fun ThoiTietAmLichApp() {
                                     fontStyle = FontStyle.Italic,
                                     textAlign = TextAlign.Center
                                 )
+
+                                // Ghi khoản lì xì vừa lắc vào Sổ thu chi (nhận = thu, tặng người khác = chi)
+                                if (!LedgerStore.isClosed(appContext)) {
+                                    var ledgerLogged by remember(result, liXiStage) { mutableStateOf<Int?>(null) }
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    if (ledgerLogged == null) {
+                                        Text(
+                                            text = "Ghi khoản này vào Sổ thu chi?",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.popupTextSecondary,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            GlassPopupOutlinedButton(
+                                                palette = palette,
+                                                accentColor = accentCompose,
+                                                onClick = {
+                                                    ledgerLogged = 1
+                                                    scope.launch {
+                                                        val ok = LedgerStore.addQuick(
+                                                            appContext, result.amount.toLong(), true, "lixi", "Lắc lì xì"
+                                                        )
+                                                        if (!ok) ledgerLogged = null
+                                                    }
+                                                },
+                                                cornerRadius = 16.dp,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(44.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Mình nhận (thu)",
+                                                    color = palette.popupTextPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
+                                                )
+                                            }
+                                            GlassPopupOutlinedButton(
+                                                palette = palette,
+                                                accentColor = accentCompose,
+                                                onClick = {
+                                                    ledgerLogged = 2
+                                                    scope.launch {
+                                                        val ok = LedgerStore.addQuick(
+                                                            appContext, result.amount.toLong(), false, "lixi", "Lì xì tặng người khác"
+                                                        )
+                                                        if (!ok) ledgerLogged = null
+                                                    }
+                                                },
+                                                cornerRadius = 16.dp,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(44.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Tặng người khác (chi)",
+                                                    color = palette.popupTextPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            text = if (ledgerLogged == 1) "✓ Đã ghi vào sổ thu" else "✓ Đã ghi vào sổ chi",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = accentCompose,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
 
                                 Spacer(modifier = Modifier.height(20.dp))
 

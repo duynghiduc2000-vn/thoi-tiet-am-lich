@@ -156,7 +156,9 @@ object BackupHelper {
         /** false = file sao lưu cũ không có mục này -> giữ nguyên Thông tin cá nhân hiện có trên máy. */
         internal val personalInfoProvided: Boolean = false,
         /** Khi [personalInfoProvided] = true: null nghĩa là file không có thông tin (xóa thông tin trên máy). */
-        internal val personalInfo: PersonalInfo? = null
+        internal val personalInfo: PersonalInfo? = null,
+        /** null = file sao lưu cũ không có mục này -> giữ nguyên Sổ thu chi hiện có trên máy. */
+        internal val ledger: LedgerBackup? = null
     )
 
     fun suggestedFileName(): String {
@@ -294,6 +296,9 @@ object BackupHelper {
 
         // Thông tin cá nhân (object rỗng = chưa lưu)
         root.put("personalInfo", readPersonalInfoJson(context))
+
+        // Sổ thu chi
+        root.put("ledger", LedgerStore.exportBackup(context))
 
         return root.toString(2)
     }
@@ -671,7 +676,8 @@ object BackupHelper {
             tuVi = tuVi,
             tarotHistory = tarot,
             personalInfoProvided = personalProvided,
-            personalInfo = personal
+            personalInfo = personal,
+            ledger = LedgerStore.parseBackup(root.optJSONObject("ledger"))
         )
     }
 
@@ -778,6 +784,7 @@ object BackupHelper {
             .edit()
             .putString(GBD_KEY, data.goodBadHistory.toString())
             .commit()
+        data.ledger?.let { LedgerStore.restore(context, it) }
         data.tarotHistory?.let {
             context.getSharedPreferences(TAROT_PREFS, Context.MODE_PRIVATE)
                 .edit()
