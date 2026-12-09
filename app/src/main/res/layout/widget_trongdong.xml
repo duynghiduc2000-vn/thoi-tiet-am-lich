@@ -16,7 +16,7 @@
         android:id="@+id/w_td_drum"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginEnd="12dp"
+        android:layout_marginEnd="14dp"
         android:paddingVertical="6dp"
         android:scaleType="fitEnd"
         android:src="@drawable/ic_w_trongdong" />
@@ -25,7 +25,7 @@
         android:id="@+id/w_td_map"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginEnd="12dp"
+        android:layout_marginEnd="14dp"
         android:paddingVertical="6dp"
         android:scaleType="fitEnd" />
 
