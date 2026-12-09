@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.view.View
 import android.widget.RemoteViews
 
 // =====================================================================================
@@ -107,9 +108,11 @@ object TrongDongRenderer : StyleRenderer {
         val wd = d.solarShort.substringBefore(",").replace("Chủ Nhật", "CN").replace("Thứ ", "T.")
         views.setTextViewText(R.id.w_solar, "$wd, ${d.dayOfMonth} tháng ${d.monthNum}")
         views.setTextColor(R.id.w_solar, primary)
-        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
-        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
+        views.setTextViewText(R.id.w_lunar_line, "Âm lịch: ${d.lunarDay} tháng ${d.lunarMonth}")
         views.setTextColor(R.id.w_lunar_line, accent)
+        views.setTextViewText(R.id.w_td_canchi, d.lunarYear)
+        views.setTextColor(R.id.w_td_canchi, accent)
+        views.setViewVisibility(R.id.w_td_canchi, if (d.lunarYear.isBlank()) View.GONE else View.VISIBLE)
 
         // Câu châm ngôn ngắn (<= 4 từ) lấy từ DailyAphorism, random mỗi lần widget vẽ lại (không lặp câu vừa hiện)
         views.setTextViewText(R.id.w_td_quote, DailyAphorism.randomTiny(context))
