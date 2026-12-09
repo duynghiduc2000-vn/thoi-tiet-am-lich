@@ -31,7 +31,8 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Nghị Đức"
-                android:textColor="#C3CBD0"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
                 android:textSize="14dp" />
             <FrameLayout
                 android:layout_width="wrap_content"
@@ -248,7 +249,8 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="21/12/2026 · 13/11 ÂL"
-                        android:textColor="#AAB4BA"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                 </LinearLayout>
                 <LinearLayout
@@ -264,7 +266,8 @@
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
                         android:text="còn "
-                        android:textColor="#C3CBD0"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                     <TextView
                         android:id="@+id/w_ev_1_num"
@@ -283,7 +286,8 @@
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
                         android:text=" ngày"
-                        android:textColor="#C3CBD0"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                 </LinearLayout>
             </LinearLayout>
@@ -334,7 +338,8 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="22/12/2026"
-                        android:textColor="#AAB4BA"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                 </LinearLayout>
                 <LinearLayout
@@ -350,7 +355,8 @@
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
                         android:text="còn "
-                        android:textColor="#C3CBD0"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                     <TextView
                         android:id="@+id/w_ev_2_num"
@@ -369,7 +375,8 @@
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
                         android:text=" ngày"
-                        android:textColor="#C3CBD0"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                 </LinearLayout>
             </LinearLayout>
@@ -420,7 +427,8 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="24/12/2026"
-                        android:textColor="#AAB4BA"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                 </LinearLayout>
                 <LinearLayout
@@ -436,7 +444,8 @@
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
                         android:text="còn "
-                        android:textColor="#C3CBD0"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                     <TextView
                         android:id="@+id/w_ev_3_num"
@@ -455,7 +464,8 @@
                         android:layout_height="wrap_content"
                         android:includeFontPadding="false"
                         android:text=" ngày"
-                        android:textColor="#C3CBD0"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
                         android:textSize="11dp" />
                 </LinearLayout>
             </LinearLayout>
