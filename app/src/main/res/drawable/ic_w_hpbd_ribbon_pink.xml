@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dải ruy băng lượn sóng hồng (họa tiết ngày sinh nhật, widget HPBD). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:pathData="M3 4C9 4 9 9 12 9S15 14 21 14M3 12C8 12 8 17 12 17S16 21 21 21"
+        android:strokeColor="#F09BB8"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+</vector>
