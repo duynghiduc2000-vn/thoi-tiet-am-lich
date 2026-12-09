@@ -77,7 +77,10 @@ object HpbdRenderer : StyleRenderer {
 
         // ---- Tiêu đề: sinh nhật hoặc câu Daily Quote. Đặt rõ cả hai chiều vì launcher giữ view cũ khi cập nhật. ----
         if (isBirthday && info != null) {
+            views.setViewVisibility(R.id.w_hp_title, View.VISIBLE)
             views.setTextViewText(R.id.w_hp_title, "Happy Birthday")
+            views.setViewVisibility(R.id.w_hp_quote, View.GONE)
+            views.setTextViewText(R.id.w_hp_quote, "")
             views.setViewVisibility(R.id.w_hp_sub, View.VISIBLE)
             val name = info.firstName.trim()
             views.setTextViewText(
@@ -86,12 +89,16 @@ object HpbdRenderer : StyleRenderer {
             )
             views.setViewVisibility(R.id.w_hp_confetti, View.VISIBLE)
         } else {
-            views.setTextViewText(R.id.w_hp_title, DailyQuote.today())
+            views.setViewVisibility(R.id.w_hp_title, View.GONE)
+            views.setTextViewText(R.id.w_hp_title, "")
+            views.setViewVisibility(R.id.w_hp_quote, View.VISIBLE)
+            views.setTextViewText(R.id.w_hp_quote, DailyQuote.today())
             views.setViewVisibility(R.id.w_hp_sub, View.GONE)
             views.setTextViewText(R.id.w_hp_sub, "")
             views.setViewVisibility(R.id.w_hp_confetti, View.GONE)
         }
         views.setTextColor(R.id.w_hp_title, primary)
+        views.setTextColor(R.id.w_hp_quote, primary)
         views.setTextColor(R.id.w_hp_sub, secondary)
 
         // ---- Giờ (serif đậm đặt trong layout) ----
