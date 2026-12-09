@@ -61,7 +61,7 @@
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="Nghị Đức, Lâm Đồng"
+                        android:text="Nghị Đức"
                         android:textColor="#FFFFFF"
                         android:textSize="12dp" />
                 </LinearLayout>
