@@ -38,10 +38,57 @@ internal data class LedgerEntry(
 
 internal data class LedgerCategory(val id: String, val label: String)
 
+/** Một ngân sách theo mục đích: hạn mức mỗi tháng + các danh mục chi được tính vào. */
+internal data class LedgerBudget(
+    val id: String,
+    val name: String,
+    val limit: Long,
+    val categories: Set<String>
+)
+
+/** Cảnh báo sau khi ghi một khoản chi: [over] = đã vượt hạn mức, ngược lại = vừa chạm 80%. */
+internal data class LedgerBudgetAlert(
+    val name: String,
+    val limit: Long,
+    val spent: Long,
+    val over: Boolean
+)
+
+/** Tổng chi của một ngân sách trong danh sách giao dịch của một tháng. */
+internal fun ledgerBudgetSpent(budget: LedgerBudget, monthEntries: List<LedgerEntry>): Long =
+    monthEntries.filter { !it.isIncome && it.category in budget.categories }.sumOf { it.amount }
+
+/**
+ * Kiểm tra khoản chi [entry] vừa lưu (đã nằm trong [monthEntries]) có làm ngân sách của danh mục đó
+ * vượt hạn mức, hoặc vừa chạm 80%, hay không. [previous] là bản cũ khi sửa (null khi thêm mới).
+ * Chỉ báo đúng lúc vượt qua ngưỡng, các khoản chi sau đó không báo lại.
+ */
+internal fun ledgerBudgetAlert(
+    budgets: List<LedgerBudget>,
+    monthEntries: List<LedgerEntry>,
+    entry: LedgerEntry,
+    previous: LedgerEntry?
+): LedgerBudgetAlert? {
+    if (entry.isIncome) return null
+    val b = budgets.firstOrNull { entry.category in it.categories } ?: return null
+    if (b.limit <= 0L) return null
+    val after = ledgerBudgetSpent(b, monthEntries)
+    val prevPart = previous
+        ?.takeIf { !it.isIncome && it.category in b.categories && it.date.take(7) == entry.date.take(7) }
+        ?.amount ?: 0L
+    val before = after - entry.amount + prevPart
+    return when {
+        before <= b.limit && after > b.limit -> LedgerBudgetAlert(b.name, b.limit, after, true)
+        before * 100 < b.limit * 80 && after * 100 >= b.limit * 80 && after <= b.limit ->
+            LedgerBudgetAlert(b.name, b.limit, after, false)
+        else -> null
+    }
+}
+
 /** Dữ liệu sổ thu chi đã kiểm tra hợp lệ trong file sao lưu. */
 internal data class LedgerBackup(
     val entries: List<LedgerEntry>,
-    val budget: Long,
+    val budgets: List<LedgerBudget>,
     val payday: Int,
     val closed: Boolean
 )
@@ -78,6 +125,8 @@ internal object LedgerCategories {
 
 internal object LedgerStore {
     const val MAX_NOTE_LEN = 60
+    const val MAX_BUDGETS = 20
+    const val MAX_BUDGET_NAME = 30
     const val MAX_AMOUNT = 100_000_000_000L
 
     /** Giới hạn số giao dịch mỗi tháng (đủ rộng cho dùng bình thường). */
@@ -91,7 +140,8 @@ internal object LedgerStore {
     private const val KEY_ONBOARDED = "onboarded"
     private const val KEY_CLOSED = "closed"
     private const val KEY_PAYDAY = "payday"
-    private const val KEY_BUDGET = "budget"
+    private const val KEY_BUDGET = "budget" // bản cũ: một ngân sách chung, tự chuyển thành ngân sách "Chung"
+    private const val KEY_BUDGETS = "budgets"
     private const val KEY_PIN_SALT = "pin_salt"
     private const val KEY_PIN_HASH = "pin_hash"
     private const val KEY_BIO = "bio_on"
@@ -349,11 +399,97 @@ internal object LedgerStore {
         LedgerPayday.refresh(context)
     }
 
-    /** Ngân sách chi mỗi tháng (đồng); 0 = chưa đặt. */
-    fun budget(context: Context): Long = prefs(context).getLong(KEY_BUDGET, 0L).coerceIn(0L, MAX_AMOUNT)
+    // ---------------------------------------------------------------- ngân sách theo mục đích
 
-    fun setBudget(context: Context, value: Long) {
-        prefs(context).edit().putLong(KEY_BUDGET, value.coerceIn(0L, MAX_AMOUNT)).apply()
+    private fun budgetToJson(b: LedgerBudget): JSONObject = JSONObject()
+        .put("i", b.id)
+        .put("n", b.name)
+        .put("l", b.limit)
+        .put("c", JSONArray(b.categories.toList()))
+
+    private fun budgetsToJson(list: List<LedgerBudget>): JSONArray {
+        val arr = JSONArray()
+        list.forEach { arr.put(budgetToJson(it)) }
+        return arr
+    }
+
+    /** Đọc danh sách ngân sách; mỗi danh mục chỉ thuộc một ngân sách (cái đứng trước được giữ). */
+    private fun parseBudgets(arr: JSONArray?): List<LedgerBudget> {
+        if (arr == null) return emptyList()
+        val valid = LedgerCategories.EXPENSE.map { it.id }.toSet()
+        val used = HashSet<String>()
+        val out = ArrayList<LedgerBudget>()
+        for (i in 0 until arr.length()) {
+            if (out.size >= MAX_BUDGETS) break
+            val o = arr.optJSONObject(i) ?: continue
+            val limit = o.optLong("l", 0L)
+            val name = o.optString("n").trim().take(MAX_BUDGET_NAME)
+            if (limit !in 1..MAX_AMOUNT || name.isEmpty()) continue
+            val cats = LinkedHashSet<String>()
+            val ca = o.optJSONArray("c")
+            if (ca != null) {
+                for (k in 0 until ca.length()) {
+                    val c = ca.optString(k)
+                    if (c in valid && used.add(c)) cats.add(c)
+                }
+            }
+            val id = o.optString("i").take(64).ifBlank { UUID.randomUUID().toString() }
+            out.add(LedgerBudget(id, name, limit, cats))
+        }
+        return out
+    }
+
+    private fun legacyBudget(limit: Long): List<LedgerBudget> =
+        if (limit > 0L) {
+            listOf(
+                LedgerBudget(
+                    UUID.randomUUID().toString(), "Chung", limit.coerceIn(1L, MAX_AMOUNT),
+                    LedgerCategories.EXPENSE.map { it.id }.toSet()
+                )
+            )
+        } else emptyList()
+
+    private fun saveBudgets(context: Context, list: List<LedgerBudget>) {
+        prefs(context).edit()
+            .putString(KEY_BUDGETS, budgetsToJson(list).toString())
+            .remove(KEY_BUDGET)
+            .apply()
+    }
+
+    fun budgets(context: Context): List<LedgerBudget> {
+        val p = prefs(context)
+        val raw = p.getString(KEY_BUDGETS, null)
+        if (raw != null) {
+            return try {
+                parseBudgets(JSONArray(raw))
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        // Người dùng bản cũ: chuyển ngân sách đơn thành ngân sách "Chung" (tính mọi khoản chi).
+        val migrated = legacyBudget(p.getLong(KEY_BUDGET, 0L))
+        if (migrated.isNotEmpty()) saveBudgets(context, migrated)
+        return migrated
+    }
+
+    /** Thêm hoặc sửa một ngân sách. Danh mục của nó được rút khỏi ngân sách khác để không tính đôi. */
+    fun upsertBudget(context: Context, budget: LedgerBudget): Boolean {
+        val name = budget.name.trim().take(MAX_BUDGET_NAME)
+        if (name.isEmpty() || budget.limit !in 1..MAX_AMOUNT) return false
+        val clean = budget.copy(name = name)
+        val list = budgets(context)
+        if (list.none { it.id == clean.id } && list.size >= MAX_BUDGETS) return false
+        val result = list
+            .map { if (it.id == clean.id) it else it.copy(categories = it.categories - clean.categories) }
+            .toMutableList()
+        val idx = result.indexOfFirst { it.id == clean.id }
+        if (idx >= 0) result[idx] = clean else result.add(clean)
+        saveBudgets(context, result)
+        return true
+    }
+
+    fun deleteBudget(context: Context, id: String) {
+        saveBudgets(context, budgets(context).filter { it.id != id })
     }
 
     // ---------------------------------------------------------------- khóa sổ (PIN 4 số + vân tay)
@@ -418,7 +554,7 @@ internal object LedgerStore {
     fun wipe(context: Context) {
         synchronized(lock) { monthFilesLocked(context).forEach { it.delete() } }
         clearPin(context)
-        setBudget(context, 0L)
+        saveBudgets(context, emptyList())
     }
 
     /** Tổng chi của từng tháng trong [months] (yyyy-MM), theo đúng thứ tự. */
@@ -446,7 +582,7 @@ internal object LedgerStore {
         all.take(MAX_EXPORT).forEach { arr.put(entryToJson(it)) }
         return JSONObject()
             .put("entries", arr)
-            .put("budget", budget(context))
+            .put("budgets", budgetsToJson(budgets(context)))
             .put("payday", payday(context))
             .put("closed", isClosed(context))
     }
@@ -456,7 +592,11 @@ internal object LedgerStore {
         if (obj == null) return null
         return LedgerBackup(
             entries = parseEntries(obj.optJSONArray("entries"), MAX_EXPORT),
-            budget = obj.optLong("budget", 0L).coerceIn(0L, MAX_AMOUNT),
+            budgets = if (obj.has("budgets")) {
+                parseBudgets(obj.optJSONArray("budgets"))
+            } else {
+                legacyBudget(obj.optLong("budget", 0L).coerceIn(0L, MAX_AMOUNT))
+            },
             payday = obj.optInt("payday", 0).coerceIn(0, 31),
             closed = obj.optBoolean("closed", false)
         )
@@ -471,7 +611,8 @@ internal object LedgerStore {
             }
         }
         val editor = prefs(context).edit()
-            .putLong(KEY_BUDGET, data.budget)
+            .putString(KEY_BUDGETS, budgetsToJson(data.budgets).toString())
+            .remove(KEY_BUDGET)
             .putInt(KEY_PAYDAY, data.payday)
             .putBoolean(KEY_CLOSED, data.closed)
         if (data.payday > 0 || data.entries.isNotEmpty()) editor.putBoolean(KEY_ONBOARDED, true)

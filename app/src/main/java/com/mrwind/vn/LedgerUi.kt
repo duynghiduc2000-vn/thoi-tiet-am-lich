@@ -1,5 +1,7 @@
 package com.mrwind.vn
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -60,13 +63,21 @@ private const val DLG_GUIDE = 1
 private const val DLG_PAYDAY_FIRST = 2
 private const val DLG_PAYDAY_EDIT = 3
 private const val DLG_CLOSE = 4
-private const val DLG_BUDGET = 5
+private const val DLG_BUDGET_TOTAL = 5
 private const val DLG_LOCK = 6
 private const val DLG_PIN_SET = 7
 private const val DLG_FORGOT = 8
 
 /** Số giao dịch hiện sẵn trước khi bấm "Xem thêm". */
 private const val LIST_PREVIEW = 8
+
+private data class LedgerBudgetEditorRequest(
+    val existing: LedgerBudget?,
+    /** Bản đang soạn dở (khi bấm "Chỉnh lại" sau cảnh báo tổng ngân sách). */
+    val draft: LedgerBudget?
+)
+
+private fun money(v: Long): String = LedgerStore.formatMoney(v)
 
 private data class LedgerEditorRequest(
     val entry: LedgerEntry?,
@@ -82,12 +93,17 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
 
     var closed by remember { mutableStateOf(LedgerStore.isClosed(appContext)) }
     var payday by remember { mutableIntStateOf(LedgerStore.payday(appContext)) }
-    var budget by remember { mutableLongStateOf(LedgerStore.budget(appContext)) }
+    var budgets by remember { mutableStateOf(LedgerStore.budgets(appContext)) }
     var month by rememberSaveable { mutableStateOf(LedgerStore.currentMonthKey()) }
     var entries by remember { mutableStateOf<List<LedgerEntry>>(emptyList()) }
     var reload by remember { mutableIntStateOf(0) }
     var showAll by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<LedgerEditorRequest?>(null) }
+    var budgetEditor by remember { mutableStateOf<LedgerBudgetEditorRequest?>(null) }
+    var pendingBudget by remember { mutableStateOf<LedgerBudget?>(null) }
+    var alert by remember { mutableStateOf<LedgerBudgetAlert?>(null) }
+    var budgetOpen by rememberSaveable { mutableStateOf(false) }
+    var statsOpen by rememberSaveable { mutableStateOf(false) }
     var hasPin by remember { mutableStateOf(LedgerStore.hasPin(appContext)) }
     var bioOn by remember { mutableStateOf(LedgerStore.isBioOn(appContext)) }
     // Mở khóa chỉ có hiệu lực khi thẻ còn mở: thu gọn thẻ là khóa lại.
@@ -117,6 +133,44 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
     val incomeColor = if (palette.isDark) Color(0xFF4ADBB5) else Color(0xFF0B7A5A)
     val expenseColor = if (palette.isDark) Color(0xFFFF8E80) else Color(0xFFC62828)
     val warnColor = if (palette.isDark) Color(0xFFF2B84B) else Color(0xFFB26A00)
+
+    // Tóm tắt hiện ngay cả khi mục đang thu gọn, để không bỏ sót ngân sách sắp hết / đã vượt.
+    val overCount = budgets.count { ledgerBudgetSpent(it, entries) > it.limit }
+    val nearCount = budgets.count {
+        val sp = ledgerBudgetSpent(it, entries)
+        sp <= it.limit && sp * 100 >= it.limit * 80
+    }
+    val budgetSummary = when {
+        budgets.isEmpty() -> "Chưa đặt ngân sách"
+        overCount > 0 || nearCount > 0 -> listOfNotNull(
+            if (overCount > 0) "$overCount vượt" else null,
+            if (nearCount > 0) "$nearCount sắp hết" else null
+        ).joinToString(", ")
+        else -> "${budgets.size} mục, ổn"
+    }
+    val budgetDot: Color? = when {
+        overCount > 0 -> expenseColor
+        nearCount > 0 -> warnColor
+        budgets.isNotEmpty() -> incomeColor
+        else -> null
+    }
+    val topCategory = entries.filter { !it.isIncome }
+        .groupBy { it.category }
+        .map { (cat, list) -> cat to list.sumOf { it.amount } }
+        .maxByOrNull { it.second }
+    val statsSummary = if (topCategory == null || expenseTotal <= 0L) {
+        "Chưa có khoản chi"
+    } else {
+        "Chi nhiều nhất: ${LedgerCategories.label(topCategory.first, false)} ${(topCategory.second * 100 / expenseTotal).toInt()}%"
+    }
+
+    fun commitBudget(b: LedgerBudget) {
+        LedgerStore.upsertBudget(appContext, b)
+        budgets = LedgerStore.budgets(appContext)
+        budgetEditor = null
+        pendingBudget = null
+        dialog = DLG_NONE
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -209,7 +263,7 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
             ) {
                 Text("Số dư tháng", fontSize = 12.sp, color = palette.textSecondary)
                 Text(
-                    LedgerStore.formatMoney(balance),
+                    money(balance),
                     fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (balance < 0) expenseColor else palette.textPrimary,
@@ -221,7 +275,7 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                     Column(Modifier.weight(1f)) {
                         Text("Thu", fontSize = 12.sp, color = palette.textSecondary)
                         Text(
-                            LedgerStore.formatMoney(incomeTotal),
+                            money(incomeTotal),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = incomeColor,
@@ -232,7 +286,7 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                     Column(Modifier.weight(1f)) {
                         Text("Chi", fontSize = 12.sp, color = palette.textSecondary)
                         Text(
-                            LedgerStore.formatMoney(expenseTotal),
+                            money(expenseTotal),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = expenseColor,
@@ -256,38 +310,88 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                 }
             }
 
-            // ----- Ngân sách -----
-            if (budget > 0) {
-                val frac = (expenseTotal.toDouble() / budget.toDouble()).toFloat()
-                val barColor = when {
-                    frac >= 1f -> expenseColor
-                    frac >= 0.8f -> warnColor
-                    else -> accent
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            // ----- Ngân sách (thu gọn, chạm để mở) -----
+            LedgerSectionHeader(
+                title = "Ngân sách",
+                summary = budgetSummary,
+                dot = budgetDot,
+                open = budgetOpen,
+                palette = palette
+            ) { budgetOpen = !budgetOpen }
+            AnimatedVisibility(visible = budgetOpen) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                ) {
+                    if (budgets.isNotEmpty()) {
+                        val totalLimit = budgets.sumOf { it.limit }
                         Text(
-                            "Ngân sách tháng · ${(frac * 100).toInt()}%",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = barColor,
-                            modifier = Modifier.weight(1f)
+                            if (incomeTotal > 0) "Tổng ngân sách ${money(totalLimit)} · thu tháng này ${money(incomeTotal)}"
+                            else "Tổng ngân sách ${money(totalLimit)}",
+                            fontSize = 12.sp,
+                            color = if (incomeTotal > 0 && totalLimit > incomeTotal) warnColor else palette.textSecondary
                         )
-                        LPill("Sửa", accent, palette, Modifier.width(64.dp)) { dialog = DLG_BUDGET }
                     }
-                    LedgerBar(frac, barColor, palette)
-                    Text(
-                        if (expenseTotal <= budget) {
-                            "Đã chi ${LedgerStore.formatMoney(expenseTotal)} / ${LedgerStore.formatMoney(budget)} · còn ${LedgerStore.formatMoney(budget - expenseTotal)}"
-                        } else {
-                            "Đã chi ${LedgerStore.formatMoney(expenseTotal)} / ${LedgerStore.formatMoney(budget)} · vượt ${LedgerStore.formatMoney(expenseTotal - budget)}"
-                        },
-                        fontSize = 12.sp,
-                        color = if (expenseTotal > budget) expenseColor else palette.textSecondary
-                    )
+                    budgets.forEach { b ->
+                        val spent = ledgerBudgetSpent(b, entries)
+                        val frac = (spent.toDouble() / b.limit.toDouble()).toFloat()
+                        val barColor = when {
+                            spent > b.limit -> expenseColor
+                            frac >= 0.8f -> warnColor
+                            else -> accent
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { budgetEditor = LedgerBudgetEditorRequest(b, null) }
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    b.name,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    if (spent > b.limit) "Vượt" else "${(frac * 100).toInt()}%",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = barColor
+                                )
+                            }
+                            LedgerBar(frac, barColor, palette)
+                            Text(
+                                if (spent <= b.limit) {
+                                    "Đã chi ${money(spent)} / ${money(b.limit)} · còn ${money(b.limit - spent)}"
+                                } else {
+                                    "Đã chi ${money(spent)} / ${money(b.limit)} · vượt ${money(spent - b.limit)}"
+                                },
+                                fontSize = 12.sp,
+                                color = if (spent > b.limit) expenseColor else palette.textSecondary
+                            )
+                        }
+                    }
+                    if (budgets.isEmpty()) {
+                        Text(
+                            "Tạo ngân sách cho từng mục đích như Ăn uống, Du lịch... Mỗi ngân sách có hạn mức riêng và tính theo các danh mục chi bạn chọn.",
+                            fontSize = 12.sp,
+                            color = palette.textSecondary
+                        )
+                    } else {
+                        Text("Chạm vào một ngân sách để sửa.", fontSize = 12.sp, color = palette.textSecondary)
+                    }
+                    if (budgets.size < LedgerStore.MAX_BUDGETS) {
+                        LPill("+ Thêm ngân sách", accent, palette, Modifier.fillMaxWidth(), solid = true) {
+                            budgetEditor = LedgerBudgetEditorRequest(null, null)
+                        }
+                    }
                 }
-            } else {
-                LPill("Đặt ngân sách tháng", accent, palette, Modifier.fillMaxWidth()) { dialog = DLG_BUDGET }
             }
 
             // ----- Danh sách giao dịch -----
@@ -310,7 +414,7 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            (if (dayNet > 0) "+" else if (dayNet < 0) "-" else "") + LedgerStore.formatMoney(abs(dayNet)),
+                            (if (dayNet > 0) "+" else if (dayNet < 0) "-" else "") + money(abs(dayNet)),
                             fontSize = 12.sp,
                             color = palette.textSecondary
                         )
@@ -340,7 +444,7 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                             }
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                (if (e.isIncome) "+" else "-") + LedgerStore.formatMoney(e.amount),
+                                (if (e.isIncome) "+" else "-") + money(e.amount),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (e.isIncome) incomeColor else expenseColor,
@@ -358,15 +462,24 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                 }
             }
 
-            // ----- Thống kê -----
-            LedgerStats(
-                entries = entries,
-                expenseTotal = expenseTotal,
-                month = month,
-                monthExpenses = monthExpenses,
-                accent = accent,
+            // ----- Thống kê (thu gọn, chạm để mở) -----
+            LedgerSectionHeader(
+                title = "Thống kê",
+                summary = statsSummary,
+                dot = null,
+                open = statsOpen,
                 palette = palette
-            )
+            ) { statsOpen = !statsOpen }
+            AnimatedVisibility(visible = statsOpen) {
+                LedgerStats(
+                    entries = entries,
+                    expenseTotal = expenseTotal,
+                    month = month,
+                    monthExpenses = monthExpenses,
+                    accent = accent,
+                    palette = palette
+                )
+            }
 
             // ----- Cài đặt sổ -----
             Column(
@@ -479,14 +592,14 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
             palette = palette,
             accent = accent,
             title = "Quên mã PIN?",
-            text = "Để mở lại sổ, app sẽ xóa toàn bộ giao dịch và mã PIN trên máy này. " +
+            text = "Để mở lại sổ, app sẽ xóa toàn bộ giao dịch, ngân sách và mã PIN trên máy này. " +
                 "Bạn vẫn có thể khôi phục từ file sao lưu nếu đã sao lưu trước đó.",
             confirmLabel = "Xóa và mở lại",
             onConfirm = {
                 LedgerStore.wipe(appContext)
                 hasPin = false
                 bioOn = false
-                budget = 0L
+                budgets = emptyList()
                 unlocked = true
                 reload++
                 dialog = DLG_NONE
@@ -494,16 +607,65 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
             onCancel = { dialog = DLG_NONE }
         )
 
-        DLG_BUDGET -> LedgerBudgetDialog(
+        DLG_BUDGET_TOTAL -> pendingBudget?.let { p ->
+            val total = (budgets.filter { it.id != p.id } + p).sumOf { it.limit }
+            val backToEditor = {
+                budgetEditor = LedgerBudgetEditorRequest(budgets.firstOrNull { it.id == p.id }, p)
+                dialog = DLG_NONE
+            }
+            LedgerNoticeDialog(
+                palette = palette,
+                accent = accent,
+                title = "Tổng ngân sách vượt thu nhập",
+                text = "Tổng các ngân sách sau khi lưu là ${money(total)}, cao hơn thu nhập " +
+                    "${LedgerStore.monthLabel(month).lowercase(Locale.ROOT)} (${money(incomeTotal)}) là " +
+                    "${money(total - incomeTotal)}. Bạn nên giảm bớt hạn mức hoặc ghi thêm khoản thu.",
+                primaryLabel = "Chỉnh lại",
+                onPrimary = backToEditor,
+                secondaryLabel = "Vẫn lưu",
+                onSecondary = { commitBudget(p) },
+                onDismiss = backToEditor
+            )
+        }
+    }
+
+    budgetEditor?.let { req ->
+        LedgerBudgetEditorDialog(
             palette = palette,
             accent = accent,
-            initial = budget,
-            onSave = { v ->
-                LedgerStore.setBudget(appContext, v)
-                budget = v
-                dialog = DLG_NONE
+            request = req,
+            others = budgets,
+            onSave = { b ->
+                val total = (budgets.filter { it.id != b.id } + b).sumOf { it.limit }
+                if (incomeTotal > 0 && total > incomeTotal) {
+                    pendingBudget = b
+                    budgetEditor = null
+                    dialog = DLG_BUDGET_TOTAL
+                } else {
+                    commitBudget(b)
+                }
             },
-            onCancel = { dialog = DLG_NONE }
+            onDelete = { id ->
+                LedgerStore.deleteBudget(appContext, id)
+                budgets = LedgerStore.budgets(appContext)
+                budgetEditor = null
+            },
+            onCancel = { budgetEditor = null }
+        )
+    }
+
+    alert?.let { a ->
+        LedgerNoticeDialog(
+            palette = palette,
+            accent = accent,
+            title = "Đã vượt ngân sách ${a.name}",
+            text = "Tổng chi của ngân sách ${a.name} tháng này là ${money(a.spent)}, vượt hạn mức " +
+                "${money(a.limit)} là ${money(a.spent - a.limit)}.",
+            primaryLabel = "Đã hiểu",
+            onPrimary = { alert = null },
+            secondaryLabel = null,
+            onSecondary = null,
+            onDismiss = { alert = null }
         )
     }
 
@@ -515,6 +677,22 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
             onSave = { entry, previousDate ->
                 val ok = LedgerStore.upsert(appContext, entry, previousDate)
                 if (ok) {
+                    // Khoản chi vừa ghi có làm vượt (hoặc chạm 80%) ngân sách nào không?
+                    if (!entry.isIncome) {
+                        val monthEntries = LedgerStore.loadMonth(appContext, entry.date.take(7))
+                        val a = ledgerBudgetAlert(budgets, monthEntries, entry, req.entry)
+                        if (a != null) {
+                            if (a.over) {
+                                alert = a
+                            } else {
+                                Toast.makeText(
+                                    appContext,
+                                    "Ngân sách ${a.name} đã dùng ${(a.spent * 100 / a.limit).toInt()}%",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
                     month = entry.date.take(7)
                     reload++
                     editor = null
@@ -618,7 +796,7 @@ private fun LedgerGuideDialog(palette: AdaptivePalette, accent: Color, onOk: () 
             listOf(
                 "Bấm + Thu hoặc + Chi để ghi một khoản: nhập số tiền, chọn danh mục, ngày và ghi chú.",
                 "Chạm vào một khoản trong danh sách để sửa hoặc xóa.",
-                "Đặt ngân sách tháng để theo dõi mức chi, app đổi màu khi gần hết hoặc vượt hạn mức.",
+                "Đặt ngân sách cho từng mục đích (Ăn uống, Du lịch...). App báo khi tổng ngân sách vượt thu nhập hoặc một khoản chi làm vượt hạn mức.",
                 "Lắc lì xì dịp Tết xong có thể ghi thẳng vào sổ: nhận thì ghi thu, tặng người khác thì ghi chi.",
                 "Cuối thẻ có Ngày lương, Khóa sổ (PIN 4 số hoặc vân tay) và Đóng sổ (tạm ngừng nhắc lương, dữ liệu vẫn được giữ).",
                 "Dữ liệu chỉ nằm trên máy này và được đưa vào file sao lưu của app."
@@ -776,52 +954,186 @@ private fun LedgerCloseDialog(
     }
 }
 
-// ---------------------------------------------------------------- pop-up ngân sách
+// ---------------------------------------------------------------- mục thu gọn / mở ra
 
 @Composable
-private fun LedgerBudgetDialog(
+private fun LedgerSectionHeader(
+    title: String,
+    summary: String,
+    dot: Color?,
+    open: Boolean,
+    palette: AdaptivePalette,
+    onToggle: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.subtleBg)
+            .clickable { onToggle() }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        if (dot != null) {
+            Text("●", fontSize = 12.sp, color = dot)
+            Spacer(Modifier.width(8.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+            Text(
+                summary,
+                fontSize = 12.sp,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(if (open) "▴" else "▾", fontSize = 16.sp, color = palette.textSecondary)
+    }
+}
+
+// ---------------------------------------------------------------- pop-up thông báo (cảnh báo ngân sách)
+
+@Composable
+private fun LedgerNoticeDialog(
     palette: AdaptivePalette,
     accent: Color,
-    initial: Long,
-    onSave: (Long) -> Unit,
+    title: String,
+    text: String,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    secondaryLabel: String?,
+    onSecondary: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(20.dp)
+        ) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = palette.popupTextPrimary)
+            Text(text, fontSize = 13.sp, color = palette.popupTextSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                if (secondaryLabel != null && onSecondary != null) {
+                    GlassPopupOutlinedButton(
+                        onClick = onSecondary,
+                        palette = palette,
+                        accentColor = accent,
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Text(secondaryLabel, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+                GlassPopupFilledButton(
+                    onClick = onPrimary,
+                    palette = palette,
+                    containerColor = accent,
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text(primaryLabel, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- pop-up thêm / sửa ngân sách
+
+@Composable
+private fun LedgerBudgetEditorDialog(
+    palette: AdaptivePalette,
+    accent: Color,
+    request: LedgerBudgetEditorRequest,
+    others: List<LedgerBudget>,
+    onSave: (LedgerBudget) -> Unit,
+    onDelete: (String) -> Unit,
     onCancel: () -> Unit
 ) {
-    var text by remember { mutableStateOf(if (initial > 0) initial.toString() else "") }
+    val base = request.draft ?: request.existing
+    val newId = remember { UUID.randomUUID().toString() }
+    val id = base?.id ?: newId
+    var name by remember { mutableStateOf(base?.name ?: "") }
+    var limitText by remember { mutableStateOf(base?.limit?.toString() ?: "") }
+    var cats by remember { mutableStateOf(base?.categories ?: emptySet<String>()) }
     var error by remember { mutableStateOf<String?>(null) }
-    val value = text.toLongOrNull() ?: 0L
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    val limit = limitText.toLongOrNull() ?: 0L
+    val taken = others.filter { it.id != id }.flatMap { it.categories }.toSet()
 
     LiquidGlassDialog(palette = palette, onDismissRequest = onCancel) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
-                .heightIn(max = 600.dp)
+                .heightIn(max = 620.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp)
+                .padding(18.dp)
         ) {
             Text(
-                "Ngân sách chi mỗi tháng",
+                if (request.existing != null) "Sửa ngân sách" else "Thêm ngân sách",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = palette.popupTextPrimary
             )
             GlassInputField(
-                value = text,
+                value = name,
                 onValueChange = {
-                    text = it.filter { ch -> ch.isDigit() }.take(12)
+                    name = it.take(LedgerStore.MAX_BUDGET_NAME)
                     error = null
                 },
                 accentColor = accent,
                 palette = palette,
                 inPopup = true,
                 singleLine = true,
-                label = { Text("Số tiền (đồng)", color = palette.popupTextSecondary) },
+                label = { Text("Tên ngân sách (ví dụ: Du lịch)", color = palette.popupTextSecondary) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            GlassInputField(
+                value = limitText,
+                onValueChange = {
+                    limitText = it.filter { ch -> ch.isDigit() }.take(12)
+                    error = null
+                },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                label = { Text("Hạn mức mỗi tháng (đồng)", color = palette.popupTextSecondary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
             )
-            if (value > 0) {
-                Text("= ${LedgerStore.formatMoney(value)}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accent)
+            if (limit > 0) {
+                Text("= ${money(limit)} mỗi tháng", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accent)
             }
+
+            Text(
+                if (taken.isEmpty()) "Danh mục chi được tính vào ngân sách này:"
+                else "Danh mục chi được tính vào ngân sách này (danh mục mờ đã thuộc ngân sách khác):",
+                fontSize = 12.sp,
+                color = palette.popupTextSecondary
+            )
+            LedgerCategories.EXPENSE.chunked(3).forEach { rowCats ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowCats.forEach { cat ->
+                        val isTaken = cat.id in taken
+                        val selected = cat.id in cats
+                        Box(modifier = Modifier.weight(1f).alpha(if (isTaken) 0.4f else 1f)) {
+                            LPill(
+                                cat.label, accent, palette, Modifier.fillMaxWidth(),
+                                solid = selected, enabled = !isTaken, inPopup = true
+                            ) {
+                                cats = if (selected) cats - cat.id else cats + cat.id
+                                error = null
+                            }
+                        }
+                    }
+                    repeat(3 - rowCats.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+
             error?.let { Text(it, fontSize = 12.sp, color = Color(0xFFE5484D)) }
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 GlassPopupOutlinedButton(
                     onClick = onCancel,
@@ -833,7 +1145,12 @@ private fun LedgerBudgetDialog(
                 }
                 GlassPopupFilledButton(
                     onClick = {
-                        if (value !in 1..LedgerStore.MAX_AMOUNT) error = "Nhập số tiền lớn hơn 0" else onSave(value)
+                        when {
+                            name.isBlank() -> error = "Nhập tên ngân sách"
+                            limit !in 1..LedgerStore.MAX_AMOUNT -> error = "Nhập hạn mức lớn hơn 0"
+                            cats.isEmpty() -> error = "Chọn ít nhất 1 danh mục"
+                            else -> onSave(LedgerBudget(id, name.trim(), limit, cats))
+                        }
                     },
                     palette = palette,
                     containerColor = accent,
@@ -842,14 +1159,21 @@ private fun LedgerBudgetDialog(
                     Text("Lưu", fontWeight = FontWeight.Bold)
                 }
             }
-            if (initial > 0) {
+
+            if (request.existing != null) {
                 GlassPopupOutlinedButton(
-                    onClick = { onSave(0L) },
+                    onClick = {
+                        if (!confirmDelete) confirmDelete = true else onDelete(id)
+                    },
                     palette = palette,
                     accentColor = accent,
                     modifier = Modifier.fillMaxWidth().height(44.dp)
                 ) {
-                    Text("Bỏ ngân sách", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (confirmDelete) "Chạm lần nữa để xóa" else "Xóa ngân sách",
+                        color = if (confirmDelete) Color(0xFFE5484D) else palette.popupTextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -1058,10 +1382,12 @@ private fun LedgerEntryDialog(
 
 // ---------------------------------------------------------------- thống kê (biểu đồ tròn + 4 tháng)
 
-private val DONUT_COLORS = listOf(
-    Color(0xFFF2B84B), Color(0xFF4ADBB5), Color(0xFF6FA8FF), Color(0xFFC39BFF)
-)
-private val DONUT_OTHER = Color(0xFF8B97A5)
+/** Sắc độ vàng nâu hợp với giao diện app: mục chi lớn nhất đậm/sáng nhất. */
+private fun donutColors(dark: Boolean): List<Color> =
+    if (dark) listOf(Color(0xFFFCD34D), Color(0xFFE0AE3F), Color(0xFFB98A32), Color(0xFF8F6A2A))
+    else listOf(Color(0xFF7A4E00), Color(0xFFA8700F), Color(0xFFD09A2A), Color(0xFFE8C04A))
+
+private fun donutOther(dark: Boolean): Color = if (dark) Color(0xFF6B5A3A) else Color(0xFFC9B98A)
 
 private data class LedgerSlice(val label: String, val sum: Long, val color: Color)
 
@@ -1088,6 +1414,8 @@ private fun LedgerStats(
         .groupBy { it.category }
         .map { (cat, list) -> cat to list.sumOf { it.amount } }
         .sortedByDescending { it.second }
+    val colors = donutColors(palette.isDark)
+    val otherColor = donutOther(palette.isDark)
     val hasMonths = monthExpenses.size == 4 && monthExpenses.any { it > 0 }
     if (sums.isEmpty() && !hasMonths) return
 
@@ -1095,10 +1423,10 @@ private fun LedgerStats(
         if (sums.isNotEmpty() && expenseTotal > 0) {
             val slices = ArrayList<LedgerSlice>()
             sums.take(4).forEachIndexed { i, (cat, sum) ->
-                slices.add(LedgerSlice(LedgerCategories.label(cat, false), sum, DONUT_COLORS[i]))
+                slices.add(LedgerSlice(LedgerCategories.label(cat, false), sum, colors[i]))
             }
             val rest = sums.drop(4).sumOf { it.second }
-            if (rest > 0) slices.add(LedgerSlice("Khác", rest, DONUT_OTHER))
+            if (rest > 0) slices.add(LedgerSlice("Khác", rest, otherColor))
 
             Text("Chi theo danh mục", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
