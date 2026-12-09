@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -728,6 +729,7 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                 reload++
                 editor = null
             },
+            onCategoriesChanged = { budgets = LedgerStore.budgets(appContext) },
             onDismiss = { editor = null }
         )
     }
@@ -801,6 +803,76 @@ private fun LCatChip(
             maxLines = 2,
             color = if (solid) palette.onAccentText else palette.popupTextPrimary
         )
+    }
+}
+
+/**
+ * Ô chip có chế độ xóa: khi [editing] và [deletable] thì rung nhẹ liên tục và hiện nút × ở góc;
+ * bấm × thì chip tan biến rồi mới gọi [onRemoved]. [content] nhận cờ "đang tan biến" để chặn thao tác.
+ */
+@Composable
+private fun RowScope.LEditableChip(
+    editing: Boolean,
+    deletable: Boolean,
+    seed: Int,
+    dimmed: Boolean = false,
+    onRemoved: () -> Unit,
+    content: @Composable (vanishing: Boolean) -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var vanishing by remember { mutableStateOf(false) }
+    val vanish by animateFloatAsState(
+        targetValue = if (vanishing) 1f else 0f,
+        animationSpec = tween(durationMillis = 340, easing = FastOutLinearInEasing),
+        label = "chipVanish",
+        finishedListener = { if (vanishing) onRemoved() }
+    )
+    // Rung nhẹ liên tục (mỗi chip lệch pha một chút cho tự nhiên).
+    val wiggle: State<Float> = if (editing && deletable && !vanishing) {
+        val sd = seed and 0x7fffffff
+        rememberInfiniteTransition(label = "chipWiggle").animateFloat(
+            initialValue = -1.6f,
+            targetValue = 1.6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 120 + sd % 40, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+                initialStartOffset = StartOffset(sd % 240, StartOffsetType.FastForward)
+            ),
+            label = "chipWiggleAngle"
+        )
+    } else {
+        rememberUpdatedState(0f)
+    }
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .alpha(if (dimmed) 0.4f else 1f)
+            .graphicsLayer {
+                val sc = 1f - 0.4f * vanish
+                rotationZ = wiggle.value + 12f * vanish
+                scaleX = sc
+                scaleY = sc
+                alpha = 1f - vanish
+            }
+    ) {
+        content(vanishing)
+        if (editing && deletable) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE5484D))
+                    .clickable(enabled = !vanishing) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vanishing = true
+                    }
+            ) {
+                Text("×", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            }
+        }
     }
 }
 
@@ -1203,100 +1275,49 @@ private fun LedgerBudgetEditorDialog(
                 LedgerCategories.EXPENSE.chunked(3).forEach { rowCats ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         rowCats.forEach { cat ->
-                          key(cat.id) {
-                            val isTaken = cat.id in taken
-                            val selected = cat.id in cats
-                            val isOther = cat.id == "other"
-
-                            // Hiệu ứng tan biến khi bấm × (0 -> 1), xong mới xóa danh mục thật.
-                            var vanishing by remember { mutableStateOf(false) }
-                            val vanish by animateFloatAsState(
-                                targetValue = if (vanishing) 1f else 0f,
-                                animationSpec = tween(durationMillis = 340, easing = FastOutLinearInEasing),
-                                label = "chipVanish",
-                                finishedListener = {
-                                    if (vanishing) {
+                            key(cat.id) {
+                                val isTaken = cat.id in taken
+                                val selected = cat.id in cats
+                                val isOther = cat.id == "other"
+                                LEditableChip(
+                                    editing = editChips,
+                                    deletable = !isOther,
+                                    seed = cat.id.hashCode(),
+                                    dimmed = isTaken && !editChips,
+                                    onRemoved = {
                                         LedgerStore.removeExpenseCategory(ctx, cat.id)
                                         cats = cats - cat.id
                                         onCategoriesChanged()
                                     }
-                                }
-                            )
-
-                            // Rung nhẹ liên tục ở chế độ xóa (mỗi chip lệch pha một chút cho tự nhiên).
-                            val wiggle: State<Float> = if (editChips && !isOther && !vanishing) {
-                                val seed = cat.id.hashCode() and 0x7fffffff
-                                rememberInfiniteTransition(label = "chipWiggle").animateFloat(
-                                    initialValue = -1.6f,
-                                    targetValue = 1.6f,
-                                    animationSpec = infiniteRepeatable(
-                                        animation = tween(durationMillis = 120 + seed % 40, easing = LinearEasing),
-                                        repeatMode = RepeatMode.Reverse,
-                                        initialStartOffset = StartOffset(seed % 240, StartOffsetType.FastForward)
-                                    ),
-                                    label = "chipWiggleAngle"
-                                )
-                            } else {
-                                rememberUpdatedState(0f)
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .alpha(if (isTaken && !editChips) 0.4f else 1f)
-                                    .graphicsLayer {
-                                        val s = 1f - 0.4f * vanish
-                                        rotationZ = wiggle.value + 12f * vanish
-                                        scaleX = s
-                                        scaleY = s
-                                        alpha = 1f - vanish
-                                    }
-                            ) {
-                                LCatChip(
-                                    cat.label, accent, palette, Modifier.fillMaxWidth(),
-                                    solid = selected && !editChips,
-                                    onClick = {
-                                        when {
-                                            vanishing -> Unit
-                                            editChips -> editChips = false
-                                            isOther -> {
-                                                if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
-                                                    error = "Đã đủ ${LedgerCategories.MAX_EXPENSE_CHIPS} danh mục, hãy xóa bớt"
-                                                } else {
-                                                    showAddCat = true
+                                ) { vanishing ->
+                                    LCatChip(
+                                        cat.label, accent, palette, Modifier.fillMaxWidth(),
+                                        solid = selected && !editChips,
+                                        onClick = {
+                                            when {
+                                                vanishing -> Unit
+                                                editChips -> editChips = false
+                                                isOther -> {
+                                                    if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
+                                                        error = "Đã đủ ${LedgerCategories.MAX_EXPENSE_CHIPS} danh mục, hãy xóa bớt"
+                                                    } else {
+                                                        showAddCat = true
+                                                    }
+                                                }
+                                                isTaken -> Unit
+                                                else -> {
+                                                    cats = if (selected) cats - cat.id else cats + cat.id
+                                                    error = null
                                                 }
                                             }
-                                            isTaken -> Unit
-                                            else -> {
-                                                cats = if (selected) cats - cat.id else cats + cat.id
-                                                error = null
-                                            }
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            editChips = true
                                         }
-                                    },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        editChips = true
-                                    }
-                                )
-                                if (editChips && !isOther) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 4.dp, y = (-4).dp)
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFE5484D))
-                                            .clickable(enabled = !vanishing) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                vanishing = true
-                                            }
-                                    ) {
-                                        Text("×", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                    }
+                                    )
                                 }
                             }
-                          }
                         }
                         repeat(3 - rowCats.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -1441,10 +1462,15 @@ private fun LedgerEntryDialog(
     request: LedgerEditorRequest,
     onSave: suspend (LedgerEntry, String?) -> Boolean,
     onDelete: suspend (LedgerEntry) -> Unit,
+    onCategoriesChanged: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val editing = request.entry
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var editChips by remember { mutableStateOf(false) }
+    var showAddCat by remember { mutableStateOf(false) }
 
     var isIncome by remember { mutableStateOf(editing?.isIncome ?: request.income) }
     var amountText by remember { mutableStateOf(editing?.amount?.toString() ?: "") }
@@ -1464,6 +1490,7 @@ private fun LedgerEntryDialog(
 
     fun setType(income: Boolean) {
         isIncome = income
+        editChips = false
         if (LedgerCategories.list(income).none { it.id == category }) {
             category = if (income) "salary" else LedgerCategories.EXPENSE.first().id
         }
@@ -1494,11 +1521,19 @@ private fun LedgerEntryDialog(
         }
     }
 
-    LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
+    // Vuốt back / chạm ra ngoài pop-up: đang ở chế độ xóa thì chỉ thoát chế độ xóa, chưa đóng pop-up.
+    LiquidGlassDialog(
+        palette = palette,
+        onDismissRequest = { if (editChips) editChips = false else onDismiss() }
+    ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .heightIn(max = 620.dp)
+                // Chạm vào chỗ trống trong pop-up (không trúng nút nào) cũng thoát chế độ xóa.
+                .pointerInput(editChips) {
+                    detectTapGestures { if (editChips) editChips = false }
+                }
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp)
         ) {
@@ -1526,7 +1561,7 @@ private fun LedgerEntryDialog(
                 singleLine = true,
                 label = { Text("Số tiền (đồng)", color = palette.popupTextSecondary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) editChips = false }
             )
             if (amount > 0) {
                 Text("= ${LedgerStore.formatMoney(amount)}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accent)
@@ -1540,15 +1575,76 @@ private fun LedgerEntryDialog(
                 }
             }
 
-            Text("Danh mục", fontSize = 12.sp, color = palette.popupTextSecondary)
-            LedgerCategories.list(isIncome).chunked(3).forEach { rowCats ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    rowCats.forEach { cat ->
-                        LPill(cat.label, accent, palette, Modifier.weight(1f), solid = cat.id == category, inPopup = true) {
-                            category = cat.id
+            Text(
+                if (isIncome) "Danh mục" else "Danh mục (chạm Khác để thêm mục mới, ấn giữ để xóa)",
+                fontSize = 12.sp,
+                color = palette.popupTextSecondary
+            )
+            if (editChips && !isIncome) {
+                Text(
+                    "Chạm dấu × để xóa danh mục. Chạm chỗ khác hoặc vuốt back để thoát.",
+                    fontSize = 11.sp,
+                    color = palette.popupTextSecondary
+                )
+            }
+            // Danh mục chi có thể nhiều: kéo lên/xuống trong khung này.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 232.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            ) {
+                LedgerCategories.list(isIncome).chunked(3).forEach { rowCats ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        rowCats.forEach { cat ->
+                            key(cat.id) {
+                                if (isIncome) {
+                                    LPill(cat.label, accent, palette, Modifier.weight(1f), solid = cat.id == category, inPopup = true) {
+                                        category = cat.id
+                                    }
+                                } else {
+                                    val isOther = cat.id == "other"
+                                    LEditableChip(
+                                        editing = editChips,
+                                        deletable = !isOther,
+                                        seed = cat.id.hashCode(),
+                                        onRemoved = {
+                                            LedgerStore.removeExpenseCategory(ctx, cat.id)
+                                            if (category == cat.id) category = "other"
+                                            onCategoriesChanged()
+                                        }
+                                    ) { vanishing ->
+                                        LCatChip(
+                                            cat.label, accent, palette, Modifier.fillMaxWidth(),
+                                            solid = cat.id == category && !editChips,
+                                            onClick = {
+                                                when {
+                                                    vanishing -> Unit
+                                                    editChips -> editChips = false
+                                                    isOther -> {
+                                                        // Đủ số chip thì "Khác" chọn như danh mục thường, chưa đủ thì mở hộp thêm mới.
+                                                        if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
+                                                            category = cat.id
+                                                        } else {
+                                                            showAddCat = true
+                                                        }
+                                                    }
+                                                    else -> category = cat.id
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                editChips = true
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
+                        repeat(3 - rowCats.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(3 - rowCats.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
 
@@ -1564,7 +1660,7 @@ private fun LedgerEntryDialog(
                 inPopup = true,
                 singleLine = true,
                 label = { Text("Ghi chú (không bắt buộc)", color = palette.popupTextSecondary) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) editChips = false }
             )
 
             error?.let { Text(it, fontSize = 12.sp, color = Color(0xFFE5484D)) }
@@ -1611,6 +1707,22 @@ private fun LedgerEntryDialog(
                 }
             }
         }
+    }
+
+    if (showAddCat) {
+        LedgerAddCategoryDialog(
+            palette = palette,
+            accent = accent,
+            onSave = { label ->
+                val err = LedgerStore.addExpenseCategory(ctx, label)
+                if (err == null) {
+                    showAddCat = false
+                    onCategoriesChanged()
+                }
+                err
+            },
+            onCancel = { showAddCat = false }
+        )
     }
 
     if (showDate) {
