@@ -1,7 +1,11 @@
 package com.mrwind.vn
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -90,11 +94,15 @@ internal data class LedgerBackup(
     val entries: List<LedgerEntry>,
     val budgets: List<LedgerBudget>,
     val payday: Int,
-    val closed: Boolean
+    val closed: Boolean,
+    /** null = file sao lưu cũ không có mục này -> giữ nguyên danh mục hiện có trên máy. */
+    val customCats: List<String>? = null,
+    val hiddenCats: Set<String>? = null
 )
 
 internal object LedgerCategories {
-    val EXPENSE = listOf(
+    /** Danh mục chi mặc định (trừ "Khác"). Người dùng có thể xóa; "Khác" thì không. */
+    private val BASE_EXPENSE = listOf(
         LedgerCategory("food", "Ăn uống"),
         LedgerCategory("move", "Đi lại"),
         LedgerCategory("shop", "Mua sắm"),
@@ -102,9 +110,28 @@ internal object LedgerCategories {
         LedgerCategory("home", "Nhà cửa"),
         LedgerCategory("health", "Sức khỏe"),
         LedgerCategory("fun", "Giải trí"),
-        LedgerCategory("lixi", "Lì xì / quà"),
-        LedgerCategory("other", "Khác")
+        LedgerCategory("lixi", "Lì xì / quà")
     )
+    private val OTHER = LedgerCategory("other", "Khác")
+
+    /** Tổng số chip danh mục chi tối đa (đã tính cả chip "Khác"). */
+    const val MAX_EXPENSE_CHIPS = 21
+    const val MAX_CUSTOM_LEN = 10
+    private const val CUSTOM_PREFIX = "u_"
+
+    /** Tên các danh mục chi người dùng tự thêm (id = "u_" + tên). Là state để giao diện tự cập nhật. */
+    internal var custom by mutableStateOf<List<String>>(emptyList())
+
+    /** Id các danh mục mặc định mà người dùng đã xóa. */
+    internal var hidden by mutableStateOf<Set<String>>(emptySet())
+
+    @Volatile
+    internal var loaded = false
+
+    /** Danh mục chi đang hiển thị để chọn: mặc định còn lại + tự thêm + "Khác" (luôn ở cuối). */
+    val EXPENSE: List<LedgerCategory>
+        get() = BASE_EXPENSE.filter { it.id !in hidden } +
+            custom.map { LedgerCategory(CUSTOM_PREFIX + it, it) } + OTHER
 
     val INCOME = listOf(
         LedgerCategory("salary", "Lương"),
@@ -116,11 +143,30 @@ internal object LedgerCategories {
 
     fun list(isIncome: Boolean): List<LedgerCategory> = if (isIncome) INCOME else EXPENSE
 
-    fun label(id: String, isIncome: Boolean): String =
-        list(isIncome).firstOrNull { it.id == id }?.label ?: "Khác"
+    fun isCustomId(id: String): Boolean =
+        id.startsWith(CUSTOM_PREFIX) && id.length in (CUSTOM_PREFIX.length + 1)..(CUSTOM_PREFIX.length + MAX_CUSTOM_LEN)
+
+    fun isBaseExpense(id: String): Boolean = BASE_EXPENSE.any { it.id == id }
+
+    fun baseLabels(): List<LedgerCategory> = BASE_EXPENSE
+
+    fun customId(label: String): String = CUSTOM_PREFIX + label
+
+    /** Id hợp lệ (kể cả danh mục đã bị xóa khỏi danh sách chọn: giao dịch cũ vẫn giữ nhãn cũ). */
+    fun isKnown(id: String, isIncome: Boolean): Boolean =
+        list(isIncome).any { it.id == id } || (!isIncome && (isBaseExpense(id) || isCustomId(id)))
+
+    fun label(id: String, isIncome: Boolean): String {
+        list(isIncome).firstOrNull { it.id == id }?.let { return it.label }
+        if (!isIncome) {
+            BASE_EXPENSE.firstOrNull { it.id == id }?.let { return it.label }
+            if (isCustomId(id)) return id.removePrefix(CUSTOM_PREFIX)
+        }
+        return "Khác"
+    }
 
     fun normalize(id: String, isIncome: Boolean): String =
-        if (list(isIncome).any { it.id == id }) id else "other"
+        if (isKnown(id, isIncome)) id else "other"
 }
 
 internal object LedgerStore {
@@ -145,6 +191,8 @@ internal object LedgerStore {
     private const val KEY_PIN_SALT = "pin_salt"
     private const val KEY_PIN_HASH = "pin_hash"
     private const val KEY_BIO = "bio_on"
+    private const val KEY_CUSTOM_CATS = "custom_cats"
+    private const val KEY_HIDDEN_CATS = "hidden_cats"
     private const val TZ_ID = "Asia/Ho_Chi_Minh"
 
     private val MONTH_RE = Regex("""\d{4}-(0[1-9]|1[0-2])""")
@@ -214,7 +262,10 @@ internal object LedgerStore {
 
     // ---------------------------------------------------------------- file theo tháng
 
-    private fun dir(context: Context): File = File(context.filesDir, DIR).also { it.mkdirs() }
+    private fun dir(context: Context): File {
+        prefs(context) // nạp danh mục chi tự thêm trước khi đọc giao dịch
+        return File(context.filesDir, DIR).also { it.mkdirs() }
+    }
 
     private fun monthFile(context: Context, ym: String): File = File(dir(context), "$ym.json")
 
@@ -374,7 +425,113 @@ internal object LedgerStore {
 
     // ---------------------------------------------------------------- cài đặt
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context): SharedPreferences {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!LedgerCategories.loaded) {
+            synchronized(lock) {
+                if (!LedgerCategories.loaded) {
+                    LedgerCategories.custom = parseCustomCats(readJsonArray(p.getString(KEY_CUSTOM_CATS, null)))
+                    LedgerCategories.hidden = parseHiddenCats(readJsonArray(p.getString(KEY_HIDDEN_CATS, null)))
+                    LedgerCategories.loaded = true
+                }
+            }
+        }
+        return p
+    }
+
+    // ---------------------------------------------------------------- danh mục chi tự thêm / xóa
+
+    private fun readJsonArray(raw: String?): JSONArray? =
+        try {
+            if (raw == null) null else JSONArray(raw)
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun cleanCatLabel(raw: String): String =
+        raw.trim().replace(Regex("\\s+"), " ").take(LedgerCategories.MAX_CUSTOM_LEN).trim()
+
+    /** Danh sách tên hợp lệ: không rỗng, không trùng nhau / trùng danh mục mặc định / "Khác". */
+    private fun parseCustomCats(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        val reserved = LedgerCategories.baseLabels().map { it.label.lowercase() }.toMutableSet()
+        reserved.add("khác")
+        val out = ArrayList<String>()
+        val maxCustom = LedgerCategories.MAX_EXPENSE_CHIPS - 1
+        for (i in 0 until arr.length()) {
+            if (out.size >= maxCustom) break
+            val label = cleanCatLabel(arr.optString(i))
+            if (label.isEmpty()) continue
+            if (reserved.add(label.lowercase())) out.add(label)
+        }
+        return out
+    }
+
+    private fun parseHiddenCats(arr: JSONArray?): Set<String> {
+        if (arr == null) return emptySet()
+        val out = LinkedHashSet<String>()
+        for (i in 0 until arr.length()) {
+            val id = arr.optString(i)
+            if (LedgerCategories.isBaseExpense(id)) out.add(id)
+        }
+        return out
+    }
+
+    private fun saveCategories(context: Context) {
+        prefs(context).edit()
+            .putString(KEY_CUSTOM_CATS, JSONArray(LedgerCategories.custom).toString())
+            .putString(KEY_HIDDEN_CATS, JSONArray(LedgerCategories.hidden.toList()).toString())
+            .apply()
+    }
+
+    /**
+     * Thêm một danh mục chi mới (chip nằm trước "Khác"). Trả về null nếu thành công,
+     * ngược lại là thông báo lỗi để hiện cho người dùng.
+     */
+    fun addExpenseCategory(context: Context, raw: String): String? {
+        prefs(context)
+        val label = cleanCatLabel(raw)
+        if (label.isEmpty()) return "Nhập tên danh mục"
+        if (label.equals("Khác", ignoreCase = true)) return "Danh mục này đã có"
+        // Gõ lại tên một danh mục mặc định đã xóa thì khôi phục lại danh mục đó.
+        val restored = LedgerCategories.baseLabels()
+            .firstOrNull { it.id in LedgerCategories.hidden && it.label.equals(label, ignoreCase = true) }
+        val visible = LedgerCategories.EXPENSE
+        if (visible.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
+            return "Đã đủ ${LedgerCategories.MAX_EXPENSE_CHIPS} danh mục, hãy xóa bớt"
+        }
+        if (restored != null) {
+            LedgerCategories.hidden = LedgerCategories.hidden - restored.id
+            saveCategories(context)
+            return null
+        }
+        if (visible.any { it.label.equals(label, ignoreCase = true) }) return "Danh mục này đã có"
+        LedgerCategories.custom = LedgerCategories.custom + label
+        saveCategories(context)
+        return null
+    }
+
+    /**
+     * Xóa một danh mục chi ("Khác" không xóa được). Giao dịch cũ vẫn giữ nguyên nhãn cũ;
+     * danh mục được rút khỏi mọi ngân sách.
+     */
+    fun removeExpenseCategory(context: Context, id: String) {
+        prefs(context)
+        if (id == "other") return
+        if (LedgerCategories.isCustomId(id)) {
+            val label = id.removePrefix("u_")
+            LedgerCategories.custom = LedgerCategories.custom.filter { it != label }
+        } else if (LedgerCategories.isBaseExpense(id)) {
+            LedgerCategories.hidden = LedgerCategories.hidden + id
+        } else {
+            return
+        }
+        saveCategories(context)
+        val list = budgets(context)
+        if (list.any { id in it.categories }) {
+            saveBudgets(context, list.map { it.copy(categories = it.categories - id) })
+        }
+    }
 
     /** Đã xem hướng dẫn + trả lời câu hỏi ngày lương lần đầu chưa. */
     fun isOnboarded(context: Context): Boolean = prefs(context).getBoolean(KEY_ONBOARDED, false)
@@ -416,7 +573,6 @@ internal object LedgerStore {
     /** Đọc danh sách ngân sách; mỗi danh mục chỉ thuộc một ngân sách (cái đứng trước được giữ). */
     private fun parseBudgets(arr: JSONArray?): List<LedgerBudget> {
         if (arr == null) return emptyList()
-        val valid = LedgerCategories.EXPENSE.map { it.id }.toSet()
         val used = HashSet<String>()
         val out = ArrayList<LedgerBudget>()
         for (i in 0 until arr.length()) {
@@ -430,7 +586,7 @@ internal object LedgerStore {
             if (ca != null) {
                 for (k in 0 until ca.length()) {
                     val c = ca.optString(k)
-                    if (c in valid && used.add(c)) cats.add(c)
+                    if (LedgerCategories.isKnown(c, false) && used.add(c)) cats.add(c)
                 }
             }
             val id = o.optString("i").take(64).ifBlank { UUID.randomUUID().toString() }
@@ -585,6 +741,8 @@ internal object LedgerStore {
             .put("budgets", budgetsToJson(budgets(context)))
             .put("payday", payday(context))
             .put("closed", isClosed(context))
+            .put("cc", JSONArray(LedgerCategories.custom))
+            .put("hc", JSONArray(LedgerCategories.hidden.toList()))
     }
 
     /** null = file sao lưu cũ không có mục này -> giữ nguyên sổ hiện có trên máy. */
@@ -598,7 +756,9 @@ internal object LedgerStore {
                 legacyBudget(obj.optLong("budget", 0L).coerceIn(0L, MAX_AMOUNT))
             },
             payday = obj.optInt("payday", 0).coerceIn(0, 31),
-            closed = obj.optBoolean("closed", false)
+            closed = obj.optBoolean("closed", false),
+            customCats = if (obj.has("cc")) parseCustomCats(obj.optJSONArray("cc")) else null,
+            hiddenCats = if (obj.has("hc")) parseHiddenCats(obj.optJSONArray("hc")) else null
         )
     }
 
@@ -617,6 +777,12 @@ internal object LedgerStore {
             .putBoolean(KEY_CLOSED, data.closed)
         if (data.payday > 0 || data.entries.isNotEmpty()) editor.putBoolean(KEY_ONBOARDED, true)
         editor.apply()
+        if (data.customCats != null || data.hiddenCats != null) {
+            prefs(context)
+            data.customCats?.let { LedgerCategories.custom = it }
+            data.hiddenCats?.let { LedgerCategories.hidden = it }
+            saveCategories(context)
+        }
         LedgerPayday.refresh(context)
     }
 }

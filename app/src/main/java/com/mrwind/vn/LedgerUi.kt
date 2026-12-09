@@ -2,9 +2,30 @@ package com.mrwind.vn
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +61,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -650,6 +673,7 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                 budgets = LedgerStore.budgets(appContext)
                 budgetEditor = null
             },
+            onCategoriesChanged = { budgets = LedgerStore.budgets(appContext) },
             onCancel = { budgetEditor = null }
         )
     }
@@ -742,6 +766,40 @@ private fun LPill(
                 inPopup -> palette.popupTextPrimary
                 else -> palette.textPrimary
             }
+        )
+    }
+}
+
+/** Chip danh mục: chạm để chọn, ấn giữ để bật chế độ xóa. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LCatChip(
+    text: String,
+    accent: Color,
+    palette: AdaptivePalette,
+    modifier: Modifier = Modifier,
+    solid: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    GlassPillButton(
+        onClick = {},
+        accentColor = accent,
+        palette = palette,
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        style = if (solid) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+        cornerRadius = 14.dp,
+        interactive = false
+    ) {
+        Text(
+            text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            color = if (solid) palette.onAccentText else palette.popupTextPrimary
         )
     }
 }
@@ -1048,8 +1106,13 @@ private fun LedgerBudgetEditorDialog(
     others: List<LedgerBudget>,
     onSave: (LedgerBudget) -> Unit,
     onDelete: (String) -> Unit,
+    onCategoriesChanged: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var editChips by remember { mutableStateOf(false) }
+    var showAddCat by remember { mutableStateOf(false) }
     val base = request.draft ?: request.existing
     val newId = remember { UUID.randomUUID().toString() }
     val id = base?.id ?: newId
@@ -1062,11 +1125,19 @@ private fun LedgerBudgetEditorDialog(
     val limit = limitText.toLongOrNull() ?: 0L
     val taken = others.filter { it.id != id }.flatMap { it.categories }.toSet()
 
-    LiquidGlassDialog(palette = palette, onDismissRequest = onCancel) {
+    // Vuốt back / chạm ra ngoài pop-up: đang ở chế độ xóa thì chỉ thoát chế độ xóa, chưa đóng pop-up.
+    LiquidGlassDialog(
+        palette = palette,
+        onDismissRequest = { if (editChips) editChips = false else onCancel() }
+    ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .heightIn(max = 620.dp)
+                // Chạm vào chỗ trống trong pop-up (không trúng nút nào) cũng thoát chế độ xóa.
+                .pointerInput(editChips) {
+                    detectTapGestures { if (editChips) editChips = false }
+                }
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp)
         ) {
@@ -1087,7 +1158,7 @@ private fun LedgerBudgetEditorDialog(
                 inPopup = true,
                 singleLine = true,
                 label = { Text("Tên ngân sách (ví dụ: Du lịch)", color = palette.popupTextSecondary) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) editChips = false }
             )
             GlassInputField(
                 value = limitText,
@@ -1101,7 +1172,7 @@ private fun LedgerBudgetEditorDialog(
                 singleLine = true,
                 label = { Text("Hạn mức mỗi tháng (đồng)", color = palette.popupTextSecondary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) editChips = false }
             )
             if (limit > 0) {
                 Text("= ${money(limit)} mỗi tháng", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = accent)
@@ -1113,22 +1184,122 @@ private fun LedgerBudgetEditorDialog(
                 fontSize = 12.sp,
                 color = palette.popupTextSecondary
             )
-            LedgerCategories.EXPENSE.chunked(3).forEach { rowCats ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    rowCats.forEach { cat ->
-                        val isTaken = cat.id in taken
-                        val selected = cat.id in cats
-                        Box(modifier = Modifier.weight(1f).alpha(if (isTaken) 0.4f else 1f)) {
-                            LPill(
-                                cat.label, accent, palette, Modifier.fillMaxWidth(),
-                                solid = selected, enabled = !isTaken, inPopup = true
-                            ) {
-                                cats = if (selected) cats - cat.id else cats + cat.id
-                                error = null
+            if (editChips) {
+                Text(
+                    "Chạm dấu × để xóa danh mục. Chạm chỗ khác hoặc vuốt back để thoát.",
+                    fontSize = 11.sp,
+                    color = palette.popupTextSecondary
+                )
+            }
+            // Khu vực chip: nhiều chip thì kéo lên/xuống trong khung này.
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 232.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            ) {
+                LedgerCategories.EXPENSE.chunked(3).forEach { rowCats ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        rowCats.forEach { cat ->
+                          key(cat.id) {
+                            val isTaken = cat.id in taken
+                            val selected = cat.id in cats
+                            val isOther = cat.id == "other"
+
+                            // Hiệu ứng tan biến khi bấm × (0 -> 1), xong mới xóa danh mục thật.
+                            var vanishing by remember { mutableStateOf(false) }
+                            val vanish by animateFloatAsState(
+                                targetValue = if (vanishing) 1f else 0f,
+                                animationSpec = tween(durationMillis = 340, easing = FastOutLinearInEasing),
+                                label = "chipVanish",
+                                finishedListener = {
+                                    if (vanishing) {
+                                        LedgerStore.removeExpenseCategory(ctx, cat.id)
+                                        cats = cats - cat.id
+                                        onCategoriesChanged()
+                                    }
+                                }
+                            )
+
+                            // Rung nhẹ liên tục ở chế độ xóa (mỗi chip lệch pha một chút cho tự nhiên).
+                            val wiggle: State<Float> = if (editChips && !isOther && !vanishing) {
+                                val seed = cat.id.hashCode() and 0x7fffffff
+                                rememberInfiniteTransition(label = "chipWiggle").animateFloat(
+                                    initialValue = -1.6f,
+                                    targetValue = 1.6f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = 120 + seed % 40, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Reverse,
+                                        initialStartOffset = StartOffset(seed % 240, StartOffsetType.FastForward)
+                                    ),
+                                    label = "chipWiggleAngle"
+                                )
+                            } else {
+                                rememberUpdatedState(0f)
                             }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .alpha(if (isTaken && !editChips) 0.4f else 1f)
+                                    .graphicsLayer {
+                                        val s = 1f - 0.4f * vanish
+                                        rotationZ = wiggle.value + 12f * vanish
+                                        scaleX = s
+                                        scaleY = s
+                                        alpha = 1f - vanish
+                                    }
+                            ) {
+                                LCatChip(
+                                    cat.label, accent, palette, Modifier.fillMaxWidth(),
+                                    solid = selected && !editChips,
+                                    onClick = {
+                                        when {
+                                            vanishing -> Unit
+                                            editChips -> editChips = false
+                                            isOther -> {
+                                                if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
+                                                    error = "Đã đủ ${LedgerCategories.MAX_EXPENSE_CHIPS} danh mục, hãy xóa bớt"
+                                                } else {
+                                                    showAddCat = true
+                                                }
+                                            }
+                                            isTaken -> Unit
+                                            else -> {
+                                                cats = if (selected) cats - cat.id else cats + cat.id
+                                                error = null
+                                            }
+                                        }
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        editChips = true
+                                    }
+                                )
+                                if (editChips && !isOther) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 4.dp, y = (-4).dp)
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFE5484D))
+                                            .clickable(enabled = !vanishing) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                vanishing = true
+                                            }
+                                    ) {
+                                        Text("×", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                    }
+                                }
+                            }
+                          }
                         }
+                        repeat(3 - rowCats.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(3 - rowCats.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
 
@@ -1178,6 +1349,87 @@ private fun LedgerBudgetEditorDialog(
             }
         }
     }
+
+    if (showAddCat) {
+        LedgerAddCategoryDialog(
+            palette = palette,
+            accent = accent,
+            onSave = { label ->
+                val err = LedgerStore.addExpenseCategory(ctx, label)
+                if (err == null) {
+                    showAddCat = false
+                    onCategoriesChanged()
+                }
+                err
+            },
+            onCancel = { showAddCat = false }
+        )
+    }
+}
+
+// ---------------------------------------------------------------- pop-up nhập tên danh mục chi mới
+
+@Composable
+private fun LedgerAddCategoryDialog(
+    palette: AdaptivePalette,
+    accent: Color,
+    onSave: (String) -> String?,
+    onCancel: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LiquidGlassDialog(palette = palette, onDismissRequest = onCancel) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(18.dp)
+        ) {
+            Text(
+                "Nhập tên Danh mục chi mới",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.popupTextPrimary
+            )
+            GlassInputField(
+                value = name,
+                onValueChange = {
+                    name = it.take(LedgerCategories.MAX_CUSTOM_LEN)
+                    error = null
+                },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                label = { Text("Tên danh mục (tối đa ${LedgerCategories.MAX_CUSTOM_LEN} ký tự)", color = palette.popupTextSecondary) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "${name.length}/${LedgerCategories.MAX_CUSTOM_LEN}",
+                fontSize = 11.sp,
+                color = palette.popupTextSecondary,
+                modifier = Modifier.align(Alignment.End)
+            )
+            error?.let { Text(it, fontSize = 12.sp, color = Color(0xFFE5484D)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                GlassPopupOutlinedButton(
+                    onClick = onCancel,
+                    palette = palette,
+                    accentColor = accent,
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
+                }
+                GlassPopupFilledButton(
+                    onClick = { error = onSave(name) },
+                    palette = palette,
+                    containerColor = accent,
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) {
+                    Text("Lưu", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- pop-up thêm / sửa giao dịch
@@ -1198,7 +1450,7 @@ private fun LedgerEntryDialog(
     var amountText by remember { mutableStateOf(editing?.amount?.toString() ?: "") }
     var category by remember {
         mutableStateOf(
-            editing?.category ?: request.category ?: if (request.income) "salary" else "food"
+            editing?.category ?: request.category ?: if (request.income) "salary" else LedgerCategories.EXPENSE.first().id
         )
     }
     var note by remember { mutableStateOf(editing?.note ?: "") }
@@ -1213,7 +1465,7 @@ private fun LedgerEntryDialog(
     fun setType(income: Boolean) {
         isIncome = income
         if (LedgerCategories.list(income).none { it.id == category }) {
-            category = if (income) "salary" else "food"
+            category = if (income) "salary" else LedgerCategories.EXPENSE.first().id
         }
     }
 
