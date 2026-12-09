@@ -1,0 +1,119 @@
+package com.mrwind.vn
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.widget.RemoteViews
+
+// =====================================================================================
+// Kiểu "Trống đồng" (khung 4x3).
+// - Nền: kính liquid y hệt Việt Nam 2/3 (bg_w_vietnam2_card). Nút "Nền" / "Trong suốt" dưới khung xem trước:
+//   chọn Trong suốt thì chỉ bỏ nền kính, trống đồng và bản đồ vẫn giữ.
+// - Mặt trống đồng (ic_w_trongdong) nằm DƯỚI bản đồ và chữ, nhuộm theo màu chủ đề và luôn NHẠT
+//   (chỉnh độ đậm ở DRUM_ALPHA / DRUM_ALPHA_DARK) để không lấn át giờ, bản đồ, thời tiết.
+// - Dưới ngày âm là một câu châm ngôn ngắn (<= 4 từ) in nghiêng, random mỗi lần widget cập nhật.
+// - Bản đồ đặt trong ảnh vuông cùng cỡ với trống nên luôn nằm đúng tâm trống ở mọi kích thước widget.
+// =====================================================================================
+object TrongDongRenderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_trongdong
+
+    /** Độ đậm của trống đồng (0-255). Muốn nhạt hơn/đậm hơn chỉ sửa hai số này. */
+    private const val DRUM_ALPHA = 56
+    private const val DRUM_ALPHA_DARK = 44
+
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
+    private const val DARK_SECONDARY = 0xFF4B4A52.toInt()
+    private const val DARK_DRUM = 0xFF3A2A24.toInt()
+
+    private fun Any?.asDouble(): Double? = when (this) {
+        is Number -> this.toDouble()
+        is String -> this.trim().toDoubleOrNull()
+        else -> null
+    }
+
+    /** "Đức Linh, Lâm Đồng" -> "Lâm Đồng". Bỏ phần tên nước ở cuối nếu có. */
+    private fun provinceOf(locationName: String): String {
+        val parts = locationName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
+            parts.dropLast(1)
+        } else parts
+        return trimmed.getOrNull(1).orEmpty()
+    }
+
+    /** Đặt bản đồ vào giữa một ảnh vuông (cạnh = cạnh dài của bản đồ) để trùng tâm với mặt trống. */
+    private fun centeredSquare(map: Bitmap): Bitmap {
+        val s = maxOf(map.width, map.height)
+        val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(map, (s - map.width) / 2f, (s - map.height) / 2f, null)
+        return out
+    }
+
+    /** Pha màu chủ đề với trắng 30% cho dịu, giữ alpha đầy (độ nhạt do setImageAlpha lo). */
+    private fun softAccent(accent: Int): Int {
+        fun mix(a: Int, b: Int) = (a * 0.7f + b * 0.3f).toInt().coerceIn(0, 255)
+        val r = mix((accent shr 16) and 0xFF, 255)
+        val g = mix((accent shr 8) and 0xFF, 255)
+        val b = mix(accent and 0xFF, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.TRONG_DONG, R.drawable.bg_w_vietnam2_card)
+
+        val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.TRONG_DONG)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.TRONG_DONG) && transparent &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.TRONG_DONG)
+        val primary = if (dark) DARK_PRIMARY else WHITE
+        val secondary = if (dark) DARK_SECONDARY else WHITE
+
+        // Trống đồng: nhuộm màu chủ đề, luôn nhạt (đặt rõ mọi trường hợp vì launcher giữ view cũ)
+        views.setInt(R.id.w_td_drum, "setColorFilter", if (dark) DARK_DRUM else softAccent(accent))
+        views.setInt(R.id.w_td_drum, "setImageAlpha", if (dark) DRUM_ALPHA_DARK else DRUM_ALPHA)
+        views.setInt(R.id.w_vn_divider, "setBackgroundColor", if (dark) 0x33000000 else 0x33FFFFFF)
+
+        val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
+        val lat = weather?.latitude.asDouble()
+        val lon = weather?.longitude.asDouble()
+        val onMap = VietnamMap.isOnMap(lat, lon)
+
+        // Địa điểm
+        views.setInt(R.id.w_vn_pin, "setColorFilter", accent)
+        views.setTextViewText(R.id.w_loc, VietnamMap.shortenPlace(d.location).uppercase())
+        views.setTextColor(R.id.w_loc, accent)
+        views.setTextViewText(R.id.w_vn_province, provinceOf(weather?.locationName.orEmpty()))
+        views.setTextColor(R.id.w_vn_province, secondary)
+
+        // Giờ (TextClock tự chạy): dấu hai chấm màu chủ đề
+        views.setTextColor(R.id.w_colon, accent)
+        views.setTextColor(R.id.w_clock_hour, primary)
+        views.setTextColor(R.id.w_clock_min, primary)
+
+        // Ngày dương + ngày âm kèm can chi
+        val wd = d.solarShort.substringBefore(",").replace("Chủ Nhật", "CN").replace("Thứ ", "T.")
+        views.setTextViewText(R.id.w_solar, "$wd, ${d.dayOfMonth} tháng ${d.monthNum}")
+        views.setTextColor(R.id.w_solar, primary)
+        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
+        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
+        views.setTextColor(R.id.w_lunar_line, accent)
+
+        // Câu châm ngôn ngắn (<= 4 từ) lấy từ DailyAphorism, random mỗi lần widget vẽ lại (không lặp câu vừa hiện)
+        views.setTextViewText(R.id.w_td_quote, DailyAphorism.randomTiny(context))
+        views.setTextColor(R.id.w_td_quote, secondary)
+
+        // Thời tiết
+        views.setTextViewText(R.id.w_emoji, d.emoji)
+        views.setTextViewText(R.id.w_temp, d.temp)
+        views.setTextColor(R.id.w_temp, primary)
+        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_desc, secondary)
+
+        // Bản đồ (chấm định vị theo lat/lon hiện tại) đặt giữa ảnh vuông để trùng tâm trống đồng
+        val map = VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
+        views.setImageViewBitmap(R.id.w_td_map, centeredSquare(map))
+        attachMapClick(context, views, R.id.w_td_hit, lat, lon, 7014)
+    }
+}
+
+class TrongDongWidget : StyleWidgetProvider(WidgetStyle.TRONG_DONG)
