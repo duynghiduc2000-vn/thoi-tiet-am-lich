@@ -2,7 +2,7 @@
 <!-- Kiểu "Trống đồng" (4x3).
      Nền w_root = kính liquid (bg_w_vietnam2_card, giống Việt Nam 2/3); chọn "Trong suốt" thì chỉ bỏ nền kính.
      Lớp 1: w_td_drum  = mặt trống đồng (ic_w_trongdong, trắng + alpha), nhuộm màu chủ đề và làm NHẠT bằng code
-            (setColorFilter + setImageAlpha), nằm sát mép phải, cao bằng widget, hơi tràn ra mép.
+            (setColorFilter + setImageAlpha), nằm sát mép phải, cao bằng widget, nằm trọn trong khung, cách mép phải 8dp.
      Lớp 2: w_td_map  = bản đồ Việt Nam (VietnamMap.render) đặt trong ảnh vuông cùng cỡ với trống => luôn nằm đúng tâm trống.
      Lớp 3: cột trái chữ (địa điểm, giờ serif đậm, ngày dương, âm lịch, câu châm ngôn nghiêng, thời tiết) + vùng chạm w_td_hit mở Google Maps.
      Id chung: w_root, w_weather_block, w_clock. Chỉ dùng view RemoteViews cho phép. -->
@@ -16,7 +16,7 @@
         android:id="@+id/w_td_drum"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginEnd="-14dp"
+        android:layout_marginEnd="8dp"
         android:paddingVertical="6dp"
         android:scaleType="fitEnd"
         android:src="@drawable/ic_w_trongdong" />
@@ -25,7 +25,7 @@
         android:id="@+id/w_td_map"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginEnd="-14dp"
+        android:layout_marginEnd="8dp"
         android:paddingVertical="6dp"
         android:scaleType="fitEnd" />
 
