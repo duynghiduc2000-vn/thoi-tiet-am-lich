@@ -10,7 +10,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_w_glass_soft">
 
-    <!-- Hoa giấy trang trí: chỉ hiện vào ngày sinh nhật -->
+    <!-- Họa tiết hoa giấy / sao / ruy băng: chỉ hiện vào ngày sinh nhật, nằm SAU chữ nên không che nội dung -->
     <FrameLayout
         android:id="@+id/w_hp_confetti"
         android:layout_width="match_parent"
@@ -19,24 +19,178 @@
             android:layout_width="10dp"
             android:layout_height="10dp"
             android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
             android:layout_marginEnd="116dp"
             android:layout_marginTop="14dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="1.0"
+            android:rotation="0"
             android:src="@drawable/bg_w_hpbd_dot_amber" />
         <ImageView
             android:layout_width="11dp"
             android:layout_height="11dp"
             android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
             android:layout_marginEnd="86dp"
             android:layout_marginTop="40dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="1.0"
             android:rotation="20"
             android:src="@drawable/bg_w_hpbd_sq_pink" />
         <ImageView
             android:layout_width="8dp"
             android:layout_height="8dp"
             android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
             android:layout_marginEnd="72dp"
             android:layout_marginTop="66dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="1.0"
+            android:rotation="0"
             android:src="@drawable/bg_w_hpbd_dot_teal" />
+        <ImageView
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="150dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="1.0"
+            android:rotation="12"
+            android:src="@drawable/ic_w_hpbd_star_amber" />
+        <ImageView
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="60dp"
+            android:layout_marginTop="56dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="0.8"
+            android:rotation="0"
+            android:src="@drawable/ic_w_hpbd_star_white" />
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="104dp"
+            android:layout_marginTop="58dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="1.0"
+            android:rotation="-15"
+            android:src="@drawable/ic_w_hpbd_tri_teal" />
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="8dp"
+            android:layout_marginTop="52dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="1.0"
+            android:rotation="70"
+            android:src="@drawable/ic_w_hpbd_ribbon_pink" />
+        <ImageView
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:layout_gravity="top|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="186dp"
+            android:layout_marginTop="26dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="1.0"
+            android:rotation="0"
+            android:src="@drawable/bg_w_hpbd_dot_blue" />
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="0dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="0.7"
+            android:rotation="0"
+            android:src="@drawable/ic_w_hpbd_star_white" />
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center_vertical|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="6dp"
+            android:layout_marginTop="0dp"
+            android:layout_marginBottom="34dp"
+            android:alpha="1.0"
+            android:rotation="-20"
+            android:src="@drawable/ic_w_hpbd_ribbon_blue" />
+        <ImageView
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:layout_gravity="center_vertical|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="150dp"
+            android:layout_marginTop="40dp"
+            android:layout_marginBottom="0dp"
+            android:alpha="0.9"
+            android:rotation="35"
+            android:src="@drawable/bg_w_hpbd_sq_pink" />
+        <ImageView
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="170dp"
+            android:layout_marginEnd="0dp"
+            android:layout_marginTop="0dp"
+            android:layout_marginBottom="44dp"
+            android:alpha="0.9"
+            android:rotation="0"
+            android:src="@drawable/bg_w_hpbd_dot_amber" />
+        <ImageView
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="18dp"
+            android:layout_marginTop="0dp"
+            android:layout_marginBottom="34dp"
+            android:alpha="1.0"
+            android:rotation="-10"
+            android:src="@drawable/ic_w_hpbd_star_amber" />
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginStart="0dp"
+            android:layout_marginEnd="70dp"
+            android:layout_marginTop="0dp"
+            android:layout_marginBottom="8dp"
+            android:alpha="1.0"
+            android:rotation="25"
+            android:src="@drawable/ic_w_hpbd_tri_pink" />
+        <ImageView
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="150dp"
+            android:layout_marginEnd="0dp"
+            android:layout_marginTop="0dp"
+            android:layout_marginBottom="10dp"
+            android:alpha="1.0"
+            android:rotation="0"
+            android:src="@drawable/bg_w_hpbd_dot_teal" />
+        <ImageView
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="0dp"
+            android:layout_marginTop="0dp"
+            android:layout_marginBottom="6dp"
+            android:alpha="0.7"
+            android:rotation="0"
+            android:src="@drawable/ic_w_hpbd_star_white" />
     </FrameLayout>
 
     <LinearLayout
@@ -71,6 +225,18 @@
                     android:textColor="#FBF3EE"
                     android:textSize="22dp"
                     android:textStyle="bold" />
+                <!-- Câu Daily Quote (ngày thường): nghiêng đậm, chữ nhỏ; dài thì xuống dòng thứ hai, không cắt "..." -->
+                <TextView
+                    android:id="@+id/w_hp_quote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="2"
+                    android:text="Uống nước nhớ nguồn"
+                    android:textColor="#FBF3EE"
+                    android:textSize="16dp"
+                    android:textStyle="bold|italic" />
                 <TextView
                     android:id="@+id/w_hp_sub"
                     android:layout_width="match_parent"
