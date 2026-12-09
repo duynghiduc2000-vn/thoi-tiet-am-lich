@@ -3,6 +3,8 @@ package com.mrwind.vn
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.widget.RemoteViews
 
 // =====================================================================================
@@ -20,6 +22,10 @@ object TrongDongRenderer : StyleRenderer {
     /** Độ đậm của trống đồng (0-255). Muốn nhạt hơn/đậm hơn chỉ sửa hai số này. */
     private const val DRUM_ALPHA = 76
     private const val DRUM_ALPHA_DARK = 58
+
+    /** Bản đồ giữ nguyên cỡ (1.0) và đẩy sang phải 11% cạnh trống cho khỏi sát chữ bên trái. Chỉnh hai số này nếu muốn. */
+    private const val MAP_SCALE = 1.0f
+    private const val MAP_SHIFT_X = 0.11f
 
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
@@ -41,11 +47,18 @@ object TrongDongRenderer : StyleRenderer {
         return trimmed.getOrNull(1).orEmpty()
     }
 
-    /** Đặt bản đồ vào giữa một ảnh vuông (cạnh = cạnh dài của bản đồ) để trùng tâm với mặt trống. */
+    /**
+     * Đặt bản đồ vào ảnh vuông cùng cỡ với mặt trống. Cỡ bản đồ chỉnh bằng [MAP_SCALE] (1.0 = giữ nguyên) và đẩy sang phải
+     * ([MAP_SHIFT_X], tính theo tỉ lệ cạnh ảnh) để không sát chữ ở cột trái, vẫn nằm gọn trong lòng trống.
+     */
     private fun centeredSquare(map: Bitmap): Bitmap {
         val s = maxOf(map.width, map.height)
         val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        Canvas(out).drawBitmap(map, (s - map.width) / 2f, (s - map.height) / 2f, null)
+        val w = map.width * MAP_SCALE
+        val h = map.height * MAP_SCALE
+        val left = (s - w) / 2f + s * MAP_SHIFT_X
+        val top = (s - h) / 2f
+        Canvas(out).drawBitmap(map, null, RectF(left, top, left + w, top + h), Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }
 

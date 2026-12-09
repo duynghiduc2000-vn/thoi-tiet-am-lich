@@ -116,16 +116,12 @@ object DailyAphorism {
     }
 
     /**
-     * Một câu ngắn (<= [TINY_MAX_WORDS] từ) RANDOM mỗi lần gọi, khác câu vừa hiện lần trước
-     * (lưu trong ui_prefs). Dùng cho widget Trống đồng.
+     * Câu ngắn (<= [TINY_MAX_WORDS] từ) cho widget Trống đồng: MỖI NGÀY ĐỔI 1 CÂU (giờ VN), không đổi theo
+     * lần cập nhật thời tiết hay lần kéo widget ra. Chọn ngẫu nhiên theo ngày, tránh trùng câu hôm qua.
+     * (Tham số context giữ lại cho khỏi phải sửa nơi gọi.)
      */
-    fun randomTiny(context: Context): String {
-        val prefs = context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
-        val last = prefs.getString("trongdong_last_quote", null)
-        val pick = TINY_QUOTES.filter { it != last }.ifEmpty { TINY_QUOTES }.random()
-        prefs.edit().putString("trongdong_last_quote", pick).apply()
-        return pick
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun randomTiny(context: Context): String = pick(TINY_QUOTES, Calendar.getInstance(VN_TZ))
 
     private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
 
