@@ -1,5 +1,6 @@
 package com.mrwind.vn
 
+import android.content.Context
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.random.Random
@@ -70,12 +71,61 @@ object DailyAphorism {
         "Trân trọng hiện tại, đó là món quà.",
         "Khó khăn rồi cũng sẽ qua, chỉ còn lại bạn mạnh mẽ hơn.",
         "Trái tim ấm làm cả căn nhà ấm.",
-        "Cười lên nào, mai lại là một ngày mới."
+        "Cười lên nào, mai lại là một ngày mới.",
+        // ---- Câu ngắn (<= 4 từ) cho widget Trống đồng ----
+        "Tay làm hàm nhai.",
+        "Ở hiền gặp lành.",
+        "Gieo gió gặt bão.",
+        "Tích tiểu thành đại.",
+        "Lời nói gió bay.",
+        "Tre già măng mọc.",
+        "Mưa dầm thấm lâu.",
+        "Đồng tâm hiệp lực.",
+        "Nhập gia tùy tục.",
+        "Cẩn tắc vô ưu.",
+        "Khiêm tốn là vàng.",
+        "Bình an là phúc.",
+        "Sống tử tế nhé.",
+        "Cứ thong thả thôi.",
+        "Thở sâu, bước tiếp.",
+        "Tin vào chính mình.",
+        "Hôm nay thật tuyệt.",
+        "Vui là được rồi.",
+        "Mỉm cười với đời.",
+        "Chậm lại một chút.",
+        "Biết ơn mỗi ngày.",
+        "Giản dị là đẹp.",
+        "Hạnh phúc rất gần.",
+        "Kiên trì sẽ thắng.",
+        "Đừng bỏ cuộc nhé.",
+        "Rồi sẽ ổn thôi.",
+        "Cứ đi rồi tới.",
+        "Lòng thanh thản.",
+        "Yêu thương trọn vẹn.",
+        "Tĩnh tâm, an nhiên."
     )
 
     /** Câu "ngắn" cho widget chỉ có 1 dòng (Rừng thông): chỉ lấy câu có tối đa chừng này ký tự. Muốn nhiều/ít câu hơn: đổi số. */
     private const val SHORT_MAX_LEN = 26
     private val SHORT_QUOTES: List<String> by lazy { QUOTES.filter { it.length <= SHORT_MAX_LEN }.ifEmpty { QUOTES } }
+
+    /** Câu "rất ngắn" (tối đa chừng này TỪ) cho widget Trống đồng. Muốn nhiều câu hơn: tăng số (5 từ sẽ thêm vài câu). */
+    private const val TINY_MAX_WORDS = 4
+    private val TINY_QUOTES: List<String> by lazy {
+        QUOTES.filter { it.trim().split(Regex("\\s+")).size <= TINY_MAX_WORDS }.ifEmpty { QUOTES }
+    }
+
+    /**
+     * Một câu ngắn (<= [TINY_MAX_WORDS] từ) RANDOM mỗi lần gọi, khác câu vừa hiện lần trước
+     * (lưu trong ui_prefs). Dùng cho widget Trống đồng.
+     */
+    fun randomTiny(context: Context): String {
+        val prefs = context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+        val last = prefs.getString("trongdong_last_quote", null)
+        val pick = TINY_QUOTES.filter { it != last }.ifEmpty { TINY_QUOTES }.random()
+        prefs.edit().putString("trongdong_last_quote", pick).apply()
+        return pick
+    }
 
     private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
 
