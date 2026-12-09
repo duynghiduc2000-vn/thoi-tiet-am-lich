@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "HPBD" (4x3): nền kính (bg_w_glass_soft), 2 chip Dương lịch / Âm lịch phủ kính (bg_w_hpbd_chip).
+     Hàng 1: tiêu đề (ngày sinh nhật: "Happy Birthday" + "Chúc [tên] tuổi mới rực rỡ"; ngày thường: câu Daily Quote,
+             tự xuống 2 dòng nếu dài, KHÔNG cắt "...") | huy hiệu bánh sinh nhật.
+     Hàng 2: giờ serif đậm | thời tiết (w_weather_block, chạm để cập nhật). Hàng 3: hai chip kính. Hàng 4: địa điểm | đếm ngược sinh nhật.
+     Toàn bộ chữ đậm; giờ là serif đậm. Id chung: w_root, w_clock, w_weather_block. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft">
+
+    <!-- Hoa giấy trang trí: chỉ hiện vào ngày sinh nhật -->
+    <FrameLayout
+        android:id="@+id/w_hp_confetti"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+        <ImageView
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_gravity="top|end"
+            android:layout_marginEnd="116dp"
+            android:layout_marginTop="14dp"
+            android:src="@drawable/bg_w_hpbd_dot_amber" />
+        <ImageView
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:layout_gravity="top|end"
+            android:layout_marginEnd="86dp"
+            android:layout_marginTop="40dp"
+            android:rotation="20"
+            android:src="@drawable/bg_w_hpbd_sq_pink" />
+        <ImageView
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_gravity="top|end"
+            android:layout_marginEnd="72dp"
+            android:layout_marginTop="66dp"
+            android:src="@drawable/bg_w_hpbd_dot_teal" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingBottom="10dp"
+        android:paddingHorizontal="14dp"
+        android:paddingTop="12dp">
+
+        <!-- Hàng 1: tiêu đề + huy hiệu -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <!-- Không đặt ellipsize: chữ dài thì xuống dòng thứ hai, không bị cắt thành "..." -->
+                <TextView
+                    android:id="@+id/w_hp_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="2"
+                    android:text="Happy Birthday"
+                    android:textColor="#FBF3EE"
+                    android:textSize="22dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_hp_sub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="2"
+                    android:text="Chúc bạn tuổi mới rực rỡ"
+                    android:textColor="#B8B0A0"
+                    android:textSize="13dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/w_hp_badge"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_w_hpbd_badge"
+                android:padding="9dp"
+                android:src="@drawable/ic_w_hpbd_cake" />
+        </LinearLayout>
+
+        <!-- Hàng 2: giờ | thời tiết -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/w_clock"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+                <TextClock
+                    android:id="@+id/w_clock_hour"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:format12Hour="HH:mm"
+                    android:format24Hour="HH:mm"
+                    android:includeFontPadding="false"
+                    android:textColor="#FBF3EE"
+                    android:textSize="50dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/w_weather_block"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:gravity="end"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/w_emoji"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="☀️"
+                    android:textSize="18dp" />
+                <TextView
+                    android:id="@+id/w_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="24°C"
+                    android:textColor="#F4C95D"
+                    android:textSize="26dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_desc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Nắng nhẹ"
+                    android:textColor="#B8B0A0"
+                    android:textSize="13dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Hàng 3: hai chip kính -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_w_hpbd_chip"
+                android:orientation="vertical"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp">
+                <TextView
+                    android:id="@+id/w_hp_solar_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Dương lịch"
+                    android:textColor="#B8B0A0"
+                    android:textSize="11dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_solar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:autoSizeMaxTextSize="14dp"
+                    android:autoSizeMinTextSize="9dp"
+                    android:autoSizeStepGranularity="1dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="T2, 07/12/2026"
+                    android:textColor="#FBF3EE"
+                    android:textSize="14dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_w_hpbd_chip"
+                android:orientation="vertical"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp">
+                <TextView
+                    android:id="@+id/w_hp_lunar_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Âm lịch"
+                    android:textColor="#F4C95D"
+                    android:textSize="11dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_lunar_line"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:autoSizeMaxTextSize="14dp"
+                    android:autoSizeMinTextSize="9dp"
+                    android:autoSizeStepGranularity="1dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="28/10 · Bính Ngọ"
+                    android:textColor="#F4C95D"
+                    android:textSize="14dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Hàng 4: địa điểm | đếm ngược sinh nhật -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageView
+                android:id="@+id/w_hp_pin"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:src="@drawable/ic_w_hpbd_pin" />
+            <TextView
+                android:id="@+id/w_loc"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Hà Nội"
+                android:textColor="#B8B0A0"
+                android:textSize="12dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_hp_countdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Còn 5 ngày nữa là sinh nhật"
+                android:textColor="#B8B0A0"
+                android:textSize="12dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
