@@ -211,19 +211,37 @@
                     android:text="32°"
                     android:textColor="#FFFFFF"
                     android:textSize="30dp" />
-                <TextView
-                    android:id="@+id/w_desc"
+                <!-- Mô tả thời tiết ở trên, cao / thấp ngay bên dưới -->
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="Trời quang · 34° / 24°"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12dp" />
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/w_desc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Trời quang"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13dp" />
+                    <TextView
+                        android:id="@+id/w_td_hilo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="34° / 24°"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12dp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
