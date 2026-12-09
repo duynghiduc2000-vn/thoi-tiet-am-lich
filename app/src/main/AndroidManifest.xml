@@ -271,6 +271,18 @@
                 android:resource="@xml/widget_vietnam3_info" />
         </receiver>
 
+        <!-- Widget kiểu "Trống đồng" -->
+        <receiver
+            android:name=".TrongDongWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_trongdong_info" />
+        </receiver>
+
         <!-- Widget kiểu "Cửa sổ" -->
         <receiver
             android:name=".WindowWidget"
