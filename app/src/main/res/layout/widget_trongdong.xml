@@ -142,6 +142,7 @@
                 android:textSize="14dp"
                 android:textStyle="bold" />
 
+            <!-- Âm lịch tách 2 dòng: "Âm lịch: 1 tháng 11" / "Bính Ngọ" -->
             <TextView
                 android:id="@+id/w_lunar_line"
                 android:layout_width="match_parent"
@@ -151,7 +152,21 @@
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="1/11 ÂL · Bính Ngọ"
+                android:text="Âm lịch: 1 tháng 11"
+                android:textColor="#F08A68"
+                android:textSize="13dp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_td_canchi"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Bính Ngọ"
                 android:textColor="#F08A68"
                 android:textSize="13dp"
                 android:textStyle="bold" />
@@ -169,7 +184,7 @@
                 android:text="Nước chảy đá mòn."
                 android:textColor="#FFFFFF"
                 android:textSize="12dp"
-                android:textStyle="italic" />
+                android:textStyle="bold|italic" />
 
             <LinearLayout
                 android:layout_width="match_parent"
