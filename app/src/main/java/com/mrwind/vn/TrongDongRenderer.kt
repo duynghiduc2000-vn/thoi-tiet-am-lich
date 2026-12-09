@@ -18,8 +18,8 @@ object TrongDongRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_trongdong
 
     /** Độ đậm của trống đồng (0-255). Muốn nhạt hơn/đậm hơn chỉ sửa hai số này. */
-    private const val DRUM_ALPHA = 56
-    private const val DRUM_ALPHA_DARK = 44
+    private const val DRUM_ALPHA = 76
+    private const val DRUM_ALPHA_DARK = 58
 
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
@@ -106,8 +106,10 @@ object TrongDongRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_emoji, d.emoji)
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextColor(R.id.w_temp, primary)
-        views.setTextViewText(R.id.w_desc, "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextViewText(R.id.w_desc, d.desc)
         views.setTextColor(R.id.w_desc, secondary)
+        views.setTextViewText(R.id.w_td_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
+        views.setTextColor(R.id.w_td_hilo, secondary)
 
         // Bản đồ (chấm định vị theo lat/lon hiện tại) đặt giữa ảnh vuông để trùng tâm trống đồng
         val map = VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
