@@ -777,9 +777,12 @@ object VietnamMap {
     private const val TW = 420
     private const val TH = 650
     private const val TU = 2.6f
-    private const val T_PADL = 6f
-    private const val T_PADT = 6f
-    private const val T_S = 29.5
+    // Bản đồ thu nhỏ ~13% (T_S 29,5 -> 25,7) và đẩy sang phải để chừa chỗ cho chip sự kiện/việc cần làm bên trái.
+    // T_PADL: mép trái bản đồ (Hà Tiên ~ x=118 ảnh, cách mép chip ~8dp). T_PADT: khoảng trống trên (đỉnh Lũng Cú
+    // -> mép trên chip địa điểm) = khoảng trống dưới (nhãn "Trường Sa" -> thanh chú giải), cùng ~39px.
+    private const val T_PADL = 56f
+    private const val T_PADT = 49f
+    private const val T_S = 25.7
     private const val T_DS = 4              // lớp nhiệt tính ở độ phân giải 1/4 rồi phóng lên (blur nhanh, mượt hơn)
     private val T_SLON: Double = T_S * COS15
 

@@ -1074,15 +1074,6 @@ object Vietnam3Renderer : StyleRenderer {
         else -> null
     }
 
-    /** "Nghị Đức, Lâm Đồng" -> "Lâm Đồng". Bỏ phần tên nước ở cuối nếu có. */
-    private fun provinceOf(locationName: String): String {
-        val parts = locationName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
-            parts.dropLast(1)
-        } else parts
-        return trimmed.getOrNull(1).orEmpty()
-    }
-
     /** "32°C" -> 32.0; "--°C" -> null. */
     private fun parseTemp(s: String?): Double? =
         Regex("-?\\d+(?:[.,]\\d+)?").find(s.orEmpty())?.value?.replace(',', '.')?.toDoubleOrNull()
@@ -1108,8 +1099,8 @@ object Vietnam3Renderer : StyleRenderer {
         val onMap = VietnamMap.isOnMap(lat, lon)
 
         views.setInt(R.id.w_vn3_dot, "setColorFilter", accent)
-        val province = provinceOf(weather?.locationName.orEmpty())
-        views.setTextViewText(R.id.w_loc, if (province.isBlank()) d.location else "${d.location}, $province")
+        // Chip chỉ lấy phần trước dấu phẩy đầu tiên (d.location đã được cắt sẵn: "Nghị Đức, Lâm Đồng" -> "Nghị Đức")
+        views.setTextViewText(R.id.w_loc, d.location)
         views.setTextColor(R.id.w_loc, primary)
 
         views.setTextColor(R.id.w_clock_hour, primary)
