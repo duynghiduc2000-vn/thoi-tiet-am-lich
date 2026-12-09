@@ -1437,6 +1437,20 @@ object EventRenderer : StyleRenderer {
             val events = try { UpcomingEvents.next(context, tiles.size) } catch (_: Exception) { emptyList() }
             for (i in tiles.indices) bindTile(views, tiles[i], events.getOrNull(i), accent, showEmptyHint = i == 0 && events.isEmpty())
         }
+
+        // Vị trí, dòng ngày dưới tên sự kiện, chữ "còn" / "ngày": TRẮNG + ĐẬM (đậm đã đặt trong widget_event.xml).
+        // Đặt rõ màu ở đây vì applyTextTone() chạy trước và có thể đã tô màu xám kem cho các id dùng chung.
+        // Chỉ khi người dùng đã bật "Chữ tối" lúc Trong suốt thì mới dùng chữ tối để còn đọc được trên hình nền sáng.
+        val darkText = WidgetBgPrefs.isToneTouched(context, WidgetStyle.EVENT) &&
+            WidgetBgPrefs.isTransparent(context, WidgetStyle.EVENT) &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.EVENT)
+        val infoColor = if (darkText) TONE_DARK_PRIMARY else Color.WHITE
+        views.setTextColor(R.id.w_loc, infoColor)
+        for (t in tiles) {
+            views.setTextColor(t.date, infoColor)
+            views.setTextColor(t.pre, infoColor)
+            views.setTextColor(t.suf, infoColor)
+        }
     }
 
     /** Ô việc cần làm: tên việc, "Hôm nay", giờ to bên phải. Không có việc nào thì ô đầu để trống (INVISIBLE giữ chỗ), hai ô sau ẩn. */
