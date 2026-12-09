@@ -50,7 +50,8 @@ enum class WidgetStyle(
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
-    MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176);
+    MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176),
+    HPBD("HPBD", "Kính 4x3: ngày sinh nhật chúc mừng theo Thông tin cá nhân, ngày thường là câu Daily Quote, đếm ngược sinh nhật", HpbdWidget::class.java, 230);
 
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
@@ -83,6 +84,7 @@ enum class WidgetStyle(
             SNOWMAN -> SnowmanRenderer
             QR_CODE -> QrCodeRenderer
             MR_WIND -> MrWindRenderer
+            HPBD -> HpbdRenderer
         }
 }
 
@@ -175,6 +177,7 @@ class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
 class SnowmanWidget : StyleWidgetProvider(WidgetStyle.SNOWMAN)
 class QrCodeWidget : StyleWidgetProvider(WidgetStyle.QR_CODE)
 class MrWindWidget : StyleWidgetProvider(WidgetStyle.MR_WIND)
+class HpbdWidget : StyleWidgetProvider(WidgetStyle.HPBD)
 
 /**
  * Widget "Cổ điển". Chữ AM/PM là TextView tĩnh (không dùng TextClock vì TextClock hiện "SA/CH" theo ngôn ngữ máy),
