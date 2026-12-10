@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Trống Đồng 2" (4x3).
+     Nền w_root = kính liquid (bg_w_vietnam2_card, giống Trống đồng / Việt Nam 2); chọn "Trong suốt" thì chỉ bỏ nền kính.
+     Từ trên xuống:
+       - dải hoa văn răng cưa (w_td2_zig_top, nhuộm màu chủ đề)
+       - hàng giữa: [bản đồ + chip địa danh (w_td2_map)]  |  [mặt trống đồng làm đồng hồ (w_clock) + ngày lớn + chip âm lịch]
+           Mặt trống = Bitmap (w_td2_dial) + kim AnalogClock (sáng / tối) + chấm tâm (w_td2_cap).
+       - dải răng cưa dưới (w_td2_zig_bot)
+       - dải dự báo 3 ngày kiểu chip kính (w_weather_block, chạm để cập nhật thời tiết): thứ + icon + nhiệt độ cao
+     Id chung: w_root, w_weather_block, w_clock, w_lunar_line. Chỉ dùng loại view RemoteViews cho phép
+     (không dùng View / Space: dùng LinearLayout rỗng làm khoảng đệm và vạch ngăn). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_vietnam2_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingBottom="12dp"
+        android:paddingHorizontal="14dp"
+        android:paddingTop="13dp">
+
+        <!-- Dải răng cưa trên -->
+        <ImageView
+            android:id="@+id/w_td2_zig_top"
+            android:layout_width="match_parent"
+            android:layout_height="7dp"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_w_td2_zigzag" />
+
+        <!-- Hàng giữa -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginVertical="4dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+
+            <!-- Bản đồ (chip địa danh nằm trong ảnh); chạm mở Google Maps -->
+            <ImageView
+                android:id="@+id/w_td2_map"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="0.85"
+                android:scaleType="fitCenter" />
+
+            <!-- Cột phải: mặt trống đồng + ngày -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1.15"
+                android:orientation="vertical">
+
+                <!-- Mặt trống đồng làm đồng hồ: chạm mở app đồng hồ -->
+                <FrameLayout
+                    android:id="@+id/w_clock"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <ImageView
+                        android:id="@+id/w_td2_dial"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="fitCenter" />
+
+                    <AnalogClock
+                        android:id="@+id/w_td2_hands"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:dial="@drawable/td2_dial_empty"
+                        android:hand_hour="@drawable/td2_hand_hour"
+                        android:hand_minute="@drawable/td2_hand_minute" />
+
+                    <AnalogClock
+                        android:id="@+id/w_td2_hands_dark"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:dial="@drawable/td2_dial_empty"
+                        android:hand_hour="@drawable/td2_hand_hour_dark"
+                        android:hand_minute="@drawable/td2_hand_minute_dark"
+                        android:visibility="gone" />
+
+                    <!-- Chấm tâm (Bitmap: viền trắng + lõi màu chủ đề) nằm trên kim -->
+                    <ImageView
+                        android:id="@+id/w_td2_cap"
+                        android:layout_width="13dp"
+                        android:layout_height="13dp"
+                        android:layout_gravity="center"
+                        android:scaleType="fitCenter" />
+                </FrameLayout>
+
+                <!-- Ngày: "10"  T5 / Th12  [chip âm lịch] -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/w_td2_day"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="10"
+                        android:textColor="#FFF0DC"
+                        android:textSize="38dp" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/w_td2_wd"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="T5"
+                            android:textColor="#FFF0DC"
+                            android:textSize="12dp" />
+                        <TextView
+                            android:id="@+id/w_td2_mon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="Th12"
+                            android:textColor="#FFF0DC"
+                            android:textSize="12dp" />
+                    </LinearLayout>
+
+                    <!-- Đẩy chip âm lịch về mép phải -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical" />
+
+                    <!-- Chip âm lịch: nền đặc nhuộm màu chủ đề -->
+                    <FrameLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content">
+                        <ImageView
+                            android:id="@+id/w_td2_chip_tint"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/bg_w_td2_chip" />
+                        <TextView
+                            android:id="@+id/w_lunar_line"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="5dp"
+                            android:text="1/11 âm"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12dp" />
+                    </FrameLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Dải răng cưa dưới -->
+        <ImageView
+            android:id="@+id/w_td2_zig_bot"
+            android:layout_width="match_parent"
+            android:layout_height="7dp"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_w_td2_zigzag" />
+
+        <!-- Dải dự báo 3 ngày (hôm nay + 2 ngày tới): chạm để cập nhật thời tiết -->
+        <LinearLayout
+            android:id="@+id/w_weather_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_w_vn2_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingVertical="7dp">
+
+            <!-- Ngày 1 (hôm nay) -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/w_td2_f0_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="T5"
+                    android:textColor="#FFF0DC"
+                    android:textSize="12dp" />
+                <ImageView
+                    android:id="@+id/w_td2_f0_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginHorizontal="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_sun" />
+                <TextView
+                    android:id="@+id/w_td2_f0_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="27°"
+                    android:textColor="#FFF0DC"
+                    android:textSize="17dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/w_td2_div1"
+                android:layout_width="1dp"
+                android:layout_height="22dp"
+                android:background="#26FFFFFF"
+                android:orientation="vertical" />
+
+            <!-- Ngày 2 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/w_td2_f1_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="T6"
+                    android:textColor="#FFF0DC"
+                    android:textSize="12dp" />
+                <ImageView
+                    android:id="@+id/w_td2_f1_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginHorizontal="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_cloud" />
+                <TextView
+                    android:id="@+id/w_td2_f1_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="25°"
+                    android:textColor="#FFF0DC"
+                    android:textSize="17dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/w_td2_div2"
+                android:layout_width="1dp"
+                android:layout_height="22dp"
+                android:background="#26FFFFFF"
+                android:orientation="vertical" />
+
+            <!-- Ngày 3 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/w_td2_f2_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="T7"
+                    android:textColor="#FFF0DC"
+                    android:textSize="12dp" />
+                <ImageView
+                    android:id="@+id/w_td2_f2_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginHorizontal="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_rain" />
+                <TextView
+                    android:id="@+id/w_td2_f2_temp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="22°"
+                    android:textColor="#FFF0DC"
+                    android:textSize="17dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
