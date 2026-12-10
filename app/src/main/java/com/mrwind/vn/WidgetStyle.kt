@@ -40,6 +40,7 @@ enum class WidgetStyle(
     BENTO("Bento", "Ô ghép: ngày dương, giờ, ngày âm, thời tiết", BentoWidget::class.java, 250),
     MONTH_CAL("Lịch tháng", "Lưới lịch tháng, giờ, âm lịch, thời tiết, câu châm ngôn", MonthCalendarWidget::class.java, 250),
     WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, 176),
+    ARCH("Ô vòm", "Ba ô cửa vòm Sáng · Trưa · Chiều, buổi hiện tại viền màu chủ đề, giờ serif đậm, âm lịch, thời tiết", ArchWidget::class.java, 230),
     WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, 262),
     GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, 250),
     PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, 250),
@@ -69,6 +70,7 @@ enum class WidgetStyle(
             BENTO -> BentoRenderer
             MONTH_CAL -> MonthCalendarRenderer
             WINDOW -> WindowRenderer
+            ARCH -> ArchRenderer
             VIETNAM -> VietnamRenderer
             VIETNAM2 -> Vietnam2Renderer
             VIETNAM3 -> Vietnam3Renderer
