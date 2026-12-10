@@ -47,7 +47,20 @@ data class ManualEvent(
     val startMillis: Long,
     val endMillis: Long,
     val reminderMinutes: Int,
-    val repeat: EventRepeat
+    val repeat: EventRepeat,
+    /**
+     * "event" = sự kiện thường; "anniversary" = kỷ niệm dương lịch (lặp hằng năm);
+     * "birthday" / "lunar" = sự kiện ảo sinh ra từ danh sách sinh nhật / kỷ niệm Âm lịch (không lưu ở đây).
+     */
+    val kind: String = "event",
+    /** Giờ nhắc (phút kể từ 00:00) cho sự kiện cả ngày; -1 = mặc định 08:00. */
+    val remindAtMin: Int = -1,
+    /** Với sự kiện ảo: id gốc trong danh sách sinh nhật / kỷ niệm Âm lịch. */
+    val srcId: String? = null,
+    /** Với sự kiện ảo: thông tin để hiển thị / sửa (ngày, tháng; tháng nhuận). */
+    val srcDay: Int = 0,
+    val srcMonth: Int = 0,
+    val srcLeap: Boolean = false
 )
 
 /** Một lần diễn ra cụ thể của sự kiện (sự kiện lặp lại sinh ra nhiều occurrence). */
@@ -111,7 +124,9 @@ object ManualEventHelper {
                         startMillis = o.optLong("start", 0L),
                         endMillis = o.optLong("end", 0L),
                         reminderMinutes = o.optInt("reminder", DEFAULT_REMINDER_MINUTES),
-                        repeat = EventRepeat.fromKey(o.optString("repeat"))
+                        repeat = EventRepeat.fromKey(o.optString("repeat")),
+                        kind = o.optString("kind", "event").takeIf { it == "anniversary" } ?: "event",
+                        remindAtMin = o.optInt("remindAt", -1)
                     )
                 )
             }
@@ -133,6 +148,8 @@ object ManualEventHelper {
                     put("end", e.endMillis)
                     put("reminder", e.reminderMinutes)
                     put("repeat", e.repeat.key)
+                    put("kind", e.kind)
+                    put("remindAt", e.remindAtMin)
                 }
             )
         }
@@ -166,6 +183,10 @@ object ManualEventHelper {
 
     @Synchronized
     fun delete(context: Context, id: String) {
+        if (id.startsWith("bday:") || id.startsWith("lunar:")) {
+            deleteDerived(context, id)
+            return
+        }
         val all = loadAll(context)
         val target = all.firstOrNull { it.id == id } ?: return
         saveAll(context, all.filter { it.id != id })
@@ -260,7 +281,10 @@ object ManualEventHelper {
     }
 
     private fun reminderAnchor(e: ManualEvent, occStart: Long): Long =
-        if (e.allDay) occStart + ALL_DAY_REMINDER_HOUR * 3_600_000L else occStart
+        if (e.allDay) {
+            val at = if (e.remindAtMin in 0..1439) e.remindAtMin * 60_000L else ALL_DAY_REMINDER_HOUR * 3_600_000L
+            occStart + at
+        } else occStart
 
     /** (thời điểm nhắc, thời điểm bắt đầu lần diễn ra đó) của lần nhắc kế tiếp sau [after]. */
     fun nextTrigger(e: ManualEvent, after: Long): Pair<Long, Long>? {
@@ -297,7 +321,7 @@ object ManualEventHelper {
     fun eventsInMonth(context: Context, year: Int, month1: Int): List<EventOccurrence> {
         purgeExpired(context)
         val (from, to) = monthRange(year, month1)
-        return loadAll(context)
+        return (loadAll(context) + virtualEvents(context, listOf(year)))
             .flatMap { occurrencesInRange(it, from, to) }
             .sortedBy { it.startMillis }
     }
@@ -306,7 +330,7 @@ object ManualEventHelper {
     fun daysWithEvents(context: Context, year: Int, month1: Int): Set<Int> {
         val (from, to) = monthRange(year, month1)
         val days = mutableSetOf<Int>()
-        eventsInMonth(context, year, month1).forEach { occ ->
+        eventsInMonth(context, year, month1).filter { it.event.srcId == null }.forEach { occ ->
             val endIncl = if (occ.endMillis > occ.startMillis) occ.endMillis - 1 else occ.endMillis
             val c = cal(maxOf(occ.startMillis, from))
             val last = minOf(endIncl, to)
@@ -418,7 +442,7 @@ object ManualEventHelper {
             am.cancel(pendingIntent(context, ACTION_EVENT_TRIGGER, e.id))
         }
 
-        if (e.repeat == EventRepeat.NEVER) {
+        if (e.repeat == EventRepeat.NEVER && e.srcId == null) {
             val expireAt = e.endMillis + 1_000L
             if (expireAt > now) {
                 setAlarm(am, expireAt, pendingIntent(context, ACTION_EVENT_EXPIRE, e.id), exact = false)
@@ -436,6 +460,148 @@ object ManualEventHelper {
     fun rescheduleAll(context: Context) {
         purgeExpired(context)
         loadAll(context).forEach { scheduleEvent(context, it) }
+        scheduleDerived(context)
+    }
+
+    // ------------------------------------------------- sinh nhật & kỷ niệm (gộp vào sự kiện)
+
+    val REMIND_DAY_OPTIONS = listOf(0, 1, 2, 3, 7)
+
+    fun remindDaysLabel(days: Int): String = if (days <= 0) "Vào ngày đó" else "$days ngày trước"
+
+    fun timeLabel(minuteOfDay: Int): String =
+        "%02d:%02d".format(Locale.US, (minuteOfDay / 60).coerceIn(0, 23), minuteOfDay % 60)
+
+    /** Tên hiển thị kèm biểu tượng theo loại. */
+    fun displayTitle(e: ManualEvent): String {
+        val t = e.title.ifBlank { "Sự kiện" }
+        return when (e.kind) {
+            "birthday" -> "🎂 Sinh nhật $t"
+            "anniversary" -> "🎉 $t"
+            "lunar" -> "🎉 $t (${e.srcDay}/${e.srcMonth}${if (e.srcLeap) " nhuận" else ""} Âm lịch)"
+            else -> t
+        }
+    }
+
+    /** Dòng tóm tắt nhắc nhở / lặp lại dưới mỗi sự kiện. */
+    fun reminderSummary(e: ManualEvent): String =
+        if (e.kind == "event") "Nhắc: ${reminderLabel(e.reminderMinutes)} • Lặp: ${e.repeat.label}"
+        else "Nhắc: ${remindDaysLabel(e.reminderMinutes / 1440)} lúc ${timeLabel(if (e.remindAtMin >= 0) e.remindAtMin else ALL_DAY_REMINDER_HOUR * 60)} • Lặp: Hàng năm"
+
+    private fun dayStart(year: Int, month1: Int, day: Int): Long {
+        val c = Calendar.getInstance(tz()).apply {
+            clear()
+            set(year, month1 - 1, 1, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        c.set(Calendar.DAY_OF_MONTH, minOf(day, c.getActualMaximum(Calendar.DAY_OF_MONTH)))
+        return c.timeInMillis
+    }
+
+    /**
+     * Sự kiện "ảo" sinh ra từ danh sách sinh nhật và kỷ niệm Âm lịch cho các năm [years].
+     * Không lưu xuống bộ nhớ: dữ liệu gốc vẫn nằm ở AppPrefs nên widget, huy hiệu, lịch tháng... hoạt động như cũ.
+     */
+    fun virtualEvents(context: Context, years: List<Int>): List<ManualEvent> {
+        val out = mutableListOf<ManualEvent>()
+        val births = AppPrefs.getBirthdays(context)
+        val lunars = AppPrefs.getLunarCustomEvents(context)
+        for (y in years) {
+            for (b in births) {
+                val s = dayStart(y, b.month, b.day)
+                out.add(
+                    ManualEvent(
+                        id = "bday:${b.id}:$y", title = b.name, description = "", allDay = true,
+                        startMillis = s, endMillis = s + DAY_MS - 1, reminderMinutes = b.remindDays * 1440,
+                        repeat = EventRepeat.NEVER, kind = "birthday",
+                        remindAtMin = b.remindHour * 60 + b.remindMinute,
+                        srcId = b.id, srcDay = b.day, srcMonth = b.month
+                    )
+                )
+            }
+            for (l in lunars) {
+                val def = HolidayDefinition(
+                    id = "custom_lunar_${l.id}", title = l.title, day = l.lunarDay, month = l.lunarMonth,
+                    calendarType = HolidayCalendarType.LUNAR, isLunarLeapMonth = l.isLeapMonth
+                )
+                BirthdayHelper.resolveAllSolarDatesForHoliday(def, y).forEach { (d, m, yy) ->
+                    val s = dayStart(yy, m, d)
+                    out.add(
+                        ManualEvent(
+                            id = "lunar:${l.id}:$yy-$m-$d", title = l.title, description = "", allDay = true,
+                            startMillis = s, endMillis = s + DAY_MS - 1, reminderMinutes = l.remindDays * 1440,
+                            repeat = EventRepeat.NEVER, kind = "lunar",
+                            remindAtMin = l.remindHour * 60 + l.remindMinute,
+                            srcId = l.id, srcDay = l.lunarDay, srcMonth = l.lunarMonth, srcLeap = l.isLeapMonth
+                        )
+                    )
+                }
+            }
+        }
+        return out
+    }
+
+    private fun derivedYears(): List<Int> {
+        val y = cal(System.currentTimeMillis()).get(Calendar.YEAR)
+        return listOf(y, y + 1)
+    }
+
+    /** Sự kiện thường hoặc sự kiện ảo theo id (dùng khi báo thức nổ). */
+    private fun findAny(context: Context, id: String): ManualEvent? {
+        loadAll(context).firstOrNull { it.id == id }?.let { return it }
+        if (id.startsWith("bday:") || id.startsWith("lunar:")) {
+            val year = id.substringAfterLast(":").substringBefore("-").toIntOrNull()
+            val years = if (year != null) listOf(year) else derivedYears()
+            return virtualEvents(context, years).firstOrNull { it.id == id }
+        }
+        return null
+    }
+
+    /** Đặt báo thức cho mọi sinh nhật / kỷ niệm Âm lịch (năm nay và năm sau). */
+    fun scheduleDerived(context: Context) {
+        virtualEvents(context, derivedYears()).forEach { scheduleEvent(context, it) }
+    }
+
+    private fun cancelDerivedFor(context: Context, srcId: String) {
+        virtualEvents(context, derivedYears()).filter { it.srcId == srcId }.forEach {
+            cancelEvent(context, it)
+            try {
+                NotificationManagerCompat.from(context).cancel(it.id.hashCode())
+            } catch (_: SecurityException) {
+            }
+        }
+    }
+
+    /** Thêm / sửa một sinh nhật (cùng id thì ghi đè), hủy báo thức cũ rồi đặt lại. */
+    @Synchronized
+    fun saveBirthday(context: Context, item: BirthdayItem) {
+        cancelDerivedFor(context, item.id)
+        val all = AppPrefs.getBirthdays(context)
+        val updated = if (all.any { it.id == item.id }) all.map { if (it.id == item.id) item else it } else all + item
+        AppPrefs.saveBirthdays(context, updated)
+        scheduleDerived(context)
+    }
+
+    /** Thêm / sửa một kỷ niệm Âm lịch. */
+    @Synchronized
+    fun saveLunarAnniversary(context: Context, item: LunarCustomEventItem) {
+        cancelDerivedFor(context, item.id)
+        val all = AppPrefs.getLunarCustomEvents(context)
+        val updated = if (all.any { it.id == item.id }) all.map { if (it.id == item.id) item else it } else all + item
+        AppPrefs.saveLunarCustomEvents(context, updated)
+        scheduleDerived(context)
+    }
+
+    @Synchronized
+    private fun deleteDerived(context: Context, virtualId: String) {
+        val srcId = virtualId.split(":").getOrNull(1) ?: return
+        cancelDerivedFor(context, srcId)
+        if (virtualId.startsWith("bday:")) {
+            AppPrefs.saveBirthdays(context, AppPrefs.getBirthdays(context).filterNot { it.id == srcId })
+        } else {
+            AppPrefs.saveLunarCustomEvents(context, AppPrefs.getLunarCustomEvents(context).filterNot { it.id == srcId })
+        }
+        scheduleDerived(context)
     }
 
     // ------------------------------------------------------------- notification
@@ -478,9 +644,15 @@ object ManualEventHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(e.title.ifBlank { "Sự kiện" })
+            .setContentTitle(displayTitle(e))
             .setContentText(whenText)
-            .setSubText(if (e.reminderMinutes <= 0) "Đang diễn ra" else reminderLabel(e.reminderMinutes))
+            .setSubText(
+                when {
+                    e.kind != "event" && e.reminderMinutes <= 0 -> "Hôm nay"
+                    e.reminderMinutes <= 0 -> "Đang diễn ra"
+                    else -> reminderLabel(e.reminderMinutes)
+                }
+            )
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
@@ -501,10 +673,11 @@ object ManualEventHelper {
         when (intent.action) {
             ACTION_EVENT_TRIGGER -> {
                 val id = intent.getStringExtra(EXTRA_EVENT_ID) ?: return
-                val e = loadAll(context).firstOrNull { it.id == id } ?: return
+                val e = findAny(context, id) ?: return
                 val occStart = intent.getLongExtra(EXTRA_OCCURRENCE_START, e.startMillis)
                 showEventNotification(context, e, occStart)
-                scheduleEvent(context, e) // đặt lần nhắc kế tiếp nếu sự kiện lặp lại
+                if (e.srcId != null) scheduleDerived(context) // đặt lần nhắc của năm kế tiếp
+                else scheduleEvent(context, e) // đặt lần nhắc kế tiếp nếu sự kiện lặp lại
             }
             ACTION_EVENT_EXPIRE -> {
                 val id = intent.getStringExtra(EXTRA_EVENT_ID) ?: return

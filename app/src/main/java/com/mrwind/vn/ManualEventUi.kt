@@ -224,6 +224,44 @@ internal fun ManualEventDialog(
     }
     var repeat by remember { mutableStateOf(editing?.repeat ?: EventRepeat.NEVER) }
 
+    // Loại: 0 = Sự kiện, 1 = Sinh nhật, 2 = Kỷ niệm (sinh nhật / kỷ niệm mặc định lặp hằng năm nên ẩn dòng "Lặp lại")
+    var kindSel by remember {
+        mutableStateOf(
+            when (editing?.kind) {
+                "birthday" -> 1
+                "anniversary", "lunar" -> 2
+                else -> 0
+            }
+        )
+    }
+    var lunarMode by remember { mutableStateOf(editing?.kind == "lunar") }
+    var leapMonth by remember { mutableStateOf(editing?.srcLeap ?: false) }
+    val initCal = remember { calOf(initialDateMillis) }
+    var dayText by remember {
+        mutableStateOf(
+            when (editing?.kind) {
+                "birthday", "lunar" -> (editing?.srcDay ?: 1).toString()
+                "anniversary" -> calOf(editing?.startMillis ?: initialDateMillis).get(Calendar.DAY_OF_MONTH).toString()
+                else -> initCal.get(Calendar.DAY_OF_MONTH).toString()
+            }
+        )
+    }
+    var monthText by remember {
+        mutableStateOf(
+            when (editing?.kind) {
+                "birthday", "lunar" -> (editing?.srcMonth ?: 1).toString()
+                "anniversary" -> (calOf(editing?.startMillis ?: initialDateMillis).get(Calendar.MONTH) + 1).toString()
+                else -> (initCal.get(Calendar.MONTH) + 1).toString()
+            }
+        )
+    }
+    var remindDays by remember {
+        mutableStateOf(if (editing != null && editing.kind != "event") editing.reminderMinutes / 1440 else 0)
+    }
+    var remindAt by remember { mutableStateOf(editing?.remindAtMin?.takeIf { it >= 0 } ?: 480) }
+    var showDaysPicker by remember { mutableStateOf(false) }
+    var showRemindTime by remember { mutableStateOf(false) }
+
     var showReminderPicker by remember { mutableStateOf(false) }
     var showCustomReminder by remember { mutableStateOf(false) }
     var showRepeatPicker by remember { mutableStateOf(false) }
@@ -246,7 +284,53 @@ internal fun ManualEventDialog(
         if (ok) end = newEnd else toast("Thời gian kết thúc phải sau thời gian bắt đầu")
     }
 
+    fun saveDerived() {
+        if (title.isBlank()) {
+            toast(if (kindSel == 1) "Hãy nhập tên người sinh nhật" else "Hãy nhập tên kỷ niệm"); return
+        }
+        val d = dayText.toIntOrNull() ?: 0
+        val m = monthText.toIntOrNull() ?: 0
+        val maxDay = if (kindSel == 2 && lunarMode) 30 else {
+            if (m in 1..12) Calendar.getInstance(VN).apply { clear(); set(2000, m - 1, 1) }
+                .getActualMaximum(Calendar.DAY_OF_MONTH) else 31
+        }
+        if (m !in 1..12 || d !in 1..maxDay) {
+            toast("Ngày từ 1–$maxDay và tháng từ 1–12"); return
+        }
+        val name = title.trim()
+        val h = remindAt / 60
+        val mi = remindAt % 60
+        when {
+            kindSel == 1 -> ManualEventHelper.saveBirthday(
+                ctx,
+                BirthdayItem(editing?.srcId ?: ManualEventHelper.newId(), name, d, m, remindDays, h, mi)
+            )
+            lunarMode -> ManualEventHelper.saveLunarAnniversary(
+                ctx,
+                LunarCustomEventItem(editing?.srcId ?: ManualEventHelper.newId(), name, d, m, leapMonth, remindDays, h, mi)
+            )
+            else -> {
+                val s0 = startOfDay(withDate(0L, 2000, m - 1, d))
+                val ev = ManualEvent(
+                    id = editing?.id ?: ManualEventHelper.newId(),
+                    title = name,
+                    description = "",
+                    allDay = true,
+                    startMillis = s0,
+                    endMillis = endOfDay(s0),
+                    reminderMinutes = remindDays * 1440,
+                    repeat = EventRepeat.YEARLY,
+                    kind = "anniversary",
+                    remindAtMin = remindAt
+                )
+                if (editing != null) ManualEventHelper.update(ctx, ev) else ManualEventHelper.add(ctx, ev)
+            }
+        }
+        onSaved()
+    }
+
     fun save() {
+        if (kindSel != 0) { saveDerived(); return }
         if (title.isBlank()) {
             toast("Hãy nhập tiêu đề sự kiện"); return
         }
@@ -286,8 +370,9 @@ internal fun ManualEventDialog(
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = "Đóng", tint = palette.popupTextPrimary)
                 }
+                val noun = when (kindSel) { 1 -> "sinh nhật"; 2 -> "kỷ niệm"; else -> "sự kiện" }
                 Text(
-                    if (editing != null) "Sửa sự kiện" else "Thêm sự kiện",
+                    if (editing != null) "Sửa $noun" else "Thêm $noun",
                     modifier = Modifier.weight(1f),
                     color = palette.popupTextPrimary,
                     fontSize = 18.sp,
@@ -296,6 +381,18 @@ internal fun ManualEventDialog(
                 )
                 IconButton(onClick = { save() }) {
                     Icon(Icons.Default.Check, contentDescription = "Lưu", tint = accent)
+                }
+            }
+
+            // Ba chip chọn loại (chỉ khi thêm mới; khi sửa thì giữ nguyên loại)
+            if (editing == null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Sự kiện", "Sinh nhật", "Kỷ niệm").forEachIndexed { i, label ->
+                        KindChip(label, kindSel == i, palette, accent) { kindSel = i }
+                    }
                 }
             }
 
@@ -315,9 +412,100 @@ internal fun ManualEventDialog(
                     inPopup = true,
                     cornerRadius = 18.dp,
                     singleLine = true,
-                    placeholder = { Text("Nhập tiêu đề sự kiện", color = palette.popupTextSecondary) },
+                    placeholder = {
+                        Text(
+                            when (kindSel) { 1 -> "Nhập tên"; 2 -> "Nhập tên kỷ niệm"; else -> "Nhập tiêu đề sự kiện" },
+                            color = palette.popupTextSecondary
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth().popInEffect(0)
                 )
+
+                if (kindSel != 0) {
+                    // ---- Sinh nhật / Kỷ niệm: chỉ ngày, tháng + nhắc nhở (có giờ)
+                    if (kindSel == 2 && editing == null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KindChip("Dương lịch", !lunarMode, palette, accent) {
+                                if (lunarMode) { lunarMode = false; leapMonth = false }
+                            }
+                            KindChip("Âm lịch", lunarMode, palette, accent) {
+                                if (!lunarMode) {
+                                    lunarMode = true
+                                    // Điền sẵn ngày Âm của ngày đang chọn trên lịch
+                                    try {
+                                        val l = LunarCalendar.convertSolarToLunar(
+                                            initCal.get(Calendar.DAY_OF_MONTH),
+                                            initCal.get(Calendar.MONTH) + 1,
+                                            initCal.get(Calendar.YEAR)
+                                        )
+                                        dayText = l.day.toString()
+                                        monthText = l.month.toString()
+                                    } catch (_: Exception) {
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassInputField(
+                            value = dayText,
+                            onValueChange = { dayText = it.filter { c -> c.isDigit() }.take(2) },
+                            accentColor = accent,
+                            palette = palette,
+                            inPopup = true,
+                            cornerRadius = 18.dp,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            placeholder = { Text(if (lunarMode) "Ngày (Âm)" else "Ngày (1-31)", color = palette.popupTextSecondary) },
+                            modifier = Modifier.weight(1f).popInEffect(70)
+                        )
+                        GlassInputField(
+                            value = monthText,
+                            onValueChange = { monthText = it.filter { c -> c.isDigit() }.take(2) },
+                            accentColor = accent,
+                            palette = palette,
+                            inPopup = true,
+                            cornerRadius = 18.dp,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            placeholder = { Text(if (lunarMode) "Tháng (Âm)" else "Tháng (1-12)", color = palette.popupTextSecondary) },
+                            modifier = Modifier.weight(1f).popInEffect(70)
+                        )
+                    }
+                    if (kindSel == 2 && lunarMode) {
+                        GlassInputCard(
+                            palette = palette,
+                            accentColor = accent,
+                            cornerRadius = 18.dp,
+                            modifier = Modifier.fillMaxWidth().popInEffect(100)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Tháng nhuận", color = palette.popupTextPrimary, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                                Switch(checked = leapMonth, onCheckedChange = { leapMonth = it })
+                            }
+                        }
+                    }
+                    SelectRow(
+                        "Nhắc nhở", ManualEventHelper.remindDaysLabel(remindDays), palette, accent,
+                        Modifier.popInEffect(140)
+                    ) { showDaysPicker = true }
+                    SelectRow(
+                        "Giờ nhắc", ManualEventHelper.timeLabel(remindAt), palette, accent,
+                        Modifier.popInEffect(210)
+                    ) { showRemindTime = true }
+                    Text(
+                        if (kindSel == 1) "Sinh nhật tự lặp lại hằng năm."
+                        else if (lunarMode) "Kỷ niệm Âm lịch tự lặp lại hằng năm theo ngày Âm."
+                        else "Kỷ niệm tự lặp lại hằng năm.",
+                        color = palette.popupTextSecondary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 6.dp).popInEffect(260)
+                    )
+                    Spacer(Modifier.size(4.dp))
+                } else {
 
                 // 2) Thời gian
                 GlassInputCard(
@@ -396,6 +584,7 @@ internal fun ManualEventDialog(
                     )
                 }
                 Spacer(Modifier.size(4.dp))
+                }
             }
         }
     }
@@ -471,6 +660,38 @@ internal fun ManualEventDialog(
         )
     }
 
+    if (showDaysPicker) {
+        val opts = ManualEventHelper.REMIND_DAY_OPTIONS
+        OptionPickerDialog(
+            title = "Nhắc nhở",
+            options = opts.map { ManualEventHelper.remindDaysLabel(it) to (it == remindDays) },
+            palette = palette,
+            accent = accent,
+            onPick = { i ->
+                remindDays = opts[i]
+                showDaysPicker = false
+            },
+            onDismiss = { showDaysPicker = false }
+        )
+    }
+
+    if (showRemindTime) {
+        LiquidGlassDialog(palette = palette, onDismissRequest = { showRemindTime = false }) {
+            GlassTimePickerContent(
+                palette = palette,
+                accent = accent,
+                hour = remindAt / 60,
+                minute = remindAt % 60,
+                title = "⏰ Giờ nhắc",
+                onCancel = { showRemindTime = false },
+                onConfirm = { h, mi ->
+                    remindAt = h * 60 + mi
+                    showRemindTime = false
+                }
+            )
+        }
+    }
+
     if (showRepeatPicker) {
         val all = EventRepeat.values().toList()
         OptionPickerDialog(
@@ -509,6 +730,26 @@ private fun DateTimeRow(
             Spacer(Modifier.size(8.dp))
             Pill(fmtTime(millis), palette, accent, onTime)
         }
+    }
+}
+
+/** Chip nhỏ chọn loại (Sự kiện / Sinh nhật / Kỷ niệm, Dương lịch / Âm lịch). */
+@Composable
+private fun KindChip(text: String, selected: Boolean, palette: AdaptivePalette, accent: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .popPressClickable(onClick = onClick)
+            .clip(RoundedCornerShape(50))
+            .background(accent.copy(alpha = if (selected) 0.28f else 0.08f))
+            .border(1.dp, accent.copy(alpha = if (selected) 0.9f else 0.35f), RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text,
+            color = if (selected) accent else palette.popupTextSecondary,
+            fontSize = 13.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        )
     }
 }
 
@@ -734,7 +975,7 @@ internal fun ManualEventRow(
                             velocity = 24.dp
                         )
                     Text(
-                        e.title.ifBlank { "Sự kiện" },
+                        ManualEventHelper.displayTitle(e),
                         color = palette.popupTextPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -764,7 +1005,7 @@ internal fun ManualEventRow(
                         )
                     }
                     Text(
-                        "Nhắc: ${ManualEventHelper.reminderLabel(e.reminderMinutes)} • Lặp: ${e.repeat.label}",
+                        ManualEventHelper.reminderSummary(e),
                         color = palette.popupTextSecondary.copy(alpha = 0.8f),
                         fontSize = 10.5.sp,
                         maxLines = 1,
@@ -852,7 +1093,8 @@ internal fun ManualEventsList(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (ev.repeat == EventRepeat.NEVER) "“${ev.title}” sẽ bị xóa."
+                    if (ev.kind != "event") "“${ev.title}” sẽ bị xóa khỏi danh sách (mọi năm)."
+                    else if (ev.repeat == EventRepeat.NEVER) "“${ev.title}” sẽ bị xóa."
                     else "“${ev.title}” là sự kiện lặp lại, tất cả các lần lặp sẽ bị xóa.",
                     color = palette.popupTextSecondary,
                     style = MaterialTheme.typography.bodyMedium,

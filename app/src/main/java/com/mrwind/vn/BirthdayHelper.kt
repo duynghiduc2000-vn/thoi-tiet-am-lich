@@ -978,11 +978,17 @@ object BirthdayHelper {
     }
 
     fun notifyTodayHolidaysOncePerDay(context: Context) {
-        val alerts = getActiveHolidaysForToday(context)
+        val all = getActiveHolidaysForToday(context)
+        // Kỷ niệm / giỗ Âm lịch tự thêm đã có báo thức theo giờ riêng (ManualEventHelper): không báo trùng ở đây
+        val alerts = all.filterNot { it.holiday.id.startsWith("custom_lunar_") }
         if (alerts.isEmpty()) return
 
         val token = buildHolidayAlertToken(alerts)
-        if (getLastHolidayAlertKey(context) == token) return
+        val notifyPrefs = context.getSharedPreferences("holiday_notify_filtered", Context.MODE_PRIVATE)
+        if (getLastHolidayAlertKey(context) == buildHolidayAlertToken(all) ||
+            getLastHolidayAlertKey(context) == token ||
+            notifyPrefs.getString("key", "") == token
+        ) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -1019,7 +1025,8 @@ object BirthdayHelper {
 
         try {
             NotificationManagerCompat.from(context).notify(HOLIDAY_NOTIFICATION_ID, notification)
-            setLastHolidayAlertKey(context, token)
+            notifyPrefs.edit().putString("key", token).apply()
+            if (all.size == alerts.size) setLastHolidayAlertKey(context, token)
         } catch (_: SecurityException) {
         }
     }
@@ -1076,8 +1083,11 @@ object BirthdayHelper {
         // Sinh nhật admin Mr.Wind là NGOẠI LỆ: có thông báo riêng, không gộp chung với sinh nhật người thân
         notifyAdminBirthdayOncePerDay(context)
 
+        // Sinh nhật người thân: thông báo do báo thức theo giờ riêng của từng sinh nhật lo (ManualEventHelper),
+        // ở đây chỉ còn pop-up khi mở app nên không gửi thêm thông báo trùng.
         val todayBirthdays = getTodayBirthdays(context)
         if (todayBirthdays.isEmpty()) return
+        if (true) return
 
         val key = birthdayDayToken(context)
         if (AppPrefs.getLastNotifyDate(context) == key) return

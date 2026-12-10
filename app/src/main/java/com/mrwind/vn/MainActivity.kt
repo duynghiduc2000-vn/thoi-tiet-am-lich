@@ -3675,12 +3675,8 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("sổ thu chi", "thu chi", "chi tiêu", "tiền", "ngân sách", "tài chính", "lương", "ngày lương", "lì xì", "quỹ", "kế toán")
     ),
     FeatureSearchTarget(
-        "Nhắc ngày sinh nhật", MainTab.REMINDERS, ExpandableSection.BIRTHDAY, "birthday_and_holiday_row_section",
-        listOf("sinh nhật", "ngày sinh")
-    ),
-    FeatureSearchTarget(
         "Nhắc ngày lễ & kỷ niệm", MainTab.REMINDERS, ExpandableSection.HOLIDAY, "birthday_and_holiday_row_section",
-        listOf("ngày lễ", "kỷ niệm", "ngày giỗ", "sự kiện âm lịch", "rằm", "mùng 1", "tết")
+        listOf("ngày lễ", "rằm", "mùng 1", "tết")
     ),
     FeatureSearchTarget(
         "Cảnh báo thời tiết thông minh", MainTab.REMINDERS, null, "weather_alert_section",
@@ -13688,7 +13684,13 @@ fun ThoiTietAmLichApp() {
                                     }.timeInMillis
                                     showAddManualEvent = true
                                 },
-                                onManualEventsChanged = { manualEventRefresh++ },
+                                onManualEventsChanged = {
+                                    manualEventRefresh++
+                                    // Sinh nhật / kỷ niệm Âm lịch cũng nằm trong danh sách này: đọc lại để huy hiệu & nhắc nhở cập nhật
+                                    birthdays = AppPrefs.getBirthdays(context)
+                                    lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
+                                    activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
+                                },
                                 syncRefresh = calendarSyncRefresh,
                                 onOpenSync = { showCalendarSync = true }
                             )
@@ -15276,199 +15278,6 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 CompactDualCard(
-                                        title = "Nhắc ngày sinh nhật",
-                                        badgeText = "${birthdays.size}/10",
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
-                                        expanded = expandedSection == ExpandableSection.BIRTHDAY,
-                                        onToggle = { toggleSection(ExpandableSection.BIRTHDAY) }
-                                    )
-
-                                AnimatedVisibility(
-                                    visible = expandedSection == ExpandableSection.BIRTHDAY,
-                                    enter = fadeIn(tween(140)) + slideInVertically(animationSpec = tween(140)) { it / 14 },
-                                    exit = fadeOut(tween(100))
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(24.dp),
-                                        color = Color.Transparent,
-                                        contentColor = palette.textPrimary,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .bringIntoViewRequester(bdaySectionBringIntoView)
-                                            .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
-                                    ) {
-                                        Column(modifier = Modifier.padding(16.dp)) {
-                                            Text(
-                                                "Tự động hiện Pop-up khi mở app và gửi thông báo 1 lần/ngày vào đúng ngày sinh nhật.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = palette.textSecondary
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-
-                                            ModernTextField(
-                                                value = bdayNameInput,
-                                                onValueChange = {
-                                                    bdayNameInput = it
-                                                    bdayError = null
-                                                },
-                                                label = "Tên người sinh nhật",
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .onFocusChanged { focusState ->
-                                                        if (focusState.isFocused) {
-                                                            scope.launch {
-                                                                delay(180)
-                                                                bdaySectionBringIntoView.bringIntoView()
-                                                            }
-                                                        }
-                                                    }
-                                            )
-                                            Spacer(modifier = Modifier.height(8.dp))
-
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                ModernTextField(
-                                                    value = bdayDayInput,
-                                                    onValueChange = {
-                                                        bdayDayInput = it.filter { ch -> ch.isDigit() }.take(2)
-                                                        bdayError = null
-                                                    },
-                                                    label = "Ngày (1-31)",
-                                                    accentColor = accentCompose,
-                                                    palette = palette,
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .onFocusChanged { focusState ->
-                                                            if (focusState.isFocused) {
-                                                                scope.launch {
-                                                                    delay(180)
-                                                                    bdaySectionBringIntoView.bringIntoView()
-                                                                }
-                                                            }
-                                                        }
-                                                )
-                                                ModernTextField(
-                                                    value = bdayMonthInput,
-                                                    onValueChange = {
-                                                        bdayMonthInput = it.filter { ch -> ch.isDigit() }.take(2)
-                                                        bdayError = null
-                                                    },
-                                                    label = "Tháng (1-12)",
-                                                    accentColor = accentCompose,
-                                                    palette = palette,
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .onFocusChanged { focusState ->
-                                                            if (focusState.isFocused) {
-                                                                scope.launch {
-                                                                    delay(180)
-                                                                    bdaySectionBringIntoView.bringIntoView()
-                                                                }
-                                                            }
-                                                        }
-                                                )
-                                            }
-
-                                            if (bdayError != null) {
-                                                Text(
-                                                    bdayError!!,
-                                                    color = MaterialTheme.colorScheme.error,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    modifier = Modifier.padding(top = 6.dp)
-                                                )
-                                            }
-
-                                            Spacer(modifier = Modifier.height(10.dp))
-
-                                            GlassPillButton(
-                                                onClick = {
-                                                    if (birthdays.size >= 10) {
-                                                        bdayError = "Đã đạt giới hạn tối đa 10 ngày sinh nhật."
-                                                        return@GlassPillButton
-                                                    }
-                                                    val nameTrim = bdayNameInput.trim()
-                                                    val d = bdayDayInput.toIntOrNull() ?: 0
-                                                    val m = bdayMonthInput.toIntOrNull() ?: 0
-                                                    if (nameTrim.isEmpty()) {
-                                                        bdayError = "Vui lòng nhập tên."
-                                                        return@GlassPillButton
-                                                    }
-                                                    if (d !in 1..31 || m !in 1..12) {
-                                                        bdayError = "Ngày phải từ 1–31 và tháng từ 1–12."
-                                                        return@GlassPillButton
-                                                    }
-                                                    val updated = birthdays + BirthdayItem(
-                                                        id = UUID.randomUUID().toString(),
-                                                        name = nameTrim,
-                                                        day = d,
-                                                        month = m
-                                                    )
-                                                    birthdays = updated
-                                                    AppPrefs.saveBirthdays(context, updated)
-                                                    bdayNameInput = ""
-                                                    bdayError = null
-                                                    BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
-                                                    // Vừa thêm sinh nhật rơi vào hôm nay: hiện pop-up ngay
-                                                    if (BirthdayHelper.getTodayBirthdays(context).any {
-                                                            it.name == nameTrim && it.day == d && it.month == m
-                                                        }
-                                                    ) {
-                                                        showBirthdayPopup = true
-                                                    }
-                                                },
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                style = GlassPillStyle.SOLID,
-                                                cornerRadius = 16.dp,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(46.dp)
-                                            ) {
-                                                Text("Thêm ngày sinh nhật", fontWeight = FontWeight.Bold)
-                                            }
-
-                                            if (birthdays.isNotEmpty()) {
-                                                Spacer(modifier = Modifier.height(10.dp))
-                                                Column {
-                                                    birthdays.forEachIndexed { idx, item ->
-                                                        if (idx > 0) SectionHairline(palette)
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .padding(vertical = 4.dp)
-                                                        ) {
-                                                            Text(
-                                                                "🎂 ${item.name} — ${item.day.toString().padStart(2, '0')}/${item.month.toString().padStart(2, '0')}",
-                                                                color = palette.textPrimary,
-                                                                fontWeight = FontWeight.Medium
-                                                            )
-                                                            IconButton(
-                                                                onClick = {
-                                                                    val updated = birthdays.filterNot { it.id == item.id }
-                                                                    birthdays = updated
-                                                                    AppPrefs.saveBirthdays(context, updated)
-                                                                }
-                                                            ) {
-                                                                Icon(
-                                                                    Icons.Default.Delete,
-                                                                    contentDescription = "Xóa sinh nhật",
-                                                                    tint = MaterialTheme.colorScheme.error
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                CompactDualCard(
                                         title = "Nhắc ngày lễ & kỷ niệm",
                                         badgeText = if (holidayReminderEnabled) "$activeHolidayCount bật" else "Tắt",
                                         accentColor = accentCompose,
@@ -15511,32 +15320,6 @@ fun ThoiTietAmLichApp() {
                                                     if (checked && activeRamMung1Alerts.isNotEmpty()) {
                                                         showRamMung1Popup = true
                                                     }
-                                                }
-                                            )
-
-                                            SectionHairline(palette)
-                                            Spacer(modifier = Modifier.height(10.dp))
-
-                                            LunarCustomEventsManagerCard(
-                                                events = lunarCustomEvents,
-                                                onEventsChange = { lunarCustomEvents = it },
-                                                titleInput = customLunarEventTitleInput,
-                                                onTitleInputChange = { customLunarEventTitleInput = it },
-                                                dayInput = customLunarEventDayInput,
-                                                onDayInputChange = { customLunarEventDayInput = it },
-                                                monthInput = customLunarEventMonthInput,
-                                                onMonthInputChange = { customLunarEventMonthInput = it },
-                                                isLeapMonth = customLunarEventLeap,
-                                                onLeapMonthChange = { customLunarEventLeap = it },
-                                                errorText = customLunarEventError,
-                                                onErrorChange = { customLunarEventError = it },
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                scope = scope,
-                                                snackbarHostState = snackbarHostState,
-                                                onPersist = { updated ->
-                                                    AppPrefs.saveLunarCustomEvents(context, updated)
-                                                    activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
                                                 }
                                             )
 
@@ -16314,6 +16097,11 @@ fun ThoiTietAmLichApp() {
                         onSaved = {
                             showAddManualEvent = false
                             manualEventRefresh++
+                            birthdays = AppPrefs.getBirthdays(context)
+                            lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
+                            activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
+                            // Vừa thêm sinh nhật rơi vào hôm nay: hiện pop-up ngay
+                            if (BirthdayHelper.shouldShowBirthdayPopupToday(context)) showBirthdayPopup = true
                         }
                     )
                 }

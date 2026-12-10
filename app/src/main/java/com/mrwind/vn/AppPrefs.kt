@@ -4,11 +4,15 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** [remindDays]: nhắc trước mấy ngày (0 = đúng ngày); [remindHour]:[remindMinute] = giờ nhắc. */
 data class BirthdayItem(
     val id: String,
     val name: String,
     val day: Int,
-    val month: Int
+    val month: Int,
+    val remindDays: Int = 0,
+    val remindHour: Int = 8,
+    val remindMinute: Int = 0
 )
 
 data class LunarCustomEventItem(
@@ -16,7 +20,10 @@ data class LunarCustomEventItem(
     val title: String,
     val lunarDay: Int,
     val lunarMonth: Int,
-    val isLeapMonth: Boolean = false
+    val isLeapMonth: Boolean = false,
+    val remindDays: Int = 0,
+    val remindHour: Int = 8,
+    val remindMinute: Int = 0
 )
 
 
@@ -367,7 +374,10 @@ object AppPrefs {
                         id = obj.optString("id"),
                         name = obj.optString("name"),
                         day = obj.optInt("day", 1),
-                        month = obj.optInt("month", 1)
+                        month = obj.optInt("month", 1),
+                        remindDays = obj.optInt("remindDays", 0),
+                        remindHour = obj.optInt("remindHour", 8),
+                        remindMinute = obj.optInt("remindMinute", 0)
                     )
                 )
             }
@@ -378,12 +388,15 @@ object AppPrefs {
 
     fun saveBirthdays(context: Context, list: List<BirthdayItem>) {
         val arr = JSONArray()
-        list.take(10).forEach { item ->
+        list.forEach { item ->
             val obj = JSONObject()
             obj.put("id", item.id)
             obj.put("name", item.name)
             obj.put("day", item.day)
             obj.put("month", item.month)
+            obj.put("remindDays", item.remindDays)
+            obj.put("remindHour", item.remindHour)
+            obj.put("remindMinute", item.remindMinute)
             arr.put(obj)
         }
         writeString(context, "birthdays_json", arr.toString(), commitNow = true)
@@ -501,7 +514,14 @@ object AppPrefs {
                 val month = obj.optInt("lunarMonth", 0)
                 val leap = obj.optBoolean("isLeapMonth", false)
                 if (id.isNotEmpty() && title.isNotEmpty() && day in 1..30 && month in 1..12) {
-                    out.add(LunarCustomEventItem(id, title, day, month, leap))
+                    out.add(
+                        LunarCustomEventItem(
+                            id, title, day, month, leap,
+                            remindDays = obj.optInt("remindDays", 0),
+                            remindHour = obj.optInt("remindHour", 8),
+                            remindMinute = obj.optInt("remindMinute", 0)
+                        )
+                    )
                 }
             }
         } catch (_: Exception) {
@@ -518,6 +538,9 @@ object AppPrefs {
             obj.put("lunarDay", item.lunarDay)
             obj.put("lunarMonth", item.lunarMonth)
             obj.put("isLeapMonth", item.isLeapMonth)
+            obj.put("remindDays", item.remindDays)
+            obj.put("remindHour", item.remindHour)
+            obj.put("remindMinute", item.remindMinute)
             arr.put(obj)
         }
         writeString(context, KEY_LUNAR_CUSTOM_EVENTS, arr.toString(), commitNow = true)

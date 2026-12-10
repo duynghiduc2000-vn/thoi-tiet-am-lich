@@ -44,7 +44,6 @@ object BackupHelper {
     private const val TUVI_YEAR = "birth_year"
     private const val TUVI_MALE = "birth_is_male"
 
-    private const val MAX_BIRTHDAYS = 10
     private const val MAX_LUNAR_EVENTS = 40
     private const val MAX_MANUAL_EVENTS = 300
     private const val MAX_MANUAL_REMINDER_MIN = 43_200
@@ -210,6 +209,7 @@ object BackupHelper {
         AppPrefs.getBirthdays(context).forEach {
             birthdays.put(
                 JSONObject().put("id", it.id).put("name", it.name).put("day", it.day).put("month", it.month)
+                    .put("remindDays", it.remindDays).put("remindHour", it.remindHour).put("remindMinute", it.remindMinute)
             )
         }
         root.put("birthdays", birthdays)
@@ -224,6 +224,9 @@ object BackupHelper {
                     .put("lunarDay", it.lunarDay)
                     .put("lunarMonth", it.lunarMonth)
                     .put("isLeapMonth", it.isLeapMonth)
+                    .put("remindDays", it.remindDays)
+                    .put("remindHour", it.remindHour)
+                    .put("remindMinute", it.remindMinute)
             )
         }
         root.put("lunarEvents", events)
@@ -241,6 +244,8 @@ object BackupHelper {
                     .put("end", it.endMillis)
                     .put("reminder", it.reminderMinutes)
                     .put("repeat", it.repeat.key)
+                    .put("kind", it.kind)
+                    .put("remindAt", it.remindAtMin)
             )
         }
         root.put("manualEvents", manual)
@@ -435,13 +440,19 @@ object BackupHelper {
         val usedIds = HashSet<String>()
         root.optJSONArray("birthdays")?.let { arr ->
             for (i in 0 until arr.length()) {
-                if (birthdays.size >= MAX_BIRTHDAYS) break
                 val o = arr.optJSONObject(i) ?: continue
                 val name = str(o, "name", 80).trim()
                 val day = intIn(o, "day", 1, 31) ?: continue
                 val month = intIn(o, "month", 1, 12) ?: continue
                 if (name.isEmpty()) continue
-                birthdays.add(BirthdayItem(uniqueId(o, usedIds), name, day, month))
+                birthdays.add(
+                    BirthdayItem(
+                        uniqueId(o, usedIds), name, day, month,
+                        remindDays = intIn(o, "remindDays", 0, 30) ?: 0,
+                        remindHour = intIn(o, "remindHour", 0, 23) ?: 8,
+                        remindMinute = intIn(o, "remindMinute", 0, 59) ?: 0
+                    )
+                )
             }
         }
 
@@ -462,7 +473,10 @@ object BackupHelper {
                         title = title,
                         lunarDay = day,
                         lunarMonth = month,
-                        isLeapMonth = o.optBoolean("isLeapMonth", false)
+                        isLeapMonth = o.optBoolean("isLeapMonth", false),
+                        remindDays = intIn(o, "remindDays", 0, 30) ?: 0,
+                        remindHour = intIn(o, "remindHour", 0, 23) ?: 8,
+                        remindMinute = intIn(o, "remindMinute", 0, 59) ?: 0
                     )
                 )
             }
@@ -491,7 +505,9 @@ object BackupHelper {
                         startMillis = start,
                         endMillis = end,
                         reminderMinutes = reminder,
-                        repeat = repeat
+                        repeat = repeat,
+                        kind = o.optString("kind", "event").takeIf { it == "anniversary" } ?: "event",
+                        remindAtMin = intIn(o, "remindAt", -1, 1439) ?: -1
                     )
                 )
             }
