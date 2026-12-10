@@ -529,8 +529,15 @@ object Minimal2Renderer : StyleRenderer {
 }
 
 // =====================================================================================
-// Kiểu "Cổ điển": hai thẻ giờ | phút đứng yên + hàng ba cột (ngày | cao-thấp-ẩm | thời tiết)
+// Kiểu "Cổ điển": hai thẻ giờ | phút (lật khi đổi số) + hàng ba cột (ngày | cao-thấp-ẩm | thời tiết)
 // =====================================================================================
+/** Đặt chữ cho 2 mặt của một ViewFlipper số và chọn mặt hiện theo [showIdx]; đổi mặt => launcher chạy anim lật. */
+private fun bindFlipDigit(views: RemoteViews, flipperId: Int, faces: IntArray, showIdx: Int, current: String, previous: String) {
+    views.setTextViewText(faces[showIdx], current)
+    views.setTextViewText(faces[1 - showIdx], previous)
+    views.setDisplayedChild(flipperId, showIdx)
+}
+
 object ClassicRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_classic
 
@@ -540,18 +547,43 @@ object ClassicRenderer : StyleRenderer {
         applyWidgetBackground(context, views, WidgetStyle.CLASSIC, R.drawable.bg_w_classic_card)
         val line = (accent and 0x00FFFFFF) or 0x66000000
 
-        // Đồng hồ 12h (AM/PM): đặt rõ CẢ HAI chiều vì launcher giữ view cũ. Ép cả format12Hour lẫn format24Hour
-        // để kết quả không phụ thuộc cài đặt 12/24h của máy. "hh" luôn 2 chữ số nên ô giờ không đổi độ rộng.
+        // Đồng hồ 12h (AM/PM): đặt rõ CẢ HAI chiều vì launcher giữ view cũ.
         val twelve = WidgetBgPrefs.isTwelveHour(context, WidgetStyle.CLASSIC)
-        val hourFmt = if (twelve) "hh" else "HH"
-        views.setCharSequence(R.id.w_clock_hour, "setFormat12Hour", hourFmt)
-        views.setCharSequence(R.id.w_clock_hour, "setFormat24Hour", hourFmt)
         views.setViewVisibility(R.id.w_ampm, if (twelve) View.VISIBLE else View.GONE)
         if (twelve) {
             views.setTextViewText(R.id.w_ampm, ClassicWidget.currentAmPm())
             views.setTextColor(R.id.w_ampm, accent)
         }
-        ClassicWidget.syncAmPmAlarm(context)
+
+        // Số giờ / phút: mỗi thẻ là một ViewFlipper 2 mặt. Mặt đang hiện được chọn theo ĐỘ CHẴN LẺ của giờ (phút),
+        // mà giờ (phút) liên tiếp luôn khác chẵn lẻ => mỗi lần đổi số, launcher tự chạy hiệu ứng lật từ mặt cũ sang mặt mới.
+        // Không cần nhớ trạng thái: vẽ lại bất kỳ lúc nào (đổi thời tiết, đổi màu...) cũng không lật nhầm vì mặt hiện không đổi.
+        val now = Calendar.getInstance()
+        val prev = (now.clone() as Calendar).apply { add(Calendar.MINUTE, -1) }
+        fun hourText(c: Calendar): String {
+            val h = c.get(Calendar.HOUR_OF_DAY)
+            val shown = if (twelve) (if (h % 12 == 0) 12 else h % 12) else h
+            return String.format(Locale.US, "%02d", shown)
+        }
+        fun minText(c: Calendar) = String.format(Locale.US, "%02d", c.get(Calendar.MINUTE))
+        bindFlipDigit(
+            views, R.id.w_flip_hour, intArrayOf(R.id.w_cl_h0, R.id.w_cl_h1),
+            now.get(Calendar.HOUR_OF_DAY) % 2, hourText(now), hourText(prev)
+        )
+        bindFlipDigit(
+            views, R.id.w_flip_min, intArrayOf(R.id.w_cl_m0, R.id.w_cl_m1),
+            now.get(Calendar.MINUTE) % 2, minText(now), minText(prev)
+        )
+        // Màu chữ Sáng / Tối cho 4 mặt số (chung id w_clock_hour / w_clock_min không còn trong layout này)
+        if (WidgetBgPrefs.isToneTouched(context, WidgetStyle.CLASSIC)) {
+            val dark = WidgetBgPrefs.isTransparent(context, WidgetStyle.CLASSIC) &&
+                WidgetBgPrefs.isDarkText(context, WidgetStyle.CLASSIC)
+            val c = if (dark) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+            intArrayOf(R.id.w_cl_h0, R.id.w_cl_h1, R.id.w_cl_m0, R.id.w_cl_m1)
+                .forEach { views.setTextColor(it, c) }
+        }
+        // Hẹn lần vẽ lại ở phút kế tiếp để số lật đúng lúc
+        ClassicWidget.syncTickAlarm(context)
 
         // Màu chủ đề: dấu hai chấm, nhiệt độ, hai đường kẻ
         views.setTextColor(R.id.w_colon, accent)

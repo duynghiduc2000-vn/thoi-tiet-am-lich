@@ -180,47 +180,48 @@ class MrWindWidget : StyleWidgetProvider(WidgetStyle.MR_WIND)
 class HpbdWidget : StyleWidgetProvider(WidgetStyle.HPBD)
 
 /**
- * Widget "Cổ điển". Chữ AM/PM là TextView tĩnh (không dùng TextClock vì TextClock hiện "SA/CH" theo ngôn ngữ máy),
- * nên cần vẽ lại đúng lúc 12:00 và 00:00. Báo thức KHÔNG chính xác, chỉ hẹn khi đang bật 12h và còn widget trên màn hình.
+ * Widget "Cổ điển". Hai thẻ giờ / phút là ViewFlipper có hiệu ứng lật, nên số KHÔNG còn tự chạy bằng TextClock:
+ * cần vẽ lại đúng đầu mỗi phút. Dùng báo thức mỗi phút (chính xác nếu được cấp quyền báo thức chính xác,
+ * không thì dùng báo thức gần đúng - có thể trễ vài chục giây). Chỉ hẹn khi còn widget trên màn hình.
  */
 class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC) {
 
     companion object {
-        private const val ACTION_AMPM_TICK = "com.mrwind.vn.ACTION_CLASSIC_AMPM_TICK"
+        private const val ACTION_TICK = "com.mrwind.vn.ACTION_CLASSIC_AMPM_TICK"
 
         fun currentAmPm(): String =
             if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == java.util.Calendar.AM) "SA" else "CH"
 
         private fun tickIntent(context: Context): PendingIntent {
-            val intent = Intent(context, ClassicWidget::class.java).apply { action = ACTION_AMPM_TICK }
+            val intent = Intent(context, ClassicWidget::class.java).apply { action = ACTION_TICK }
             return PendingIntent.getBroadcast(
                 context, 7120, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
 
-        /** Hẹn lần vẽ lại kế tiếp (12:00 hoặc 00:00) nếu đang bật 12h và có widget; ngược lại hủy báo thức. */
-        fun syncAmPmAlarm(context: Context) {
+        /** Hẹn lần vẽ lại ở giây thứ 0 của phút kế tiếp nếu còn widget; ngược lại hủy báo thức. */
+        fun syncTickAlarm(context: Context) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             try {
                 val hasWidget = AppWidgetManager.getInstance(context)
                     .getAppWidgetIds(ComponentName(context, ClassicWidget::class.java)).isNotEmpty()
-                if (!hasWidget || !WidgetBgPrefs.isTwelveHour(context, WidgetStyle.CLASSIC)) {
+                if (!hasWidget) {
                     am.cancel(tickIntent(context))
                     return
                 }
                 val c = java.util.Calendar.getInstance().apply {
-                    set(java.util.Calendar.MINUTE, 0)
-                    set(java.util.Calendar.SECOND, 1)
-                    set(java.util.Calendar.MILLISECOND, 0)
+                    add(java.util.Calendar.MINUTE, 1)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 300) // trễ chút để chắc chắn đã sang phút mới
                 }
-                if (c.get(java.util.Calendar.HOUR_OF_DAY) < 12) {
-                    c.set(java.util.Calendar.HOUR_OF_DAY, 12)
+                val pi = tickIntent(context)
+                val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+                if (canExact) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC, c.timeInMillis, pi)
                 } else {
-                    c.set(java.util.Calendar.HOUR_OF_DAY, 0)
-                    c.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                    am.setAndAllowWhileIdle(AlarmManager.RTC, c.timeInMillis, pi)
                 }
-                am.set(AlarmManager.RTC, c.timeInMillis, tickIntent(context))
             } catch (_: Exception) {
             }
         }
@@ -236,8 +237,8 @@ class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC) {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            // Tới 12:00 / 00:00, hoặc người dùng đổi giờ / múi giờ: vẽ lại để AM/PM đúng (bind sẽ hẹn lần kế tiếp)
-            ACTION_AMPM_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+            // Sang phút mới, hoặc người dùng đổi giờ / múi giờ: vẽ lại (bind sẽ hẹn lần kế tiếp)
+            ACTION_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, ClassicWidget::class.java))
                 if (ids.isNotEmpty()) manager.updateAppWidget(ids, WidgetStyle.CLASSIC.renderer.build(context))
