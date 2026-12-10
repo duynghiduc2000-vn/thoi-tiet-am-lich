@@ -11288,6 +11288,12 @@ fun ThoiTietAmLichApp() {
             WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTodoMode(context, it)) }
         }
     }
+    // Nút "B.đồ mưa" (Việt Nam 3): false = bản đồ nhiệt, true = bản đồ mưa
+    val fixedRainMap = remember {
+        mutableStateMapOf<WidgetStyle, Boolean>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isRainMap(context, it)) }
+        }
+    }
     val widgetStyle = WidgetStyles.fromName(selectedWidgetStyleName)
     var autoLocation by remember { mutableStateOf(AppPrefs.isAutoLocation(context)) }
     var autoGpsOnOpen by remember { mutableStateOf(AppPrefs.isAutoGpsOnOpen(context)) }
@@ -13431,7 +13437,7 @@ fun ThoiTietAmLichApp() {
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
-                                                key(fixedTodoMode[pStyle] == true) {
+                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true) {
                                                 WidgetStyleRemotePreview(
                                                     style = pStyle,
                                                     transparent = fixedBgTransparent[pStyle] == true,
@@ -13495,7 +13501,15 @@ fun ThoiTietAmLichApp() {
                                                         fixedTodoMode[widgetStyle] = value
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
-                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                                                    // Việt Nam 3: thêm nút "B.đồ mưa" đổi bản đồ nhiệt <-> bản đồ mưa
+                                                    extraLabel = if (widgetStyle == WidgetStyle.VIETNAM3) "B.đồ mưa" else null,
+                                                    extraActive = fixedRainMap[widgetStyle] == true,
+                                                    onExtraChange = { value ->
+                                                        WidgetBgPrefs.setRainMap(context, widgetStyle, value)
+                                                        fixedRainMap[widgetStyle] = value
+                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                    }
                                                 )
                                             }
 

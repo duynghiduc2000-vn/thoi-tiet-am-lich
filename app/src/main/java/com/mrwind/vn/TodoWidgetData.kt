@@ -68,11 +68,15 @@ internal fun WidgetTodoModeChip(
     accent: Color,
     palette: AdaptivePalette,
     onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Nút phụ cạnh "Việc cần làm" (Việt Nam 3: "B.đồ mưa"). null = không có. */
+    extraLabel: String? = null,
+    extraActive: Boolean = false,
+    onExtraChange: (Boolean) -> Unit = {}
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         GlassPillButton(
@@ -90,6 +94,24 @@ internal fun WidgetTodoModeChip(
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 color = if (active) accent else palette.textPrimary
             )
+        }
+        if (extraLabel != null) {
+            GlassPillButton(
+                onClick = { onExtraChange(!extraActive) },
+                accentColor = accent,
+                palette = palette,
+                style = if (extraActive) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                cornerRadius = 50.dp,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 7.dp),
+                labelTextStyle = false
+            ) {
+                Text(
+                    extraLabel,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (extraActive) FontWeight.Bold else FontWeight.Medium,
+                    color = if (extraActive) accent else palette.textPrimary
+                )
+            }
         }
     }
 }

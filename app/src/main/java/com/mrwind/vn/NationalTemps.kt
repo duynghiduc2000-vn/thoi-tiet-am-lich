@@ -7,11 +7,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-/** Một điểm đo nhiệt độ: kinh độ, vĩ độ, nhiệt độ hiện tại (°C). [name] chỉ để chọn nhãn Hà Nội / Đà Nẵng / TP.HCM. */
-data class TempPoint(val name: String, val lat: Double, val lon: Double, val temp: Double)
+/**
+ * Một điểm đo: kinh độ, vĩ độ, nhiệt độ hiện tại (°C) và lượng mưa hiện tại (mm, cho bản đồ mưa; mặc định 0).
+ * [name] chỉ để chọn nhãn Hà Nội / Đà Nẵng / TP.HCM.
+ */
+data class TempPoint(val name: String, val lat: Double, val lon: Double, val temp: Double, val rain: Double = 0.0)
 
 /**
- * Nhiệt độ hiện tại ở ~14 điểm rải đều cả nước, phục vụ bản đồ nhiệt của kiểu "Việt Nam 3".
+ * Nhiệt độ + lượng mưa hiện tại ở ~14 điểm rải đều cả nước, phục vụ bản đồ nhiệt / bản đồ mưa của kiểu "Việt Nam 3".
  *
  * Nguồn: Open-Meteo (chính là nguồn WeatherService đang dùng), MỘT request cho cả 14 điểm, dùng đúng mô hình
  * thời tiết người dùng đã chọn (lỗi / không có dữ liệu thì quay về Tự động, giống fetchCombinedForecast).
@@ -59,7 +62,9 @@ object NationalTemps {
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 val t = o.optDouble("t", Double.NaN)
-                if (t.isNaN()) null else TempPoint(o.optString("n"), o.optDouble("lat"), o.optDouble("lon"), t)
+                // Dữ liệu lưu từ bản cũ chưa có "r" (mưa) => coi là 0 cho tới lần đồng bộ kế tiếp
+                val r = o.optDouble("r", 0.0).let { if (it.isNaN() || it < 0.0) 0.0 else it }
+                if (t.isNaN()) null else TempPoint(o.optString("n"), o.optDouble("lat"), o.optDouble("lon"), t, r)
             }
         } catch (_: Exception) {
             emptyList()
@@ -79,7 +84,7 @@ object NationalTemps {
         val merged = STATIONS.mapNotNull { s -> fresh.firstOrNull { it.name == s.name } ?: old[s.name] }
         val arr = JSONArray()
         merged.forEach { p ->
-            arr.put(JSONObject().put("n", p.name).put("lat", p.lat).put("lon", p.lon).put("t", p.temp))
+            arr.put(JSONObject().put("n", p.name).put("lat", p.lat).put("lon", p.lon).put("t", p.temp).put("r", p.rain))
         }
         prefs(context).edit()
             .putString(KEY_POINTS, arr.toString())
@@ -93,7 +98,7 @@ object NationalTemps {
             val lats = STATIONS.joinToString(",") { String.format(Locale.US, "%.3f", it.lat) }
             val lons = STATIONS.joinToString(",") { String.format(Locale.US, "%.3f", it.lon) }
             val url = "https://api.open-meteo.com/v1/forecast?latitude=$lats&longitude=$lons" +
-                "&current=temperature_2m&timezone=Asia%2FBangkok" +
+                "&current=temperature_2m,precipitation&timezone=Asia%2FBangkok" +
                 (if (modelId.isNotEmpty()) "&models=$modelId" else "")
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -118,7 +123,9 @@ object NationalTemps {
                 val cur = items.getOrNull(i)?.optJSONObject("current") ?: continue
                 if (cur.isNull("temperature_2m")) continue
                 val t = cur.optDouble("temperature_2m", Double.NaN)
-                if (!t.isNaN()) out.add(TempPoint(s.name, s.lat, s.lon, t))
+                // Lượng mưa hiện tại (mm): mô hình nào không có thì null => coi là 0
+                val r = if (cur.isNull("precipitation")) 0.0 else cur.optDouble("precipitation", 0.0)
+                if (!t.isNaN()) out.add(TempPoint(s.name, s.lat, s.lon, t, if (r.isNaN() || r < 0.0) 0.0 else r))
             }
             if (out.size >= 3) out else null
         } catch (_: Exception) {
