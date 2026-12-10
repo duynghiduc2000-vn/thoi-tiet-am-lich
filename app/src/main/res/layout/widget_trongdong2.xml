@@ -105,18 +105,20 @@
                     <TextView
                         android:id="@+id/w_td2_day"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="32dp"
+                        android:gravity="center_vertical"
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="10"
                         android:textColor="#FFF0DC"
-                        android:textSize="38dp" />
+                        android:textSize="36dp" />
 
                     <LinearLayout
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="32dp"
                         android:layout_marginStart="5dp"
+                        android:gravity="center_vertical"
                         android:orientation="vertical">
                         <TextView
                             android:id="@+id/w_td2_wd"
@@ -151,25 +153,43 @@
                     <!-- Chip âm lịch: nền đặc nhuộm màu chủ đề -->
                     <FrameLayout
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content">
+                        android:layout_height="32dp">
                         <ImageView
                             android:id="@+id/w_td2_chip_tint"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:scaleType="fitXY"
                             android:src="@drawable/bg_w_td2_chip" />
-                        <TextView
-                            android:id="@+id/w_lunar_line"
+                        <!-- Hai hàng: "Âm: 2/11" / "Bính Ngọ" -->
+                        <LinearLayout
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif-medium"
-                            android:includeFontPadding="false"
-                            android:maxLines="1"
-                            android:paddingHorizontal="9dp"
-                            android:paddingVertical="5dp"
-                            android:text="1/11 âm"
-                            android:textColor="#FFFFFF"
-                            android:textSize="12dp" />
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:paddingHorizontal="10dp">
+                            <TextView
+                                android:id="@+id/w_lunar_line"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:text="Âm: 2/11"
+                                android:textColor="#FFFFFF"
+                                android:textSize="12dp"
+                                android:textStyle="bold" />
+                            <TextView
+                                android:id="@+id/w_td2_canchi"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:text="Bính Ngọ"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11dp" />
+                        </LinearLayout>
                     </FrameLayout>
                 </LinearLayout>
             </LinearLayout>
