@@ -21,7 +21,7 @@ import java.util.Calendar
 //   - Nhãn dưới ô đang diễn ra: "Trưa · bây giờ" (đậm, màu chủ đề). Ban đêm: 18h-24h ô thứ 3 thành "Tối",
 //     0h-4h ô thứ 1 thành "Khuya" => luôn có đúng một ô sáng và cảnh trong ô là trời thật lúc này.
 //   - Hàng dưới: giờ SERIF ĐẬM (dấu hai chấm màu chủ đề) bên trái; âm lịch · can chi, icon + nhiệt độ + cao/thấp bên phải.
-//   - Nền thẻ = kính (bg_w_arch_card) + loang màu chủ đề (w_arch_tint). Trong suốt thì chỉ bỏ nền, ba ô cửa vẫn giữ.
+//   - Nền thẻ = kính y hệt kiểu HPBD (bg_w_glass_soft), không thêm lớp nào. Trong suốt thì chỉ bỏ nền, ba ô cửa vẫn giữ.
 // Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot + mã thời tiết đã lưu trong app.
 // =====================================================================================
 object ArchRenderer : StyleRenderer {
@@ -56,12 +56,9 @@ object ArchRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getAccentColor(context)
-        applyWidgetBackground(context, views, WidgetStyle.ARCH, R.drawable.bg_w_arch_card)
+        applyWidgetBackground(context, views, WidgetStyle.ARCH, R.drawable.bg_w_glass_soft)
 
-        // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
         val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.ARCH)
-        views.setViewVisibility(R.id.w_arch_tint, if (transparent) View.GONE else View.VISIBLE)
-        views.setInt(R.id.w_arch_tint, "setColorFilter", accent)
 
         // Chữ tối chỉ khi người dùng đã bật lúc Trong suốt (giống các kiểu khác)
         val darkText = WidgetBgPrefs.isToneTouched(context, WidgetStyle.ARCH) && transparent &&
