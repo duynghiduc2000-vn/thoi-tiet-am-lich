@@ -136,6 +136,26 @@ object TrongDong2Renderer : StyleRenderer {
         return bmp
     }
 
+    /**
+     * Số ngày lớn vẽ thành Bitmap cao 96px (hiển thị cao 32dp), nét số nằm chính giữa chiều cao.
+     * Dùng Bitmap thay TextView vì chiều cao dòng của font thay đổi theo máy làm số bị lệch / cắt.
+     */
+    private fun dayBitmap(text: String, color: Int): Bitmap {
+        val h = 96
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            textSize = 100f
+        }
+        val b = android.graphics.Rect()
+        paint.getTextBounds(text, 0, text.length, b)
+        if (b.height() > 0) paint.textSize = 100f * 78f / b.height() // nét số cao 78/96 chiều cao ảnh
+        paint.getTextBounds(text, 0, text.length, b)
+        val bmp = Bitmap.createBitmap(b.width() + 6, h, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawText(text, 3f - b.left, (h - b.height()) / 2f - b.top, paint)
+        return bmp
+    }
+
     /** Nền chip âm lịch: viên thuốc đặc màu chủ đề vẽ sẵn bằng Bitmap (nhuộm drawable bằng setColorFilter không chắc hiện trên mọi launcher). */
     private fun chipFill(accent: Int): Bitmap {
         val w = 240
@@ -197,8 +217,7 @@ object TrongDong2Renderer : StyleRenderer {
         views.setImageViewBitmap(R.id.w_td2_cap, centerCap(accent, dark))
 
         // Ngày: "10"  T5 / Th12
-        views.setTextViewText(R.id.w_td2_day, d.dayOfMonth)
-        views.setTextColor(R.id.w_td2_day, primary)
+        views.setImageViewBitmap(R.id.w_td2_day, dayBitmap(d.dayOfMonth, primary))
         views.setTextViewText(R.id.w_td2_wd, d.week.firstOrNull()?.label ?: "")
         views.setTextColor(R.id.w_td2_wd, secondary)
         views.setTextViewText(R.id.w_td2_mon, "Th${d.monthNum}")
