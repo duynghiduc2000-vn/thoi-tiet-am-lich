@@ -13401,12 +13401,23 @@ fun ThoiTietAmLichApp() {
                                                     color = palette.textSecondary,
                                                     fontWeight = FontWeight.Bold
                                                 )
+                                                // Địa chỉ chi tiết (thôn, xã/phường...); dài quá thì chữ tự chạy
                                                 Text(
-                                                    weather.locationName,
+                                                    AppPrefs.getLocationDetail(context, weather.locationName),
                                                     fontSize = 11.sp,
                                                     color = accentCompose,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    textAlign = TextAlign.End,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(start = 12.dp)
+                                                        .basicMarquee(
+                                                            iterations = Int.MAX_VALUE,
+                                                            initialDelayMillis = 1000,
+                                                            velocity = 28.dp
+                                                        )
                                                 )
                                             }
 

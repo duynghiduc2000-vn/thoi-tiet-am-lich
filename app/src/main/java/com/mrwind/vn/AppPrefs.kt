@@ -235,6 +235,21 @@ object AppPrefs {
             .apply()
     }
 
+    /** Địa chỉ chi tiết (thôn, xã/phường...) cho phần "Xem trước widget". Gắn với tên vị trí lúc lưu để không bị cũ khi đổi vị trí. */
+    fun setLocationDetail(context: Context, forLocationName: String, detail: String) {
+        prefs(context).edit()
+            .putString("w_loc_detail", detail)
+            .putString("w_loc_detail_for", forLocationName)
+            .apply()
+    }
+
+    fun getLocationDetail(context: Context, currentLocationName: String): String {
+        val p = prefs(context)
+        val forName = p.getString("w_loc_detail_for", "") ?: ""
+        val detail = p.getString("w_loc_detail", "") ?: ""
+        return if (forName == currentLocationName && detail.isNotBlank()) detail else currentLocationName
+    }
+
     fun getWeather(context: Context): WeatherCache {
         val p = prefs(context)
         return WeatherCache(

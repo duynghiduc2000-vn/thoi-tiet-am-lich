@@ -143,6 +143,8 @@ object WeatherService {
         var lat = currentCache.latitude
         var lon = currentCache.longitude
         var locName = currentCache.locationName
+        var locDetail = ""
+        var locDetailChanged = false
 
         // Chỉ lấy vị trí thiết bị khi người dùng yêu cầu cập nhật vị trí (ví dụ bấm nút Cập nhật)
         if (refreshLocation && AppPrefs.isAutoLocation(context)) {
@@ -150,8 +152,10 @@ object WeatherService {
             if (deviceLoc != null) {
                 lat = deviceLoc.latitude
                 lon = deviceLoc.longitude
-                locName = resolveLocationName(context, lat, lon)
-                    ?: "%.2f, %.2f".format(Locale.US, lat, lon)
+                val resolved = resolveLocationName(context, lat, lon)
+                locName = resolved?.name ?: "%.2f, %.2f".format(Locale.US, lat, lon)
+                locDetail = resolved?.detail.orEmpty()
+                locDetailChanged = true
             }
         }
 
@@ -171,6 +175,7 @@ object WeatherService {
         }
 
         if (payload != null) {
+            if (locDetailChanged) AppPrefs.setLocationDetail(context, payload.cache.locationName, locDetail)
             AppPrefs.saveWeather(context, payload.cache)
             saveSevenDaysToPrefs(context, payload.dailyItems)
             if (payload.hourlyJson != "[]") {
@@ -229,22 +234,107 @@ object WeatherService {
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveLocationName(context: Context, lat: Double, lon: Double): String? {
+    private fun resolveLocationName(context: Context, lat: Double, lon: Double): ResolvedLocation? {
         return try {
             val geocoder = Geocoder(context, Locale("vi", "VN"))
-            val addresses = geocoder.getFromLocation(lat, lon, 1)
+            val addresses = geocoder.getFromLocation(lat, lon, 5)
             val addr = addresses?.firstOrNull() ?: return null
+
+            // TP.HCM: hiển thị theo phường/xã (đơn vị hành chính mới) -> "Phường Bến Nghé, TP. HCM"
+            val hcm = addresses.any { isHcmAddress(it) }
+            if (hcm) {
+                addresses.firstNotNullOfOrNull { hcmWardOf(it) }?.let {
+                    val short = "$it, TP. HCM"
+                    return ResolvedLocation(short, buildDetail(addr).ifBlank { short })
+                }
+            }
+
             val subAdmin = addr.subAdminArea
             val admin = addr.adminArea
             val locality = addr.locality
-            listOfNotNull(
+            val short = listOfNotNull(
                 locality?.takeIf { it.isNotBlank() },
                 subAdmin?.takeIf { it.isNotBlank() && it != locality },
                 admin?.takeIf { it.isNotBlank() }
             ).take(2).joinToString(", ").ifBlank { addr.featureName }
+            if (short.isNullOrBlank()) null
+            else ResolvedLocation(short, buildDetail(addr).ifBlank { short })
         } catch (_: Exception) {
             null
         }
+    }
+
+    private class ResolvedLocation(val name: String, val detail: String)
+
+    /**
+     * Địa chỉ chi tiết cho khung "Xem trước widget", ví dụ "Thôn 1, Nghị Đức, Lâm Đồng".
+     * Bỏ tên nước, mã bưu điện, plus code và tên quận/huyện/thị xã cũ (đã bỏ từ 1/7/2025).
+     */
+    private fun buildDetail(addr: android.location.Address): String {
+        val line = addr.getAddressLine(0)?.takeIf { it.isNotBlank() } ?: return ""
+        val raw = line.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val plusCode = Regex("^[A-Z0-9]{4,}\\+[A-Z0-9]*.*$")
+        val kept = raw.filterIndexed { i, part ->
+            val n = part.lowercase().replace(" ", "")
+            when {
+                n == "việtnam" || n == "vietnam" -> false
+                part.all { it.isDigit() } -> false
+                plusCode.matches(part) -> false
+                Regex("^(quận|huyện|thịxã|tx\\.)", RegexOption.IGNORE_CASE).containsMatchIn(n) -> false
+                // "Thành phố X" cấp huyện đã bỏ; chỉ giữ khi là cấp tỉnh (thành phần cuối trước tên nước)
+                n.startsWith("thànhphố") && i < raw.size - 2 -> false
+                else -> true
+            }
+        }.map {
+            if (it.lowercase().replace(" ", "").let { n -> n == "thànhphốhồchíminh" || n == "hồchíminh" }) "TP. HCM" else it
+        }
+        val deduped = mutableListOf<String>()
+        for (k in kept) if (deduped.lastOrNull() != k) deduped.add(k)
+        return deduped.joinToString(", ")
+    }
+
+    private val WARD_REGEX = Regex("^(phường|p\\.|xã|x\\.|đặc khu)\\s*(.+)$", RegexOption.IGNORE_CASE)
+    private val OLD_DISTRICT_REGEX =
+        Regex("^(quận|q\\.|huyện|h\\.|thị xã|tx\\.|thành phố|tp\\.?)\\s*", RegexOption.IGNORE_CASE)
+
+    private fun addressParts(addr: android.location.Address): List<String> {
+        val out = mutableListOf<String>()
+        listOf(addr.subLocality, addr.locality, addr.subAdminArea, addr.adminArea).forEach {
+            if (!it.isNullOrBlank()) out.add(it.trim())
+        }
+        for (i in 0..addr.maxAddressLineIndex) {
+            addr.getAddressLine(i)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.let { out.addAll(it) }
+        }
+        return out
+    }
+
+    private fun isHcmAddress(addr: android.location.Address): Boolean =
+        addressParts(addr).any {
+            val n = it.lowercase()
+            n.contains("hồ chí minh") || n.contains("ho chi minh") || n.contains("sài gòn") || n.contains("saigon")
+        }
+
+    /** Tìm tên phường/xã trong kết quả geocoder; trả về dạng chuẩn "Phường X" / "Xã X". */
+    private fun hcmWardOf(addr: android.location.Address): String? {
+        val parts = addressParts(addr)
+        // Ưu tiên thành phần có tiền tố Phường / Xã / Đặc khu
+        for (p in parts) {
+            val m = WARD_REGEX.matchEntire(p) ?: continue
+            val name = m.groupValues[2].trim()
+            if (name.isEmpty()) continue
+            val prefix = when (m.groupValues[1].lowercase()) {
+                "phường", "p." -> "Phường"
+                "xã", "x." -> "Xã"
+                else -> "Đặc khu"
+            }
+            return "$prefix $name"
+        }
+        // Dự phòng: subLocality không có tiền tố (và không phải tên quận/huyện cũ) -> coi là phường
+        val sub = addr.subLocality?.trim().orEmpty()
+        if (sub.isNotEmpty() && !OLD_DISTRICT_REGEX.containsMatchIn(sub) && !sub.lowercase().contains("hồ chí minh")) {
+            return "Phường $sub"
+        }
+        return null
     }
 
     private fun parseDailyForecastItems(daily: JSONObject?): List<DailyForecastItem> {

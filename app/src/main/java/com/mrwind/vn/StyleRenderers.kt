@@ -1019,7 +1019,9 @@ object Vietnam2Renderer : StyleRenderer {
         // Chip địa điểm: chấm màu chủ đề + "Nghị Đức, Lâm Đồng"
         views.setInt(R.id.w_vn2_dot, "setColorFilter", accent)
         val province = provinceOf(weather?.locationName.orEmpty())
-        views.setTextViewText(R.id.w_loc, if (province.isBlank()) d.location else "${d.location}, $province")
+        // TP.HCM: chip chỉ hiện "Phường X" (không kèm TP. HCM)
+        val isHcm = province.replace(" ", "").lowercase() in setOf("tp.hcm", "tphcm", "tp.hồchíminh", "thànhphốhồchíminh")
+        views.setTextViewText(R.id.w_loc, if (province.isBlank() || isHcm) d.location else "${d.location}, $province")
         views.setTextColor(R.id.w_loc, primary)
 
         // Giờ (TextClock tự chạy, serif đậm đặt trong layout): hai chữ số + dấu hai chấm cùng màu
