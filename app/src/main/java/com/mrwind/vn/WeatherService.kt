@@ -155,6 +155,10 @@ object WeatherService {
                 val resolved = resolveLocationName(context, lat, lon)
                 locName = resolved?.name ?: "%.2f, %.2f".format(Locale.US, lat, lon)
                 locDetail = resolved?.detail.orEmpty()
+                // Geocoder của máy thường chỉ tới cấp xã: bổ sung thôn/ấp/khu phố từ OpenStreetMap
+                (if (resolved != null) fetchSubAreaName(lat, lon, locDetail.ifBlank { locName }) else null)?.let { sub ->
+                    locDetail = if (locDetail.isBlank()) "$sub, $locName" else "$sub, $locDetail"
+                }
                 locDetailChanged = true
             }
         }
@@ -259,6 +263,40 @@ object WeatherService {
             ).take(2).joinToString(", ").ifBlank { addr.featureName }
             if (short.isNullOrBlank()) null
             else ResolvedLocation(short, buildDetail(addr).ifBlank { short })
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun normalizeAreaName(raw: String): String =
+        raw.trim().lowercase()
+            .replace(Regex("^(xã|phường|thị trấn|đặc khu|thôn|ấp|bản|buôn|khu phố|tổ dân phố|khóm)\\s+"), "")
+
+    /**
+     * Hỏi OpenStreetMap (Nominatim) tên thôn/ấp/bản/khu phố tại tọa độ. Trả về null nếu không có
+     * hoặc trùng với các phần đã có trong [existing] (ví dụ trùng tên xã).
+     */
+    private fun fetchSubAreaName(lat: Double, lon: Double, existing: String): String? {
+        return try {
+            val urlStr = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1" +
+                "&accept-language=vi&lat=${"%.6f".format(Locale.US, lat)}&lon=${"%.6f".format(Locale.US, lon)}"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 6000
+                readTimeout = 6000
+                setRequestProperty("User-Agent", "ThoiTietAmLich/1.0 (Android)")
+            }
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                return null
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val addr = JSONObject(body).optJSONObject("address") ?: return null
+            val have = existing.split(",").map { normalizeAreaName(it) }.toSet()
+            listOf("hamlet", "isolated_dwelling", "neighbourhood", "quarter", "village")
+                .mapNotNull { addr.optString(it, "").trim().takeIf { v -> v.isNotEmpty() } }
+                .firstOrNull { normalizeAreaName(it) !in have }
         } catch (_: Exception) {
             null
         }
