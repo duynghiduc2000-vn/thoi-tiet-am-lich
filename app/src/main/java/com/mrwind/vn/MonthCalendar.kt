@@ -122,7 +122,7 @@ private val MC_GREEN = Color(0xFF43A047)
 private val MC_TEAL = Color(0xFF00ACC1)
 private val MC_PINK = Color(0xFFEC407A)
 /** Màu chấm nhóm "Kỷ niệm" (khác các màu còn lại). */
-private val MC_ANNIV = Color(0xFFFF7043)
+private val MC_ANNIV = Color(0xFFC0CA33)
 private val MC_GOOD = Color(0xFF00C853)
 /** Màu icon nút đồng bộ khi đã có nguồn được gắn (màu chấm từng nguồn nằm ở syncColor() trong CalendarSync.kt). */
 private val MC_SYNC = Color(0xFF536DFE)

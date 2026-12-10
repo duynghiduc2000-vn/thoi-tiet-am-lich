@@ -742,7 +742,7 @@ internal object IcsParser {
 /** Màu chấm riêng của từng nguồn đồng bộ (lưới lịch, chip lọc, pop-up) — đổi màu ở đây nếu muốn. */
 internal fun syncColor(s: SyncSource): Color = when (s) {
     SyncSource.GOOGLE -> Color(0xFF2979FF)
-    SyncSource.MI -> Color(0xFFC0CA33)
+    SyncSource.MI -> Color(0xFFFF6700)
     SyncSource.ICS -> Color(0xFF90A4AE)
 }
 private val SYNC_RED = Color(0xFFE53935)
