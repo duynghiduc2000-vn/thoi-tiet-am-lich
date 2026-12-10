@@ -2,22 +2,14 @@
 <!-- Kiểu "Ô vòm" (4x3): hàng trên = vị trí (trái) + ngày dương (phải); giữa = ba ô cửa vòm Sáng / Trưa / Chiều
      (ảnh do ArchRenderer vẽ bằng WindowScene: ô buổi hiện tại viền màu chủ đề, hai ô kia mờ); nhãn dưới ô;
      hàng dưới = giờ serif đậm (trái) + âm lịch, thời tiết (phải).
-     Nền = kính (bg_w_arch_card) + loang màu chủ đề (w_arch_tint, ẩn khi Trong suốt). Ba ô cửa vẫn hiện khi Trong suốt.
+     Nền = kính của HPBD (bg_w_glass_soft), không thêm lớp nào. Ba ô cửa vẫn hiện khi Trong suốt.
      Ba ảnh ô cửa dùng weight + fitCenter: widget cao thấp thế nào ô cũng co giãn vừa khung, giữ tỉ lệ.
      Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép (KHÔNG dùng <View> trơn). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_w_arch_card">
-
-    <!-- Loang màu chủ đề phủ lên nền kính -->
-    <ImageView
-        android:id="@+id/w_arch_tint"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:src="@drawable/bg_w_arch_tint" />
+    android:background="@drawable/bg_w_glass_soft">
 
     <LinearLayout
         android:layout_width="match_parent"
