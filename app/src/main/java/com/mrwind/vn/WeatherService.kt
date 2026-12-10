@@ -156,7 +156,16 @@ object WeatherService {
                 locName = resolved?.name ?: "%.2f, %.2f".format(Locale.US, lat, lon)
                 locDetail = resolved?.detail.orEmpty()
                 // Geocoder của máy thường chỉ tới cấp xã: bổ sung thôn/ấp/khu phố từ OpenStreetMap
-                (if (resolved != null) fetchSubAreaName(lat, lon, locDetail.ifBlank { locName }) else null)?.let { sub ->
+                val osm = if (resolved != null) {
+                    fetchOsmPlace(lat, lon, locDetail.ifBlank { locName }, locName.substringBefore(",").trim())
+                } else null
+                // Có tên đầy đủ "Xã X" / "Phường X" từ OpenStreetMap thì thay vào để hiện đúng loại đơn vị
+                osm?.wardFull?.let { w ->
+                    val key = normalizeAreaName(w)
+                    locDetail = locDetail.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        .joinToString(", ") { if (normalizeAreaName(it) == key) w else it }
+                }
+                osm?.sub?.let { sub ->
                     locDetail = if (locDetail.isBlank()) "$sub, $locName" else "$sub, $locDetail"
                 }
                 locDetailChanged = true
@@ -247,10 +256,15 @@ object WeatherService {
             // TP.HCM: hiển thị theo phường/xã (đơn vị hành chính mới) -> "Phường Bến Nghé, TP. HCM"
             val hcm = addresses.any { isHcmAddress(it) }
             if (hcm) {
-                addresses.firstNotNullOfOrNull { hcmWardOf(it) }?.let {
-                    val short = "$it, TP. HCM"
-                    return ResolvedLocation(short, buildDetail(addr).ifBlank { short })
+                // Tên ngắn (widget, chip) của TP.HCM luôn là "Phường/Xã X, TP. HCM", không bao giờ là khu phố hay đường.
+                // Geocoder không có phường/xã thì hỏi thêm OpenStreetMap.
+                val ward = addresses.firstNotNullOfOrNull { hcmWardOf(it) }
+                    ?: fetchOsmPlace(lat, lon, "", "")?.wardFull
+                if (ward != null) {
+                    val short = "$ward, TP. HCM"
+                    return ResolvedLocation(short, ensureWard(buildDetail(addr), short))
                 }
+                return ResolvedLocation("TP. HCM", "TP. HCM")
             }
 
             val subAdmin = addr.subAdminArea
@@ -262,7 +276,7 @@ object WeatherService {
                 admin?.takeIf { it.isNotBlank() }
             ).take(2).joinToString(", ").ifBlank { addr.featureName }
             if (short.isNullOrBlank()) null
-            else ResolvedLocation(short, buildDetail(addr).ifBlank { short })
+            else ResolvedLocation(short, ensureWard(buildDetail(addr), short))
         } catch (_: Exception) {
             null
         }
@@ -276,7 +290,9 @@ object WeatherService {
      * Hỏi OpenStreetMap (Nominatim) tên thôn/ấp/bản/khu phố tại tọa độ. Trả về null nếu không có
      * hoặc trùng với các phần đã có trong [existing] (ví dụ trùng tên xã).
      */
-    private fun fetchSubAreaName(lat: Double, lon: Double, existing: String): String? {
+    private class OsmPlace(val sub: String?, val wardFull: String?)
+
+    private fun fetchOsmPlace(lat: Double, lon: Double, existing: String, wardShort: String): OsmPlace? {
         return try {
             val urlStr = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1" +
                 "&accept-language=vi&lat=${"%.6f".format(Locale.US, lat)}&lon=${"%.6f".format(Locale.US, lon)}"
@@ -292,14 +308,58 @@ object WeatherService {
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
-            val addr = JSONObject(body).optJSONObject("address") ?: return null
+            val root = JSONObject(body)
+            val addr = root.optJSONObject("address") ?: return null
+
+            // Thôn / ấp / khu phố
             val have = existing.split(",").map { normalizeAreaName(it) }.toSet()
-            listOf("hamlet", "isolated_dwelling", "neighbourhood", "quarter", "village")
+            val sub = listOf("hamlet", "isolated_dwelling", "neighbourhood", "quarter", "village")
                 .mapNotNull { addr.optString(it, "").trim().takeIf { v -> v.isNotEmpty() } }
                 .firstOrNull { normalizeAreaName(it) !in have }
+
+            // Tên đầy đủ có tiền tố của phường/xã (vd "Xã Nghị Đức"): tìm trong mọi trường địa chỉ và display_name
+            val wardKey = normalizeAreaName(wardShort)
+            val candidates = mutableListOf<String>()
+            val keys = addr.keys()
+            while (keys.hasNext()) {
+                addr.optString(keys.next(), "").trim().takeIf { it.isNotEmpty() }?.let { candidates.add(it) }
+            }
+            root.optString("display_name", "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                .let { candidates.addAll(it) }
+            val wardFull = candidates.firstNotNullOfOrNull { c ->
+                val m = WARD_REGEX.matchEntire(c) ?: return@firstNotNullOfOrNull null
+                if (wardKey.isNotEmpty() && normalizeAreaName(c) != wardKey) return@firstNotNullOfOrNull null
+                val prefix = when (m.groupValues[1].lowercase()) {
+                    "phường", "p." -> "Phường"
+                    "xã", "x." -> "Xã"
+                    else -> "Đặc khu"
+                }
+                "$prefix ${m.groupValues[2].trim()}"
+            }
+            if (sub == null && wardFull == null) null else OsmPlace(sub, wardFull)
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Đảm bảo địa chỉ chi tiết luôn có phường/xã (phần đầu của tên ngắn, ví dụ "Phường Bến Nghé").
+     * Geocoder đôi khi bỏ mất phường/xã hoặc trả tên không có chữ "Phường"/"Xã": khi đó thay bằng tên đầy đủ.
+     */
+    private fun ensureWard(detail: String, shortName: String): String {
+        val ward = shortName.substringBefore(",").trim()
+        if (detail.isBlank()) return shortName
+        if (ward.isEmpty()) return detail
+        val parts = detail.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        val key = normalizeAreaName(ward)
+        val at = parts.indexOfFirst { normalizeAreaName(it) == key }
+        if (at >= 0) {
+            parts[at] = ward
+        } else {
+            // chèn ngay trước tên tỉnh/thành (phần cuối) nếu có nhiều hơn 1 phần
+            parts.add(if (parts.size >= 2) parts.size - 1 else parts.size, ward)
+        }
+        return parts.joinToString(", ")
     }
 
     private class ResolvedLocation(val name: String, val detail: String)
@@ -369,7 +429,10 @@ object WeatherService {
         }
         // Dự phòng: subLocality không có tiền tố (và không phải tên quận/huyện cũ) -> coi là phường
         val sub = addr.subLocality?.trim().orEmpty()
-        if (sub.isNotEmpty() && !OLD_DISTRICT_REGEX.containsMatchIn(sub) && !sub.lowercase().contains("hồ chí minh")) {
+        val notWard = Regex("^(khu phố|kp\\.?|khu vực|khu|tổ|ấp|thôn|khóm|đường|hẻm|ngõ|phố)\\b", RegexOption.IGNORE_CASE)
+        if (sub.isNotEmpty() && !OLD_DISTRICT_REGEX.containsMatchIn(sub) && !notWard.containsMatchIn(sub) &&
+            !sub.lowercase().contains("hồ chí minh")
+        ) {
             return "Phường $sub"
         }
         return null

@@ -892,7 +892,7 @@ object VietnamRenderer : StyleRenderer {
         val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
             parts.dropLast(1)
         } else parts
-        return trimmed.getOrNull(1).orEmpty()
+        return VietnamMap.normalizeHcm(trimmed.getOrNull(1).orEmpty())
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
@@ -993,7 +993,7 @@ object Vietnam2Renderer : StyleRenderer {
         val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
             parts.dropLast(1)
         } else parts
-        return trimmed.getOrNull(1).orEmpty()
+        return VietnamMap.normalizeHcm(trimmed.getOrNull(1).orEmpty())
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
