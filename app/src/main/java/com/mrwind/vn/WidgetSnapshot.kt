@@ -113,7 +113,7 @@ data class WidgetSnapshot(
         }
 
         private fun shortLocation(raw: String): String =
-            VietnamMap.normalizeHcm(raw.trim().substringBefore(",").trim()).ifEmpty { "Chưa có vị trí" }
+            VietnamMap.abbreviateWard(VietnamMap.normalizeHcm(raw.trim().substringBefore(",").trim())).ifEmpty { "Chưa có vị trí" }
 
         // Quy đổi mã thời tiết sang emoji
         private fun emojiFor(code: Int, isDay: Boolean = true) = when (code) {

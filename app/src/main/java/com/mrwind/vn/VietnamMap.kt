@@ -280,8 +280,12 @@ object VietnamMap {
     /** Mọi cách ghi "Thành phố Hồ Chí Minh" / "TP. Hồ Chí Minh" / "Ho Chi Minh City" -> "TP. HCM" (dùng cho widget). */
     fun normalizeHcm(raw: String): String = HCM_REGEX.replace(raw) { "TP. HCM" }
 
+    /** "Phường Đông Hưng Thuận" -> "P. Đông Hưng Thuận" (tên phường dài dễ bị cắt trên widget). */
+    fun abbreviateWard(raw: String): String =
+        raw.replace(Regex("^phường\\s+", RegexOption.IGNORE_CASE), "P. ")
+
     /** Rút gọn địa danh: "Thành phố Hồ Chí Minh" -> "TP. Hồ Chí Minh", "Thị xã Sa Pa" -> "TX. Sa Pa". Dùng chung cho cả hai kiểu Việt Nam. */
-    fun shortenPlace(raw: String): String = normalizeHcm(raw).trim()
+    fun shortenPlace(raw: String): String = abbreviateWard(normalizeHcm(raw).trim())
         .replace(Regex("^(thành phố|tp\\.?)\\s+", RegexOption.IGNORE_CASE), "TP. ")
         .replace(Regex("^(thị xã|tx\\.?)\\s+", RegexOption.IGNORE_CASE), "TX. ")
 
