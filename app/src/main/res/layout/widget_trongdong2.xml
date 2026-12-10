@@ -99,20 +99,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:gravity="center_vertical"
+                    android:gravity="center"
                     android:orientation="horizontal">
 
-                    <TextView
+                    <!-- Số ngày lớn: Bitmap vẽ sẵn, canh giữa theo nét số (TextView bị lệch / cắt vì chiều cao dòng của font) -->
+                    <ImageView
                         android:id="@+id/w_td2_day"
                         android:layout_width="wrap_content"
                         android:layout_height="32dp"
-                        android:gravity="center_vertical"
-                        android:fontFamily="sans-serif-medium"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="10"
-                        android:textColor="#FFF0DC"
-                        android:textSize="36dp" />
+                        android:adjustViewBounds="true"
+                        android:scaleType="fitCenter" />
 
                     <LinearLayout
                         android:layout_width="wrap_content"
@@ -143,11 +139,10 @@
                             android:textSize="12dp" />
                     </LinearLayout>
 
-                    <!-- Đẩy chip âm lịch về mép phải -->
+                    <!-- Khoảng cách cố định giữa ngày dương và chip âm lịch (cả cụm canh giữa hàng). Muốn gần / xa hơn: sửa 10dp -->
                     <LinearLayout
-                        android:layout_width="0dp"
+                        android:layout_width="10dp"
                         android:layout_height="1dp"
-                        android:layout_weight="1"
                         android:orientation="vertical" />
 
                     <!-- Chip âm lịch: nền đặc nhuộm màu chủ đề -->
