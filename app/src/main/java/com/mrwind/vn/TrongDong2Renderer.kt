@@ -139,10 +139,10 @@ object TrongDong2Renderer : StyleRenderer {
     /** Nền chip âm lịch: viên thuốc đặc màu chủ đề vẽ sẵn bằng Bitmap (nhuộm drawable bằng setColorFilter không chắc hiện trên mọi launcher). */
     private fun chipFill(accent: Int): Bitmap {
         val w = 240
-        val h = 80
+        val h = 136 // cùng tỉ lệ với chip 2 hàng để bo góc không bị méo khi kéo giãn
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         Canvas(bmp).drawRoundRect(
-            RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f,
+            RectF(0f, 0f, w.toFloat(), h.toFloat()), 56f, 56f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 0xEB) }
         )
         return bmp
@@ -206,8 +206,12 @@ object TrongDong2Renderer : StyleRenderer {
 
         // Chip âm lịch "1/11 âm": nền đặc theo màu chủ đề, chữ tự chọn sáng / tối cho dễ đọc
         views.setImageViewBitmap(R.id.w_td2_chip_tint, chipFill(accent))
-        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} âm")
-        views.setTextColor(R.id.w_lunar_line, onAccent(accent))
+        val onChip = onAccent(accent)
+        views.setTextViewText(R.id.w_lunar_line, "Âm: ${d.lunarDay}/${d.lunarMonth}")
+        views.setTextColor(R.id.w_lunar_line, onChip)
+        views.setTextViewText(R.id.w_td2_canchi, d.lunarYear)
+        views.setTextColor(R.id.w_td2_canchi, onChip)
+        views.setViewVisibility(R.id.w_td2_canchi, if (d.lunarYear.isBlank()) View.GONE else View.VISIBLE)
 
         // Dự báo 3 ngày: hôm nay + 2 ngày tới. Chỉ icon (màu chủ đề) và nhiệt độ cao
         views.setInt(R.id.w_td2_div1, "setBackgroundColor", if (dark) 0x33000000 else 0x26FFFFFF)
