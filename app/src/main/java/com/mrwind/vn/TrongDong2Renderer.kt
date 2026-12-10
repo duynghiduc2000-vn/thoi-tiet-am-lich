@@ -136,6 +136,18 @@ object TrongDong2Renderer : StyleRenderer {
         return bmp
     }
 
+    /** Nền chip âm lịch: viên thuốc đặc màu chủ đề vẽ sẵn bằng Bitmap (nhuộm drawable bằng setColorFilter không chắc hiện trên mọi launcher). */
+    private fun chipFill(accent: Int): Bitmap {
+        val w = 240
+        val h = 80
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).drawRoundRect(
+            RectF(0f, 0f, w.toFloat(), h.toFloat()), h / 2f, h / 2f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(accent, 0xEB) }
+        )
+        return bmp
+    }
+
     /** Gán icon thời tiết hệ thống (ic_w_*) nhuộm màu; emoji lạ (sương mù, tuyết, đêm...) dùng icon mây. */
     private fun bindIcon(views: RemoteViews, imgId: Int, emoji: String, tint: Int) {
         val kind = WeatherRenderer.kindOf(emoji)
@@ -193,8 +205,7 @@ object TrongDong2Renderer : StyleRenderer {
         views.setTextColor(R.id.w_td2_mon, secondary)
 
         // Chip âm lịch "1/11 âm": nền đặc theo màu chủ đề, chữ tự chọn sáng / tối cho dễ đọc
-        views.setInt(R.id.w_td2_chip_tint, "setColorFilter", accent)
-        views.setInt(R.id.w_td2_chip_tint, "setImageAlpha", 235)
+        views.setImageViewBitmap(R.id.w_td2_chip_tint, chipFill(accent))
         views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} âm")
         views.setTextColor(R.id.w_lunar_line, onAccent(accent))
 
