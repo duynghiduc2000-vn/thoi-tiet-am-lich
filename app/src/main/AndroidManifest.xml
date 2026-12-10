@@ -80,6 +80,7 @@
         <!-- Widget kiểu "Âm lịch" -->
         <receiver
             android:name=".LunarHeroWidget"
+            android:label="Âm lịch"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -92,6 +93,7 @@
         <!-- Widget kiểu "Đồng hồ" -->
         <receiver
             android:name=".ClockHeroWidget"
+            android:label="Đồng hồ"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -104,6 +106,7 @@
         <!-- Widget kiểu "Đồng hồ 2" -->
         <receiver
             android:name=".Clock2Widget"
+            android:label="Đồng hồ 2"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -116,6 +119,7 @@
         <!-- Widget kiểu "Lịch tờ" -->
         <receiver
             android:name=".CalendarPageWidget"
+            android:label="Lịch tờ"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -128,6 +132,7 @@
         <!-- Widget kiểu "Lịch tờ 2" -->
         <receiver
             android:name=".CalendarPage2Widget"
+            android:label="Lịch tờ 2"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -140,6 +145,7 @@
         <!-- Widget kiểu "Tối giản" -->
         <receiver
             android:name=".MinimalWidget"
+            android:label="Tối giản"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -152,6 +158,7 @@
         <!-- Widget kiểu "Tối giản 2" -->
         <receiver
             android:name=".Minimal2Widget"
+            android:label="Tối giản 2"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -164,6 +171,7 @@
         <!-- Widget kiểu "Cổ điển" -->
         <receiver
             android:name=".ClassicWidget"
+            android:label="Cổ điển"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -178,6 +186,7 @@
         <!-- Widget kiểu "Mr.Wind" -->
         <receiver
             android:name=".MrWindWidget"
+            android:label="Mr.Wind"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -190,6 +199,7 @@
         <!-- Widget kiểu "HPBD" -->
         <receiver
             android:name=".HpbdWidget"
+            android:label="HPBD"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -202,6 +212,7 @@
         <!-- Widget kiểu "Aurora" -->
         <receiver
             android:name=".AuroraWidget"
+            android:label="Aurora"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -214,6 +225,7 @@
         <!-- Widget kiểu "Nền âm" -->
         <receiver
             android:name=".LunarBgWidget"
+            android:label="Nền âm"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -226,6 +238,7 @@
         <!-- Widget kiểu "Bento" -->
         <receiver
             android:name=".BentoWidget"
+            android:label="Bento"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -238,6 +251,7 @@
         <!-- Widget kiểu "Lịch tháng" -->
         <receiver
             android:name=".MonthCalendarWidget"
+            android:label="Lịch tháng"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -250,6 +264,7 @@
         <!-- Widget kiểu "Việt Nam" -->
         <receiver
             android:name=".VietnamWidget"
+            android:label="Việt Nam"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -262,6 +277,7 @@
         <!-- Widget kiểu "Việt Nam 2" (Hải đồ đêm) -->
         <receiver
             android:name=".Vietnam2Widget"
+            android:label="Việt Nam 2"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -274,6 +290,7 @@
         <!-- Widget kiểu "Việt Nam 3" (Bản đồ nhiệt độ) -->
         <receiver
             android:name=".Vietnam3Widget"
+            android:label="Việt Nam 3"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -286,6 +303,7 @@
         <!-- Widget kiểu "Trống đồng" -->
         <receiver
             android:name=".TrongDongWidget"
+            android:label="Trống đồng"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -298,6 +316,7 @@
         <!-- Widget kiểu "Cửa sổ" -->
         <receiver
             android:name=".WindowWidget"
+            android:label="Cửa sổ"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -310,6 +329,7 @@
         <!-- Widget kiểu "Thời tiết" -->
         <receiver
             android:name=".WeatherForecastWidget"
+            android:label="Thời tiết"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -322,6 +342,7 @@
         <!-- Widget kiểu "Gradient" -->
         <receiver
             android:name=".GradientWidget"
+            android:label="Gradient"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -334,6 +355,7 @@
         <!-- Widget kiểu "Tranh" -->
         <receiver
             android:name=".PaintingWidget"
+            android:label="Tranh"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -346,6 +368,7 @@
         <!-- Widget kiểu "Neon" -->
         <receiver
             android:name=".NeonWidget"
+            android:label="Neon"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -358,6 +381,7 @@
         <!-- Widget kiểu "Sự kiện" -->
         <receiver
             android:name=".EventWidget"
+            android:label="Sự kiện"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -370,6 +394,7 @@
         <!-- Widget kiểu "Giáng sinh" -->
         <receiver
             android:name=".XmasWidget"
+            android:label="Giáng sinh"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -382,6 +407,7 @@
         <!-- Widget kiểu "Giáng sinh 2" -->
         <receiver
             android:name=".Xmas2Widget"
+            android:label="Giáng sinh 2"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -394,6 +420,7 @@
         <!-- Widget kiểu "Rừng thông" -->
         <receiver
             android:name=".PineWidget"
+            android:label="Rừng thông"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -406,6 +433,7 @@
         <!-- Widget kiểu "Người tuyết" -->
         <receiver
             android:name=".SnowmanWidget"
+            android:label="Người tuyết"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -418,6 +446,7 @@
         <!-- Widget kiểu "Mã QR" -->
         <receiver
             android:name=".QrCodeWidget"
+            android:label="Mã QR"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
