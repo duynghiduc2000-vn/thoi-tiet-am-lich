@@ -25,6 +25,9 @@ import kotlin.math.roundToInt
  *      Mặt trời / mặt trăng đi theo một vòng cung trên bầu trời.
  *   2) THỜI TIẾT (mã thời tiết lưu trong app): quang đãng, ít mây, nhiều mây, sương mù, mưa phùn, mưa, dông, tuyết.
  *
+ * Dùng chung cho 2 kiểu: "Cửa sổ" (mặc định: ô 3:4, có thanh chia ô) và "Ô vòm" (ArchRenderer: ô thấp hơn, không thanh,
+ * viền / độ mờ tùy ô) nhờ các tham số tùy chọn của render(). Gọi như cũ thì kết quả y hệt trước đây.
+ *
  * Muốn chỉnh màu trời theo giờ: sửa bảng KEYS bên dưới (mỗi dòng = một mốc giờ).
  * Muốn đổi giờ mặt trời mọc / lặn: sửa SUN_RISE / SUN_SET.
  */
@@ -128,8 +131,22 @@ object WindowScene {
      * @param minuteOfDay   số phút từ 0h (giờ của máy, khớp với đồng hồ hiển thị)
      * @param weatherCode   mã thời tiết đã lưu trong app (Open-Meteo: 0 quang, 1-3 mây, 45/48 sương, 5x-6x mưa, 71-86 tuyết/mưa rào, 95-99 dông)
      */
-    fun render(accent: Int, minuteOfDay: Int, weatherCode: Int): Bitmap {
-        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+    fun render(
+        accent: Int,
+        minuteOfDay: Int,
+        weatherCode: Int,
+        /** Chiều cao ảnh (px). Mặc định 432 = ô cửa sổ 3:4; kiểu "Ô vòm" dùng ô thấp hơn (rộng : cao ≈ 0,85). */
+        height: Int = H,
+        /** false = bỏ thanh chia ô (kiểu "Ô vòm" không có thanh). */
+        bars: Boolean = true,
+        /** Màu viền khung. null = màu chủ đề (như cũ). */
+        frameColor: Int? = null,
+        /** Độ dày nét viền khung (px). Mặc định như cũ. */
+        frameWidth: Float = W * 0.014f,
+        /** 1 = rõ hẳn; nhỏ hơn = ô mờ đi (kiểu "Ô vòm" làm mờ các ô không phải "bây giờ"). */
+        alpha: Float = 1f
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val hour = (minuteOfDay.coerceIn(0, 1439)) / 60f
         val sky = skyAt(hour)
@@ -147,7 +164,7 @@ object WindowScene {
         val l = inset
         val t = inset
         val r = W - inset
-        val b = H - inset
+        val b = height - inset
         val h = b - t
         val w = r - l
         val arch = archPath(l, t, r, b)
@@ -277,29 +294,39 @@ object WindowScene {
         )
         c.drawRect(l, t, r, b, fill)
 
-        // 11) Thanh chia ô cửa: một thanh dọc giữa + một thanh ngang
-        val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = W * 0.011f
-            color = Color.argb(0xC4, Color.red(accent), Color.green(accent), Color.blue(accent))
+        // 11) Thanh chia ô cửa: một thanh dọc giữa + một thanh ngang (kiểu "Ô vòm" bỏ qua)
+        if (bars) {
+            val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = W * 0.011f
+                color = Color.argb(0xC4, Color.red(accent), Color.green(accent), Color.blue(accent))
+            }
+            val cx = (l + r) / 2f
+            val hy = t + h * 0.585f
+            c.drawLine(cx, t, cx, b, bar)
+            c.drawLine(l, hy, r, hy, bar)
         }
-        val cx = (l + r) / 2f
-        val hy = t + h * 0.585f
-        c.drawLine(cx, t, cx, b, bar)
-        c.drawLine(l, hy, r, hy, bar)
 
         c.restore()
 
         // 12) Khung cửa viền màu chủ đề (nét viền che luôn mép cắt của vòm)
         val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = W * 0.014f
+            strokeWidth = frameWidth
             strokeJoin = Paint.Join.ROUND
-            color = Color.argb(0xE6, Color.red(accent), Color.green(accent), Color.blue(accent))
+            color = frameColor ?: Color.argb(0xE6, Color.red(accent), Color.green(accent), Color.blue(accent))
         }
         c.drawPath(arch, frame)
 
-        return bmp
+        // 13) Làm mờ cả ô (kể cả viền) nếu alpha < 1: vẽ ảnh vừa xong lên ảnh mới với độ trong suốt
+        if (alpha >= 0.999f) return bmp
+        val out = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888)
+        val fadeA = (255 * alpha.coerceIn(0f, 1f)).roundToInt()
+        val fade = Paint(Paint.FILTER_BITMAP_FLAG)
+        fade.alpha = fadeA
+        Canvas(out).drawBitmap(bmp, 0f, 0f, fade)
+        bmp.recycle()
+        return out
     }
 
     // ---------------------------------------------------------------------------------

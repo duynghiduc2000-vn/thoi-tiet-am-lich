@@ -272,8 +272,20 @@ object VietnamMap {
         return p
     }
 
+    private val HCM_REGEX = Regex(
+        "(thành phố|thanh pho|tp\\.?)?\\s*h[oồ]\\s*ch[ií]\\s*minh(\\s*city)?",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** Mọi cách ghi "Thành phố Hồ Chí Minh" / "TP. Hồ Chí Minh" / "Ho Chi Minh City" -> "TP. HCM" (dùng cho widget). */
+    fun normalizeHcm(raw: String): String = HCM_REGEX.replace(raw) { "TP. HCM" }
+
+    /** "Phường Đông Hưng Thuận" -> "P. Đông Hưng Thuận" (tên phường dài dễ bị cắt trên widget). */
+    fun abbreviateWard(raw: String): String =
+        raw.replace(Regex("^phường\\s+", RegexOption.IGNORE_CASE), "P. ")
+
     /** Rút gọn địa danh: "Thành phố Hồ Chí Minh" -> "TP. Hồ Chí Minh", "Thị xã Sa Pa" -> "TX. Sa Pa". Dùng chung cho cả hai kiểu Việt Nam. */
-    fun shortenPlace(raw: String): String = raw.trim()
+    fun shortenPlace(raw: String): String = abbreviateWard(normalizeHcm(raw).trim())
         .replace(Regex("^(thành phố|tp\\.?)\\s+", RegexOption.IGNORE_CASE), "TP. ")
         .replace(Regex("^(thị xã|tx\\.?)\\s+", RegexOption.IGNORE_CASE), "TX. ")
 
@@ -813,6 +825,28 @@ object VietnamMap {
         return lerpColor(T_STOP_C[i], T_STOP_C[i + 1], f)
     }
 
+    // Bảng màu LƯỢNG MƯA (mm, bản đồ mưa của Việt Nam 3): 0 xám nhạt -> mưa nhẹ xanh nhạt -> vừa xanh đậm -> to tím. >= 20 mm giữ tím.
+    private val R_STOP_T = doubleArrayOf(0.0, 1.0, 5.0, 12.0, 20.0)
+    private val R_STOP_C = intArrayOf(
+        0xFF8A97A6.toInt(), 0xFF7FD6FF.toInt(), 0xFF2E8BFF.toInt(), 0xFF2A4FD8.toInt(), 0xFF9B4DFF.toInt()
+    )
+
+    fun rainColor(mm: Double): Int {
+        if (mm.isNaN() || mm <= R_STOP_T.first()) return R_STOP_C.first()
+        if (mm >= R_STOP_T.last()) return R_STOP_C.last()
+        var i = 0
+        while (i < R_STOP_T.size - 2 && mm > R_STOP_T[i + 1]) i++
+        val f = ((mm - R_STOP_T[i]) / (R_STOP_T[i + 1] - R_STOP_T[i])).toFloat()
+        return lerpColor(R_STOP_C[i], R_STOP_C[i + 1], f)
+    }
+
+    /** "0 mm", "0,4 mm", "12 mm": dưới 10 mm lấy 1 số lẻ, từ 10 mm làm tròn. */
+    private fun rainText(mm: Double): String = when {
+        mm < 0.05 -> "0 mm"
+        mm < 10.0 -> String.format(java.util.Locale("vi", "VN"), "%.1f mm", mm)
+        else -> "${mm.roundToInt()} mm"
+    }
+
     private class HeatDot(val x: Float, val y: Float, val color: Int)
 
     /** Một lượt box blur theo một đường (ARGB nhân alpha sẵn, ngoài ảnh coi là trong suốt). */
@@ -921,10 +955,12 @@ object VietnamMap {
      * @param lat,lon  vị trí người dùng (null hoặc ngoài bản đồ => không ghim)
      * @param userTemp nhiệt độ hiện tại tại vị trí người dùng (null => ghim không nhãn, không vào lớp nhiệt)
      * @param darkText true khi widget Trong suốt + Chữ tối (nét và chữ đổi sang tông tối)
+     * @param rain     true = BẢN ĐỒ MƯA: cùng hình nhưng tô theo lượng mưa (TempPoint.rain, mm), nhãn ghim "x mm",
+     *                 chú giải "0 mm - 20+ mm". Lượng mưa ở ghim lấy theo điểm đo gần nhất. false = bản đồ nhiệt như cũ.
      */
     fun renderTemperature(
         context: Context, accent: Int, points: List<TempPoint>, lat: Double?, lon: Double?, userTemp: Double?,
-        name: String, darkText: Boolean
+        name: String, darkText: Boolean, rain: Boolean = false
     ): Bitmap {
         val g = geo(context)
         val bmp = Bitmap.createBitmap(TW, TH, Bitmap.Config.ARGB_8888)
@@ -956,6 +992,16 @@ object VietnamMap {
         val userY = if (lat != null) ty(lat) else 0f
         val onMap = isOnMap(lat, lon) && userX in 6f..(TW - 6f) && userY in 6f..maxBottom
 
+        // Giá trị tại ghim: nhiệt độ hiện tại, hoặc (bản đồ mưa) lượng mưa của điểm đo gần nhất
+        val userVal: Double? = if (!rain) userTemp else if (onMap && lat != null && lon != null && hasData) {
+            points.minByOrNull { p ->
+                val dy = p.lat - lat
+                val dx = (p.lon - lon) * COS15
+                dx * dx + dy * dy
+            }?.rain
+        } else null
+        fun colorOf(v: Double): Int = if (rain) rainColor(v) else tempColor(v)
+
         // ---- 1. Mặt nạ + đáy: hình Việt Nam trắng 8% ----
         val mask = landMaskT(context, g)
         c.drawBitmap(mask, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
@@ -965,8 +1011,8 @@ object VietnamMap {
         // ---- 2. Lớp nhiệt: tròn bán kính 2° -> Gaussian blur -> cắt theo đường viền đất liền ----
         if (hasData) {
             val dots = ArrayList<HeatDot>()
-            for (p in points.sortedByDescending { it.lat }) dots.add(HeatDot(tx(p.lon), ty(p.lat), tempColor(p.temp)))
-            if (onMap && userTemp != null) dots.add(HeatDot(userX, userY, tempColor(userTemp)))
+            for (p in points.sortedByDescending { it.lat }) dots.add(HeatDot(tx(p.lon), ty(p.lat), colorOf(if (rain) p.rain else p.temp)))
+            if (onMap && userVal != null) dots.add(HeatDot(userX, userY, colorOf(userVal)))
             val small = heatBitmap(dots)
             val layer = Bitmap.createBitmap(TW, TH, Bitmap.Config.ARGB_8888)
             val lc = Canvas(layer)
@@ -1045,8 +1091,8 @@ object VietnamMap {
 
         // ---- 5. Nhãn số: nhãn vị trí người dùng trước (ưu tiên), rồi 3 thành phố ----
         run {
-            if (hasData && onMap && userTemp != null) {
-                val t = "${userTemp.roundToInt()}°"
+            if (hasData && onMap && userVal != null) {
+                val t = if (rain) rainText(userVal) else "${userVal.roundToInt()}°"
                 val w = txt.measureText(t)
                 val gap = 9f * TU
                 val x = userX; val y = userY
@@ -1083,16 +1129,20 @@ object VietnamMap {
 
         // ---- 7. Chú giải: thanh bo tròn cao 6, dài 110, đúng dải màu; hai đầu "15°" và "35°" ----
         if (hasData) {
-            val pos = FloatArray(T_STOP_T.size) { ((T_STOP_T[it] - 15.0) / 20.0).toFloat() }
+            val legStopT = if (rain) R_STOP_T else T_STOP_T
+            val legStopC = if (rain) R_STOP_C else T_STOP_C
+            val legMin = legStopT.first()
+            val legSpan = legStopT.last() - legMin
+            val pos = FloatArray(legStopT.size) { ((legStopT[it] - legMin) / legSpan).toFloat() }
             c.drawRoundRect(
                 RectF(legLeft, legBarTop, legRight, legBarBottom), barH / 2f, barH / 2f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(legLeft, 0f, legRight, 0f, T_STOP_C, pos, Shader.TileMode.CLAMP)
+                    shader = LinearGradient(legLeft, 0f, legRight, 0f, legStopC, pos, Shader.TileMode.CLAMP)
                 }
             )
             val legPaint = Paint(txt).apply { color = withAlpha(ink, 0xCC) }
-            c.drawText("15°", legLeft, legLabelBase, legPaint.apply { textAlign = Paint.Align.LEFT })
-            c.drawText("35°", legRight, legLabelBase, legPaint.apply { textAlign = Paint.Align.RIGHT })
+            c.drawText(if (rain) "0 mm" else "15°", legLeft, legLabelBase, legPaint.apply { textAlign = Paint.Align.LEFT })
+            c.drawText(if (rain) "20+ mm" else "35°", legRight, legLabelBase, legPaint.apply { textAlign = Paint.Align.RIGHT })
         }
         return bmp
     }

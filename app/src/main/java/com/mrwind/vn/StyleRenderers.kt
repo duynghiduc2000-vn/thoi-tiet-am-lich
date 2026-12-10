@@ -113,6 +113,15 @@ object WidgetBgPrefs {
             .edit().putBoolean("todo_mode_${style.name}", value).apply()
     }
 
+    // ---- Nút "B.đồ mưa" dưới widget: false = bản đồ nhiệt (mặc định), true = bản đồ mưa. Hiện chỉ Việt Nam 3 dùng. ----
+    fun isRainMap(context: Context, style: WidgetStyle): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean("rain_map_${style.name}", false)
+
+    fun setRainMap(context: Context, style: WidgetStyle, value: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("rain_map_${style.name}", value).apply()
+    }
+
     // ---- Chữ tối (cho hình nền sáng). Chỉ có tác dụng khi widget đang ở chế độ Trong suốt. ----
     private fun darkKey(style: WidgetStyle) = "dark_text_${style.name}"
     private fun touchedKey(style: WidgetStyle) = "dark_text_touched_${style.name}"
@@ -892,7 +901,7 @@ object VietnamRenderer : StyleRenderer {
         val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
             parts.dropLast(1)
         } else parts
-        return trimmed.getOrNull(1).orEmpty()
+        return VietnamMap.normalizeHcm(trimmed.getOrNull(1).orEmpty())
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
@@ -993,7 +1002,7 @@ object Vietnam2Renderer : StyleRenderer {
         val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
             parts.dropLast(1)
         } else parts
-        return trimmed.getOrNull(1).orEmpty()
+        return VietnamMap.normalizeHcm(trimmed.getOrNull(1).orEmpty())
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
@@ -1060,6 +1069,8 @@ object Vietnam2Renderer : StyleRenderer {
 // Trái trên: chip vị trí, giờ serif lớn, ngày dương, âm lịch (vàng kem). Trái dưới: thẻ thời tiết.
 // Nửa phải: bản đồ nhiệt (VietnamMap.renderTemperature) từ dữ liệu NationalTemps (cập nhật mỗi lần đồng bộ,
 // lỗi mạng thì giữ lần trước, chưa có thì chỉ hình bản đồ trắng mờ) + ghim vị trí + chú giải 15°-35°.
+// Nút "B.đồ mưa" dưới khung xem trước (WidgetBgPrefs.isRainMap) đổi bản đồ nhiệt sang BẢN ĐỒ MƯA: cùng hình, tô theo
+// lượng mưa hiện tại (mm) của các điểm đo, chú giải 0 mm - 20+ mm.
 // Chọn "Trong suốt" thì chỉ bỏ nền, bản đồ vẫn giữ.
 // =====================================================================================
 object Vietnam3Renderer : StyleRenderer {
@@ -1131,7 +1142,8 @@ object Vietnam3Renderer : StyleRenderer {
             VietnamMap.renderTemperature(
                 context, accent, points,
                 if (onMap) lat else null, if (onMap) lon else null,
-                parseTemp(weather?.currentTemp), d.location, dark
+                parseTemp(weather?.currentTemp), d.location, dark,
+                rain = WidgetBgPrefs.isRainMap(context, WidgetStyle.VIETNAM3)
             )
         )
         attachMapClick(context, views, R.id.w_map_hit, lat, lon, 7013)
