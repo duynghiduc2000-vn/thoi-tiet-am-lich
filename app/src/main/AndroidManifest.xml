@@ -313,6 +313,19 @@
                 android:resource="@xml/widget_trongdong_info" />
         </receiver>
 
+        <!-- Widget kiểu "Trống Đồng 2" -->
+        <receiver
+            android:name=".TrongDong2Widget"
+            android:label="Trống Đồng 2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_trongdong2_info" />
+        </receiver>
+
         <!-- Widget kiểu "Cửa sổ" -->
         <receiver
             android:name=".WindowWidget"
