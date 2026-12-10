@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chip ngày âm của Trống Đồng 2: viên thuốc đặc màu trắng, renderer nhuộm theo màu chủ đề bằng setColorFilter
+     (xem w_td2_chip_tint). Chỉ có phần tô, không viền. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+    <corners android:radius="50dp" />
+</shape>

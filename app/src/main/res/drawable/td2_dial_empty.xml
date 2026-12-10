@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Mặt số" trong suốt cho AnalogClock của widget Trống Đồng 2. Mặt trống thật được vẽ bằng Bitmap ở TrongDong2Renderer.
+     Kích thước 400dp LỚN hơn mọi khung widget để AnalogClock luôn tự thu nhỏ cho vừa khung, kim thu nhỏ cùng tỉ lệ. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <size android:width="400dp" android:height="400dp" />
+    <solid android:color="#00000000" />
+</shape>

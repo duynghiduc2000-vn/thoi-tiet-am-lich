@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kim giờ Trống Đồng 2 bản chữ tối (nâu sẫm, viền sáng). Vẽ trong khung 400x400, tâm (200,200), hướng lên 12 giờ. Viền ngoài giúp kim đọc rõ trên hoa văn trống. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="400dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <path
+        android:pathData="M200,200 L200,108"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="18" />
+    <path
+        android:pathData="M200,200 L200,108"
+        android:strokeColor="#FF2A1E18"
+        android:strokeLineCap="round"
+        android:strokeWidth="10" />
+</vector>
