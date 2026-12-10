@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Số mới: chờ số cũ gập xong (startOffset = thời lượng classic_flip_out) rồi bung ra từ giữa thẻ.
+     Trong lúc chờ, view giữ trạng thái đầu (cao 0) nên không bị hiện sớm. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fillAfter="true"
+    android:shareInterpolator="false">
+    <scale
+        android:duration="260"
+        android:fromXScale="1.0"
+        android:fromYScale="0.0"
+        android:interpolator="@android:anim/decelerate_interpolator"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:startOffset="220"
+        android:toXScale="1.0"
+        android:toYScale="1.0" />
+    <alpha
+        android:duration="260"
+        android:fromAlpha="0.2"
+        android:interpolator="@android:anim/decelerate_interpolator"
+        android:startOffset="220"
+        android:toAlpha="1.0" />
+</set>
