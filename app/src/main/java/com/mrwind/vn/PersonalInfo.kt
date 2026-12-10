@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -451,10 +452,14 @@ internal fun PersonalInfoSection(
     var bankAccount by remember { mutableStateOf(saved?.bankAccount ?: "") }
     var bankHolder by remember { mutableStateOf(saved?.bankHolder ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    // Ngày sinh nhập bằng 3 ô: ngày / tháng / năm (giữ chuỗi để gõ dở không bị mất số 0)
+    var dayText by remember { mutableStateOf(if (saved != null && (saved?.day ?: 0) > 0) saved!!.day.toString() else "") }
+    var monthText by remember { mutableStateOf(if (saved != null && (saved?.month ?: 0) > 0) saved!!.month.toString() else "") }
+    var yearText by remember { mutableStateOf(if (saved != null && (saved?.year ?: 0) > 0) saved!!.year.toString() else "") }
+    val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val hasDate = day in 1..31 && month in 1..12 && year > 0
+    val hasDate = day in 1..31 && month in 1..12 && year in 1900..2200
     val nameKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
 
     CollapsibleSectionCard(
@@ -515,36 +520,52 @@ internal fun PersonalInfoSection(
 
             // ----- Ngày tháng năm sinh -----
             Text("Ngày tháng năm sinh", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-            GlassInputCard(
-                palette = palette,
-                accentColor = accentColor,
-                cornerRadius = 14.dp,
-                onClick = if (locked) null else ({ showDatePicker = true }),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 14.dp)
-                ) {
-                    Icon(
-                        Icons.Default.DateRange,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        if (hasDate) {
-                            "${day.toString().padStart(2, '0')}/${month.toString().padStart(2, '0')}/$year"
-                        } else {
-                            "Chọn ngày sinh"
-                        },
-                        color = if (hasDate) palette.textPrimary else palette.textSecondary,
-                        fontWeight = if (hasDate) FontWeight.SemiBold else FontWeight.Normal
-                    )
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                GlassInputField(
+                    value = dayText,
+                    onValueChange = {
+                        dayText = it.filter { c -> c.isDigit() }.take(2)
+                        day = dayText.toIntOrNull() ?: 0
+                        error = null
+                    },
+                    accentColor = accentColor,
+                    palette = palette,
+                    enabled = !locked,
+                    singleLine = true,
+                    keyboardOptions = numberKeyboard,
+                    label = { Text("Ngày", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1f)
+                )
+                GlassInputField(
+                    value = monthText,
+                    onValueChange = {
+                        monthText = it.filter { c -> c.isDigit() }.take(2)
+                        month = monthText.toIntOrNull() ?: 0
+                        error = null
+                    },
+                    accentColor = accentColor,
+                    palette = palette,
+                    enabled = !locked,
+                    singleLine = true,
+                    keyboardOptions = numberKeyboard,
+                    label = { Text("Tháng", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1f)
+                )
+                GlassInputField(
+                    value = yearText,
+                    onValueChange = {
+                        yearText = it.filter { c -> c.isDigit() }.take(4)
+                        year = yearText.toIntOrNull() ?: 0
+                        error = null
+                    },
+                    accentColor = accentColor,
+                    palette = palette,
+                    enabled = !locked,
+                    singleLine = true,
+                    keyboardOptions = numberKeyboard,
+                    label = { Text("Năm", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1.4f)
+                )
             }
 
             // ----- Giới tính -----
@@ -700,7 +721,8 @@ internal fun PersonalInfoSection(
                         val g = gender
                         when {
                             firstName.isBlank() -> error = "Vui lòng nhập tên của bạn."
-                            !hasDate -> error = "Vui lòng chọn ngày tháng năm sinh."
+                            !hasDate -> error = "Vui lòng nhập đủ ngày, tháng, năm sinh (năm gồm 4 chữ số)."
+                            isFutureBirth(day, month, year) -> error = "Ngày sinh không được ở tương lai."
                             g == null -> error = "Vui lòng chọn giới tính."
                             // QR ngân hàng: để trống cả ba hoặc điền đủ và hợp lệ
                             (bankBin.isNotEmpty() || bankAccount.isNotEmpty() || bankHolder.isNotBlank()) &&
@@ -801,6 +823,9 @@ internal fun PersonalInfoSection(
                             day = 0
                             month = 0
                             year = 0
+                            dayText = ""
+                            monthText = ""
+                            yearText = ""
                             gender = null
                             hobbies = ""
                             bio = ""
@@ -825,32 +850,12 @@ internal fun PersonalInfoSection(
             }
         }
     }
+}
 
-    if (showDatePicker) {
-        val today = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
-        val maxDate = Triple(
-            today.get(Calendar.YEAR),
-            today.get(Calendar.MONTH) + 1,
-            today.get(Calendar.DAY_OF_MONTH)
-        )
-        LiquidGlassDialog(palette = palette, onDismissRequest = { showDatePicker = false }) {
-            GlassDatePickerContent(
-                palette = palette,
-                accent = accentColor,
-                year = if (hasDate) year else 2000,
-                month = if (hasDate) month else 1,
-                day = if (hasDate) day else 1,
-                title = "🎂 Ngày sinh của bạn",
-                maxDate = maxDate,
-                onCancel = { showDatePicker = false },
-                onConfirm = { y, m, d ->
-                    showDatePicker = false
-                    year = y
-                    month = m
-                    day = d
-                    error = null
-                }
-            )
-        }
-    }
+/** true nếu ngày sinh nằm sau hôm nay (giờ Việt Nam). */
+private fun isFutureBirth(day: Int, month: Int, year: Int): Boolean {
+    val t = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    val key = year * 10000 + month * 100 + day
+    val todayKey = t.get(Calendar.YEAR) * 10000 + (t.get(Calendar.MONTH) + 1) * 100 + t.get(Calendar.DAY_OF_MONTH)
+    return key > todayKey
 }

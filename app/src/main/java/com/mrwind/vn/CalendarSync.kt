@@ -63,7 +63,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 // ============================================================
-// ĐỒNG BỘ LỊCH NGOÀI (Google / Mi / file .ics)
+// ĐỒNG BỘ LỊCH NGOÀI (Google / Xiaomi / file .ics)
 // ------------------------------------------------------------
 // - Google + Mi : đọc từ Lịch của hệ thống (CalendarContract). Khi người dùng đã đăng nhập tài khoản
 //                 và bật đồng bộ Lịch trong Cài đặt máy, sự kiện của tài khoản đó nằm sẵn trong
@@ -76,7 +76,7 @@ import java.util.TimeZone
 
 enum class SyncSource(val label: String) {
     GOOGLE("Tài khoản Google"),
-    MI("Tài khoản Mi"),
+    MI("Tài khoản Xiaomi"),
     ICS("File .ics")
 }
 
@@ -795,7 +795,7 @@ internal fun McSyncSheet(
                     "Chưa thấy tài khoản Google nào có lịch trên máy. Vào Cài đặt > Tài khoản > Google, " +
                         "đăng nhập và bật đồng bộ \"Lịch\", rồi thử lại."
                 } else {
-                    "Chưa thấy tài khoản Mi nào có lịch trên máy. Vào Cài đặt > Tài khoản Xiaomi, " +
+                    "Chưa thấy tài khoản Xiaomi nào có lịch trên máy. Vào Cài đặt > Tài khoản Xiaomi, " +
                         "đăng nhập và bật đồng bộ \"Lịch\", rồi thử lại."
                 }
                 accs.size == 1 -> link(src, accs[0])
@@ -954,7 +954,7 @@ internal fun McSyncSheet(
                 Text(it, color = palette.popupTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
             Text(
-                "• Google / Mi: đọc từ Lịch của máy (cần quyền Lịch, chỉ đọc, không sửa gì). " +
+                "• Google / Xiaomi: đọc từ Lịch của máy (cần quyền Lịch, chỉ đọc, không sửa gì). " +
                     "Lịch nào bạn ẩn trong app Lịch của máy thì ở đây cũng ẩn.\n" +
                     "• File .ics: là bản chụp tại lúc chọn file; muốn cập nhật hãy xóa rồi chọn lại.",
                 color = palette.popupTextSecondary.copy(alpha = 0.85f),

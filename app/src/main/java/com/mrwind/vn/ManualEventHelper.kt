@@ -344,7 +344,7 @@ object ManualEventHelper {
     }
 
     /** Các ngày (khóa yyyy-MM-dd) có sự kiện thủ công trong khoảng [fromKey, toKey] – vẽ chấm trên lưới lịch. */
-    fun dayKeysBetween(context: Context, fromKey: String, toKey: String): Set<String> {
+    fun dayKeysBetween(context: Context, fromKey: String, toKey: String, anniversary: Boolean = false): Set<String> {
         fun parse(k: String, endOfDay: Boolean): Long? {
             val p = k.split("-")
             if (p.size != 3) return null
@@ -367,7 +367,9 @@ object ManualEventHelper {
         purgeExpired(context)
         val keyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = tz() }
         val keys = mutableSetOf<String>()
-        loadAll(context).flatMap { occurrencesInRange(it, from, to) }.forEach { occ ->
+        loadAll(context)
+            .filter { (it.kind == "anniversary") == anniversary }
+            .flatMap { occurrencesInRange(it, from, to) }.forEach { occ ->
             val endIncl = if (occ.endMillis > occ.startMillis) occ.endMillis - 1 else occ.endMillis
             val c = cal(maxOf(occ.startMillis, from))
             val last = minOf(endIncl, to)

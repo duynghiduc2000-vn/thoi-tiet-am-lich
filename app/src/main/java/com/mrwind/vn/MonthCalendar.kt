@@ -121,6 +121,8 @@ private val MC_PURPLE = Color(0xFFAB47BC)
 private val MC_GREEN = Color(0xFF43A047)
 private val MC_TEAL = Color(0xFF00ACC1)
 private val MC_PINK = Color(0xFFEC407A)
+/** Màu chấm nhóm "Kỷ niệm" (khác các màu còn lại). */
+private val MC_ANNIV = Color(0xFFFF7043)
 private val MC_GOOD = Color(0xFF00C853)
 /** Màu icon nút đồng bộ khi đã có nguồn được gắn (màu chấm từng nguồn nằm ở syncColor() trong CalendarSync.kt). */
 private val MC_SYNC = Color(0xFF536DFE)
@@ -131,7 +133,8 @@ private const val MC_GREAT_MIN = 75
 
 private val MC_FILTERS = listOf(
     McMarker.HOLIDAY to "Ngày lễ",
-    McMarker.MEMORIAL to "Giỗ / Sự kiện",
+    McMarker.MEMORIAL to "Sự kiện",
+    McMarker.ANNIVERSARY to "Kỷ niệm",
     McMarker.BIRTHDAY to "Sinh nhật",
     McMarker.HOANG_DAO to "Hoàng đạo",
     McMarker.TIET_KHI to "Tiết khí"
@@ -152,7 +155,7 @@ private fun mcSyncMarker(s: SyncSource): McMarker = when (s) {
 
 private fun mcSyncChipLabel(s: SyncSource): String = when (s) {
     SyncSource.GOOGLE -> "Google"
-    SyncSource.MI -> "Mi"
+    SyncSource.MI -> "Xiaomi"
     SyncSource.ICS -> "File .ics"
 }
 
@@ -186,7 +189,7 @@ data class McDate(val year: Int, val month: Int, val day: Int) {
     }
 }
 
-enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY, SYNC_GOOGLE, SYNC_MI, SYNC_ICS }
+enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY, SYNC_GOOGLE, SYNC_MI, SYNC_ICS, ANNIVERSARY }
 
 /** Ngày sinh + giới tính dùng để chấm điểm ngày tốt (lưu trong McPrefs). */
 data class McBirthProfile(val day: Int, val month: Int, val year: Int, val isMale: Boolean)
@@ -294,6 +297,7 @@ private fun mcMarkerColor(m: McMarker): Color = when (m) {
     McMarker.HOANG_DAO -> MC_GREEN
     McMarker.TIET_KHI -> MC_TEAL
     McMarker.BIRTHDAY -> MC_PINK
+    McMarker.ANNIVERSARY -> MC_ANNIV
     McMarker.SYNC_GOOGLE -> syncColor(SyncSource.GOOGLE)
     McMarker.SYNC_MI -> syncColor(SyncSource.MI)
     McMarker.SYNC_ICS -> syncColor(SyncSource.ICS)
@@ -466,7 +470,7 @@ class McEngine(context: Context) {
         }
         for (ev in memorials) {
             if (ev.lunarDay == lunar.day && ev.lunarMonth == lunar.month && ev.isLeapMonth == lunar.isLeap) {
-                events.add(McEventLine(ev.title, McMarker.MEMORIAL))
+                events.add(McEventLine(ev.title, McMarker.ANNIVERSARY))
             }
         }
 
@@ -485,6 +489,7 @@ class McEngine(context: Context) {
         // Mùng 1 / Rằm: không còn chấm màu trên lưới (vẫn hiện số Âm màu cam + dòng sự kiện)
         if (events.any { it.marker == McMarker.HOLIDAY }) markers.add(McMarker.HOLIDAY)
         if (events.any { it.marker == McMarker.MEMORIAL }) markers.add(McMarker.MEMORIAL)
+        if (events.any { it.marker == McMarker.ANNIVERSARY }) markers.add(McMarker.ANNIVERSARY)
         if (events.any { it.marker == McMarker.BIRTHDAY }) markers.add(McMarker.BIRTHDAY)
         if (isHoangDao) markers.add(McMarker.HOANG_DAO)
         if (solarTerm != null) markers.add(McMarker.TIET_KHI)
@@ -1047,7 +1052,10 @@ private fun McMonthGrid(
     val context = LocalContext.current
     val cells = remember(year, month) { mcMonthGrid(year, month) }
     val manualKeys = remember(year, month, manualRefresh) {
-        ManualEventHelper.dayKeysBetween(context, cells.first().key(), cells.last().key())
+        ManualEventHelper.dayKeysBetween(context, cells.first().key(), cells.last().key(), anniversary = false)
+    }
+    val annivKeys = remember(year, month, manualRefresh) {
+        ManualEventHelper.dayKeysBetween(context, cells.first().key(), cells.last().key(), anniversary = true)
     }
     val infos = remember(year, month) { cells.map { engine.dayInfo(it) } }
     val scores = remember(year, month, scorer) {
@@ -1068,6 +1076,7 @@ private fun McMonthGrid(
                         isPast = info.date.isBefore(today),
                         hidden = hidden,
                         hasManual = info.date.key() in manualKeys,
+                        hasAnniv = info.date.key() in annivKeys,
                         syncSources = syncDays[info.date.key()].orEmpty(),
                         score = scores?.get(info.date),
                         palette = palette,
@@ -1089,6 +1098,7 @@ private fun McDayCell(
     isPast: Boolean,
     hidden: Set<McMarker>,
     hasManual: Boolean,
+    hasAnniv: Boolean,
     syncSources: Set<SyncSource>,
     score: Int?,
     palette: AdaptivePalette,
@@ -1106,8 +1116,9 @@ private fun McDayCell(
         else -> 0
     }
     val shownMarkers = info.markers.filter { it !in hidden }
-    // Sự kiện thủ công dùng chấm tím (cùng nhóm "Giỗ / Sự kiện")
+    // Sự kiện thủ công dùng chấm tím (nhóm "Sự kiện"), kỷ niệm thủ công dùng chấm màu Kỷ niệm
     val showManualDot = hasManual && McMarker.MEMORIAL !in hidden && McMarker.MEMORIAL !in info.markers
+    val showAnnivDot = hasAnniv && McMarker.ANNIVERSARY !in hidden && McMarker.ANNIVERSARY !in info.markers
     val shownSync = SyncSource.entries.filter { it in syncSources && mcSyncMarker(it) !in hidden }
     val isSunday = info.weekday == Calendar.SUNDAY
     val solarColor = when {
@@ -1254,6 +1265,14 @@ private fun McDayCell(
                         .size(5.dp)
                         .clip(CircleShape)
                         .background(mcMarkerColor(McMarker.MEMORIAL))
+                )
+            }
+            if (showAnnivDot) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(mcMarkerColor(McMarker.ANNIVERSARY))
                 )
             }
             shownSync.forEach { src ->
