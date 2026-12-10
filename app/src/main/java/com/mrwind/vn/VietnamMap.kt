@@ -301,8 +301,12 @@ object VietnamMap {
      * @param lat,lon  vị trí hiện tại (từ cache thời tiết, không cần mạng); null / ngoài bản đồ => không vẽ chấm
      * @param name     nhãn trên chấm định vị
      * @param darkText true khi widget Trong suốt + Chữ tối (nét vẽ và nhãn đổi sang tông tối cho nền sáng)
+     * @param labelScale phóng nhãn địa danh + chấm định vị (1.0 = cỡ cũ). Dùng khi bản đồ hiển thị nhỏ nên nhãn bị bé (Trống đồng 2).
      */
-    fun render(context: Context, accent: Int, lat: Double?, lon: Double?, name: String, darkText: Boolean): Bitmap {
+    fun render(
+        context: Context, accent: Int, lat: Double?, lon: Double?, name: String, darkText: Boolean,
+        labelScale: Float = 1f
+    ): Bitmap {
         val g = geo(context)
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -392,7 +396,7 @@ object VietnamMap {
         )
 
         // Chấm định vị
-        if (isOnMap(lat, lon)) drawMarker(c, px(lon!!), py(lat!!), name, accent, darkText, reserved)
+        if (isOnMap(lat, lon)) drawMarker(c, px(lon!!), py(lat!!), name, accent, darkText, reserved, labelScale)
         return bmp
     }
 
@@ -415,32 +419,33 @@ object VietnamMap {
     }
 
     private fun drawMarker(
-        c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>
+        c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>,
+        k: Float = 1f
     ) {
         // Vòng sáng bán trong suốt (hai lớp, tỏa mềm)
         val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
-                x, y, 34f, intArrayOf(withAlpha(accent, 0x80), withAlpha(accent, 0x40), withAlpha(accent, 0x00)),
+                x, y, 34f * k, intArrayOf(withAlpha(accent, 0x80), withAlpha(accent, 0x40), withAlpha(accent, 0x00)),
                 floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
             )
         }
-        c.drawCircle(x, y, 34f, halo)
+        c.drawCircle(x, y, 34f * k, halo)
 
         // Nhãn tên địa điểm: bo tròn, nền kính, viền màu chủ đề
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
-            textSize = 27f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            textSize = 27f * k; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
         var name = shortenPlace(rawName)
-        while (name.length > 3 && text.measureText(name) > 230f) name = name.dropLast(2).trimEnd() + "…"
-        val padX = 18f; val padY = 11f
+        while (name.length > 3 && text.measureText(name) > 230f * k) name = name.dropLast(2).trimEnd() + "…"
+        val padX = 18f * k; val padY = 11f * k
         val pw = text.measureText(name) + padX * 2
         val fm = text.fontMetrics
         val ph = (fm.descent - fm.ascent) + padY * 2
 
         if (name.isNotEmpty()) {
             // Thử lần lượt: phải-trên, phải-dưới, trái-trên, trái-dưới; chọn chỗ nằm gọn trong ảnh và không đè khung đảo
-            val gap = 34f
+            val gap = 34f * k
             val candidates = listOf(
                 RectF(x + gap, y - gap - ph, x + gap + pw, y - gap),
                 RectF(x + gap, y + gap, x + gap + pw, y + gap + ph),
@@ -462,7 +467,7 @@ object VietnamMap {
             val nx = max(pill.left, min(x, pill.right))
             val ny = max(pill.top, min(y, pill.bottom))
             val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE; strokeWidth = 3f; color = withAlpha(accent, 0xD0); strokeCap = Paint.Cap.ROUND
+                style = Paint.Style.STROKE; strokeWidth = 3f * k; color = withAlpha(accent, 0xD0); strokeCap = Paint.Cap.ROUND
             }
             c.drawLine(x, y, nx, ny, lead)
 
@@ -491,7 +496,7 @@ object VietnamMap {
             // 4. Viền kính: sáng góc trên trái, ánh màu chủ đề góc dưới phải
             val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 2.5f
+                strokeWidth = 2.5f * k
                 shader = LinearGradient(
                     pill.left, pill.top, pill.right, pill.bottom,
                     intArrayOf(0xE6FFFFFF.toInt(), 0x33FFFFFF, withAlpha(accent, 0xE6)),
@@ -501,17 +506,17 @@ object VietnamMap {
             c.drawRoundRect(pill, rad, rad, rim)
 
             // 5. Chữ có bóng nhẹ để dễ đọc
-            text.setShadowLayer(4f, 0f, 1.5f, if (darkText) 0x80FFFFFF.toInt() else 0xCC000000.toInt())
+            text.setShadowLayer(4f * k, 0f, 1.5f * k, if (darkText) 0x80FFFFFF.toInt() else 0xCC000000.toInt())
             c.drawText(name, pill.left + padX, pill.centerY() - (fm.ascent + fm.descent) / 2f, text)
         }
 
         // Chấm: lõi màu chủ đề, viền trắng (đất liền màu trắng nên lõi trắng sẽ chìm mất)
         val core = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = accent }
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 4.5f; color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
+            style = Paint.Style.STROKE; strokeWidth = 4.5f * k; color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
         }
-        c.drawCircle(x, y, 10f, core)
-        c.drawCircle(x, y, 10f, ring)
+        c.drawCircle(x, y, 10f * k, core)
+        c.drawCircle(x, y, 10f * k, ring)
     }
 
     // ---------------------------------------------------------------------------------------------
