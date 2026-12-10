@@ -11,7 +11,8 @@ object ChimLacRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         applyWidgetBackground(context, views, WidgetStyle.CHIM_LAC, R.drawable.bg_w_glass_soft)
-        views.setInt(R.id.w_cl_bird, "setColorFilter", AppPrefs.getAccentColor(context))
+        val accent = AppPrefs.getAccentColor(context)
+        views.setInt(R.id.w_cl_bird, "setColorFilter", accent)
         views.setInt(R.id.w_cl_bird, "setImageAlpha", 115)
 
         val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
@@ -24,6 +25,8 @@ object ChimLacRenderer : StyleRenderer {
         }
         views.setImageViewResource(R.id.w_cl_sky, if (hour in 5..17) R.drawable.ic_w_sun else R.drawable.ic_w_cl_moon)
         views.setTextViewText(R.id.w_cl_greet, greet)
+        views.setTextColor(R.id.w_cl_greet, accent)
+        views.setInt(R.id.w_cl_sky, "setColorFilter", accent)
         val date = String.format(Locale.US, "%02d/%02d/%04d", cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.YEAR))
         views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, $date")
         val year = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
