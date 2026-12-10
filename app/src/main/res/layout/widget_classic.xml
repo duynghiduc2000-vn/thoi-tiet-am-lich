@@ -205,7 +205,8 @@
                 android:maxLines="1"
                 android:text="📍 Nghị Đức"
                 android:textColor="#B8B0A0"
-                android:textSize="11dp" />
+                android:textSize="11dp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Cụm giữa: vạch vàng | cao - thấp - ẩm | vạch vàng. Hai bên đều cách vạch 10dp nên đối xứng. -->
@@ -313,7 +314,8 @@
                 android:maxLines="1"
                 android:text="Mây rải rác"
                 android:textColor="#E5E7EB"
-                android:textSize="11dp" />
+                android:textSize="11dp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
