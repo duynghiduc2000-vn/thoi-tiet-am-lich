@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_w_glass_soft">
+<ImageView android:id="@+id/w_cl_bird" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginTop="30dp" android:layout_marginHorizontal="6dp" android:layout_marginBottom="4dp" android:scaleType="fitEnd" android:src="@drawable/w_chimlac_bird"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="start" android:padding="12dp">
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical">
+<ImageView android:id="@+id/w_cl_sky" android:layout_width="16dp" android:layout_height="16dp" android:layout_marginEnd="5dp" android:src="@drawable/ic_w_sun"/>
+<TextView android:id="@+id/w_cl_greet" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="13dp" />
+</LinearLayout>
+<LinearLayout android:id="@+id/w_clock" android:layout_width="wrap_content" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+<TextClock android:id="@+id/w_clock_hour" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="46dp" android:fontFamily="serif" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:timeZone="Asia/Ho_Chi_Minh"/>
+</LinearLayout>
+<TextView android:id="@+id/w_solar" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="13dp" />
+<TextView android:id="@+id/w_lunar_line" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="12dp" android:layout_marginTop="3dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="end" android:padding="12dp">
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_w_mrwind_chip" android:gravity="center_vertical" android:paddingHorizontal="9dp" android:paddingVertical="3dp">
+<ImageView android:layout_width="12dp" android:layout_height="12dp" android:layout_marginEnd="3dp" android:src="@drawable/ic_w_vn_pin"/>
+<TextView android:id="@+id/w_loc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="11dp" android:maxWidth="100dp" android:ellipsize="end"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/w_weather_block" android:layout_width="wrap_content" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="end|bottom">
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical">
+<TextView android:id="@+id/w_emoji" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="22dp" android:layout_marginEnd="4dp"/>
+<TextView android:id="@+id/w_temp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="28dp" />
+</LinearLayout>
+<TextView android:id="@+id/w_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="12dp" />
+</LinearLayout>
+<TextView android:id="@+id/w_cl_quote" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="12dp" android:layout_marginTop="3dp"/>
+</LinearLayout>
+</FrameLayout>
