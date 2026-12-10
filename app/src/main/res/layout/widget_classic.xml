@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kiểu "Cổ điển": hai thẻ GIỜ | PHÚT dạng đồng hồ lật nhưng đứng yên (không hiệu ứng lật),
+<!-- Kiểu "Cổ điển": hai thẻ GIỜ | PHÚT dạng đồng hồ lật; số đổi giờ / phút có hiệu ứng lật (ViewFlipper + anim classic_flip_in/out),
      bên dưới là hàng ba vùng: [ngày dương - âm - vị trí] | [cao - thấp - độ ẩm] | [thời tiết hiện tại].
      Vùng trái và vùng phải rộng BẰNG NHAU (cùng weight) nên cụm giữa (hai vạch vàng + cột cao/thấp/ẩm)
      luôn nằm đúng chính giữa widget, và thời tiết luôn nằm giữa khoảng "vạch vàng -> mép phải".
@@ -34,27 +34,54 @@
                 android:layout_height="match_parent"
                 android:scaleType="fitXY"
                 android:src="@drawable/bg_w_classic_tint_h" />
-            <TextClock
-                android:id="@+id/w_clock_hour"
+            <ViewFlipper
+                android:id="@+id/w_flip_hour"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:autoSizeMaxTextSize="76dp"
-                android:autoSizeMinTextSize="20dp"
-                android:autoSizeStepGranularity="2dp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="serif"
-                android:format12Hour="HH"
-                android:format24Hour="HH"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:shadowColor="#80000000"
-                android:shadowDx="0"
-                android:shadowDy="2"
-                android:shadowRadius="6"
-                android:textColor="#F6F0E2"
-                android:textSize="52dp"
-                android:textStyle="bold" />
+                android:animateFirstView="false"
+                android:inAnimation="@anim/classic_flip_in"
+                android:outAnimation="@anim/classic_flip_out">
+                <TextView
+                    android:id="@+id/w_cl_h0"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:autoSizeMaxTextSize="76dp"
+                    android:autoSizeMinTextSize="20dp"
+                    android:autoSizeStepGranularity="2dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#80000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:text="00"
+                    android:textColor="#F6F0E2"
+                    android:textSize="52dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_cl_h1"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:autoSizeMaxTextSize="76dp"
+                    android:autoSizeMinTextSize="20dp"
+                    android:autoSizeStepGranularity="2dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#80000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:text="00"
+                    android:textColor="#F6F0E2"
+                    android:textSize="52dp"
+                    android:textStyle="bold" />
+            </ViewFlipper>
             <!-- Khe giữa thẻ: vạch tối + vạch sáng bên dưới = mép vát nổi khối -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -119,27 +146,54 @@
                 android:layout_height="match_parent"
                 android:scaleType="fitXY"
                 android:src="@drawable/bg_w_classic_tint_m" />
-            <TextClock
-                android:id="@+id/w_clock_min"
+            <ViewFlipper
+                android:id="@+id/w_flip_min"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:autoSizeMaxTextSize="76dp"
-                android:autoSizeMinTextSize="20dp"
-                android:autoSizeStepGranularity="2dp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="serif"
-                android:format12Hour="mm"
-                android:format24Hour="mm"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:shadowColor="#80000000"
-                android:shadowDx="0"
-                android:shadowDy="2"
-                android:shadowRadius="6"
-                android:textColor="#F6F0E2"
-                android:textSize="52dp"
-                android:textStyle="bold" />
+                android:animateFirstView="false"
+                android:inAnimation="@anim/classic_flip_in"
+                android:outAnimation="@anim/classic_flip_out">
+                <TextView
+                    android:id="@+id/w_cl_m0"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:autoSizeMaxTextSize="76dp"
+                    android:autoSizeMinTextSize="20dp"
+                    android:autoSizeStepGranularity="2dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#80000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:text="00"
+                    android:textColor="#F6F0E2"
+                    android:textSize="52dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_cl_m1"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:autoSizeMaxTextSize="76dp"
+                    android:autoSizeMinTextSize="20dp"
+                    android:autoSizeStepGranularity="2dp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#80000000"
+                    android:shadowDx="0"
+                    android:shadowDy="2"
+                    android:shadowRadius="6"
+                    android:text="00"
+                    android:textColor="#F6F0E2"
+                    android:textSize="52dp"
+                    android:textStyle="bold" />
+            </ViewFlipper>
             <!-- Khe giữa thẻ: vạch tối + vạch sáng bên dưới = mép vát nổi khối -->
             <LinearLayout
                 android:layout_width="match_parent"
