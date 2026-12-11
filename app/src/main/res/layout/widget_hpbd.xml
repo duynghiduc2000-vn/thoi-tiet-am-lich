@@ -16,13 +16,15 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
         <!-- Bánh kem mờ ở giữa widget, nến là số tuổi (ảnh vẽ bằng code trong HpbdRenderer). Chỉ hiện ngày sinh nhật
-             cùng hoa giấy / ruy băng. Mờ hơn / rõ hơn: sửa android:alpha. -->
+             cùng hoa giấy / ruy băng. Mờ hơn / rõ hơn: sửa android:alpha. Nhỏ lại + nhích lên (marginBottom)
+             cho phần thân bánh nằm giữa giờ và thời tiết, gần như không chui xuống dưới hai chip. -->
         <ImageView
             android:id="@+id/w_hp_cake"
-            android:layout_width="140dp"
-            android:layout_height="100dp"
+            android:layout_width="128dp"
+            android:layout_height="90dp"
             android:layout_gravity="center"
-            android:alpha="0.3"
+            android:layout_marginBottom="20dp"
+            android:alpha="0.5"
             android:scaleType="fitCenter" />
         <ImageView
             android:layout_width="10dp"
