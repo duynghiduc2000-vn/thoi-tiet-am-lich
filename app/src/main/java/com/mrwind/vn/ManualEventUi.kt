@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -589,11 +590,11 @@ internal fun ManualEventDialog(
         }
     }
 
-    // Chọn ngày (kiểu kính, thay cho DatePickerDialog của hệ thống)
+    // Nhập ngày bằng 3 ô Ngày / Tháng / Năm (giống ô nhập ngày sinh), thay cho lịch chọn ngày
     datePick?.let { which ->
         val c = calOf(if (which == 0) start else end)
         LiquidGlassDialog(palette = palette, onDismissRequest = { datePick = null }) {
-            GlassDatePickerContent(
+            GlassDateInputContent(
                 palette = palette,
                 accent = accent,
                 year = c.get(Calendar.YEAR),
@@ -1114,6 +1115,105 @@ internal fun ManualEventsList(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Pop-up nhập ngày bằng 3 ô Ngày / Tháng / Năm (cùng kiểu ô nhập ngày sinh ở Thông tin cá nhân),
+ * thay cho lịch chọn ngày. Điền sẵn ngày đang chọn; bàn phím số, bấm "Tiếp" để sang ô kế.
+ * Ok chỉ nhận ngày hợp lệ (tháng 1-12, năm 1900-2100, ngày không quá số ngày của tháng), sai thì báo ngay trong pop-up.
+ * [month] tính từ 1..12; [onConfirm] trả (năm, tháng 1..12, ngày).
+ */
+@Composable
+private fun GlassDateInputContent(
+    palette: AdaptivePalette,
+    accent: Color,
+    year: Int,
+    month: Int,
+    day: Int,
+    title: String,
+    onCancel: () -> Unit,
+    onConfirm: (Int, Int, Int) -> Unit
+) {
+    var dText by remember(year, month, day) { mutableStateOf(day.toString()) }
+    var mText by remember(year, month, day) { mutableStateOf(month.toString()) }
+    var yText by remember(year, month, day) { mutableStateOf(year.toString()) }
+    var error by remember(year, month, day) { mutableStateOf<String?>(null) }
+
+    val nextKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
+    val doneKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done)
+
+    fun validate(): Triple<Int, Int, Int>? {
+        val d = dText.toIntOrNull()
+        val m = mText.toIntOrNull()
+        val y = yText.toIntOrNull()
+        if (d == null || m == null || y == null) { error = "Hãy nhập đủ ngày, tháng, năm"; return null }
+        if (m !in 1..12) { error = "Tháng phải từ 1 đến 12"; return null }
+        if (y !in 1900..2100) { error = "Năm phải từ 1900 đến 2100"; return null }
+        val max = Calendar.getInstance().apply { clear(); set(y, m - 1, 1) }.getActualMaximum(Calendar.DAY_OF_MONTH)
+        if (d !in 1..max) { error = "Tháng $m/$y chỉ có $max ngày"; return null }
+        return Triple(y, m, d)
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp)
+    ) {
+        Text(
+            title,
+            color = palette.popupTextPrimary,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(16.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            GlassInputField(
+                value = dText,
+                onValueChange = { dText = it.filter { ch -> ch.isDigit() }.take(2); error = null },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                keyboardOptions = nextKeyboard,
+                label = { Text("Ngày", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.weight(1f)
+            )
+            GlassInputField(
+                value = mText,
+                onValueChange = { mText = it.filter { ch -> ch.isDigit() }.take(2); error = null },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                keyboardOptions = nextKeyboard,
+                label = { Text("Tháng", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.weight(1f)
+            )
+            GlassInputField(
+                value = yText,
+                onValueChange = { yText = it.filter { ch -> ch.isDigit() }.take(4); error = null },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                keyboardOptions = doneKeyboard,
+                label = { Text("Năm", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.weight(1.4f)
+            )
+        }
+
+        error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = Color(0xFFFF8A80), fontSize = 12.5.sp, textAlign = TextAlign.Center)
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            GlassPopupButton("Hủy", onCancel, palette, accent, Modifier.weight(1f), filled = false)
+            GlassPopupButton("Ok", { validate()?.let { (y, m, d) -> onConfirm(y, m, d) } }, palette, accent, Modifier.weight(1f))
         }
     }
 }
