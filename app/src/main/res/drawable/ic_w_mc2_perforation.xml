@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Đường đục lỗ (nét đứt) dưới dải THÁNG của tờ lịch xé "Lịch tháng 2". Nét trắng, renderer nhuộm theo màu chữ
+     (setColorFilter). Kéo giãn ngang (fitXY) cho vừa bề rộng tờ lịch. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="2dp"
+    android:viewportWidth="100"
+    android:viewportHeight="2">
+    <path
+        android:pathData="M1,1 h3 M7,1 h3 M13,1 h3 M19,1 h3 M25,1 h3 M31,1 h3 M37,1 h3 M43,1 h3 M49,1 h3 M55,1 h3 M61,1 h3 M67,1 h3 M73,1 h3 M79,1 h3 M85,1 h3 M91,1 h3 M97,1 h3"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.2" />
+</vector>
