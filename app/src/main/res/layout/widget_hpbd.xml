@@ -10,11 +10,20 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_w_glass_soft">
 
-    <!-- Họa tiết hoa giấy / sao / ruy băng: chỉ hiện vào ngày sinh nhật, nằm SAU chữ nên không che nội dung -->
+    <!-- Họa tiết hoa giấy / sao / ruy băng + bánh kem: chỉ hiện vào ngày sinh nhật, nằm SAU chữ nên không che nội dung -->
     <FrameLayout
         android:id="@+id/w_hp_confetti"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
+        <!-- Bánh kem mờ ở giữa widget, nến là số tuổi (ảnh vẽ bằng code trong HpbdRenderer). Chỉ hiện ngày sinh nhật
+             cùng hoa giấy / ruy băng. Mờ hơn / rõ hơn: sửa android:alpha. -->
+        <ImageView
+            android:id="@+id/w_hp_cake"
+            android:layout_width="140dp"
+            android:layout_height="100dp"
+            android:layout_gravity="center"
+            android:alpha="0.3"
+            android:scaleType="fitCenter" />
         <ImageView
             android:layout_width="10dp"
             android:layout_height="10dp"
