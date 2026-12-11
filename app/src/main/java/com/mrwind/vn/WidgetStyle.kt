@@ -41,6 +41,7 @@ enum class WidgetStyle(
     LUNAR_BG("Nền âm", "Số ngày âm cỡ lớn mờ phía sau, thông tin xếp chồng", LunarBgWidget::class.java, 172),
     BENTO("Bento", "Ô ghép: ngày dương, giờ, ngày âm, thời tiết", BentoWidget::class.java, 250),
     MONTH_CAL("Lịch tháng", "Lưới lịch tháng, giờ, âm lịch, thời tiết, câu châm ngôn", MonthCalendarWidget::class.java, 250),
+    MONTH_CAL2("Lịch tháng 2", "Lịch xé bên trái, lưới tháng dương + âm bên phải, nút đổi tháng, hôm nay khoanh màu chủ đề", MonthCalendar2Widget::class.java, 190),
     WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, 176),
     ARCH("Ô vòm", "Ba ô cửa vòm Sáng · Trưa · Chiều, buổi hiện tại viền màu chủ đề, giờ serif đậm, âm lịch, thời tiết", ArchWidget::class.java, 230),
     WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, 262),
@@ -71,6 +72,7 @@ enum class WidgetStyle(
             LUNAR_BG -> LunarBgRenderer
             BENTO -> BentoRenderer
             MONTH_CAL -> MonthCalendarRenderer
+            MONTH_CAL2 -> MonthCalendar2Renderer
             WINDOW -> WindowRenderer
             ARCH -> ArchRenderer
             VIETNAM -> VietnamRenderer
@@ -171,6 +173,27 @@ class AuroraWidget : StyleWidgetProvider(WidgetStyle.AURORA)
 class LunarBgWidget : StyleWidgetProvider(WidgetStyle.LUNAR_BG)
 class BentoWidget : StyleWidgetProvider(WidgetStyle.BENTO)
 class MonthCalendarWidget : StyleWidgetProvider(WidgetStyle.MONTH_CAL)
+
+/**
+ * Widget "Lịch tháng 2": ngoài cập nhật như các kiểu khác còn nhận 3 lệnh từ chính nó
+ * (nút ‹ / › đổi tháng, chạm tiêu đề về tháng hiện tại). Hết widget thì xóa tháng đang xem.
+ */
+class MonthCalendar2Widget : StyleWidgetProvider(WidgetStyle.MONTH_CAL2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            MonthCalendar2Renderer.ACTION_PREV,
+            MonthCalendar2Renderer.ACTION_NEXT,
+            MonthCalendar2Renderer.ACTION_TODAY -> MonthCalendar2Renderer.handleNav(context, intent.action)
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        MonthCal2Nav.reset(context)
+    }
+}
 class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
 class Vietnam2Widget : StyleWidgetProvider(WidgetStyle.VIETNAM2)
 class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)

@@ -261,6 +261,19 @@
                 android:resource="@xml/widget_monthcal_info" />
         </receiver>
 
+        <!-- Widget kiểu "Lịch tháng 2" (nút đổi tháng gửi intent tường minh tới chính receiver này) -->
+        <receiver
+            android:name=".MonthCalendar2Widget"
+            android:label="Lịch tháng 2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_monthcal2_info" />
+        </receiver>
+
         <!-- Widget kiểu "Việt Nam" -->
         <receiver
             android:name=".VietnamWidget"
