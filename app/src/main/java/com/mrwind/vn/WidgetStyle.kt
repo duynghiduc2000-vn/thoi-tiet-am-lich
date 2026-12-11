@@ -55,7 +55,7 @@ enum class WidgetStyle(
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
     MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176),
-    HPBD("HPBD", "Kính 4x3: ngày sinh nhật chúc mừng theo Thông tin cá nhân, ngày thường là câu Daily Quote, đếm ngược sinh nhật", HpbdWidget::class.java, 230);
+    HPBD("HPBD", "Kính 4x2: ngày sinh nhật chúc mừng theo Thông tin cá nhân, ngày thường là câu Daily Quote, đếm ngược sinh nhật", HpbdWidget::class.java, 176);
 
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer

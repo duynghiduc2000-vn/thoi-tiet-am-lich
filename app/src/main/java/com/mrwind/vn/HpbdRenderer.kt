@@ -9,7 +9,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 // =====================================================================================
-// Kiểu "HPBD" (khung 4x3): nền kính, hai chip Dương lịch / Âm lịch phủ kính.
+// Kiểu "HPBD" (khung 4x2, trước là 4x3): nền kính, hai chip Dương lịch / Âm lịch phủ kính.
 //   - Tiêu đề: đúng ngày sinh nhật (Thông tin cá nhân) = "Happy Birthday" + "Chúc [tên] tuổi mới rực rỡ".
 //     Ngày thường = câu trong DailyQuote (mỗi ngày một câu), tự xuống 2 dòng nếu dài, không cắt "...".
 //   - Giờ serif đậm, mọi chữ còn lại đậm. Nhiệt độ + giá trị Âm lịch theo màu chủ đề. Icon thời tiết = emoji của máy.
