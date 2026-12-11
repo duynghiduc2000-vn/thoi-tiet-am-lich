@@ -25,8 +25,8 @@ import java.util.TimeZone
 
 // =====================================================================================
 // Kiểu "Lịch tháng 2" (khung 4x2):
-//   - Bên trái: tờ lịch xé (dải THÁNG đỏ, đường đục lỗ, thứ, số ngày lớn, chip âm lịch loang màu chủ đề,
-//     năm can chi, mép răng cưa). Tờ lịch luôn là HÔM NAY.
+//   - Bên trái: tờ lịch xé (dải THÁNG đỏ, thứ, số ngày lớn, chip âm lịch loang màu chủ đề, năm can chi).
+//     Tờ lịch luôn là HÔM NAY.
 //   - Bên phải: chip lịch tháng. Mỗi ô có ngày dương (trên) + ngày âm (dưới); mùng 1 hiện "1/tháng" và rằm màu vàng.
 //     Hai nút ‹ › trên đầu để đổi tháng; chạm vào tiêu đề "Tháng .. năm" để quay về tháng hiện tại.
 //     Ngày hôm nay khoanh tròn màu chủ đề, chữ trắng. Chủ nhật: số màu đỏ đậm (nếu hôm nay là CN thì vẫn chữ trắng).
@@ -98,6 +98,9 @@ object MonthCalendar2Renderer : StyleRenderer {
         val secondary = if (dark) DARK_SECONDARY else LIGHT_SECONDARY
         val red = if (dark) SUNDAY_RED_DARK else SUNDAY_RED_LIGHT
         val gold = if (dark) GOLD_DARK else GOLD
+        // Chữ phụ của chip lịch tháng (năm, hàng thứ, ngày âm): chữ sáng dùng màu chính hơi trong để đọc được trên
+        // hình nền sáng (màu xám be cũ bị chìm); chữ tối giữ nguyên.
+        val soft = if (dark) secondary else (LIGHT_PRIMARY and 0x00FFFFFF) or 0xD9000000.toInt()
 
         // ---------- Tờ lịch xé (luôn là hôm nay) ----------
         views.setTextViewText(R.id.w_m2_month, "THÁNG ${d.monthNum}")
@@ -110,8 +113,6 @@ object MonthCalendar2Renderer : StyleRenderer {
         views.setTextColor(R.id.w_m2_lunar_label, primary)
         views.setTextViewText(R.id.w_m2_lunar_year, if (d.lunarYear.isBlank()) "" else "Năm ${d.lunarYear}")
         views.setTextColor(R.id.w_m2_lunar_year, primary)
-        views.setInt(R.id.w_m2_perf, "setColorFilter", (primary and 0x00FFFFFF) or 0x80000000.toInt())
-        views.setInt(R.id.w_m2_zigzag, "setColorFilter", (primary and 0x00FFFFFF) or 0x73000000)
 
         // ---------- Chip lịch tháng ----------
         val now = trueCalendar(VN_TZ)
@@ -128,14 +129,14 @@ object MonthCalendar2Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_m2_title, "Tháng ${month0 + 1}")
         views.setTextColor(R.id.w_m2_title, if (isCurrentMonth) primary else accent)
         views.setTextViewText(R.id.w_m2_year, year.toString())
-        views.setTextColor(R.id.w_m2_year, secondary)
+        views.setTextColor(R.id.w_m2_year, soft)
 
         // Nút đổi tháng nhuộm theo màu chữ
         views.setInt(R.id.w_m2_prev, "setColorFilter", primary)
         views.setInt(R.id.w_m2_next, "setColorFilter", primary)
         views.setInt(R.id.w_m2_nav_div, "setBackgroundColor", (primary and 0x00FFFFFF) or 0x40000000)
 
-        for (i in 0..6) views.setTextColor(weekdayIds[i], if (i == 6) red else secondary)
+        for (i in 0..6) views.setTextColor(weekdayIds[i], if (i == 6) red else soft)
 
         val first = Calendar.getInstance(VN_TZ).apply {
             clear()
@@ -182,13 +183,13 @@ object MonthCalendar2Renderer : StyleRenderer {
             }
             val lunarColor = when {
                 isToday -> Color.WHITE
-                !inMonth -> dim(secondary)
+                !inMonth -> dim(primary)
                 special -> gold
-                isSunday -> (red and 0x00FFFFFF) or 0xCC000000.toInt()
-                else -> secondary
+                isSunday -> (red and 0x00FFFFFF) or 0xE6000000.toInt()
+                else -> soft
             }
 
-            views.setTextViewText(cellIds[i], cellText(dd.toString(), lunarText, solarColor, lunarColor, special && inMonth))
+            views.setTextViewText(cellIds[i], cellText(dd.toString(), lunarText, solarColor, lunarColor, isToday || (special && inMonth)))
 
             if (isToday) {
                 views.setImageViewBitmap(todayIds[i], todayCircle)
@@ -222,7 +223,7 @@ object MonthCalendar2Renderer : StyleRenderer {
     }
 
     /** Làm mờ ngày ngoài tháng (giữ sắc, hạ alpha). */
-    private fun dim(c: Int): Int = (c and 0x00FFFFFF) or 0x59000000
+    private fun dim(c: Int): Int = (c and 0x00FFFFFF) or 0x66000000
 
     private fun mix(a: Int, b: Int, t: Float): Int = Color.rgb(
         (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
@@ -231,9 +232,13 @@ object MonthCalendar2Renderer : StyleRenderer {
     )
 
     /**
-     * Vòng tròn "hôm nay" màu chủ đề vẽ sẵn thành ảnh: thân sáng trên đậm dưới, quầng sáng ở nửa trên,
-     * viền trắng mảnh, bóng màu chủ đề tỏa nhẹ. ImageView fitCenter nên luôn tròn dù ô là hình chữ nhật.
+     * Vòng tròn "hôm nay" màu chủ đề vẽ sẵn thành ảnh, bản NHẠT: thân màu chủ đề hơi trong (alpha ~62%), đậm dần
+     * xuống dưới (không pha trắng ở trên nữa để số trắng + ngày âm bên trong vẫn đọc được), quầng sáng rất mỏng,
+     * viền trắng mảnh, bóng tỏa nhẹ. ImageView fitCenter nên luôn tròn dù ô là hình chữ nhật.
+     * Đậm / nhạt hơn: sửa BODY_ALPHA (0..255).
      */
+    private const val BODY_ALPHA = 158
+
     private fun todayCircle(accent: Int): Bitmap {
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -242,38 +247,40 @@ object MonthCalendar2Renderer : StyleRenderer {
         val cy = size / 2f
         val r = size * 0.40f
 
-        // Bóng tỏa màu chủ đề
+        fun withAlpha(col: Int, a: Int) = (col and 0x00FFFFFF) or (a shl 24)
+
+        // Bóng tỏa màu chủ đề, nhẹ
         val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
-            setShadowLayer(size * 0.07f, 0f, size * 0.02f, (accent and 0x00FFFFFF) or 0x99000000.toInt())
+            color = withAlpha(accent, 0x40)
+            setShadowLayer(size * 0.05f, 0f, size * 0.015f, withAlpha(accent, 0x4D))
         }
         c.drawCircle(cx, cy, r, glow)
 
-        // Thân: sáng ở trên, đậm dần xuống dưới
+        // Thân: màu chủ đề hơi trong, đậm dần xuống dưới
         val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, cy - r, 0f, cy + r,
-                mix(accent, Color.WHITE, 0.22f), mix(accent, Color.BLACK, 0.18f),
+                withAlpha(accent, BODY_ALPHA), withAlpha(mix(accent, Color.BLACK, 0.22f), BODY_ALPHA),
                 Shader.TileMode.CLAMP
             )
         }
         c.drawCircle(cx, cy, r, body)
 
-        // Quầng sáng nửa trên
+        // Quầng sáng mỏng ở mép trên
         val shine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f, cy - r, 0f, cy,
-                0x4DFFFFFF, 0x00FFFFFF,
+                0f, cy - r, 0f, cy - r * 0.35f,
+                0x26FFFFFF, 0x00FFFFFF,
                 Shader.TileMode.CLAMP
             )
         }
-        c.drawOval(RectF(cx - r * 0.72f, cy - r * 0.92f, cx + r * 0.72f, cy + r * 0.05f), shine)
+        c.drawOval(RectF(cx - r * 0.7f, cy - r * 0.95f, cx + r * 0.7f, cy - r * 0.2f), shine)
 
         // Viền trắng mảnh
         val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.6f
-            color = 0x66FFFFFF
+            color = 0x59FFFFFF
         }
         c.drawCircle(cx, cy, r - 0.8f, rim)
         return bmp
