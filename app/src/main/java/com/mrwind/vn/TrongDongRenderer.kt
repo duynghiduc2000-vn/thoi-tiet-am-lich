@@ -24,9 +24,9 @@ object TrongDongRenderer : StyleRenderer {
     private const val DRUM_ALPHA = 108
     private const val DRUM_ALPHA_DARK = 80
 
-    /** Bản đồ giữ nguyên cỡ (1.0) và đẩy sang phải 11% cạnh trống cho khỏi sát chữ bên trái. Chỉnh hai số này nếu muốn. */
+    /** Bản đồ giữ nguyên cỡ (1.0) và đẩy sang phải 13% cạnh trống cho khỏi sát chữ bên trái. Chỉnh hai số này nếu muốn. */
     private const val MAP_SCALE = 1.0f
-    private const val MAP_SHIFT_X = 0.11f
+    private const val MAP_SHIFT_X = 0.13f
 
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
