@@ -29,8 +29,6 @@ enum class WidgetStyle(
     TRONG_DONG("Trống đồng", "Mặt trống đồng nhạt theo màu chủ đề sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", TrongDongWidget::class.java, 250),
     TRONG_DONG2("Trống Đồng 2", "Bản đồ có chip địa danh, mặt trống đồng làm đồng hồ kim, ngày lớn, chip âm lịch theo màu chủ đề, dự báo 3 ngày, nền kính", TrongDong2Widget::class.java, 250),
     CHIM_LAC("Chim Lạc", "Kính 4x2: lời chào theo buổi, giờ serif, chim Lạc theo màu chủ đề, tục ngữ", ChimLacWidget::class.java, 176),
-    MEDIA("Trình phát 4x2", "Trình phát media: ảnh bìa làm nền mờ, nút Trước/Dừng/Sau", MediaWidget::class.java, 176),
-    MEDIA_MINI("Trình phát 2x1", "Trình phát media gọn: tên nội dung và 3 nút", MediaMiniWidget::class.java, 110),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
     CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, 250),
@@ -85,8 +83,6 @@ enum class WidgetStyle(
             TRONG_DONG -> TrongDongRenderer
             TRONG_DONG2 -> TrongDong2Renderer
             CHIM_LAC -> ChimLacRenderer
-            MEDIA -> MediaPlayerRenderer
-            MEDIA_MINI -> MediaMiniRenderer
             WEATHER -> WeatherRenderer
             GRADIENT -> GradientRenderer
             PAINTING -> PaintingRenderer
