@@ -206,6 +206,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MINIMAL -> "Nền"
     WidgetStyle.MINIMAL2 -> "Nền"
     WidgetStyle.CLASSIC -> "Nền"
+    WidgetStyle.HTC_FLIP -> "Nền"
     WidgetStyle.LUNAR_HERO -> "Liquid Glass"
     WidgetStyle.CLOCK -> "Nền"
     WidgetStyle.CLOCK2 -> "Nền"
