@@ -364,7 +364,7 @@ object WeatherService {
     }
 
     // ---- Bộ nhớ đệm thôn/ấp theo vị trí: GPS nhích vài chục mét hoặc mạng chập chờn thì vẫn giữ tên thôn cũ ----
-    private fun osmCache(context: Context) = context.getSharedPreferences("osm_subarea_cache", Context.MODE_PRIVATE)
+    private fun osmCache(context: Context) = context.getSharedPreferences("osm_subarea_cache_v2", Context.MODE_PRIVATE)
 
     private fun cacheNear(context: Context, lat: Double, lon: Double, maxMeters: Float, maxAgeMs: Long): OsmPlace? {
         val p = osmCache(context)
@@ -389,17 +389,19 @@ object WeatherService {
     }
 
     private fun lookupOsm(context: Context, lat: Double, lon: Double, existing: String, wardShort: String): OsmPlace? {
-        // Cùng chỗ (trong 150 m, dưới 7 ngày): dùng luôn, đỡ gọi mạng
-        cacheNear(context, lat, lon, 150f, 7L * 24 * 3600 * 1000)?.let { return it }
+        // Cùng chỗ (trong 150 m, dưới 7 ngày) và ĐÃ có tên thôn: dùng luôn, đỡ gọi mạng.
+        // Kết quả chưa có thôn thì không dùng để bỏ qua mạng (vẫn hỏi lại).
+        cacheNear(context, lat, lon, 150f, 7L * 24 * 3600 * 1000)?.takeIf { it.sub != null }?.let { return it }
         val fresh = fetchOsmPlace(lat, lon, existing, wardShort)
         // Lỗi mạng: dùng kết quả cũ nếu còn gần (1 km)
-        if (fresh == null) return cacheNear(context, lat, lon, 1000f, Long.MAX_VALUE)
-        if (fresh.sub != null || fresh.wardFull != null) {
+        if (fresh == null) return cacheNear(context, lat, lon, 1000f, Long.MAX_VALUE)?.takeIf { it.sub != null }
+        if (fresh.sub != null) {
             cacheSave(context, lat, lon, fresh)
             return fresh
         }
-        // Máy chủ trả lời nhưng không có thôn: nếu đang rất gần chỗ đã biết (250 m) thì giữ kết quả cũ
-        return cacheNear(context, lat, lon, 250f, Long.MAX_VALUE) ?: fresh
+        // Máy chủ trả lời nhưng không có thôn: nếu đang rất gần chỗ đã biết thôn (250 m) thì giữ kết quả cũ
+        val old = cacheNear(context, lat, lon, 250f, Long.MAX_VALUE)?.takeIf { it.sub != null }
+        return if (old != null) OsmPlace(old.sub, fresh.wardFull ?: old.wardFull) else fresh
     }
 
     /**
