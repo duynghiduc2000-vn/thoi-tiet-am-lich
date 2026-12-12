@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTC lật: nửa DƯỚI của số mới mở ra từ khe giữa xuống (0% -> 100%), bắt đầu SAU khi nửa trên gập xong (startOffset = duration của htc_flip_fold).
+     fillBefore: trong lúc chờ vẫn giữ ở trạng thái đóng nên lộ ra nửa dưới của số cũ. -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fromXScale="1.0"
+    android:toXScale="1.0"
+    android:fromYScale="0.02"
+    android:toYScale="1.0"
+    android:pivotX="50%"
+    android:pivotY="0%"
+    android:startOffset="240"
+    android:duration="260"
+    android:fillBefore="true"
+    android:fillAfter="true"
+    android:interpolator="@android:anim/decelerate_interpolator" />
