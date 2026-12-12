@@ -2,9 +2,9 @@
 <!-- Kiểu "HTC lật" (4x3): hai thẻ GIỜ | PHÚT nổi khối, nửa trên tự LẬT XUỐNG đúng lúc đổi phút / giờ (như đồng hồ HTC cũ),
      đè lên mép trên của tấm kính; trong tấm kính: [chip dương + chip âm] | [icon thời tiết lớn] | [chip nhiệt độ + chip vị trí].
      Cột trái và cột phải rộng BẰNG NHAU (cùng weight) nên icon luôn nằm đúng giữa.
-     Cách lật (sinh ra từ file này, xem HtcFlipRenderer.kt): mỗi thẻ gồm 4 ViewFlipper (newtop, flaptop, oldbot, botflap).
-     Hết phút, báo thức chính xác đổi thẻ hiển thị của các ViewFlipper => chạy anim htc_flip_fold (nửa trên số cũ gập xuống)
-     rồi htc_flip_unfold (nửa dưới số mới mở ra). Số cũ lấy từ TextClock lệch múi giờ -1 phút nên luôn đúng giờ thật.
+     Cách lật (xem HtcFlipRenderer.kt): mỗi thẻ có lớp NGHỈ (TextClock, giờ thật) và lớp LẬT (chữ tĩnh). Ngay trước giây 00,
+     báo thức chính xác đặt chữ cũ / mới vào lớp lật rồi đổi thẻ hiển thị của các ViewFlipper => anim htc_flip_fold (nửa trên số cũ
+     gập xuống) rồi htc_flip_unfold (nửa dưới số mới mở ra). Lật xong thì lớp lật về trống và lớp nghỉ lộ ra với giờ đúng.
      Id chung: w_root, w_weather_block, w_weather_block_2, w_clock. Chỉ dùng loại view RemoteViews cho phép (không có thẻ View). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
@@ -294,8 +294,11 @@
         android:layout_gravity="top|center_horizontal"
         android:orientation="horizontal">
 
-        <!-- ===== Thẻ GIỜ: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa TextClock cao 116dp
-             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số. ===== -->
+        <!-- ===== Thẻ GIỜ: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa chữ số cao 116dp
+             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số.
+             LỚP NGHỈ (resttop / restbot): TextClock tự cập nhật giờ, luôn đúng giờ thật.
+             LỚP LẬT (animtop, flaptop, animbot, botflap): chữ TĨNH do HtcFlipRenderer đặt ngay trước lúc lật, phủ kín lớp nghỉ
+             trong suốt thời gian lật nên việc TextClock tự đổi số ở giây 00 không bao giờ lộ ra. Hết lật thì lớp lật về thẻ trống (thẻ 0). ===== -->
         <FrameLayout
             android:layout_width="124dp"
             android:layout_height="120dp"
@@ -315,13 +318,16 @@
                 android:layout_gravity="top"
                 android:background="@drawable/bg_w_htc_card_top">
 
-                <!-- Số MỚI nửa trên (2 thẻ giống nhau; đổi thẻ mỗi lần lật để TextClock vẽ lại đúng tức thì) -->
+                <!-- Lớp nghỉ: giờ thật. Hai thẻ giống nhau, đổi thẻ sau mỗi lần lật để TextClock vẽ lại đúng tức thì -->
                 <ViewFlipper
-                    android:id="@+id/w_htc_h_newtop"
+                    android:id="@+id/w_htc_h_resttop"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:animateFirstView="false">
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
@@ -336,7 +342,10 @@
                         android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
@@ -353,7 +362,34 @@
                     </FrameLayout>
                 </ViewFlipper>
 
-                <!-- Cánh lật: nửa trên của số CŨ gập xuống. Thẻ 0 = trống (trạng thái nghỉ), thẻ 1 / 2 = số cũ (đổi qua lại mỗi lần lật) -->
+                <!-- Lớp lật 1: nửa trên của số MỚI (nằm dưới cánh gập, lộ ra khi cánh gập xuống) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_animtop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_newtop"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh gập: nửa trên của số CŨ gập xuống khe giữa (anim htc_flip_fold). Thẻ 0 = trống -->
                 <ViewFlipper
                     android:id="@+id/w_htc_h_flaptop"
                     android:layout_width="match_parent"
@@ -365,17 +401,16 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_top">
-                    <TextClock
-                        android:id="@+id/w_htc_h_o1"
+                    <TextView
+                        android:id="@+id/w_htc_h_s_old1"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="HH"
-                        android:format24Hour="HH"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
@@ -384,17 +419,16 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_top">
-                    <TextClock
-                        android:id="@+id/w_htc_h_o2"
+                    <TextView
+                        android:id="@+id/w_htc_h_s_old2"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="HH"
-                        android:format24Hour="HH"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
@@ -410,15 +444,17 @@
                 android:layout_marginBottom="4dp"
                 android:background="@drawable/bg_w_htc_card_bottom">
 
-                <!-- Số CŨ nửa dưới: nằm dưới cánh mở, lộ ra trong lúc nửa trên đang gập -->
+                <!-- Lớp nghỉ: giờ thật -->
                 <ViewFlipper
-                    android:id="@+id/w_htc_h_oldbot"
+                    android:id="@+id/w_htc_h_restbot"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:animateFirstView="false">
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
-                        android:id="@+id/w_htc_h_o3"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
@@ -432,9 +468,11 @@
                         android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
-                        android:id="@+id/w_htc_h_o4"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
@@ -450,27 +488,55 @@
                     </FrameLayout>
                 </ViewFlipper>
 
-                <!-- Cánh mở: nửa dưới của số MỚI mở ra từ khe giữa (trạng thái nghỉ = mở hết, che số cũ) -->
+                <!-- Lớp lật 2: nửa dưới của số CŨ (che lớp nghỉ, lộ ra trong lúc nửa trên đang gập) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_animbot"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_oldbot"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh mở: nửa dưới của số MỚI mở ra từ khe giữa (anim htc_flip_unfold, chờ cánh gập xong). Thẻ 0 = trống -->
                 <ViewFlipper
                     android:id="@+id/w_htc_h_botflap"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:animateFirstView="false"
                     android:inAnimation="@anim/htc_flip_unfold">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
                     <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_bottom">
-                    <TextClock
+                    <TextView
+                        android:id="@+id/w_htc_h_s_newbot1"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="HH"
-                        android:format24Hour="HH"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
@@ -479,16 +545,16 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_bottom">
-                    <TextClock
+                    <TextView
+                        android:id="@+id/w_htc_h_s_newbot2"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="HH"
-                        android:format24Hour="HH"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
@@ -523,8 +589,11 @@
         </FrameLayout>
 
 
-        <!-- ===== Thẻ PHÚT: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa TextClock cao 116dp
-             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số. ===== -->
+        <!-- ===== Thẻ PHÚT: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa chữ số cao 116dp
+             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số.
+             LỚP NGHỈ (resttop / restbot): TextClock tự cập nhật giờ, luôn đúng giờ thật.
+             LỚP LẬT (animtop, flaptop, animbot, botflap): chữ TĨNH do HtcFlipRenderer đặt ngay trước lúc lật, phủ kín lớp nghỉ
+             trong suốt thời gian lật nên việc TextClock tự đổi số ở giây 00 không bao giờ lộ ra. Hết lật thì lớp lật về thẻ trống (thẻ 0). ===== -->
         <FrameLayout
             android:layout_width="124dp"
             android:layout_height="120dp"
@@ -544,13 +613,16 @@
                 android:layout_gravity="top"
                 android:background="@drawable/bg_w_htc_card_top">
 
-                <!-- Số MỚI nửa trên (2 thẻ giống nhau; đổi thẻ mỗi lần lật để TextClock vẽ lại đúng tức thì) -->
+                <!-- Lớp nghỉ: giờ thật. Hai thẻ giống nhau, đổi thẻ sau mỗi lần lật để TextClock vẽ lại đúng tức thì -->
                 <ViewFlipper
-                    android:id="@+id/w_htc_m_newtop"
+                    android:id="@+id/w_htc_m_resttop"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:animateFirstView="false">
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
@@ -565,7 +637,10 @@
                         android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
@@ -582,7 +657,34 @@
                     </FrameLayout>
                 </ViewFlipper>
 
-                <!-- Cánh lật: nửa trên của số CŨ gập xuống. Thẻ 0 = trống (trạng thái nghỉ), thẻ 1 / 2 = số cũ (đổi qua lại mỗi lần lật) -->
+                <!-- Lớp lật 1: nửa trên của số MỚI (nằm dưới cánh gập, lộ ra khi cánh gập xuống) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_animtop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_newtop"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh gập: nửa trên của số CŨ gập xuống khe giữa (anim htc_flip_fold). Thẻ 0 = trống -->
                 <ViewFlipper
                     android:id="@+id/w_htc_m_flaptop"
                     android:layout_width="match_parent"
@@ -594,17 +696,16 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_top">
-                    <TextClock
-                        android:id="@+id/w_htc_m_o1"
+                    <TextView
+                        android:id="@+id/w_htc_m_s_old1"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="mm"
-                        android:format24Hour="mm"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
@@ -613,17 +714,16 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_top">
-                    <TextClock
-                        android:id="@+id/w_htc_m_o2"
+                    <TextView
+                        android:id="@+id/w_htc_m_s_old2"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="mm"
-                        android:format24Hour="mm"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
@@ -639,15 +739,17 @@
                 android:layout_marginBottom="4dp"
                 android:background="@drawable/bg_w_htc_card_bottom">
 
-                <!-- Số CŨ nửa dưới: nằm dưới cánh mở, lộ ra trong lúc nửa trên đang gập -->
+                <!-- Lớp nghỉ: giờ thật -->
                 <ViewFlipper
-                    android:id="@+id/w_htc_m_oldbot"
+                    android:id="@+id/w_htc_m_restbot"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:animateFirstView="false">
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
-                        android:id="@+id/w_htc_m_o3"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
@@ -661,9 +763,11 @@
                         android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
-                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
-                        android:id="@+id/w_htc_m_o4"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
@@ -679,27 +783,55 @@
                     </FrameLayout>
                 </ViewFlipper>
 
-                <!-- Cánh mở: nửa dưới của số MỚI mở ra từ khe giữa (trạng thái nghỉ = mở hết, che số cũ) -->
+                <!-- Lớp lật 2: nửa dưới của số CŨ (che lớp nghỉ, lộ ra trong lúc nửa trên đang gập) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_animbot"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_oldbot"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh mở: nửa dưới của số MỚI mở ra từ khe giữa (anim htc_flip_unfold, chờ cánh gập xong). Thẻ 0 = trống -->
                 <ViewFlipper
                     android:id="@+id/w_htc_m_botflap"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:animateFirstView="false"
                     android:inAnimation="@anim/htc_flip_unfold">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
                     <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_bottom">
-                    <TextClock
+                    <TextView
+                        android:id="@+id/w_htc_m_s_newbot1"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="mm"
-                        android:format24Hour="mm"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
@@ -708,16 +840,16 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_w_htc_card_bottom">
-                    <TextClock
+                    <TextView
+                        android:id="@+id/w_htc_m_s_newbot2"
                         android:layout_width="match_parent"
                         android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
-                        android:format12Hour="mm"
-                        android:format24Hour="mm"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:text="00"
                         android:textColor="#FF222220"
                         android:textSize="96dp"
                         android:textStyle="bold" />
