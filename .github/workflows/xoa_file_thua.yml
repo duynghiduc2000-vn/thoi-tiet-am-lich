@@ -1,0 +1,34 @@
+name: Xoa file thua
+
+# Tu chay moi khi file nay duoc luu (commit) len bat ky nhanh nao. Xong thi xoa chinh file nay di.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/xoa_file_thua.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  xoa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xoa cac file khong con dung
+        run: |
+          D=app/src/main
+          # Anh PNG icon thoi tiet (da thay bang ban WebP nhe hon)
+          for f in sunny night partly moon_cloud cloudy fog night_fog pouring snowy thunder; do
+            rm -f "$D/res/drawable-nodpi/htc_w_$f.png"
+          done
+
+      - name: Luu lai
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          git commit -m "Xoa file thua" || echo "Khong co gi de xoa"
+          git push
