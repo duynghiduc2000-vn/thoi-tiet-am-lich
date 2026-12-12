@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import java.util.Calendar
@@ -24,6 +27,7 @@ import kotlin.math.abs
  *    ngay nên số mới hiện đúng khoảnh khắc lật, không trễ tới 1 giây như TextClock tự cập nhật.
  *  - Báo thức trễ quá MAX_LATE_MS (máy ngủ, bị hoãn...) thì BỎ hiệu ứng, số vẫn đúng vì TextClock tự cập nhật.
  *  - Thẻ giờ chỉ lật khi phút = 00.
+ *  - Sau khi gập xong (~450ms) một cập nhật nhỏ nữa đưa cánh gập về thẻ trống (buildRest), không dựa vào fillAfter.
  *
  * Báo thức dùng setExactAndAllowWhileIdle (loại RTC, không đánh thức máy) khi app được cấp quyền "Báo thức & lời nhắc",
  * không có quyền thì rơi về báo thức không chính xác: số vẫn đúng nhưng hiệu ứng lật hay bị bỏ vì trễ.
@@ -54,7 +58,12 @@ object HtcFlipRenderer : StyleRenderer {
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val style = WidgetStyle.HTC_FLIP
         val accent = AppPrefs.getAccentColor(context)
-        applyWidgetBackground(context, views, style, R.drawable.bg_w_htc_card)
+        // Nền / Trong suốt chỉ áp dụng cho TẤM KÍNH phía dưới (nền duy nhất của widget). Đặt rõ cả hai chiều vì launcher giữ view cũ.
+        if (WidgetBgPrefs.isTransparent(context, style)) {
+            views.setInt(R.id.w_htc_panel, "setBackgroundColor", Color.TRANSPARENT)
+        } else {
+            views.setInt(R.id.w_htc_panel, "setBackgroundResource", R.drawable.bg_w_htc_card)
+        }
 
         // Chữ Sáng / Tối: chỉ tối khi người dùng đã bật công tắc và đang Trong suốt (đặt rõ cả hai chiều vì launcher giữ view cũ)
         val dark = WidgetBgPrefs.isToneTouched(context, style) &&
@@ -109,6 +118,17 @@ object HtcFlipRenderer : StyleRenderer {
         for (id in OLD_CLOCK_IDS) v.setString(id, "setTimeZone", zone)
         if (hourChanged) flipCard(context, v, HOUR)
         flipCard(context, v, MINUTE)
+        return v
+    }
+
+    /**
+     * Dọn SAU khi lật: đưa cánh gập (số cũ nửa trên) về thẻ trống. Không dựa vào fillAfter của anim vì nhiều launcher
+     * không giữ trạng thái cuối của anim => hết anim cánh gập bật lại kích thước đầy đủ và đè số cũ lên số mới (lỗi "38" nửa 3 nửa 8).
+     */
+    internal fun buildRest(context: Context, hourChanged: Boolean): RemoteViews {
+        val v = RemoteViews(context.packageName, layoutRes)
+        if (hourChanged) v.setDisplayedChild(HOUR.flapTop, 0)
+        v.setDisplayedChild(MINUTE.flapTop, 0)
         return v
     }
 
@@ -167,6 +187,9 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
 
         /** Trễ quá ngưỡng này (so với mốc phút) thì bỏ hiệu ứng lật để không lật lệch giờ. */
         private const val MAX_LATE_MS = 2500L
+
+        /** Sau chừng này (ms) thì dọn cánh gập: anim gập dài 240ms + dư cho launcher chậm. */
+        private const val REST_DELAY_MS = 450L
 
         private fun tickIntent(context: Context, boundary: Long): PendingIntent {
             val intent = Intent(context, HtcFlipWidget::class.java).apply {
@@ -233,11 +256,25 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
                 val late = System.currentTimeMillis() - boundary
                 if (boundary > 0L && late in 0..MAX_LATE_MS) {
                     val minute = Calendar.getInstance().apply { timeInMillis = boundary }.get(Calendar.MINUTE)
+                    val hourChanged = minute == 0
+                    val manager = AppWidgetManager.getInstance(context)
                     try {
-                        AppWidgetManager.getInstance(context)
-                            .partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildFlip(context, hourChanged = minute == 0))
+                        manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildFlip(context, hourChanged))
                     } catch (_: Exception) {
                     }
+                    // Hẹn lại ngay phút sau TRƯỚC khi chờ dọn, rồi giữ receiver sống tới lúc dọn xong
+                    scheduleNext(context)
+                    val pending = goAsync()
+                    val appContext = context.applicationContext
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        try {
+                            manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildRest(appContext, hourChanged))
+                        } catch (_: Exception) {
+                        } finally {
+                            pending.finish()
+                        }
+                    }, REST_DELAY_MS)
+                    return
                 }
                 scheduleNext(context)
             }
