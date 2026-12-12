@@ -18832,23 +18832,7 @@ fun ThoiTietAmLichApp() {
                 ) {
                     val cropSrc = cropSourceBitmap
                     if (cropSrc != null) {
-                        var zoom by remember(cropSrc) { mutableStateOf(1f) }
-                        var offX by remember(cropSrc) { mutableStateOf(0f) }
-                        var offY by remember(cropSrc) { mutableStateOf(0f) }
-                        var frame by remember(cropSrc) { mutableStateOf(IntSize.Zero) }
-                        val cropImage = remember(cropSrc) { cropSrc.asImageBitmap() }
-
-                        // Hệ số phủ kín khung (cover) và giới hạn kéo theo mức phóng hiện tại
-                        fun baseScale(): Float =
-                            if (frame.width == 0) 1f
-                            else maxOf(
-                                frame.width.toFloat() / cropSrc.width,
-                                frame.height.toFloat() / cropSrc.height
-                            )
-                        fun maxOffX(z: Float): Float =
-                            ((cropSrc.width * baseScale() * z - frame.width) / 2f).coerceAtLeast(0f)
-                        fun maxOffY(z: Float): Float =
-                            ((cropSrc.height * baseScale() * z - frame.height) / 2f).coerceAtLeast(0f)
+                        val cropState = rememberPhotoCropState(cropSrc)
 
                         LiquidGlassPopupSurface(palette = palette) {
                             Column(
@@ -18862,42 +18846,13 @@ fun ThoiTietAmLichApp() {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "Kéo để di chuyển • Chụm hai ngón để phóng to",
+                                    "Kéo để di chuyển • Chụm hai ngón hoặc chạm đúp để phóng to",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.popupTextSecondary,
                                     modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                                 )
 
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(0.8f)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(Color.Black)
-                                        .onSizeChanged { frame = it }
-                                        .pointerInput(cropSrc) {
-                                            detectTransformGestures { _, pan, gestureZoom, _ ->
-                                                val newZoom = (zoom * gestureZoom).coerceIn(1f, 5f)
-                                                zoom = newZoom
-                                                offX = (offX + pan.x).coerceIn(-maxOffX(newZoom), maxOffX(newZoom))
-                                                offY = (offY + pan.y).coerceIn(-maxOffY(newZoom), maxOffY(newZoom))
-                                            }
-                                        }
-                                ) {
-                                    Image(
-                                        bitmap = cropImage,
-                                        contentDescription = "Ảnh cần cắt",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                scaleX = zoom
-                                                scaleY = zoom
-                                                translationX = offX
-                                                translationY = offY
-                                            }
-                                    )
-                                }
+                                PhotoCropFrame(cropState)
 
                                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -18916,11 +18871,7 @@ fun ThoiTietAmLichApp() {
                                         Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     GlassPillButton(
-                                        onClick = {
-                                            zoom = 1f
-                                            offX = 0f
-                                            offY = 0f
-                                        },
+                                        onClick = { cropState.reset() },
                                         accentColor = accentCompose,
                                         palette = palette,
                                         modifier = Modifier
@@ -18931,18 +18882,9 @@ fun ThoiTietAmLichApp() {
                                     }
                                     GlassPillButton(
                                         onClick = {
-                                            // Quy khung hiển thị về vùng cắt trên ảnh gốc (đơn vị điểm ảnh)
-                                            val sc = baseScale() * zoom
-                                            if (sc > 0f && frame.width > 0) {
-                                                val visW = frame.width / sc
-                                                val visH = frame.height / sc
-                                                val cx = cropSrc.width / 2f - offX / sc
-                                                val cy = cropSrc.height / 2f - offY / sc
-                                                val w = visW.toInt().coerceIn(1, cropSrc.width)
-                                                val h = visH.toInt().coerceIn(1, cropSrc.height)
-                                                val l = (cx - visW / 2f).toInt().coerceIn(0, cropSrc.width - w)
-                                                val t = (cy - visH / 2f).toInt().coerceIn(0, cropSrc.height - h)
-                                                shareCardPhoto = android.graphics.Bitmap.createBitmap(cropSrc, l, t, w, h)
+                                            val cropped = cropState.toBitmap()
+                                            if (cropped != null) {
+                                                shareCardPhoto = cropped
                                                 cropSourceBitmap = null
                                                 regenerateShareCard(keepGreeting = true)
                                             }

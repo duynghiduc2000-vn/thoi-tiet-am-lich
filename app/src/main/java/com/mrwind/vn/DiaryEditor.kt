@@ -1280,18 +1280,7 @@ private fun DiaryCropOverlay(
 ) {
     AnimatedPopupOverlay(handleBack = false,visible = src != null, onDismiss = {}, dismissOnBackdropClick = false) {
         if (src != null) {
-            var zoom by remember(src) { mutableStateOf(1f) }
-            var offX by remember(src) { mutableStateOf(0f) }
-            var offY by remember(src) { mutableStateOf(0f) }
-            var frame by remember(src) { mutableStateOf(IntSize.Zero) }
-            val image = remember(src) { src.asImageBitmap() }
-
-            fun baseScale(): Float =
-                if (frame.width == 0) 1f
-                else maxOf(frame.width.toFloat() / src.width, frame.height.toFloat() / src.height)
-
-            fun maxOffX(z: Float): Float = ((src.width * baseScale() * z - frame.width) / 2f).coerceAtLeast(0f)
-            fun maxOffY(z: Float): Float = ((src.height * baseScale() * z - frame.height) / 2f).coerceAtLeast(0f)
+            val cropState = rememberPhotoCropState(src)
 
             LiquidGlassPopupSurface(palette = palette) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(18.dp)) {
@@ -1302,41 +1291,12 @@ private fun DiaryCropOverlay(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Kéo để di chuyển • Chụm hai ngón để phóng to",
+                        "Kéo để di chuyển • Chụm hai ngón hoặc chạm đúp để phóng to",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.popupTextSecondary,
                         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
                     )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.8f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color.Black)
-                            .onSizeChanged { frame = it }
-                            .pointerInput(src) {
-                                detectTransformGestures { _, pan, gestureZoom, _ ->
-                                    val newZoom = (zoom * gestureZoom).coerceIn(1f, 5f)
-                                    zoom = newZoom
-                                    offX = (offX + pan.x).coerceIn(-maxOffX(newZoom), maxOffX(newZoom))
-                                    offY = (offY + pan.y).coerceIn(-maxOffY(newZoom), maxOffY(newZoom))
-                                }
-                            }
-                    ) {
-                        Image(
-                            bitmap = image,
-                            contentDescription = "Ảnh cần cắt",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    scaleX = zoom
-                                    scaleY = zoom
-                                    translationX = offX
-                                    translationY = offY
-                                }
-                        )
-                    }
+                    PhotoCropFrame(cropState)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
@@ -1346,39 +1306,13 @@ private fun DiaryCropOverlay(
                             modifier = Modifier.weight(1f).height(48.dp)
                         ) { Text("Hủy", fontWeight = FontWeight.Bold, maxLines = 1) }
                         OutlinedButton(
-                            onClick = {
-                                zoom = 1f
-                                offX = 0f
-                                offY = 0f
-                            },
+                            onClick = { cropState.reset() },
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.popupTextPrimary),
                             modifier = Modifier.weight(1f).height(48.dp)
                         ) { Text("Đặt lại", fontWeight = FontWeight.Bold, maxLines = 1) }
                         Button(
-                            onClick = {
-                                val sc = baseScale() * zoom
-                                if (sc > 0f && frame.width > 0) {
-                                    val visW = frame.width / sc
-                                    val visH = frame.height / sc
-                                    val cx = src.width / 2f - offX / sc
-                                    val cy = src.height / 2f - offY / sc
-                                    val w = visW.toInt().coerceIn(1, src.width)
-                                    val h = visH.toInt().coerceIn(1, src.height)
-                                    val l = (cx - visW / 2f).toInt().coerceIn(0, src.width - w)
-                                    val t = (cy - visH / 2f).toInt().coerceIn(0, src.height - h)
-                                    var out = Bitmap.createBitmap(src, l, t, w, h)
-                                    if (out.width > 1080) {
-                                        out = Bitmap.createScaledBitmap(
-                                            out,
-                                            1080,
-                                            (out.height * 1080f / out.width).toInt().coerceAtLeast(1),
-                                            true
-                                        )
-                                    }
-                                    onDone(out)
-                                }
-                            },
+                            onClick = { cropState.toBitmap()?.let(onDone) },
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.onAccentText),
                             modifier = Modifier.weight(1f).height(48.dp)
