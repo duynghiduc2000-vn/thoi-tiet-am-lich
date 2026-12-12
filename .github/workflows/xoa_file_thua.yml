@@ -1,0 +1,39 @@
+name: Xoa file thua
+
+# Chay tay mot lan: vao tab Actions > "Xoa file thua" > Run workflow.
+# Xong thi xoa chinh file nay di.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  xoa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xoa cac file khong con dung
+        run: |
+          D=app/src/main
+          # Widget Trinh phat (da go khoi app)
+          rm -f "$D/java/com/mrwind/vn/MediaPlayer.kt"
+          rm -f "$D/res/layout/widget_media.xml" "$D/res/layout/widget_media_mini.xml"
+          rm -f "$D/res/xml/widget_media_info.xml" "$D/res/xml/widget_media_mini_info.xml"
+          for f in ic_m_play ic_m_pause ic_m_prev ic_m_next bg_m_circle; do
+            rm -f "$D/res/drawable/$f.xml"
+          done
+          # Icon thoi tiet HTC cu (da thay bang anh PNG)
+          for f in cloud drizzle fog moon moon_cloud partly rain snow sun thunder; do
+            rm -f "$D/res/drawable/ic_htc_$f.xml"
+          done
+
+      - name: Luu lai
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --stat
+          git commit -m "Xoa file thua" || echo "Khong co gi de xoa"
+          git push
