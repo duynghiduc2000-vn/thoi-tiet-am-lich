@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chip HTC lật (kính lõm theo mẫu bento): nền tối hơn tấm kính, vạch sáng mảnh mép trên, bóng trong ở đáy, viền mảnh.
+     Loang màu chủ đề nằm ở ImageView riêng (bg_w_htc_chip_tint). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#33000000" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:centerColor="#00FFFFFF" android:centerY="0.16" android:startColor="#38FFFFFF" android:endColor="#00FFFFFF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:centerColor="#00000000" android:centerY="0.78" android:startColor="#00000000" android:endColor="#47000000" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="16dp" />
+            <stroke android:width="1dp" android:color="#24FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loang màu chủ đề trên chip HTC lật. Drawable TRẮNG có alpha, HtcFlipRenderer nhuộm bằng màu chủ đề qua setColorFilter. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:centerColor="#4CFFFFFF" android:centerX="0.15" android:centerY="0.9"
+                android:endColor="#10FFFFFF" android:gradientRadius="110%p" android:startColor="#96FFFFFF" android:type="radial" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</layer-list>

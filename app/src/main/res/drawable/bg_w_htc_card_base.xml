@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Độ dày của thẻ giờ HTC lật: dải mép dưới tối hơn nằm sau nửa dưới, lộ ra 3dp => thẻ "nổi khối". -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF9E9E99" />
+    <corners android:bottomLeftRadius="12dp" android:bottomRightRadius="12dp" />
+</shape>
