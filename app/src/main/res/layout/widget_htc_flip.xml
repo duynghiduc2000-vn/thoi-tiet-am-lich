@@ -10,20 +10,20 @@
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_w_htc_card"
-    android:paddingBottom="8dp"
-    android:paddingHorizontal="10dp"
-    android:paddingTop="6dp">
+    android:paddingBottom="2dp"
+    android:paddingHorizontal="2dp"
+    android:paddingTop="2dp">
 
-    <!-- Tấm kính: bắt đầu ở giữa chiều cao thẻ (38dp) nên hai thẻ đè lên mép trên. paddingTop chừa chỗ cho phần thẻ nằm đè bên trong. -->
+    <!-- Tấm kính (nền DUY NHẤT của widget, nút Nền / Trong suốt áp dụng cho tấm này): bắt đầu ở giữa chiều cao thẻ (58dp) nên hai thẻ đè lên mép trên. paddingTop chừa chỗ cho phần thẻ nằm đè bên trong. -->
     <FrameLayout
+        android:id="@+id/w_htc_panel"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="38dp"
-        android:background="@drawable/bg_w_htc_panel"
-        android:paddingBottom="8dp"
-        android:paddingHorizontal="8dp"
-        android:paddingTop="47dp">
+        android:layout_marginTop="58dp"
+        android:background="@drawable/bg_w_htc_card"
+        android:paddingBottom="10dp"
+        android:paddingHorizontal="10dp"
+        android:paddingTop="68dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -68,14 +68,14 @@
                         android:maxLines="1"
                         android:text="Dương lịch"
                         android:textColor="#D3CCBC"
-                        android:textSize="10dp"
+                        android:textSize="9dp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/w_htc_solar"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:autoSizeMaxTextSize="14dp"
+                        android:autoSizeMaxTextSize="13dp"
                         android:autoSizeMinTextSize="8dp"
                         android:autoSizeStepGranularity="0.5dp"
                         android:autoSizeTextType="uniform"
@@ -84,7 +84,7 @@
                         android:maxLines="1"
                         android:text="Thứ 6, 11/12"
                         android:textColor="#F6F0E2"
-                        android:textSize="13dp"
+                        android:textSize="12dp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
@@ -119,14 +119,14 @@
                         android:maxLines="1"
                         android:text="Âm lịch"
                         android:textColor="#D3CCBC"
-                        android:textSize="10dp"
+                        android:textSize="9dp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/w_htc_lunar"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:autoSizeMaxTextSize="14dp"
+                        android:autoSizeMaxTextSize="13dp"
                         android:autoSizeMinTextSize="8dp"
                         android:autoSizeStepGranularity="0.5dp"
                         android:autoSizeTextType="uniform"
@@ -135,7 +135,7 @@
                         android:maxLines="1"
                         android:text="3/11 · Bính Ngọ"
                         android:textColor="#F6F0E2"
-                        android:textSize="13dp"
+                        android:textSize="12dp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
@@ -144,14 +144,14 @@
             <!-- GIỮA: icon thời tiết lớn. Chạm để cập nhật thời tiết -->
             <LinearLayout
                 android:id="@+id/w_weather_block"
-                android:layout_width="82dp"
+                android:layout_width="84dp"
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical">
                 <ImageView
                     android:id="@+id/w_htc_icon"
-                    android:layout_width="78dp"
-                    android:layout_height="78dp"
+                    android:layout_width="80dp"
+                    android:layout_height="80dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_htc_partly" />
             </LinearLayout>
@@ -193,7 +193,7 @@
                         android:maxLines="1"
                         android:text="19°"
                         android:textColor="#4FC3F7"
-                        android:textSize="26dp"
+                        android:textSize="23dp"
                         android:textStyle="bold" />
                     <LinearLayout
                         android:layout_width="0dp"
@@ -262,14 +262,14 @@
                         android:maxLines="1"
                         android:text="Vị trí"
                         android:textColor="#D3CCBC"
-                        android:textSize="10dp"
+                        android:textSize="9dp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/w_htc_loc"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:autoSizeMaxTextSize="14dp"
+                        android:autoSizeMaxTextSize="13dp"
                         android:autoSizeMinTextSize="8dp"
                         android:autoSizeStepGranularity="0.5dp"
                         android:autoSizeTextType="uniform"
@@ -278,7 +278,7 @@
                         android:maxLines="1"
                         android:text="Ngọc Hà"
                         android:textColor="#4FC3F7"
-                        android:textSize="13dp"
+                        android:textSize="12dp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
@@ -294,24 +294,24 @@
         android:layout_gravity="top|center_horizontal"
         android:orientation="horizontal">
 
-        <!-- ===== Thẻ GIỜ: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 38dp chứa TextClock cao 76dp
+        <!-- ===== Thẻ GIỜ: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa TextClock cao 116dp
              (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số. ===== -->
         <FrameLayout
-            android:layout_width="84dp"
-            android:layout_height="79dp"
+            android:layout_width="124dp"
+            android:layout_height="120dp"
             android:layout_marginStart="0dp">
 
-            <!-- Độ dày thẻ (mép dưới tối, lộ 3dp) -->
+            <!-- Độ dày thẻ (mép dưới tối, lộ 4dp) -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="41dp"
+                android:layout_height="62dp"
                 android:layout_gravity="bottom"
                 android:background="@drawable/bg_w_htc_card_base" />
 
             <!-- NỬA TRÊN -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
+                android:layout_height="58dp"
                 android:layout_gravity="top"
                 android:background="@drawable/bg_w_htc_card_top">
 
@@ -324,7 +324,7 @@
                     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -333,13 +333,13 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -348,7 +348,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -368,7 +368,7 @@
                     <TextClock
                         android:id="@+id/w_htc_h_o1"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -377,7 +377,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout
@@ -387,7 +387,7 @@
                     <TextClock
                         android:id="@+id/w_htc_h_o2"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -396,7 +396,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -405,9 +405,9 @@
             <!-- NỬA DƯỚI -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
+                android:layout_height="58dp"
                 android:layout_gravity="bottom"
-                android:layout_marginBottom="3dp"
+                android:layout_marginBottom="4dp"
                 android:background="@drawable/bg_w_htc_card_bottom">
 
                 <!-- Số CŨ nửa dưới: nằm dưới cánh mở, lộ ra trong lúc nửa trên đang gập -->
@@ -420,7 +420,7 @@
                     <TextClock
                         android:id="@+id/w_htc_h_o3"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -429,14 +429,14 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                     <TextClock
                         android:id="@+id/w_htc_h_o4"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -445,7 +445,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -463,7 +463,7 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -472,7 +472,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout
@@ -481,7 +481,7 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
@@ -490,7 +490,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -501,7 +501,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="2dp"
                 android:layout_gravity="top"
-                android:layout_marginTop="37dp"
+                android:layout_marginTop="57dp"
                 android:orientation="vertical">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#80000000" />
                 <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#59FFFFFF" />
@@ -509,38 +509,38 @@
 
             <!-- Hai chốt bản lề -->
             <FrameLayout
-                android:layout_width="5dp"
-                android:layout_height="11dp"
+                android:layout_width="6dp"
+                android:layout_height="14dp"
                 android:layout_gravity="start|top"
-                android:layout_marginTop="32dp"
+                android:layout_marginTop="51dp"
                 android:background="@drawable/bg_w_htc_hinge" />
             <FrameLayout
-                android:layout_width="5dp"
-                android:layout_height="11dp"
+                android:layout_width="6dp"
+                android:layout_height="14dp"
                 android:layout_gravity="end|top"
-                android:layout_marginTop="32dp"
+                android:layout_marginTop="51dp"
                 android:background="@drawable/bg_w_htc_hinge" />
         </FrameLayout>
 
 
-        <!-- ===== Thẻ PHÚT: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 38dp chứa TextClock cao 76dp
+        <!-- ===== Thẻ PHÚT: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa TextClock cao 116dp
              (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số. ===== -->
         <FrameLayout
-            android:layout_width="84dp"
-            android:layout_height="79dp"
+            android:layout_width="124dp"
+            android:layout_height="120dp"
             android:layout_marginStart="8dp">
 
-            <!-- Độ dày thẻ (mép dưới tối, lộ 3dp) -->
+            <!-- Độ dày thẻ (mép dưới tối, lộ 4dp) -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="41dp"
+                android:layout_height="62dp"
                 android:layout_gravity="bottom"
                 android:background="@drawable/bg_w_htc_card_base" />
 
             <!-- NỬA TRÊN -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
+                android:layout_height="58dp"
                 android:layout_gravity="top"
                 android:background="@drawable/bg_w_htc_card_top">
 
@@ -553,7 +553,7 @@
                     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -562,13 +562,13 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -577,7 +577,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -597,7 +597,7 @@
                     <TextClock
                         android:id="@+id/w_htc_m_o1"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -606,7 +606,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout
@@ -616,7 +616,7 @@
                     <TextClock
                         android:id="@+id/w_htc_m_o2"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -625,7 +625,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -634,9 +634,9 @@
             <!-- NỬA DƯỚI -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
+                android:layout_height="58dp"
                 android:layout_gravity="bottom"
-                android:layout_marginBottom="3dp"
+                android:layout_marginBottom="4dp"
                 android:background="@drawable/bg_w_htc_card_bottom">
 
                 <!-- Số CŨ nửa dưới: nằm dưới cánh mở, lộ ra trong lúc nửa trên đang gập -->
@@ -649,7 +649,7 @@
                     <TextClock
                         android:id="@+id/w_htc_m_o3"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -658,14 +658,14 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                     <TextClock
                         android:id="@+id/w_htc_m_o4"
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -674,7 +674,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -692,7 +692,7 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -701,7 +701,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                     <FrameLayout
@@ -710,7 +710,7 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="76dp"
+                        android:layout_height="116dp"
                         android:layout_gravity="bottom"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
@@ -719,7 +719,7 @@
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="#FF222220"
-                        android:textSize="64dp"
+                        android:textSize="96dp"
                         android:textStyle="bold" />
                     </FrameLayout>
                 </ViewFlipper>
@@ -730,7 +730,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="2dp"
                 android:layout_gravity="top"
-                android:layout_marginTop="37dp"
+                android:layout_marginTop="57dp"
                 android:orientation="vertical">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#80000000" />
                 <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#59FFFFFF" />
@@ -738,16 +738,16 @@
 
             <!-- Hai chốt bản lề -->
             <FrameLayout
-                android:layout_width="5dp"
-                android:layout_height="11dp"
+                android:layout_width="6dp"
+                android:layout_height="14dp"
                 android:layout_gravity="start|top"
-                android:layout_marginTop="32dp"
+                android:layout_marginTop="51dp"
                 android:background="@drawable/bg_w_htc_hinge" />
             <FrameLayout
-                android:layout_width="5dp"
-                android:layout_height="11dp"
+                android:layout_width="6dp"
+                android:layout_height="14dp"
                 android:layout_gravity="end|top"
-                android:layout_marginTop="32dp"
+                android:layout_marginTop="51dp"
                 android:background="@drawable/bg_w_htc_hinge" />
         </FrameLayout>
 
