@@ -366,35 +366,6 @@
                 android:resource="@xml/widget_chimlac_info" />
         </receiver>
 
-        <receiver
-            android:name=".MediaWidget"
-            android:label="Trình phát 4x2"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_media_info" />
-        </receiver>
-
-        <receiver
-            android:name=".MediaMiniWidget"
-            android:label="Trình phát 2x1"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_media_mini_info" />
-        </receiver>
-
-        <service android:name=".MediaListenerService" android:exported="true" android:label="Trình phát media" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-        </service>
-        <receiver android:name=".MediaActionReceiver" android:exported="false" />
-
         <!-- Widget kiểu "Cửa sổ" -->
         <receiver
             android:name=".WindowWidget"
