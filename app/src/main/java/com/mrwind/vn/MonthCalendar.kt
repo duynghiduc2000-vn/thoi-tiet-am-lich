@@ -586,6 +586,18 @@ internal fun MonthCalendarSection(
     val today = remember { McDate.today() }
     var viewYear by rememberSaveable { mutableStateOf(today.year) }
     var viewMonth by rememberSaveable { mutableStateOf(today.month) }
+    // Ngày đang chọn (ô vàng): mặc định hôm nay, đổi khi bấm một ngày; "Hôm nay" đưa về hôm nay
+    var selYear by rememberSaveable { mutableStateOf(today.year) }
+    var selMonth by rememberSaveable { mutableStateOf(today.month) }
+    var selDay by rememberSaveable { mutableStateOf(today.day) }
+    val selected = McDate(selYear, selMonth, selDay)
+    val selectedIsToday = selected == today
+    val pickDay: (McDate) -> Unit = { d ->
+        selYear = d.year
+        selMonth = d.month
+        selDay = d.day
+        onDayClick(d)
+    }
 
     // Lọc chấm (nhớ lại giữa các lần mở app)
     var hidden by remember { mutableStateOf(McPrefs.hiddenMarkers(context)) }
@@ -699,8 +711,13 @@ internal fun MonthCalendarSection(
                         onClick = {
                             viewYear = today.year
                             viewMonth = today.month
+                            selYear = today.year
+                            selMonth = today.month
+                            selDay = today.day
                         },
-                        accentColor = accent,
+                        // Đang chọn ngày khác hôm nay: nút ngả đỏ nhạt để người dùng biết
+                        accentColor = if (selectedIsToday) accent else MC_RED,
+                        borderColor = if (selectedIsToday) null else MC_RED.copy(alpha = 0.75f),
                         palette = palette,
                         style = GlassPillStyle.GLASS,
                         cornerRadius = 50.dp,
@@ -719,8 +736,12 @@ internal fun MonthCalendarSection(
                     McSyncButton(palette, accent, active = syncLinked, onClick = onOpenSync)
                     McAddButton(palette, accent) {
                         onAddManualEvent(
-                            if (viewYear == today.year && viewMonth == today.month) today
-                            else McDate(viewYear, viewMonth, 1)
+                            when {
+                                // Ngày đang chọn nằm trong tháng đang xem: dùng luôn ngày đó
+                                selYear == viewYear && selMonth == viewMonth -> selected
+                                viewYear == today.year && viewMonth == today.month -> today
+                                else -> McDate(viewYear, viewMonth, 1)
+                            }
                         )
                     }
                 }
@@ -807,7 +828,8 @@ internal fun MonthCalendarSection(
                         scorer = scorer,
                         manualRefresh = manualRefresh,
                         syncDays = syncDaySources,
-                        onDayClick = onDayClick
+                        selected = selected,
+                        onDayClick = pickDay
                     )
                 }
             }
@@ -866,7 +888,7 @@ internal fun MonthCalendarSection(
                 birth = null
                 McPrefs.clearBirth(context)
             },
-            onDayClick = onDayClick
+            onDayClick = pickDay
         )
 
         // ---------- Sự kiện trong tháng ----------
@@ -1047,6 +1069,7 @@ private fun McMonthGrid(
     scorer: McScorer?,
     manualRefresh: Int,
     syncDays: Map<String, Set<SyncSource>>,
+    selected: McDate,
     onDayClick: (McDate) -> Unit
 ) {
     val context = LocalContext.current
@@ -1073,6 +1096,7 @@ private fun McMonthGrid(
                         info = info,
                         inMonth = info.date.month == month,
                         isToday = info.date == today,
+                        isSelected = info.date == selected,
                         isPast = info.date.isBefore(today),
                         hidden = hidden,
                         hasManual = info.date.key() in manualKeys,
@@ -1095,6 +1119,7 @@ private fun McDayCell(
     info: McDayInfo,
     inMonth: Boolean,
     isToday: Boolean,
+    isSelected: Boolean,
     isPast: Boolean,
     hidden: Set<McMarker>,
     hasManual: Boolean,
@@ -1106,6 +1131,8 @@ private fun McDayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sel = isSelected
+
     val shape = RoundedCornerShape(12.dp)
     // Tô sáng ngày phù hợp (chỉ ngày trong tháng, từ hôm nay trở đi): 2 = rất tốt, 1 = tốt
     val finderOn = score != null
@@ -1122,12 +1149,12 @@ private fun McDayCell(
     val shownSync = SyncSource.entries.filter { it in syncSources && mcSyncMarker(it) !in hidden }
     val isSunday = info.weekday == Calendar.SUNDAY
     val solarColor = when {
-        isToday -> palette.onAccentText
+        sel -> palette.onAccentText
         isSunday -> MC_RED
         else -> palette.textPrimary
     }
     val lunarColor = when {
-        isToday -> palette.onAccentText.copy(alpha = 0.85f)
+        sel -> palette.onAccentText.copy(alpha = 0.85f)
         info.isMungMot || info.isRam -> Color(0xFFE08A00)
         else -> palette.textSecondary
     }
@@ -1146,13 +1173,13 @@ private fun McDayCell(
             .graphicsLayer {
                 alpha = when {
                     !inMonth -> 0.35f
-                    finderOn && level == 0 && !isToday -> 0.55f
+                    finderOn && level == 0 && !sel -> 0.55f
                     else -> 1f
                 }
             }
             // Chỉ ô "hôm nay" có bóng đổ (ánh màu nhấn); các ô thường KHÔNG đổ bóng để không dính nhau
             .then(
-                if (isToday) {
+                if (sel) {
                     Modifier.shadow(
                         elevation = 6.dp,
                         shape = shape,
@@ -1166,7 +1193,7 @@ private fun McDayCell(
             .clip(shape)
             .background(
                 when {
-                    isToday -> accent
+                    sel -> accent
                     level == 2 -> MC_GOOD.copy(alpha = 0.30f)
                     level == 1 -> MC_GOOD.copy(alpha = 0.14f)
                     else -> palette.subtleBg.copy(alpha = 0.55f)
@@ -1176,9 +1203,9 @@ private fun McDayCell(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        if (isToday) Color.White.copy(alpha = 0.30f)
+                        if (sel) Color.White.copy(alpha = 0.30f)
                         else Color.White.copy(alpha = if (palette.isDark) 0.09f else 0.65f),
-                        if (isToday) Color.Black.copy(alpha = 0.10f)
+                        if (sel) Color.Black.copy(alpha = 0.10f)
                         else Color.White.copy(alpha = if (palette.isDark) 0.01f else 0.05f)
                     )
                 )
@@ -1200,7 +1227,7 @@ private fun McDayCell(
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = if (isToday) 0.28f else if (palette.isDark) 0.07f else 0.40f),
+                            Color.White.copy(alpha = if (sel) 0.28f else if (palette.isDark) 0.07f else 0.40f),
                             Color.Transparent
                         ),
                         startY = 0f,
@@ -1216,9 +1243,9 @@ private fun McDayCell(
                         width = 0.9.dp,
                         brush = Brush.linearGradient(
                             listOf(
-                                Color.White.copy(alpha = if (isToday) 0.70f else if (palette.isDark) 0.24f else 0.90f),
+                                Color.White.copy(alpha = if (sel) 0.70f else if (palette.isDark) 0.24f else 0.90f),
                                 Color.White.copy(alpha = 0.03f),
-                                if (isToday) accent.copy(alpha = 0.60f)
+                                if (sel) accent.copy(alpha = 0.60f)
                                 else if (palette.isDark) Color.White.copy(alpha = 0.08f)
                                 else Color.Black.copy(alpha = 0.07f)
                             )
@@ -1227,13 +1254,15 @@ private fun McDayCell(
                     )
                 }
             )
+            // Hôm nay khi không được chọn: viền màu nhấn để vẫn nhận ra
+            .then(if (isToday && !sel) Modifier.border(1.5.dp, accent.copy(alpha = 0.9f), shape) else Modifier)
             .clickable(onClick = onClick)
             .padding(vertical = 3.dp)
     ) {
         Text(
             info.date.day.toString(),
             fontSize = 16.sp,
-            fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
+            fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.SemiBold,
             color = solarColor,
             maxLines = 1
         )
