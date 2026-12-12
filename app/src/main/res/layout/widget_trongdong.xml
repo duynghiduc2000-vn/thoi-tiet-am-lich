@@ -101,7 +101,7 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="42dp"
                     android:textStyle="bold" />
                 <TextView
                     android:id="@+id/w_colon"
@@ -112,7 +112,7 @@
                     android:includeFontPadding="false"
                     android:text=":"
                     android:textColor="#F08A68"
-                    android:textSize="46dp"
+                    android:textSize="42dp"
                     android:textStyle="bold" />
                 <TextClock
                     android:id="@+id/w_clock_min"
@@ -124,7 +124,7 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.03"
                     android:textColor="#FFFFFF"
-                    android:textSize="46dp"
+                    android:textSize="42dp"
                     android:textStyle="bold" />
             </LinearLayout>
 
