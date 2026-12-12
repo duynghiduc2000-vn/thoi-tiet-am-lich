@@ -12,22 +12,23 @@ import android.os.Looper
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.abs
 
 /**
  * Kiểu "HTC lật" (4x3): hai thẻ GIỜ | PHÚT nổi khối kiểu đồng hồ HTC cũ, nửa trên tự lật xuống đúng lúc đổi phút / giờ.
  *
- * CÁCH LẬT (không vẽ bitmap, không dùng dịch vụ nền):
- *  - Mỗi thẻ có 4 ViewFlipper: newtop (số MỚI nửa trên), flaptop (cánh gập: số CŨ nửa trên), oldbot (số CŨ nửa dưới),
- *    botflap (cánh mở: số MỚI nửa dưới). Tất cả là TextClock nên số hiển thị luôn lấy từ đồng hồ hệ thống.
- *  - "Số cũ" = TextClock đặt múi giờ lệch -1 phút (setTimeZone "GMT+6:59" nếu máy đang GMT+7), nên luôn là giờ trước đó, không bao giờ sai.
- *  - Đúng giây 00 của mỗi phút, báo thức chính xác (HtcFlipWidget) gửi MỘT cập nhật nhỏ (partiallyUpdateAppWidget) đổi thẻ
- *    hiển thị của các ViewFlipper => launcher tự chạy anim htc_flip_fold rồi htc_flip_unfold. Đổi thẻ cũng ép TextClock vẽ lại
- *    ngay nên số mới hiện đúng khoảnh khắc lật, không trễ tới 1 giây như TextClock tự cập nhật.
- *  - Báo thức trễ quá MAX_LATE_MS (máy ngủ, bị hoãn...) thì BỎ hiệu ứng, số vẫn đúng vì TextClock tự cập nhật.
+ * CÁCH LẬT (không vẽ bitmap, không dịch vụ nền). Mỗi thẻ có hai nhóm lớp:
+ *  - LỚP NGHỈ (resttop / restbot): TextClock tự cập nhật nên lúc nghỉ giờ luôn đúng giờ thật.
+ *  - LỚP LẬT (animtop, flaptop, animbot, botflap): chữ TĨNH, nằm trong các ViewFlipper. Lúc nghỉ chúng ở thẻ 0 (trống).
+ *  Báo thức chính xác kêu TRƯỚC giây 00 một chút (LEAD_MS). Lúc đó ta gửi MỘT cập nhật nhỏ (partiallyUpdateAppWidget):
+ *  đặt chữ số cũ / mới (biết trước vì biết phút kế tiếp) vào các chữ tĩnh rồi đổi thẻ hiển thị của ViewFlipper =>
+ *  launcher chạy htc_flip_fold (nửa trên số cũ gập xuống, lộ nửa trên số mới) rồi htc_flip_unfold (nửa dưới số mới mở ra).
+ *  Lớp lật phủ kín lớp nghỉ suốt thời gian lật nên việc TextClock tự đổi số ở giây 00 không bao giờ lộ ra (lỗi "57 nháy rồi 56").
+ *  Sau khi lật xong và đã qua giây 00, một cập nhật nhỏ nữa đưa lớp lật về trống và đổi thẻ của lớp nghỉ để TextClock vẽ lại
+ *  ngay với giờ đúng (đổi thẻ hiển thị => TextClock tự làm tươi). Không dựa vào fillAfter của anim.
+ *  - Báo thức trễ quá MAX_LATE_MS (máy ngủ, bị hoãn...) thì BỎ hiệu ứng, số vẫn đúng nhờ lớp nghỉ.
  *  - Thẻ giờ chỉ lật khi phút = 00.
- *  - Sau khi gập xong (~450ms) một cập nhật nhỏ nữa đưa cánh gập về thẻ trống (buildRest), không dựa vào fillAfter.
  *
  * Báo thức dùng setExactAndAllowWhileIdle (loại RTC, không đánh thức máy) khi app được cấp quyền "Báo thức & lời nhắc",
  * không có quyền thì rơi về báo thức không chính xác: số vẫn đúng nhưng hiệu ứng lật hay bị bỏ vì trễ.
@@ -42,22 +43,32 @@ object HtcFlipRenderer : StyleRenderer {
 
     private val TINT_IDS = intArrayOf(R.id.w_htc_tint_1, R.id.w_htc_tint_2, R.id.w_htc_tint_3, R.id.w_htc_tint_4)
 
-    /** TextClock "số cũ" (nhận múi giờ lệch -1 phút): 4 cái mỗi thẻ. */
-    private val OLD_CLOCK_IDS = intArrayOf(
-        R.id.w_htc_h_o1, R.id.w_htc_h_o2, R.id.w_htc_h_o3, R.id.w_htc_h_o4,
-        R.id.w_htc_m_o1, R.id.w_htc_m_o2, R.id.w_htc_m_o3, R.id.w_htc_m_o4
+    private class CardIds(
+        val key: String,
+        val restTop: Int, val restBot: Int,
+        val animTop: Int, val flapTop: Int, val animBot: Int, val botFlap: Int,
+        val sNewTop: Int, val sOld1: Int, val sOld2: Int, val sOldBot: Int, val sNewBot1: Int, val sNewBot2: Int
     )
 
-    private class CardIds(val key: String, val newTop: Int, val flapTop: Int, val oldBot: Int, val botFlap: Int)
-
-    private val HOUR = CardIds("h", R.id.w_htc_h_newtop, R.id.w_htc_h_flaptop, R.id.w_htc_h_oldbot, R.id.w_htc_h_botflap)
-    private val MINUTE = CardIds("m", R.id.w_htc_m_newtop, R.id.w_htc_m_flaptop, R.id.w_htc_m_oldbot, R.id.w_htc_m_botflap)
+    private val HOUR = CardIds(
+        "h", R.id.w_htc_h_resttop, R.id.w_htc_h_restbot,
+        R.id.w_htc_h_animtop, R.id.w_htc_h_flaptop, R.id.w_htc_h_animbot, R.id.w_htc_h_botflap,
+        R.id.w_htc_h_s_newtop, R.id.w_htc_h_s_old1, R.id.w_htc_h_s_old2, R.id.w_htc_h_s_oldbot,
+        R.id.w_htc_h_s_newbot1, R.id.w_htc_h_s_newbot2
+    )
+    private val MINUTE = CardIds(
+        "m", R.id.w_htc_m_resttop, R.id.w_htc_m_restbot,
+        R.id.w_htc_m_animtop, R.id.w_htc_m_flaptop, R.id.w_htc_m_animbot, R.id.w_htc_m_botflap,
+        R.id.w_htc_m_s_newtop, R.id.w_htc_m_s_old1, R.id.w_htc_m_s_old2, R.id.w_htc_m_s_oldbot,
+        R.id.w_htc_m_s_newbot1, R.id.w_htc_m_s_newbot2
+    )
 
     private const val STATE_PREFS = "htc_flip_state"
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val style = WidgetStyle.HTC_FLIP
         val accent = AppPrefs.getAccentColor(context)
+
         // Nền / Trong suốt chỉ áp dụng cho TẤM KÍNH phía dưới (nền duy nhất của widget). Đặt rõ cả hai chiều vì launcher giữ view cũ.
         if (WidgetBgPrefs.isTransparent(context, style)) {
             views.setInt(R.id.w_htc_panel, "setBackgroundColor", Color.TRANSPARENT)
@@ -97,58 +108,68 @@ object HtcFlipRenderer : StyleRenderer {
         // Icon thời tiết lớn ở giữa
         views.setImageViewResource(R.id.w_htc_icon, iconFor(d.emoji, isDaytime()))
 
-        // Số cũ: múi giờ lệch -1 phút (cập nhật lại mỗi phút trong buildFlip, nên đổi múi giờ / giờ mùa hè vẫn đúng)
-        val zone = oldClockZoneId()
-        for (id in OLD_CLOCK_IDS) views.setString(id, "setTimeZone", zone)
-
-        // Trạng thái nghỉ: cánh gập trống (đặt rõ vì launcher giữ view cũ)
-        views.setDisplayedChild(HOUR.flapTop, 0)
-        views.setDisplayedChild(MINUTE.flapTop, 0)
+        // Trạng thái nghỉ: mọi lớp lật về thẻ trống (đặt rõ vì launcher giữ view cũ)
+        resetFlipLayers(views, HOUR)
+        resetFlipLayers(views, MINUTE)
 
         HtcFlipWidget.scheduleNext(context)
     }
 
+    private fun resetFlipLayers(v: RemoteViews, c: CardIds) {
+        v.setDisplayedChild(c.animTop, 0)
+        v.setDisplayedChild(c.flapTop, 0)
+        v.setDisplayedChild(c.animBot, 0)
+        v.setDisplayedChild(c.botFlap, 0)
+    }
+
+    private fun two(n: Int) = String.format(Locale.US, "%02d", n)
+
     /**
-     * Cập nhật NHỎ cho đúng giây 00: chỉ chứa lệnh đổi thẻ của các ViewFlipper (khớp layout widget_htc_flip).
-     * [hourChanged] = true khi vừa sang giờ mới (phút 00) thì thẻ giờ cũng lật.
+     * Cập nhật NHỎ để BẮT ĐẦU lật: đặt chữ số cũ / mới vào lớp lật rồi đổi thẻ hiển thị để chạy anim.
+     * [boundary] = mốc phút mới (giây 00). [hourChanged] = true khi vừa sang giờ mới (phút 00) thì thẻ giờ cũng lật.
      */
-    internal fun buildFlip(context: Context, hourChanged: Boolean): RemoteViews {
+    internal fun buildStart(context: Context, boundary: Long, hourChanged: Boolean): RemoteViews {
         val v = RemoteViews(context.packageName, layoutRes)
-        val zone = oldClockZoneId()
-        for (id in OLD_CLOCK_IDS) v.setString(id, "setTimeZone", zone)
-        if (hourChanged) flipCard(context, v, HOUR)
-        flipCard(context, v, MINUTE)
+        val newCal = Calendar.getInstance().apply { timeInMillis = boundary }
+        val oldCal = Calendar.getInstance().apply { timeInMillis = boundary - 1 }
+        if (hourChanged) {
+            startCard(context, v, HOUR, two(oldCal.get(Calendar.HOUR_OF_DAY)), two(newCal.get(Calendar.HOUR_OF_DAY)))
+        }
+        startCard(context, v, MINUTE, two(oldCal.get(Calendar.MINUTE)), two(newCal.get(Calendar.MINUTE)))
         return v
     }
 
-    /**
-     * Dọn SAU khi lật: đưa cánh gập (số cũ nửa trên) về thẻ trống. Không dựa vào fillAfter của anim vì nhiều launcher
-     * không giữ trạng thái cuối của anim => hết anim cánh gập bật lại kích thước đầy đủ và đè số cũ lên số mới (lỗi "38" nửa 3 nửa 8).
-     */
-    internal fun buildRest(context: Context, hourChanged: Boolean): RemoteViews {
-        val v = RemoteViews(context.packageName, layoutRes)
-        if (hourChanged) v.setDisplayedChild(HOUR.flapTop, 0)
-        v.setDisplayedChild(MINUTE.flapTop, 0)
-        return v
-    }
-
-    private fun flipCard(context: Context, v: RemoteViews, c: CardIds) {
+    private fun startCard(context: Context, v: RemoteViews, c: CardIds, old: String, new: String) {
         val prefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
-        // Luân phiên 0 / 1 để mỗi lần lật luôn là một thẻ KHÁC thẻ đang hiện (đảm bảo anim chạy và TextClock được làm tươi)
+        // Luân phiên 0 / 1 để mỗi lần lật luôn là một thẻ KHÁC thẻ trước (đảm bảo anim chạy lại)
         val idx = (prefs.getInt(c.key, 0) + 1) % 2
         prefs.edit().putInt(c.key, idx).apply()
-        v.setDisplayedChild(c.oldBot, idx)      // số cũ nửa dưới hiện ra (đang nằm dưới cánh mở)
-        v.setDisplayedChild(c.newTop, idx)      // số mới nửa trên (làm tươi ngay)
-        v.setDisplayedChild(c.botFlap, idx)     // cánh mở: bắt đầu ở trạng thái đóng, mở sau khi nửa trên gập xong
-        v.setDisplayedChild(c.flapTop, 1 + idx) // cánh gập: nửa trên số cũ gập xuống (thẻ 0 là thẻ trống)
+        v.setTextViewText(c.sNewTop, new)
+        v.setTextViewText(c.sOld1, old)
+        v.setTextViewText(c.sOld2, old)
+        v.setTextViewText(c.sOldBot, old)
+        v.setTextViewText(c.sNewBot1, new)
+        v.setTextViewText(c.sNewBot2, new)
+        v.setDisplayedChild(c.animTop, 1)      // nửa trên số mới (nằm dưới cánh gập)
+        v.setDisplayedChild(c.animBot, 1)      // nửa dưới số cũ (nằm dưới cánh mở)
+        v.setDisplayedChild(c.botFlap, 1 + idx) // cánh mở: bắt đầu đóng, mở sau khi nửa trên gập xong
+        v.setDisplayedChild(c.flapTop, 1 + idx) // cánh gập: nửa trên số cũ gập xuống
     }
 
-    /** Id múi giờ của máy nhưng lệch -1 phút, vd máy GMT+7 -> "GMT+6:59". TextClock hiển thị giờ của phút TRƯỚC. */
-    private fun oldClockZoneId(): String {
-        val offsetMin = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000 - 1
-        val sign = if (offsetMin < 0) "-" else "+"
-        val a = abs(offsetMin)
-        return "GMT$sign${a / 60}:${(a % 60).toString().padStart(2, '0')}"
+    /**
+     * Cập nhật NHỎ để KẾT THÚC lật (gọi sau khi anim xong VÀ đã qua giây 00): đưa lớp lật về trống và đổi thẻ của lớp nghỉ
+     * để TextClock vẽ lại ngay với giờ đúng. Số trên lớp lật và lớp nghỉ giống nhau nên không thấy chuyển.
+     */
+    internal fun buildEnd(context: Context, hourChanged: Boolean): RemoteViews {
+        val v = RemoteViews(context.packageName, layoutRes)
+        val prefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+        for (c in if (hourChanged) listOf(HOUR, MINUTE) else listOf(MINUTE)) {
+            val idx = prefs.getInt(c.key, 0)
+            v.setDisplayedChild(c.restTop, idx)
+            v.setDisplayedChild(c.restBot, idx)
+            resetFlipLayers(v, c)
+        }
+        return v
     }
 
     private fun isDaytime(): Boolean =
@@ -172,7 +193,7 @@ object HtcFlipRenderer : StyleRenderer {
 }
 
 /**
- * Provider của widget "HTC lật": ngoài cập nhật như các kiểu khác còn hẹn báo thức vào ĐÚNG giây 00 của mỗi phút
+ * Provider của widget "HTC lật": ngoài cập nhật như các kiểu khác còn hẹn báo thức NGAY TRƯỚC giây 00 của mỗi phút
  * để lật thẻ (xem HtcFlipRenderer). Hết widget thì hủy báo thức.
  */
 class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
@@ -182,14 +203,20 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
         private const val EXTRA_BOUNDARY = "boundary"
         private const val REQUEST_CODE = 7140
 
-        /** Báo thức đặt chậm hơn mốc phút một chút để chắc chắn đồng hồ hệ thống đã sang phút mới. */
-        private const val ALARM_DELAY_MS = 120L
+        /**
+         * Báo thức kêu SỚM hơn giây 00 chừng này. Anim gập dài 240ms rồi mở 260ms nên lật xong chừng LEAD_MS + 350ms sau
+         * mốc phút; chọn nhỏ để số mới hiện đúng lúc đồng hồ đổi phút.
+         */
+        private const val LEAD_MS = 150L
 
-        /** Trễ quá ngưỡng này (so với mốc phút) thì bỏ hiệu ứng lật để không lật lệch giờ. */
-        private const val MAX_LATE_MS = 2500L
+        /** Trễ quá ngưỡng này (so với giờ hẹn) thì bỏ hiệu ứng lật để không lật lệch giờ. */
+        private const val MAX_LATE_MS = 1200L
 
-        /** Sau chừng này (ms) thì dọn cánh gập: anim gập dài 240ms + dư cho launcher chậm. */
-        private const val REST_DELAY_MS = 450L
+        /** Thời gian tối thiểu từ lúc bắt đầu lật tới lúc dọn (anim 500ms + dư cho launcher chậm). */
+        private const val MIN_RUN_MS = 560L
+
+        /** Dọn muộn nhất ít nhất chừng này sau giây 00, để TextClock chắc chắn đã sang phút mới khi được làm tươi. */
+        private const val AFTER_BOUNDARY_MS = 250L
 
         private fun tickIntent(context: Context, boundary: Long): PendingIntent {
             val intent = Intent(context, HtcFlipWidget::class.java).apply {
@@ -213,7 +240,10 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
             }
         }
 
-        /** Hẹn lần lật kế tiếp (đầu phút sau). Gọi lại nhiều lần vẫn chỉ có MỘT báo thức (cùng PendingIntent). */
+        /**
+         * Hẹn lần lật kế tiếp: mốc phút gần nhất mà giờ hẹn (mốc - LEAD_MS) còn ở tương lai.
+         * Gọi lại nhiều lần vẫn chỉ có MỘT báo thức (cùng PendingIntent).
+         */
         fun scheduleNext(context: Context) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             try {
@@ -221,9 +251,11 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
                     cancelTick(context)
                     return
                 }
-                val boundary = (System.currentTimeMillis() / 60_000L + 1) * 60_000L
+                val now = System.currentTimeMillis()
+                var boundary = (now / 60_000L + 1) * 60_000L
+                if (boundary - LEAD_MS <= now + 20L) boundary += 60_000L
                 val pending = tickIntent(context, boundary)
-                val at = boundary + ALARM_DELAY_MS
+                val at = boundary - LEAD_MS
                 if (TodoHelper.canScheduleExactAlarms(context)) {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pending)
                 } else {
@@ -253,32 +285,33 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
                     return
                 }
                 val boundary = intent.getLongExtra(EXTRA_BOUNDARY, 0L)
-                val late = System.currentTimeMillis() - boundary
-                if (boundary > 0L && late in 0..MAX_LATE_MS) {
-                    val minute = Calendar.getInstance().apply { timeInMillis = boundary }.get(Calendar.MINUTE)
-                    val hourChanged = minute == 0
-                    val manager = AppWidgetManager.getInstance(context)
-                    try {
-                        manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildFlip(context, hourChanged))
-                    } catch (_: Exception) {
-                    }
-                    // Hẹn lại ngay phút sau TRƯỚC khi chờ dọn, rồi giữ receiver sống tới lúc dọn xong
-                    scheduleNext(context)
-                    val pending = goAsync()
-                    val appContext = context.applicationContext
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        try {
-                            manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildRest(appContext, hourChanged))
-                        } catch (_: Exception) {
-                        } finally {
-                            pending.finish()
-                        }
-                    }, REST_DELAY_MS)
+                val startedAt = System.currentTimeMillis()
+                val late = startedAt - (boundary - LEAD_MS)
+                // Hẹn ngay phút sau TRƯỚC (giờ hẹn kế tiếp luôn sau mốc phút này nên không lặp lại chính nó)
+                scheduleNext(context)
+                if (boundary <= 0L || late !in 0..MAX_LATE_MS) return
+
+                val hourChanged = Calendar.getInstance().apply { timeInMillis = boundary }.get(Calendar.MINUTE) == 0
+                val manager = AppWidgetManager.getInstance(context)
+                try {
+                    manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildStart(context, boundary, hourChanged))
+                } catch (_: Exception) {
                     return
                 }
-                scheduleNext(context)
+                // Giữ receiver sống tới lúc dọn: sau anim VÀ sau giây 00
+                val pending = goAsync()
+                val appContext = context.applicationContext
+                val delay = maxOf(MIN_RUN_MS, boundary + AFTER_BOUNDARY_MS - startedAt)
+                Handler(Looper.getMainLooper()).postDelayed({
+                    try {
+                        manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildEnd(appContext, hourChanged))
+                    } catch (_: Exception) {
+                    } finally {
+                        pending.finish()
+                    }
+                }, delay)
             }
-            // Đổi giờ / múi giờ: vẽ lại (số cũ cần múi giờ lệch mới) và hẹn lại báo thức
+            // Đổi giờ / múi giờ: vẽ lại và hẹn lại báo thức
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = widgetIds(context)
