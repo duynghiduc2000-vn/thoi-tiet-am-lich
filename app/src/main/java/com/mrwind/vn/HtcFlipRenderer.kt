@@ -175,20 +175,19 @@ object HtcFlipRenderer : StyleRenderer {
     private fun isDaytime(): Boolean =
         Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY) in 6..17
 
-    /** Emoji thời tiết của WidgetSnapshot -> icon HTC vẽ riêng (ic_htc_*). Ban đêm: trời quang / ít mây hiện trăng. */
+    /** Emoji thời tiết của WidgetSnapshot -> ảnh icon HTC (htc_w_*.png). Ban đêm: trời quang hiện trăng, ít mây hiện trăng + mây, sương mù hiện bản đêm. */
     @DrawableRes
     internal fun iconFor(emoji: String, daytime: Boolean): Int = when {
-        emoji.contains("⛈") || emoji.contains("🌩") || emoji.contains("⚡") -> R.drawable.ic_htc_thunder
-        emoji.contains("🌦") -> R.drawable.ic_htc_drizzle
-        emoji.contains("🌧") || emoji.contains("☔") -> R.drawable.ic_htc_rain
-        emoji.contains("❄") || emoji.contains("🌨") -> R.drawable.ic_htc_snow
-        emoji.contains("🌫") -> R.drawable.ic_htc_fog
+        emoji.contains("⛈") || emoji.contains("🌩") || emoji.contains("⚡") -> R.drawable.htc_w_thunder
+        emoji.contains("🌦") || emoji.contains("🌧") || emoji.contains("☔") -> R.drawable.htc_w_pouring
+        emoji.contains("❄") || emoji.contains("🌨") -> R.drawable.htc_w_snowy
+        emoji.contains("🌫") -> if (daytime) R.drawable.htc_w_fog else R.drawable.htc_w_night_fog
         emoji.contains("⛅") || emoji.contains("🌤") || emoji.contains("🌥") ->
-            if (daytime) R.drawable.ic_htc_partly else R.drawable.ic_htc_moon_cloud
-        emoji.contains("☁") -> R.drawable.ic_htc_cloud
-        emoji.contains("🌙") -> R.drawable.ic_htc_moon
-        emoji.contains("☀") || emoji.contains("🌞") -> if (daytime) R.drawable.ic_htc_sun else R.drawable.ic_htc_moon
-        else -> R.drawable.ic_htc_cloud
+            if (daytime) R.drawable.htc_w_partly else R.drawable.htc_w_moon_cloud
+        emoji.contains("☁") -> R.drawable.htc_w_cloudy
+        emoji.contains("🌙") -> R.drawable.htc_w_night
+        emoji.contains("☀") || emoji.contains("🌞") -> if (daytime) R.drawable.htc_w_sunny else R.drawable.htc_w_night
+        else -> R.drawable.htc_w_cloudy
     }
 }
 
