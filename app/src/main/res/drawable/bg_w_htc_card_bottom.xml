@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nửa DƯỚI thẻ giờ HTC lật: xám nhẹ ở sát khe giữa (bóng của nửa trên), sáng dần xuống đáy. Bo góc dưới. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#FFD9D9D4" android:endColor="#FFF4F4F1" />
+            <corners android:bottomLeftRadius="12dp" android:bottomRightRadius="12dp" />
+        </shape>
+    </item>
+    <!-- Bóng đổ ngay dưới khe giữa -->
+    <item android:bottom="24dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#38000000" android:endColor="#00000000" />
+        </shape>
+    </item>
+</layer-list>

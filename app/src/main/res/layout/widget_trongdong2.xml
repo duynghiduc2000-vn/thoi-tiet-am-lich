@@ -3,7 +3,7 @@
      Nền w_root = kính liquid (bg_w_vietnam2_card, giống Trống đồng / Việt Nam 2); chọn "Trong suốt" thì chỉ bỏ nền kính.
      Từ trên xuống:
        - dải hoa văn răng cưa (w_td2_zig_top, nhuộm màu chủ đề)
-       - hàng giữa: [bản đồ + chip địa danh (w_td2_map)]  |  [mặt trống đồng làm đồng hồ (w_clock) + ngày lớn + chip âm lịch]
+       - hàng giữa: [mặt trống đồng làm đồng hồ (w_clock) + ngày lớn + chip âm lịch]  |  [bản đồ + chip địa danh (w_td2_map)]
            Mặt trống = Bitmap (w_td2_dial) + kim AnalogClock (sáng / tối) + chấm tâm (w_td2_cap).
        - dải răng cưa dưới (w_td2_zig_bot)
        - dải dự báo 3 ngày kiểu chip kính (w_weather_block, chạm để cập nhật thời tiết): thứ + icon + nhiệt độ cao
@@ -39,19 +39,11 @@
             android:layout_weight="1"
             android:orientation="horizontal">
 
-            <!-- Bản đồ (chip địa danh nằm trong ảnh); chạm mở Google Maps -->
-            <ImageView
-                android:id="@+id/w_td2_map"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="0.85"
-                android:scaleType="fitCenter" />
-
-            <!-- Cột phải: mặt trống đồng + ngày -->
+            <!-- Cột TRÁI: mặt trống đồng + ngày -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1.15"
                 android:orientation="vertical">
 
@@ -188,6 +180,14 @@
                     </FrameLayout>
                 </LinearLayout>
             </LinearLayout>
+
+            <!-- Bản đồ ở bên PHẢI (chip địa danh nằm trong ảnh); chạm mở Google Maps -->
+            <ImageView
+                android:id="@+id/w_td2_map"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="0.85"
+                android:scaleType="fitCenter" />
         </LinearLayout>
 
         <!-- Dải răng cưa dưới -->

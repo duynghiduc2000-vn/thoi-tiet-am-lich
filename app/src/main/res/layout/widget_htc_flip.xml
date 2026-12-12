@@ -1,0 +1,892 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "HTC lật" (4x3): hai thẻ GIỜ | PHÚT nổi khối, nửa trên tự LẬT XUỐNG đúng lúc đổi phút / giờ (như đồng hồ HTC cũ),
+     đè lên mép trên của tấm kính; trong tấm kính: [chip dương + chip âm] | [icon thời tiết lớn] | [chip nhiệt độ + chip vị trí].
+     Cột trái và cột phải rộng BẰNG NHAU (cùng weight) nên icon luôn nằm đúng giữa.
+     Cách lật (xem HtcFlipRenderer.kt): mỗi thẻ có lớp NGHỈ (TextClock, giờ thật) và lớp LẬT (chữ tĩnh). Ngay trước giây 00,
+     báo thức chính xác đặt chữ cũ / mới vào lớp lật rồi đổi thẻ hiển thị của các ViewFlipper => anim htc_flip_fold (nửa trên số cũ
+     gập xuống) rồi htc_flip_unfold (nửa dưới số mới mở ra). Lật xong thì lớp lật về trống và lớp nghỉ lộ ra với giờ đúng.
+     Id chung: w_root, w_weather_block, w_weather_block_2, w_clock. Chỉ dùng loại view RemoteViews cho phép (không có thẻ View). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingBottom="2dp"
+    android:paddingHorizontal="2dp"
+    android:paddingTop="2dp">
+
+    <!-- Tấm kính (nền DUY NHẤT của widget, nút Nền / Trong suốt áp dụng cho tấm này): bắt đầu ở giữa chiều cao thẻ (58dp) nên hai thẻ đè lên mép trên. paddingTop chừa chỗ cho phần thẻ nằm đè bên trong. -->
+    <FrameLayout
+        android:id="@+id/w_htc_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="58dp"
+        android:background="@drawable/bg_w_htc_card"
+        android:paddingBottom="10dp"
+        android:paddingHorizontal="10dp"
+        android:paddingTop="68dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Cột TRÁI: chip dương lịch + chip âm lịch -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginBottom="3dp"
+                android:layout_marginTop="0dp"
+                android:background="@drawable/bg_w_htc_chip">
+                <!-- Loang màu chủ đề (nhuộm bằng code) -->
+                <ImageView
+                    android:id="@+id/w_htc_tint_1"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_w_htc_chip_tint" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="9dp">
+                    <TextView
+                        android:id="@+id/w_htc_lbl_solar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Dương lịch"
+                        android:textColor="#D3CCBC"
+                        android:textSize="9dp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/w_htc_solar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:autoSizeMaxTextSize="13dp"
+                        android:autoSizeMinTextSize="8dp"
+                        android:autoSizeStepGranularity="0.5dp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Thứ 6, 11/12"
+                        android:textColor="#F6F0E2"
+                        android:textSize="12dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginBottom="0dp"
+                android:layout_marginTop="3dp"
+                android:background="@drawable/bg_w_htc_chip">
+                <!-- Loang màu chủ đề (nhuộm bằng code) -->
+                <ImageView
+                    android:id="@+id/w_htc_tint_2"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_w_htc_chip_tint" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="9dp">
+                    <TextView
+                        android:id="@+id/w_htc_lbl_lunar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Âm lịch"
+                        android:textColor="#D3CCBC"
+                        android:textSize="9dp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/w_htc_lunar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:autoSizeMaxTextSize="13dp"
+                        android:autoSizeMinTextSize="8dp"
+                        android:autoSizeStepGranularity="0.5dp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="3/11 · Bính Ngọ"
+                        android:textColor="#F6F0E2"
+                        android:textSize="12dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </FrameLayout>
+            </LinearLayout>
+
+            <!-- GIỮA: khoảng trống giữ chỗ cho icon thời tiết (icon thật nằm ở lớp phủ cuối tấm kính). Chạm để cập nhật thời tiết -->
+            <LinearLayout
+                android:id="@+id/w_weather_block"
+                android:layout_width="84dp"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical" />
+
+            <!-- Cột PHẢI: chip nhiệt độ + chip vị trí. Chạm để cập nhật thời tiết -->
+            <LinearLayout
+                android:id="@+id/w_weather_block_2"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginBottom="3dp"
+                android:layout_marginTop="0dp"
+                android:background="@drawable/bg_w_htc_chip">
+                <!-- Loang màu chủ đề (nhuộm bằng code) -->
+                <ImageView
+                    android:id="@+id/w_htc_tint_3"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_w_htc_chip_tint" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="9dp">
+                    <TextView
+                        android:id="@+id/w_htc_temp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="19°"
+                        android:textColor="#4FC3F7"
+                        android:textSize="23dp"
+                        android:textStyle="bold" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/w_htc_desc"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:autoSizeMaxTextSize="10dp"
+                            android:autoSizeMinTextSize="7dp"
+                            android:autoSizeStepGranularity="0.5dp"
+                            android:autoSizeTextType="uniform"
+                            android:fontFamily="sans-serif"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="Nhiều mây"
+                            android:textColor="#F6F0E2"
+                            android:textSize="10dp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/w_htc_hilo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:fontFamily="sans-serif"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="↓16° ↑20°"
+                            android:textColor="#D3CCBC"
+                            android:textSize="9dp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginBottom="0dp"
+                android:layout_marginTop="3dp"
+                android:background="@drawable/bg_w_htc_chip">
+                <!-- Loang màu chủ đề (nhuộm bằng code) -->
+                <ImageView
+                    android:id="@+id/w_htc_tint_4"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/bg_w_htc_chip_tint" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="9dp">
+                    <TextView
+                        android:id="@+id/w_htc_lbl_loc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Vị trí"
+                        android:textColor="#D3CCBC"
+                        android:textSize="9dp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/w_htc_loc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:autoSizeMaxTextSize="13dp"
+                        android:autoSizeMinTextSize="8dp"
+                        android:autoSizeStepGranularity="0.5dp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="Ngọc Hà"
+                        android:textColor="#4FC3F7"
+                        android:textSize="12dp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Icon thời tiết LỚN: nằm trên cùng (vẽ sau hai cột chip) nên được phép đè nhẹ lên mép chip hai bên.
+             Ảnh PNG trong drawable-nodpi, không nhận chạm nên chạm vào đâu vẫn rơi xuống khối thời tiết bên dưới.
+             marginRight lệch icon sang trái một chút vì chip bên phải có chữ sát mép trái hơn. -->
+        <ImageView
+            android:id="@+id/w_htc_icon"
+            android:layout_width="136dp"
+            android:layout_height="102dp"
+            android:layout_gravity="center"
+            android:layout_marginRight="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/htc_w_partly" />
+    </FrameLayout>
+
+    <!-- Hai thẻ giờ : phút đè lên mép kính. w_clock bọc cả hai để chạm vào đâu cũng mở app đồng hồ. -->
+    <LinearLayout
+        android:id="@+id/w_clock"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:orientation="horizontal">
+
+        <!-- ===== Thẻ GIỜ: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa chữ số cao 116dp
+             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số.
+             LỚP NGHỈ (resttop / restbot): TextClock tự cập nhật giờ, luôn đúng giờ thật.
+             LỚP LẬT (animtop, flaptop, animbot, botflap): chữ TĨNH do HtcFlipRenderer đặt ngay trước lúc lật, phủ kín lớp nghỉ
+             trong suốt thời gian lật nên việc TextClock tự đổi số ở giây 00 không bao giờ lộ ra. Hết lật thì lớp lật về thẻ trống (thẻ 0). ===== -->
+        <FrameLayout
+            android:layout_width="124dp"
+            android:layout_height="120dp"
+            android:layout_marginStart="0dp">
+
+            <!-- Độ dày thẻ (mép dưới tối, lộ 4dp) -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:layout_gravity="bottom"
+                android:background="@drawable/bg_w_htc_card_base" />
+
+            <!-- NỬA TRÊN -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:layout_gravity="top"
+                android:background="@drawable/bg_w_htc_card_top">
+
+                <!-- Lớp nghỉ: giờ thật. Hai thẻ giống nhau, đổi thẻ sau mỗi lần lật để TextClock vẽ lại đúng tức thì -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_resttop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="HH"
+                        android:format24Hour="HH"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="HH"
+                        android:format24Hour="HH"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Lớp lật 1: nửa trên của số MỚI (nằm dưới cánh gập, lộ ra khi cánh gập xuống) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_animtop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_newtop"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh gập: nửa trên của số CŨ gập xuống khe giữa (anim htc_flip_fold). Thẻ 0 = trống -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_flaptop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false"
+                    android:inAnimation="@anim/htc_flip_fold">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_old1"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_old2"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+            </FrameLayout>
+
+            <!-- NỬA DƯỚI -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_w_htc_card_bottom">
+
+                <!-- Lớp nghỉ: giờ thật -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_restbot"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="HH"
+                        android:format24Hour="HH"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="HH"
+                        android:format24Hour="HH"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Lớp lật 2: nửa dưới của số CŨ (che lớp nghỉ, lộ ra trong lúc nửa trên đang gập) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_animbot"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_oldbot"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh mở: nửa dưới của số MỚI mở ra từ khe giữa (anim htc_flip_unfold, chờ cánh gập xong). Thẻ 0 = trống -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_h_botflap"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false"
+                    android:inAnimation="@anim/htc_flip_unfold">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_newbot1"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_h_s_newbot2"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+            </FrameLayout>
+
+            <!-- Khe giữa: vạch tối + vạch sáng bên dưới = mép vát nổi khối -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:layout_gravity="top"
+                android:layout_marginTop="57dp"
+                android:orientation="vertical">
+                <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#80000000" />
+                <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#59FFFFFF" />
+            </LinearLayout>
+
+            <!-- Hai chốt bản lề -->
+            <FrameLayout
+                android:layout_width="6dp"
+                android:layout_height="14dp"
+                android:layout_gravity="start|top"
+                android:layout_marginTop="51dp"
+                android:background="@drawable/bg_w_htc_hinge" />
+            <FrameLayout
+                android:layout_width="6dp"
+                android:layout_height="14dp"
+                android:layout_gravity="end|top"
+                android:layout_marginTop="51dp"
+                android:background="@drawable/bg_w_htc_hinge" />
+        </FrameLayout>
+
+
+        <!-- ===== Thẻ PHÚT: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa chữ số cao 116dp
+             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số.
+             LỚP NGHỈ (resttop / restbot): TextClock tự cập nhật giờ, luôn đúng giờ thật.
+             LỚP LẬT (animtop, flaptop, animbot, botflap): chữ TĨNH do HtcFlipRenderer đặt ngay trước lúc lật, phủ kín lớp nghỉ
+             trong suốt thời gian lật nên việc TextClock tự đổi số ở giây 00 không bao giờ lộ ra. Hết lật thì lớp lật về thẻ trống (thẻ 0). ===== -->
+        <FrameLayout
+            android:layout_width="124dp"
+            android:layout_height="120dp"
+            android:layout_marginStart="8dp">
+
+            <!-- Độ dày thẻ (mép dưới tối, lộ 4dp) -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:layout_gravity="bottom"
+                android:background="@drawable/bg_w_htc_card_base" />
+
+            <!-- NỬA TRÊN -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:layout_gravity="top"
+                android:background="@drawable/bg_w_htc_card_top">
+
+                <!-- Lớp nghỉ: giờ thật. Hai thẻ giống nhau, đổi thẻ sau mỗi lần lật để TextClock vẽ lại đúng tức thì -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_resttop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Lớp lật 1: nửa trên của số MỚI (nằm dưới cánh gập, lộ ra khi cánh gập xuống) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_animtop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_newtop"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh gập: nửa trên của số CŨ gập xuống khe giữa (anim htc_flip_fold). Thẻ 0 = trống -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_flaptop"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false"
+                    android:inAnimation="@anim/htc_flip_fold">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_old1"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_top">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_old2"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+            </FrameLayout>
+
+            <!-- NỬA DƯỚI -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="58dp"
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_w_htc_card_bottom">
+
+                <!-- Lớp nghỉ: giờ thật -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_restbot"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextClock
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Lớp lật 2: nửa dưới của số CŨ (che lớp nghỉ, lộ ra trong lúc nửa trên đang gập) -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_animbot"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_oldbot"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+
+                <!-- Cánh mở: nửa dưới của số MỚI mở ra từ khe giữa (anim htc_flip_unfold, chờ cánh gập xong). Thẻ 0 = trống -->
+                <ViewFlipper
+                    android:id="@+id/w_htc_m_botflap"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:animateFirstView="false"
+                    android:inAnimation="@anim/htc_flip_unfold">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_newbot1"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_w_htc_card_bottom">
+                    <TextView
+                        android:id="@+id/w_htc_m_s_newbot2"
+                        android:layout_width="match_parent"
+                        android:layout_height="116dp"
+                        android:layout_gravity="bottom"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#FF222220"
+                        android:textSize="96dp"
+                        android:textStyle="bold" />
+                    </FrameLayout>
+                </ViewFlipper>
+            </FrameLayout>
+
+            <!-- Khe giữa: vạch tối + vạch sáng bên dưới = mép vát nổi khối -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:layout_gravity="top"
+                android:layout_marginTop="57dp"
+                android:orientation="vertical">
+                <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#80000000" />
+                <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#59FFFFFF" />
+            </LinearLayout>
+
+            <!-- Hai chốt bản lề -->
+            <FrameLayout
+                android:layout_width="6dp"
+                android:layout_height="14dp"
+                android:layout_gravity="start|top"
+                android:layout_marginTop="51dp"
+                android:background="@drawable/bg_w_htc_hinge" />
+            <FrameLayout
+                android:layout_width="6dp"
+                android:layout_height="14dp"
+                android:layout_gravity="end|top"
+                android:layout_marginTop="51dp"
+                android:background="@drawable/bg_w_htc_hinge" />
+        </FrameLayout>
+
+    </LinearLayout>
+</FrameLayout>

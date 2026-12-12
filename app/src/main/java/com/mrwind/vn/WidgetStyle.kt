@@ -37,6 +37,7 @@ enum class WidgetStyle(
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, 176),
     MINIMAL2("Tối giản 2", "Giờ cỡ rất lớn, nhiệt độ ở góc phải", Minimal2Widget::class.java, 176),
     CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, 176),
+    HTC_FLIP("HTC lật", "Hai thẻ giờ phút nổi khối tự lật xuống đúng lúc đổi phút (như HTC cũ), chip dương + âm lịch, icon thời tiết lớn, chip nhiệt độ + vị trí", HtcFlipWidget::class.java, 250),
     AURORA("Aurora", "Kính mờ Aurora, giờ serif và 7 ngày", AuroraWidget::class.java, 250),
     LUNAR_BG("Nền âm", "Số ngày âm cỡ lớn mờ phía sau, thông tin xếp chồng", LunarBgWidget::class.java, 172),
     BENTO("Bento", "Ô ghép: ngày dương, giờ, ngày âm, thời tiết", BentoWidget::class.java, 250),
@@ -68,6 +69,7 @@ enum class WidgetStyle(
             MINIMAL -> MinimalRenderer
             MINIMAL2 -> Minimal2Renderer
             CLASSIC -> ClassicRenderer
+            HTC_FLIP -> HtcFlipRenderer
             AURORA -> AuroraRenderer
             LUNAR_BG -> LunarBgRenderer
             BENTO -> BentoRenderer
