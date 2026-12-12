@@ -157,7 +157,7 @@ object WeatherService {
                 locDetail = resolved?.detail.orEmpty()
                 // Geocoder của máy thường chỉ tới cấp xã: bổ sung thôn/ấp/khu phố từ OpenStreetMap
                 val osm = if (resolved != null) {
-                    fetchOsmPlace(lat, lon, locDetail.ifBlank { locName }, locName.substringBefore(",").trim())
+                    lookupOsm(context, lat, lon, locDetail.ifBlank { locName }, locName.substringBefore(",").trim())
                 } else null
                 // Có tên đầy đủ "Xã X" / "Phường X" từ OpenStreetMap thì thay vào để hiện đúng loại đơn vị
                 osm?.wardFull?.let { w ->
@@ -292,33 +292,46 @@ object WeatherService {
      */
     private class OsmPlace(val sub: String?, val wardFull: String?)
 
+    private val HAMLET_REGEX =
+        Regex("^(thôn|ấp|bản|buôn|làng|xóm|khu phố|tổ dân phố|khóm|kp\\.?|tổ)\\s+.+$", RegexOption.IGNORE_CASE)
+
+    /** Gọi Nominatim, thử tối đa 2 lần (máy chủ công cộng thỉnh thoảng chậm hoặc từ chối). null = lỗi mạng/máy chủ. */
+    private fun requestNominatim(lat: Double, lon: Double): JSONObject? {
+        val urlStr = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1" +
+            "&accept-language=vi&lat=${"%.6f".format(Locale.US, lat)}&lon=${"%.6f".format(Locale.US, lon)}"
+        repeat(2) { attempt ->
+            try {
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    setRequestProperty("User-Agent", "ThoiTietAmLich/1.0 (Android)")
+                }
+                if (conn.responseCode == HttpURLConnection.HTTP_OK) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    return JSONObject(body)
+                }
+                conn.disconnect()
+            } catch (_: Exception) {
+            }
+            if (attempt == 0) try { Thread.sleep(900) } catch (_: InterruptedException) { }
+        }
+        return null
+    }
+
+    /**
+     * Hỏi OpenStreetMap tên thôn/ấp/khu phố và tên đầy đủ "Xã X" / "Phường X".
+     * Trả về null nếu lỗi mạng; trả về OsmPlace(null, null) nếu máy chủ trả lời nhưng không có dữ liệu.
+     */
     private fun fetchOsmPlace(lat: Double, lon: Double, existing: String, wardShort: String): OsmPlace? {
         return try {
-            val urlStr = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1" +
-                "&accept-language=vi&lat=${"%.6f".format(Locale.US, lat)}&lon=${"%.6f".format(Locale.US, lon)}"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 6000
-                readTimeout = 6000
-                setRequestProperty("User-Agent", "ThoiTietAmLich/1.0 (Android)")
-            }
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-                conn.disconnect()
-                return null
-            }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            val root = JSONObject(body)
-            val addr = root.optJSONObject("address") ?: return null
+            val root = requestNominatim(lat, lon) ?: return null
+            val addr = root.optJSONObject("address") ?: return OsmPlace(null, null)
 
-            // Thôn / ấp / khu phố
             val have = existing.split(",").map { normalizeAreaName(it) }.toSet()
-            val sub = listOf("hamlet", "isolated_dwelling", "neighbourhood", "quarter", "village")
-                .mapNotNull { addr.optString(it, "").trim().takeIf { v -> v.isNotEmpty() } }
-                .firstOrNull { normalizeAreaName(it) !in have }
 
-            // Tên đầy đủ có tiền tố của phường/xã (vd "Xã Nghị Đức"): tìm trong mọi trường địa chỉ và display_name
-            val wardKey = normalizeAreaName(wardShort)
+            // Mọi chuỗi tên trong kết quả: các trường địa chỉ + display_name
             val candidates = mutableListOf<String>()
             val keys = addr.keys()
             while (keys.hasNext()) {
@@ -326,6 +339,14 @@ object WeatherService {
             }
             root.optString("display_name", "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 .let { candidates.addAll(it) }
+
+            // Thôn / ấp / khu phố: ưu tiên các trường chuẩn, sau đó tìm tên bắt đầu bằng Thôn/Ấp/Bản/Khu phố... ở bất kỳ đâu
+            val sub = listOf("hamlet", "isolated_dwelling", "neighbourhood", "quarter", "village")
+                .mapNotNull { addr.optString(it, "").trim().takeIf { v -> v.isNotEmpty() } }
+                .firstOrNull { normalizeAreaName(it) !in have }
+                ?: candidates.firstOrNull { HAMLET_REGEX.matches(it) && normalizeAreaName(it) !in have }
+
+            val wardKey = normalizeAreaName(wardShort)
             val wardFull = candidates.firstNotNullOfOrNull { c ->
                 val m = WARD_REGEX.matchEntire(c) ?: return@firstNotNullOfOrNull null
                 if (wardKey.isNotEmpty() && normalizeAreaName(c) != wardKey) return@firstNotNullOfOrNull null
@@ -336,10 +357,49 @@ object WeatherService {
                 }
                 "$prefix ${m.groupValues[2].trim()}"
             }
-            if (sub == null && wardFull == null) null else OsmPlace(sub, wardFull)
+            OsmPlace(sub, wardFull)
         } catch (_: Exception) {
             null
         }
+    }
+
+    // ---- Bộ nhớ đệm thôn/ấp theo vị trí: GPS nhích vài chục mét hoặc mạng chập chờn thì vẫn giữ tên thôn cũ ----
+    private fun osmCache(context: Context) = context.getSharedPreferences("osm_subarea_cache", Context.MODE_PRIVATE)
+
+    private fun cacheNear(context: Context, lat: Double, lon: Double, maxMeters: Float, maxAgeMs: Long): OsmPlace? {
+        val p = osmCache(context)
+        if (!p.contains("lat")) return null
+        val res = FloatArray(1)
+        Location.distanceBetween(lat, lon, p.getString("lat", "0")!!.toDouble(), p.getString("lon", "0")!!.toDouble(), res)
+        if (res[0] > maxMeters) return null
+        if (System.currentTimeMillis() - p.getLong("ts", 0L) > maxAgeMs) return null
+        val sub = p.getString("sub", "")?.takeIf { it.isNotEmpty() }
+        val ward = p.getString("ward", "")?.takeIf { it.isNotEmpty() }
+        return if (sub == null && ward == null) null else OsmPlace(sub, ward)
+    }
+
+    private fun cacheSave(context: Context, lat: Double, lon: Double, place: OsmPlace) {
+        osmCache(context).edit()
+            .putString("lat", lat.toString())
+            .putString("lon", lon.toString())
+            .putString("sub", place.sub.orEmpty())
+            .putString("ward", place.wardFull.orEmpty())
+            .putLong("ts", System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun lookupOsm(context: Context, lat: Double, lon: Double, existing: String, wardShort: String): OsmPlace? {
+        // Cùng chỗ (trong 150 m, dưới 7 ngày): dùng luôn, đỡ gọi mạng
+        cacheNear(context, lat, lon, 150f, 7L * 24 * 3600 * 1000)?.let { return it }
+        val fresh = fetchOsmPlace(lat, lon, existing, wardShort)
+        // Lỗi mạng: dùng kết quả cũ nếu còn gần (1 km)
+        if (fresh == null) return cacheNear(context, lat, lon, 1000f, Long.MAX_VALUE)
+        if (fresh.sub != null || fresh.wardFull != null) {
+            cacheSave(context, lat, lon, fresh)
+            return fresh
+        }
+        // Máy chủ trả lời nhưng không có thôn: nếu đang rất gần chỗ đã biết (250 m) thì giữ kết quả cũ
+        return cacheNear(context, lat, lon, 250f, Long.MAX_VALUE) ?: fresh
     }
 
     /**
