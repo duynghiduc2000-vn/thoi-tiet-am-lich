@@ -117,6 +117,23 @@ object CountdownHelper {
             out.add(CountdownItem("bday_${b.id}", 1, "🎂", title, fmt(s.first, s.second, s.third), left))
         }
 
+        // 1b) Sinh nhật của chính người dùng (Cài đặt > Thông tin cá nhân), kèm tuổi sắp tròn nếu có năm sinh
+        val me = try { PersonalInfoStore.load(context) } catch (_: Exception) { null }
+        if (me != null && me.day in 1..31 && me.month in 1..12) {
+            val s = nextSolar(me.day, me.month, today)
+            val left = s?.let { daysUntil(it.first, it.second, it.third, todayMs) }
+            if (s != null && left != null && left <= WINDOW_DAYS) {
+                val age = s.third - me.year
+                val ageText = if (me.year in 1900..s.third && age > 0) " · tròn $age tuổi" else ""
+                out.add(
+                    CountdownItem(
+                        "me_bday", 1, "🎂", "Sinh nhật của bạn",
+                        fmt(s.first, s.second, s.third) + ageText, left
+                    )
+                )
+            }
+        }
+
         // 2a) Kỷ niệm Âm lịch
         for (e in AppPrefs.getLunarCustomEvents(context)) {
             val def = HolidayDefinition(
