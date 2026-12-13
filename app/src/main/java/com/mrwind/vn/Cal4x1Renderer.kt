@@ -14,7 +14,7 @@ import java.util.TimeZone
 //   - Trên cùng : thứ viết tắt "T.2" ... "CN", cỡ chữ nhỏ.
 //   - Ở giữa    : ngày dương.
 //   - Dưới cùng : ngày âm. Mùng 1 và rằm (15) số màu vàng; mùng 1 ghi kèm tháng ("1/11") như lịch giấy.
-//   - Chủ nhật  : thứ và số dương màu đỏ.
+//   - Chủ nhật  : thứ và số dương màu chủ đề.
 //
 // Chế độ THỜI TIẾT (nút "Thời tiết" trong app): cùng 7 chip đổi thành dự báo 7 ngày bắt đầu từ HÔM NAY
 //   (chip hôm nay đứng đầu, vẫn đậm hơn): thứ / icon / nhiệt độ cao (màu chủ đề).
@@ -50,12 +50,10 @@ object Cal4x1Renderer : StyleRenderer {
 
     // Màu chữ (sáng = như các kiểu kính khác; tối = khi Trong suốt + Chữ tối)
     private const val LIGHT_PRIMARY = 0xFFFBF3EE.toInt()
-    private const val LIGHT_SECONDARY = 0xFFC9BBB8.toInt()
-    private const val LIGHT_RED = 0xFFFF5A5F.toInt()
+    private const val LIGHT_SECONDARY = 0xFFE8DDD9.toInt()
     private const val LIGHT_GOLD = 0xFFF4C95D.toInt()
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
-    private const val DARK_SECONDARY = 0xFF4B4A52.toInt()
-    private const val DARK_RED = 0xFFD93025.toInt()
+    private const val DARK_SECONDARY = 0xFF2E2D33.toInt()
     private const val DARK_GOLD = 0xFFB77900.toInt()
 
     /** Nút "Thời tiết" đang bật? (ô lưu của nút thứ ba, cùng nơi lưu "12h AM/PM" của kiểu Cổ điển, nhưng khóa riêng theo kiểu.) */
@@ -75,7 +73,6 @@ object Cal4x1Renderer : StyleRenderer {
             WidgetBgPrefs.isDarkText(context, WidgetStyle.CAL_4X1)
         val primary = if (dark) DARK_PRIMARY else LIGHT_PRIMARY
         val secondary = if (dark) DARK_SECONDARY else LIGHT_SECONDARY
-        val red = if (dark) DARK_RED else LIGHT_RED
         val gold = if (dark) DARK_GOLD else LIGHT_GOLD
 
         val today = trueCalendar(VN_TZ)
@@ -103,15 +100,15 @@ object Cal4x1Renderer : StyleRenderer {
                 if (i == todayIdx) R.drawable.bg_w_cal4x1_today else R.drawable.bg_w_cal4x1_chip
             )
 
-            // Trên cùng: thứ (Chủ nhật màu đỏ)
+            // Trên cùng: thứ (Chủ nhật màu chủ đề)
             views.setTextViewText(topIds[i], WEEKDAYS[dow])
-            views.setTextColor(topIds[i], if (isSunday) red else primary)
+            views.setTextColor(topIds[i], if (isSunday) accent else primary)
 
             if (!weatherMode) {
-                // Giữa: ngày dương (Chủ nhật màu đỏ)
+                // Giữa: ngày dương (Chủ nhật màu chủ đề)
                 setMidSize(views, midIds[i], 19f)
                 views.setTextViewText(midIds[i], c.get(Calendar.DAY_OF_MONTH).toString())
-                views.setTextColor(midIds[i], if (isSunday) red else primary)
+                views.setTextColor(midIds[i], if (isSunday) accent else primary)
 
                 // Dưới: ngày âm (mùng 1 và rằm màu vàng)
                 val lunar = try {
