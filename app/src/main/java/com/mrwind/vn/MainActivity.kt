@@ -196,6 +196,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow as HeaderTextShadow
+import androidx.compose.ui.text.TextStyle as HeaderTextStyle
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -13049,7 +13051,14 @@ fun ThoiTietAmLichApp() {
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         "Thời tiết, âm lịch và tiện ích",
-                                        color = palette.textPrimary,
+                                        color = Color.White,
+                                        style = HeaderTextStyle(
+                                            shadow = HeaderTextShadow(
+                                                color = Color.Black.copy(alpha = if (palette.isDark) 0f else 0.35f),
+                                                offset = Offset(0f, 2f),
+                                                blurRadius = 6f
+                                            )
+                                        ),
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = (-0.3).sp,
@@ -13387,7 +13396,14 @@ fun ThoiTietAmLichApp() {
                                             fontSize = 19.sp,
                                             lineHeight = 25.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = palette.textPrimary
+                                            color = Color.White,
+                                            style = HeaderTextStyle(
+                                                shadow = HeaderTextShadow(
+                                                    color = Color.Black.copy(alpha = if (palette.isDark) 0f else 0.35f),
+                                                    offset = Offset(0f, 2f),
+                                                    blurRadius = 6f
+                                                )
+                                            )
                                         )
                                     }
 
