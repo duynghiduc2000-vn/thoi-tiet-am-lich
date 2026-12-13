@@ -9,6 +9,7 @@
         <package android:name="com.coloros.alarmclock" />
         <package android:name="com.oneplus.deskclock" />
         <package android:name="com.vivo.clock" />
+        <package android:name="com.android.BBKClock" />
         <package android:name="com.huawei.deskclock" />
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
