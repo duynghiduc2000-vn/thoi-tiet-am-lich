@@ -65,7 +65,8 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <View
+    <!-- Đường kẻ: dùng FrameLayout (RemoteViews KHÔNG cho phép View trơn, sẽ InflateException) -->
+    <FrameLayout
         android:id="@+id/w_e2_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
