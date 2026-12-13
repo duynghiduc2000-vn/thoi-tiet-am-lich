@@ -13,7 +13,7 @@ import java.util.TimeZone
 //   (bg_w_cal4x1_today, trắng có alpha, KHÔNG nhuộm màu chủ đề) và di chuyển theo ngày.
 //   - Trên cùng : thứ viết tắt "T.2" ... "CN", cỡ chữ nhỏ.
 //   - Ở giữa    : ngày dương.
-//   - Dưới cùng : ngày âm. Mùng 1 và rằm (15) số màu vàng; mùng 1 ghi kèm tháng ("1/11") như lịch giấy.
+//   - Dưới cùng : ngày âm. Mùng 1 và rằm (15) số màu vàng; mùng 1 và Chủ nhật ghi kèm tháng ("1/11", "5/11") như lịch giấy.
 //   - Chủ nhật  : thứ và số dương màu chủ đề.
 //
 // Chế độ THỜI TIẾT (nút "Thời tiết" trong app): cùng 7 chip đổi thành dự báo 7 ngày bắt đầu từ HÔM NAY
@@ -121,7 +121,7 @@ object Cal4x1Renderer : StyleRenderer {
                     views.setTextColor(botIds[i], secondary)
                 } else {
                     val special = lunar.day == 1 || lunar.day == 15
-                    views.setTextViewText(botIds[i], if (lunar.day == 1) "1/${lunar.month}" else lunar.day.toString())
+                    views.setTextViewText(botIds[i], if (lunar.day == 1 || isSunday) "${lunar.day}/${lunar.month}" else lunar.day.toString())
                     views.setTextColor(botIds[i], if (special) gold else secondary)
                 }
             } else {
