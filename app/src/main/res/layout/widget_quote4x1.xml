@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Quote 4x1": câu Daily Quote nằm thẳng trên nền kính lớn (không có chip bên trong) của ngày (serif nghiêng đậm, 1 dòng), dưới là dòng ngày nhỏ "Chủ Nhật · 13/12 · 5/11 ÂL".
+     Id chung: w_root (mở app). Màu chữ do Quote4x1Renderer đặt. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft"
+    android:orientation="vertical"
+    android:paddingBottom="6dp"
+    android:paddingEnd="8dp"
+    android:paddingStart="8dp"
+    android:paddingTop="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp">
+        <TextView
+            android:id="@+id/w_q4_quote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Uống nước nhớ nguồn"
+            android:textColor="#FBF3EE"
+            android:textSize="20dp"
+            android:textStyle="bold|italic" />
+        <TextView
+            android:id="@+id/w_q4_date"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Chủ Nhật · 13/12 · 5/11 ÂL"
+            android:textColor="#E8DDD9"
+            android:textSize="10.5dp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

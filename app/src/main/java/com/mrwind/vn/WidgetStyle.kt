@@ -50,6 +50,7 @@ enum class WidgetStyle(
     PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, 250),
     NEON("Neon", "Thành phố neon về đêm, giờ phát sáng, trời đổi theo giờ và thời tiết", NeonWidget::class.java, 176),
     EVENT("Sự kiện", "Giờ serif, ngày âm, thời tiết và 3 sự kiện gần nhất còn bao nhiêu ngày", EventWidget::class.java, 230),
+    EVENT2("Sự kiện 2", "Sự kiện 2 (2x2): 2 sự kiện trong 30 ngày tới, mỗi mục 2 dòng, chấm màu theo nhóm; nút Việc cần làm", Event2Widget::class.java, 164),
     XMAS("Giáng sinh", "Đồng hồ kim 12 bóng đèn, ngày âm, thời tiết, đếm ngày Giáng sinh", XmasWidget::class.java, 250),
     XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, 172),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
@@ -57,7 +58,11 @@ enum class WidgetStyle(
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
     MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176),
     HPBD("HPBD", "Kính 4x2: ngày sinh nhật chúc mừng theo Thông tin cá nhân, ngày thường là câu Daily Quote, đếm ngược sinh nhật", HpbdWidget::class.java, 176),
-    CAL_4X1("4x1", "Lịch 4x1: 7 chip kính CN → T.7, chip hôm nay đậm hơn, thứ, ngày dương, ngày âm (mùng 1 / rằm màu vàng); nút Thời tiết đổi sang dự báo 7 ngày", Cal4x1Widget::class.java, 76);
+    CAL_4X1("4x1", "Lịch 4x1: 7 chip kính CN → T.7, chip hôm nay đậm hơn, thứ, ngày dương, ngày âm (mùng 1 / rằm màu vàng); nút Thời tiết đổi sang dự báo 7 ngày", Cal4x1Widget::class.java, 76),
+    QUOTE_4X1("Quote 4x1", "Quote 4x1: chip kính câu Daily Quote của ngày, kèm dòng ngày dương + âm", Quote4x1Widget::class.java, 76),
+    CLOCK_2X1("Đồng hồ 2x1", "Đồng hồ 2x1: chỉ có giờ trên nền kính", Clock2x1Widget::class.java, 76),
+    LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),
+    DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76);
 
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
@@ -89,6 +94,7 @@ enum class WidgetStyle(
             PAINTING -> PaintingRenderer
             NEON -> NeonRenderer
             EVENT -> EventRenderer
+            EVENT2 -> Event2Renderer
             XMAS -> XmasRenderer
             XMAS2 -> Xmas2Renderer
             PINE -> PineRenderer
@@ -97,6 +103,10 @@ enum class WidgetStyle(
             MR_WIND -> MrWindRenderer
             HPBD -> HpbdRenderer
             CAL_4X1 -> Cal4x1Renderer
+            QUOTE_4X1 -> Quote4x1Renderer
+            CLOCK_2X1 -> Clock2x1Renderer
+            LOCATION_2X1 -> Location2x1Renderer
+            DATE_2X1 -> Date2x1Renderer
         }
 }
 
@@ -204,6 +214,23 @@ class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
 class GradientWidget : StyleWidgetProvider(WidgetStyle.GRADIENT)
 class EventWidget : StyleWidgetProvider(WidgetStyle.EVENT)
+
+/** Widget "Sự kiện 2": tự vẽ lại khi đổi ngày / giờ / múi giờ để danh sách sự kiện đổi đúng lúc 0h. */
+class Event2Widget : StyleWidgetProvider(WidgetStyle.EVENT2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Event2Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
 class XmasWidget : StyleWidgetProvider(WidgetStyle.XMAS)
 class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
 class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
@@ -225,6 +252,43 @@ class Cal4x1Widget : StyleWidgetProvider(WidgetStyle.CAL_4X1) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, Cal4x1Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+class Clock2x1Widget : StyleWidgetProvider(WidgetStyle.CLOCK_2X1)
+class Location2x1Widget : StyleWidgetProvider(WidgetStyle.LOCATION_2X1)
+
+/** Widget "Ngày tháng 2x1": tự vẽ lại khi đổi ngày / giờ / múi giờ để ngày dương + ngày âm đổi đúng lúc 0h. */
+class Date2x1Widget : StyleWidgetProvider(WidgetStyle.DATE_2X1) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Date2x1Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Quote 4x1": tự vẽ lại khi đổi ngày / giờ / múi giờ để câu Daily Quote đổi đúng lúc 0h. */
+class Quote4x1Widget : StyleWidgetProvider(WidgetStyle.QUOTE_4X1) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Quote4x1Widget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)

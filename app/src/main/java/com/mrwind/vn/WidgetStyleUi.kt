@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
@@ -235,16 +236,22 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MR_WIND -> "Nền"
     WidgetStyle.HPBD -> "Nền"
     WidgetStyle.CAL_4X1 -> "Nền"
+    WidgetStyle.QUOTE_4X1 -> "Nền"
+    WidgetStyle.EVENT2 -> "Nền"
+    WidgetStyle.CLOCK_2X1 -> "Nền"
+    WidgetStyle.LOCATION_2X1 -> "Nền"
+    WidgetStyle.DATE_2X1 -> "Nền"
     else -> null
 }
 
 /**
  * Tên nút bật / tắt THỨ BA cạnh Nền | Trong suốt. null = không có nút.
- * Cổ điển: "12h AM/PM". Lịch 4x1: "Thời tiết" (dùng chung ô lưu của nút thứ ba, xem Cal4x1Renderer.isWeatherMode).
+ * Cổ điển: "12h AM/PM". Lịch 4x1: "Thời tiết", Quote 4x1: "Cá nhân" (dùng chung ô lưu của nút thứ ba, xem Cal4x1Renderer.isWeatherMode / Quote4x1Prefs.isPersonal).
  */
 internal fun WidgetStyle.toggleOptionLabel(): String? = when (this) {
     WidgetStyle.CLASSIC -> "12h AM/PM"
     WidgetStyle.CAL_4X1 -> "Thời tiết"
+    WidgetStyle.QUOTE_4X1 -> "Cá nhân"
     else -> null
 }
 
@@ -356,6 +363,12 @@ internal fun WidgetTextToneRow(
     }
 }
 
+/** Bề ngang khung xem trước (dp) cho kiểu hẹp 2x1; null = full bề ngang như các kiểu khác. */
+internal fun WidgetStyle.previewWidthDp(): Int? = when (this) {
+    WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.EVENT2 -> 164
+    else -> null
+}
+
 /**
  * Xem trước kiểu cố định bằng CHÍNH RemoteViews của widget thật (không vẽ lại bằng Compose).
  * Chặn chạm để bấm vào bản xem trước không mở app đồng hồ / làm mới thời tiết.
@@ -384,6 +397,11 @@ fun WidgetStyleRemotePreview(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            // Kiểu 2x1: xem trước đúng bề ngang 2 ô (căn giữa), không kéo giãn ra full khung
+            .then(
+                style.previewWidthDp()?.let { Modifier.wrapContentWidth(Alignment.CenterHorizontally).width(it.dp) }
+                    ?: Modifier
+            )
             .height(style.previewHeightDp.dp)
             .clip(RoundedCornerShape(28.dp))
             .then(
