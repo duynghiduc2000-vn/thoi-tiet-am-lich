@@ -3631,6 +3631,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "việc cần làm", "sinh nhật sắp tới")
     ),
     FeatureSearchTarget(
+        "Đếm ngược", MainTab.WEATHER, ExpandableSection.COUNTDOWN, "top_bento_editorial",
+        listOf("đếm ngược", "sắp diễn ra", "sắp tới", "hóa đơn", "sinh nhật", "kỷ niệm", "sự kiện", "đã thanh toán", "quá hạn", "còn bao nhiêu ngày")
+    ),
+    FeatureSearchTarget(
         "Lịch tháng", MainTab.MONTH_GRID, null, "month_calendar_section",
         listOf("lịch", "lịch tháng", "lịch âm", "tờ lịch", "xé lịch", "rằm", "mùng 1", "ngày giỗ", "ngày lễ", "hoàng đạo", "xem ngày")
     ),
@@ -4474,6 +4478,7 @@ private fun TodayInfoRow(
 
 private enum class ExpandableSection {
     TODAY_INFO,
+    COUNTDOWN,
     APP_APPEARANCE_AUDIO,
     PERSONAL_INFO,
     ACCENT_COLOR,
@@ -11419,6 +11424,8 @@ fun ThoiTietAmLichApp() {
     var feedbackError by remember { mutableStateOf<String?>(null) }
 
     var expandedSection by remember { mutableStateOf<ExpandableSection?>(null) }
+    // Tăng mỗi lần app hiện lại / sau khi thanh toán hóa đơn: thẻ Đếm ngược tải lại danh sách
+    var countdownTick by remember { mutableStateOf(0) }
     fun toggleSection(section: ExpandableSection) {
         expandedSection = if (expandedSection == section) null else section
     }
@@ -11876,6 +11883,7 @@ fun ThoiTietAmLichApp() {
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     isAppResumed = true
+                    countdownTick++
                     // Đọc lại dữ liệu có thể đã được cập nhật nền / từ widget
                     weather = AppPrefs.getWeather(context)
                     applyBgMusicState()
@@ -13675,6 +13683,27 @@ fun ThoiTietAmLichApp() {
                                                 }
                                             }
                                         }
+                                    }
+
+                                    // Thẻ "Đếm ngược": sự kiện / sinh nhật / kỷ niệm / hóa đơn tự thêm, trong vòng 30 ngày tới (chỉ xem)
+                                    val countdownItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents) {
+                                        CountdownHelper.items(context)
+                                    }
+                                    CollapsibleSectionCard(
+                                        title = "Đếm ngược",
+                                        badgeText = CountdownHelper.badgeText(countdownItems),
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        bounceEnabled = cardBounceEnabled,
+                                        expanded = expandedSection == ExpandableSection.COUNTDOWN,
+                                        onToggle = { toggleSection(ExpandableSection.COUNTDOWN) }
+                                    ) {
+                                        CountdownCardContent(
+                                            items = countdownItems,
+                                            palette = palette,
+                                            accent = accentCompose,
+                                            onChanged = { countdownTick++ }
+                                        )
                                     }
                                 }
                             }

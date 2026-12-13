@@ -172,7 +172,6 @@ object BillHelper {
         return when {
             d < 0 -> "Quá hạn ${-d} ngày"
             d == 0 -> "Hôm nay đến hạn"
-            d == 1 -> "Ngày mai đến hạn"
             else -> "Còn $d ngày"
         }
     }

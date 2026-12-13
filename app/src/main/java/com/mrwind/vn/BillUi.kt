@@ -367,6 +367,83 @@ internal fun BillDialog(
     }
 }
 
+/**
+ * Hộp xác nhận "Đã thanh toán" dùng chung (danh sách hóa đơn đã thêm và thẻ Đếm ngược ở trang chủ).
+ * Xác nhận xong gọi [BillHelper.markPaid] trên luồng nền (có ghi Sổ thu chi nếu bật), báo kết quả bằng Toast rồi gọi [onPaid].
+ */
+@Composable
+internal fun BillPayDialog(
+    bill: BillItem,
+    palette: AdaptivePalette,
+    accent: Color,
+    onDismiss: () -> Unit,
+    onPaid: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val b = bill
+    val next = if (b.repeats) BillHelper.nextDueDate(b.dueDate, b.baseDay, b.repeatMonths) else null
+    LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(CircleShape)
+                    .background(BillOk.copy(alpha = 0.18f))
+                    .border(1.5.dp, BillOk.copy(alpha = 0.7f), CircleShape)
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = BillOk, modifier = Modifier.size(32.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Đã thanh toán?",
+                color = palette.popupTextPrimary,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            val lines = buildList {
+                add("Hóa đơn ${b.name} • ${BillHelper.amountText(b)}")
+                add("Hạn ${BillHelper.displayDate(b.dueDate)}")
+                if (b.logToLedger && b.amount > 0L) add("Sẽ ghi 1 khoản chi vào Sổ thu chi.")
+                if (next != null) add("Hóa đơn chuyển sang kỳ ${BillHelper.displayDate(next)}.")
+            }
+            Text(
+                lines.joinToString("\n"),
+                color = palette.popupTextSecondary,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(22.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                GlassPopupButton("Hủy", onDismiss, palette, accent, Modifier.weight(1f), filled = false)
+                GlassPopupButton(
+                    "Xác nhận",
+                    {
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { BillHelper.markPaid(ctx, b.id, b.dueDate) }
+                            val msg = when {
+                                !r.ok -> "Hóa đơn đã được cập nhật trước đó"
+                                r.ledgerLogged -> "Đã thanh toán và ghi vào Sổ thu chi"
+                                r.ledgerNote != null -> "Đã thanh toán. ${r.ledgerNote}"
+                                else -> "Đã thanh toán"
+                            }
+                            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                            onPaid()
+                        }
+                    },
+                    palette, BillOk, Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
 // --------------------------------------------------------------------------- danh sách đã thêm
 
 private data class AddedRow(
@@ -588,68 +665,16 @@ internal fun AddedItemsDialog(
 
     // Xác nhận "Đã thanh toán"
     paying?.let { b ->
-        val next = if (b.repeats) BillHelper.nextDueDate(b.dueDate, b.baseDay, b.repeatMonths) else null
-        LiquidGlassDialog(palette = palette, onDismissRequest = { paying = null }) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(68.dp)
-                        .clip(CircleShape)
-                        .background(BillOk.copy(alpha = 0.18f))
-                        .border(1.5.dp, BillOk.copy(alpha = 0.7f), CircleShape)
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null, tint = BillOk, modifier = Modifier.size(32.dp))
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    "Đã thanh toán?",
-                    color = palette.popupTextPrimary,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(8.dp))
-                val lines = buildList {
-                    add("Hóa đơn ${b.name} • ${BillHelper.amountText(b)}")
-                    add("Hạn ${BillHelper.displayDate(b.dueDate)}")
-                    if (b.logToLedger && b.amount > 0L) add("Sẽ ghi 1 khoản chi vào Sổ thu chi.")
-                    if (next != null) add("Hóa đơn chuyển sang kỳ ${BillHelper.displayDate(next)}.")
-                }
-                Text(
-                    lines.joinToString("\n"),
-                    color = palette.popupTextSecondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(22.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    GlassPopupButton("Hủy", { paying = null }, palette, accent, Modifier.weight(1f), filled = false)
-                    GlassPopupButton(
-                        "Xác nhận",
-                        {
-                            val target = b
-                            paying = null
-                            scope.launch {
-                                val r = withContext(Dispatchers.IO) { BillHelper.markPaid(ctx, target.id, target.dueDate) }
-                                val msg = when {
-                                    !r.ok -> "Hóa đơn đã được cập nhật trước đó"
-                                    r.ledgerLogged -> "Đã thanh toán và ghi vào Sổ thu chi"
-                                    r.ledgerNote != null -> "Đã thanh toán. ${r.ledgerNote}"
-                                    else -> "Đã thanh toán"
-                                }
-                                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-                                refresh()
-                            }
-                        },
-                        palette, BillOk, Modifier.weight(1f)
-                    )
-                }
+        BillPayDialog(
+            bill = b,
+            palette = palette,
+            accent = accent,
+            onDismiss = { paying = null },
+            onPaid = {
+                paying = null
+                refresh()
             }
-        }
+        )
     }
 
     // Xác nhận xóa
