@@ -53,6 +53,8 @@ data class BillItem(
     val paid: Boolean = false,
     /** Lần thanh toán gần nhất (millis), 0 = chưa từng. */
     val paidAt: Long = 0L,
+    /** Ngày đến hạn của kỳ đã thanh toán gần nhất (yyyy-MM-dd), rỗng = chưa có. Dùng để hiện "Đã thanh toán kỳ ..." và hoàn tác. */
+    val lastPaidDue: String = "",
     val createdAt: Long = 0L
 ) {
     val repeats: Boolean get() = repeatMonths > 0
@@ -209,6 +211,7 @@ object BillHelper {
         .put("ledger", b.logToLedger)
         .put("paid", b.paid)
         .put("paidAt", b.paidAt)
+        .put("lastPaidDue", b.lastPaidDue)
         .put("createdAt", b.createdAt)
 
     private fun fromJson(o: JSONObject?): BillItem? {
@@ -232,6 +235,7 @@ object BillHelper {
             logToLedger = o.optBoolean("ledger", true),
             paid = o.optBoolean("paid", false),
             paidAt = o.optLong("paidAt", 0L).coerceAtLeast(0L),
+            lastPaidDue = o.optString("lastPaidDue").takeIf { isValidDateKey(it) } ?: "",
             createdAt = o.optLong("createdAt", 0L).coerceAtLeast(0L)
         )
     }
@@ -360,9 +364,12 @@ object BillHelper {
 
         val now = System.currentTimeMillis()
         val updated = if (b.repeats) {
-            b.copy(dueDate = nextDueDate(b.dueDate, b.baseDay, b.repeatMonths), paid = false, paidAt = now)
+            b.copy(
+                dueDate = nextDueDate(b.dueDate, b.baseDay, b.repeatMonths),
+                paid = false, paidAt = now, lastPaidDue = b.dueDate
+            )
         } else {
-            b.copy(paid = true, paidAt = now)
+            b.copy(paid = true, paidAt = now, lastPaidDue = b.dueDate)
         }
         saveAll(context, all.map { if (it.id == id) updated else it })
         cancelNotification(context, id)
@@ -370,16 +377,16 @@ object BillHelper {
         return BillPayResult(true, logged, note)
     }
 
-    /** Hoàn tác "Đã thanh toán" của hóa đơn KHÔNG lặp (và xóa khoản chi đã ghi trong Sổ thu chi nếu có). */
+    /** Hoàn tác lần "Đã thanh toán" gần nhất (hóa đơn lặp: lùi về kỳ vừa trả). Xóa luôn khoản chi đã ghi trong Sổ thu chi nếu có. */
     @Synchronized
     fun markUnpaid(context: Context, id: String): Boolean {
         val all = loadAll(context)
         val b = all.firstOrNull { it.id == id } ?: return false
-        if (!b.isSettled) return false
-        if (b.logToLedger && b.amount > 0 && b.paidAt > 0L) {
+        val period = b.lastPaidDue.ifEmpty { if (b.isSettled) b.dueDate else return false }
+        if (b.logToLedger && b.amount > 0L && b.paidAt > 0L) {
             try {
                 val entry = LedgerEntry(
-                    id = ledgerEntryId(b, b.dueDate),
+                    id = ledgerEntryId(b, period),
                     date = keyOfMillis(b.paidAt),
                     amount = b.amount,
                     isIncome = false,
@@ -391,11 +398,27 @@ object BillHelper {
             } catch (_: Exception) {
             }
         }
-        val updated = b.copy(paid = false, paidAt = 0L)
+        val updated = b.copy(dueDate = period, paid = false, paidAt = 0L, lastPaidDue = "")
         saveAll(context, all.map { if (it.id == id) updated else it })
+        cancelNotification(context, id)
         schedule(context, updated)
         return true
     }
+
+    /** Dòng "Đã thanh toán kỳ ..." (null nếu chưa thanh toán lần nào): giúp nhận ra đã bấm rồi, tránh bấm nhầm hai lần. */
+    fun paidNote(b: BillItem): String? {
+        if (b.lastPaidDue.isEmpty() || b.paidAt <= 0L) return null
+        val c = Calendar.getInstance(tz()).apply { timeInMillis = b.paidAt }
+        val at = String.format(
+            Locale.US, "%02d:%02d %02d/%02d",
+            c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1
+        )
+        return "✓ Đã thanh toán kỳ ${displayDate(b.lastPaidDue)} (lúc $at)"
+    }
+
+    /** Vừa thanh toán trong vòng [hours] giờ gần đây (để cảnh báo khi bấm thanh toán tiếp). */
+    fun paidRecently(b: BillItem, hours: Int = 72): Boolean =
+        b.paidAt > 0L && b.lastPaidDue.isNotEmpty() && System.currentTimeMillis() - b.paidAt < hours * 3_600_000L
 
     // ------------------------------------------------------------------ báo thức
 

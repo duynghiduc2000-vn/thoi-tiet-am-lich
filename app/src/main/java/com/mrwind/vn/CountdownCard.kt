@@ -45,7 +45,9 @@ data class CountdownItem(
     val title: String,
     val subtitle: String,
     val daysLeft: Int,
-    val bill: BillItem? = null
+    val bill: BillItem? = null,
+    /** Dòng "Đã thanh toán kỳ ..." của hóa đơn (nếu có). */
+    val note: String? = null
 )
 
 object CountdownHelper {
@@ -186,7 +188,8 @@ object CountdownHelper {
             out.add(
                 CountdownItem(
                     "bill_${b.id}", 3, "🧾", "Hóa đơn ${b.name}",
-                    "${BillHelper.amountText(b)} • Hạn ${BillHelper.displayDate(b.dueDate)}", left, b
+                    "${BillHelper.amountText(b)} • Hạn ${BillHelper.displayDate(b.dueDate)}", left, b,
+                    BillHelper.paidNote(b)
                 )
             )
         }
@@ -287,15 +290,31 @@ private fun CountdownRow(
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.marqueeLine()
             )
             Text(
                 item.subtitle,
                 color = palette.textSecondary,
                 fontSize = 12.sp,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.marqueeLine()
             )
+            if (item.note != null) {
+                Text(
+                    item.note,
+                    color = Color(0xFF6FD98B),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.marqueeLine()
+                )
+            }
         }
         Text(
             CountdownHelper.daysLabel(item.daysLeft),

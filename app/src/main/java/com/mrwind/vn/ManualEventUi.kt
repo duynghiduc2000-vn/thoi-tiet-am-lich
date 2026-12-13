@@ -658,6 +658,14 @@ private fun ManualEventDialogBody(
                         modifier = Modifier.padding(horizontal = 6.dp).popInEffect(340)
                     )
                 }
+                // Xem / sửa nhanh / xóa các sự kiện đã thêm (chỉ khi đang thêm mới)
+                if (editing == null) {
+                    GlassPopupButton(
+                        "Xem các sự kiện đã thêm",
+                        { listKind = 0 },
+                        palette, accent, Modifier.fillMaxWidth().popInEffect(380), filled = false
+                    )
+                }
                 Spacer(Modifier.size(4.dp))
                 }
             }

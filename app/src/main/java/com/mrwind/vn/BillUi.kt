@@ -2,7 +2,9 @@ package com.mrwind.vn
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +70,14 @@ private val BillWarn = Color(0xFFFFB84D)
 private val BillOk = Color(0xFF6FD98B)
 
 // --------------------------------------------------------------------------- thêm / sửa hóa đơn
+
+/** Một dòng chữ không xuống dòng, dài quá thì tự chạy chữ (không cắt "..."), giống dòng sự kiện ở tab Lịch. */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun Modifier.marqueeLine(): Modifier = this
+    .fillMaxWidth()
+    .clipToBounds()
+    .basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = 1200, velocity = 24.dp)
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -145,7 +156,8 @@ internal fun BillDialog(
                     logToLedger = logLedger,
                     // Đổi ngày / chu kỳ: coi như kỳ mới, nhắc lại từ đầu
                     paid = if (dueChanged) false else editing.paid,
-                    paidAt = if (dueChanged) 0L else editing.paidAt
+                    paidAt = if (dueChanged) 0L else editing.paidAt,
+                    lastPaidDue = if (dueChanged) "" else editing.lastPaidDue
                 )
             )
         }
@@ -413,12 +425,23 @@ internal fun BillPayDialog(
                 if (b.logToLedger && b.amount > 0L) add("Sẽ ghi 1 khoản chi vào Sổ thu chi.")
                 if (next != null) add("Hóa đơn chuyển sang kỳ ${BillHelper.displayDate(next)}.")
             }
+            val warn = if (BillHelper.paidRecently(b)) BillHelper.paidNote(b) else null
             Text(
                 lines.joinToString("\n"),
                 color = palette.popupTextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
             )
+            if (warn != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "⚠️ $warn\nBạn chắc chắn muốn thanh toán tiếp kỳ ${BillHelper.displayDate(b.dueDate)}?",
+                    color = BillWarn,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
+            }
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 GlassPopupButton("Hủy", onDismiss, palette, accent, Modifier.weight(1f), filled = false)
@@ -453,11 +476,13 @@ private data class AddedRow(
     val detail: String? = null,
     val badge: String? = null,
     val badgeColor: Color = Color.Unspecified,
+    /** Dòng "Đã thanh toán kỳ ..." (hóa đơn). */
+    val paidNote: String? = null,
     /** Sinh nhật / kỷ niệm: sửa bằng pop-up sự kiện. */
     val event: ManualEvent? = null,
     /** Hóa đơn. */
     val bill: BillItem? = null,
-    /** Xóa: 1 = sinh nhật (id gốc), 2 = kỷ niệm dương (id sự kiện), 3 = kỷ niệm âm (id gốc), 4 = hóa đơn (id). */
+    /** Xóa: 1 = sinh nhật (id gốc), 2 = kỷ niệm dương (id sự kiện), 3 = kỷ niệm âm (id gốc), 4 = hóa đơn (id), 5 = sự kiện thường (id). */
     val deleteType: Int = 0,
     val deleteId: String = ""
 )
@@ -468,6 +493,26 @@ private fun remindText(days: Int, minuteOfDay: Int): String =
     "Nhắc: ${ManualEventHelper.remindDaysLabel(days)} lúc ${ManualEventHelper.timeLabel(minuteOfDay)}"
 
 private fun buildRows(ctx: Context, kind: Int): List<AddedRow> = when (kind) {
+    0 -> {
+        val now = System.currentTimeMillis()
+        val to = now + 366L * 24 * 60 * 60 * 1000
+        ManualEventHelper.loadAll(ctx).filter { it.kind == "event" }.map { e ->
+            // Lần diễn ra kế tiếp (sự kiện lặp), không có thì dùng thời gian gốc
+            val occ = ManualEventHelper.occurrencesInRange(e, now, to).minByOrNull { it.startMillis }
+            val st = occ?.startMillis ?: e.startMillis
+            val en = occ?.endMillis ?: e.endMillis
+            Triple(st, e, ManualEventHelper.describeWhen(st, en, e.allDay))
+        }.sortedBy { it.first }.map { (_, e, whenText) ->
+            AddedRow(
+                key = "e_${e.id}",
+                title = "📌 ${e.title.trim().ifEmpty { "Sự kiện" }}",
+                subtitle = whenText,
+                detail = ManualEventHelper.reminderSummary(e),
+                event = e, deleteType = 5, deleteId = e.id
+            )
+        }
+    }
+
     1 -> AppPrefs.getBirthdays(ctx).sortedWith(compareBy<BirthdayItem>({ it.month }, { it.day })).map { b ->
         val ev = ManualEvent(
             id = "bday:${b.id}:0", title = b.name, description = "", allDay = true,
@@ -526,6 +571,7 @@ private fun buildRows(ctx: Context, kind: Int): List<AddedRow> = when (kind) {
                 subtitle = "${BillHelper.amountText(b)} • Hạn ${BillHelper.displayDate(b.dueDate)}",
                 detail = BillHelper.reminderSummary(b),
                 badge = BillHelper.statusText(b, today),
+                paidNote = BillHelper.paidNote(b),
                 badgeColor = when (st) {
                     BillStatus.OVERDUE -> BillDanger
                     BillStatus.TODAY -> BillWarn
@@ -539,7 +585,7 @@ private fun buildRows(ctx: Context, kind: Int): List<AddedRow> = when (kind) {
 }
 
 /**
- * Danh sách các mục đã thêm của một loại: [kind] 1 = sinh nhật, 2 = kỷ niệm (Dương + Âm lịch), 3 = hóa đơn.
+ * Danh sách các mục đã thêm của một loại: [kind] 0 = sự kiện, 1 = sinh nhật, 2 = kỷ niệm (Dương + Âm lịch), 3 = hóa đơn.
  * Bấm vào dòng để sửa nhanh (mở lại đúng pop-up sửa), thùng rác để xóa (có hỏi lại).
  * [onChanged] gọi sau mỗi lần sửa / xóa / thanh toán để màn hình chính tải lại dữ liệu.
  */
@@ -561,11 +607,13 @@ internal fun AddedItemsDialog(
 
     val rows = remember(kind, tick) { buildRows(ctx, kind) }
     val heading = when (kind) {
+        0 -> "📌 Sự kiện đã thêm"
         1 -> "🎂 Sinh nhật đã thêm"
         2 -> "🎉 Kỷ niệm đã thêm"
         else -> "🧾 Hóa đơn đã thêm"
     }
     val emptyText = when (kind) {
+        0 -> "Chưa có sự kiện nào."
         1 -> "Chưa có sinh nhật nào."
         2 -> "Chưa có kỷ niệm nào."
         else -> "Chưa có hóa đơn nào."
@@ -620,7 +668,8 @@ internal fun AddedItemsDialog(
                             onUnpay = {
                                 row.bill?.let { b ->
                                     scope.launch {
-                                        withContext(Dispatchers.IO) { BillHelper.markUnpaid(ctx, b.id) }
+                                        val ok = withContext(Dispatchers.IO) { BillHelper.markUnpaid(ctx, b.id) }
+                                        if (ok) Toast.makeText(ctx, "Đã hoàn tác thanh toán kỳ ${BillHelper.displayDate(b.lastPaidDue.ifEmpty { b.dueDate })}", Toast.LENGTH_SHORT).show()
                                         refresh()
                                     }
                                 }
@@ -704,7 +753,9 @@ internal fun AddedItemsDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "${row.title} sẽ bị xóa" + if (row.deleteType == 4) " (khoản chi đã ghi trong Sổ thu chi được giữ nguyên)." else " (mọi năm).",
+                    "${row.title} sẽ bị xóa" + if (row.deleteType == 4) " (khoản chi đã ghi trong Sổ thu chi được giữ nguyên)."
+                    else if (row.deleteType == 5) { if (row.event?.repeat != EventRepeat.NEVER) " (tất cả các lần lặp)." else "." }
+                    else " (mọi năm).",
                     color = palette.popupTextSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
@@ -717,7 +768,7 @@ internal fun AddedItemsDialog(
                         {
                             when (row.deleteType) {
                                 1 -> ManualEventHelper.deleteBirthdayById(ctx, row.deleteId)
-                                2 -> ManualEventHelper.delete(ctx, row.deleteId)
+                                2, 5 -> ManualEventHelper.delete(ctx, row.deleteId)
                                 3 -> ManualEventHelper.deleteLunarById(ctx, row.deleteId)
                                 4 -> BillHelper.delete(ctx, row.deleteId)
                             }
@@ -757,14 +808,18 @@ private fun AddedRowCard(
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.marqueeLine()
                 )
                 Text(
                     row.subtitle,
                     color = palette.popupTextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.marqueeLine()
                 )
                 if (row.badge != null) {
                     Text(
@@ -772,7 +827,22 @@ private fun AddedRowCard(
                         color = if (row.badgeColor == Color.Unspecified) accent else row.badgeColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.marqueeLine()
+                    )
+                }
+                if (row.paidNote != null) {
+                    Text(
+                        row.paidNote,
+                        color = BillOk,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.marqueeLine()
                     )
                 }
                 if (row.detail != null) {
@@ -781,17 +851,21 @@ private fun AddedRowCard(
                         color = palette.popupTextSecondary.copy(alpha = 0.8f),
                         fontSize = 11.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.marqueeLine()
                     )
                 }
             }
             val bill = row.bill
             if (bill != null) {
-                if (bill.isSettled) {
+                // Hoàn tác lần thanh toán gần nhất (bấm nhầm): hóa đơn lặp lùi về kỳ vừa trả, Sổ thu chi xóa khoản đã ghi
+                if (bill.lastPaidDue.isNotEmpty() || bill.isSettled) {
                     IconButton(onClick = onUnpay, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Đánh dấu chưa thanh toán", tint = BillWarn, modifier = Modifier.size(21.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = "Hoàn tác thanh toán", tint = BillWarn, modifier = Modifier.size(21.dp))
                     }
-                } else {
+                }
+                if (!bill.isSettled) {
                     IconButton(onClick = onPay, modifier = Modifier.size(38.dp)) {
                         Icon(Icons.Default.Check, contentDescription = "Đã thanh toán", tint = BillOk, modifier = Modifier.size(23.dp))
                     }
