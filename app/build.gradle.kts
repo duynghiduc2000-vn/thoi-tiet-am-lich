@@ -44,7 +44,9 @@ android {
             if (releaseConfig.storeFile != null) {
                 signingConfig = releaseConfig
             }
-            isMinifyEnabled = false
+            // R8: cắt mã / tài nguyên không dùng (chủ yếu từ material-icons-extended, Compose...). Gặp lỗi lạ ở bản release thì đặt cả hai về false.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -59,6 +61,11 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    // Chỉ giữ chuỗi tiếng Việt + tiếng Anh của các thư viện (androidx / Material mang theo hàng chục ngôn ngữ)
+    androidResources {
+        localeFilters += listOf("vi", "en")
     }
 
     buildFeatures {
