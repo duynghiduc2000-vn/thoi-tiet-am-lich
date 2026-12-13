@@ -24,6 +24,9 @@ android {
         versionCode = 18
         versionName = "13.5"
         resValue("string", "app_name", "Thời tiết và Âm lịch")
+        // Chỉ giữ chuỗi tiếng Việt + tiếng Anh của các thư viện (androidx / Material mang theo hàng chục ngôn ngữ).
+        // AGP 8.7.x dùng resourceConfigurations; androidResources.localeFilters chỉ có từ AGP 8.8.
+        resourceConfigurations += listOf("vi", "en")
     }
 
     signingConfigs {
@@ -61,11 +64,6 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
-    }
-
-    // Chỉ giữ chuỗi tiếng Việt + tiếng Anh của các thư viện (androidx / Material mang theo hàng chục ngôn ngữ)
-    androidResources {
-        localeFilters += listOf("vi", "en")
     }
 
     buildFeatures {
