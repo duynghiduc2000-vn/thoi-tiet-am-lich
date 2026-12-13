@@ -316,14 +316,7 @@ private fun CountdownRow(
                 )
             }
         }
-        Text(
-            CountdownHelper.daysLabel(item.daysLeft),
-            color = labelColor,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 8.dp)
-        )
+        // Nút "Đã thanh toán" đứng TRƯỚC nhãn ngày, để nhãn (Hôm nay / Còn N ngày) luôn nằm sát mép phải, thẳng hàng giữa các dòng
         val bill = item.bill
         if (bill != null) {
             IconButton(onClick = { onPay(bill) }, modifier = Modifier.size(38.dp)) {
@@ -335,5 +328,13 @@ private fun CountdownRow(
                 )
             }
         }
+        Text(
+            CountdownHelper.daysLabel(item.daysLeft),
+            color = labelColor,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 8.dp)
+        )
     }
 }
