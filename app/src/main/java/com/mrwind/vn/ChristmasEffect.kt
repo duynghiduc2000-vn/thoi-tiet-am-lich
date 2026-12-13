@@ -60,8 +60,8 @@ private const val XM_DEG_TO_RAD = (PI / 180.0).toFloat()
  * XM_TEST_FORCE_EVE    = true : luôn ở chế độ "đêm Giáng sinh 24-25/12" để xem hết mọi thứ.
  * Test xong: đổi CẢ HAI dòng dưới thành false để khóa lại đúng 15/12 -> 25/12 (đêm đặc biệt chỉ 24-25/12).
  */
-private const val XM_TEST_FORCE_SEASON = true
-private const val XM_TEST_FORCE_EVE = true
+private const val XM_TEST_FORCE_SEASON = false
+private const val XM_TEST_FORCE_EVE = false
 
 /** true khi hôm nay nằm trong 15/12 -> 25/12 dương lịch (month: 1..12). */
 fun christmasIsSeason(month: Int, day: Int): Boolean =
