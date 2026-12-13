@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -39,6 +40,8 @@ import kotlin.math.sin
  *  - Pháo hoa nổ nhẹ phía sau nội dung
  *  - Cây mai (miền Trung / Nam) hoặc cây đào (miền Bắc) đung đưa trong gió ở góc dưới bên phải
  *  - Cánh hoa rơi chậm
+ *  - Nồi bánh chưng đang nấu ở góc dưới bên trái (lửa, hơi nước, tàn lửa)
+ *  - Bao lì xì + đồng xu vàng rơi xoay khắp màn hình
  *
  * Tất cả chạy trên Canvas, một vòng lặp 60s (mọi chuyển động dùng t * số nguyên nên lặp liền mạch,
  * giống TopWeatherCanvasEffect). Đọc State ngay trong khối vẽ -> chỉ vẽ lại Canvas, không recompose.
@@ -50,6 +53,12 @@ private const val TET_NORTH_LAT_THRESHOLD = 18.0
 private const val TET_TWO_PI = (2.0 * PI).toFloat()
 private const val TET_DEG_TO_RAD = (PI / 180.0).toFloat()
 
+/**
+ * CHỈ ĐỂ TEST: true -> hiệu ứng Tết hiện mọi ngày. Test xong đặt lại false để hiệu ứng
+ * tự bật đúng dịp (26 tháng Chạp -> mùng 5 tháng Giêng).
+ */
+private const val TET_FORCE_ON_FOR_TEST = false
+
 enum class TetTreeKind { MAI, DAO }
 
 fun tetTreeKindForLatitude(latitude: Double): TetTreeKind =
@@ -60,7 +69,8 @@ fun tetTreeKindForLatitude(latitude: Double): TetTreeKind =
  * dịp Tết không: 26 tháng Chạp -> mùng 5 tháng Giêng.
  */
 fun tetIsTetSeason(lunarDay: Int, lunarMonth: Int, isLeap: Boolean): Boolean =
-    !isLeap && ((lunarMonth == 12 && lunarDay >= 26) || (lunarMonth == 1 && lunarDay <= 5))
+    TET_FORCE_ON_FOR_TEST ||
+        (!isLeap && ((lunarMonth == 12 && lunarDay >= 26) || (lunarMonth == 1 && lunarDay <= 5)))
 
 // ---------------------------------------------------------------------------------------------
 // Màu
@@ -216,13 +226,13 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
     // Thân chính: vươn cao và xòe ra, đào đứng hơn, mai xòe ngang hơn
     val root = if (dao) {
         newLimb(
-            base, base + Offset(-0.04f * s, -0.20f * s), base + Offset(-0.16f * s, -0.34f * s),
-            base + Offset(-0.40f * s, -0.54f * s), 5.5f, 0, seed
+            base, base + Offset(-0.03f * s, -0.22f * s), base + Offset(-0.10f * s, -0.40f * s),
+            base + Offset(-0.28f * s, -0.62f * s), 5.5f, 0, seed
         )
     } else {
         newLimb(
-            base, base + Offset(-0.08f * s, -0.18f * s), base + Offset(-0.24f * s, -0.30f * s),
-            base + Offset(-0.56f * s, -0.48f * s), 5.5f, 0, seed
+            base, base + Offset(-0.04f * s, -0.20f * s), base + Offset(-0.14f * s, -0.38f * s),
+            base + Offset(-0.38f * s, -0.58f * s), 5.5f, 0, seed
         )
     }
 
@@ -307,6 +317,242 @@ private fun DrawScope.tetPetals(t: Float, pal: TetPalette, count: Int) {
                 topLeft = Offset(x - r, y - r * 0.6f),
                 size = Size(r * 2f, r * 1.2f)
             )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Nồi bánh chưng đang nấu (góc dưới bên trái)
+// ---------------------------------------------------------------------------------------------
+
+/** Khoảng cách từ đáy màn hình lên mặt đất của bếp củi (để nồi nằm trên thanh điều hướng). */
+private const val TET_POT_BOTTOM_MARGIN_DP = 104f
+
+private fun DrawScope.tetBanhChungPot(t: Float, isDark: Boolean) {
+    val w = size.width
+    val h = size.height
+    val pw = min(w * 0.30f, 130.dp.toPx())
+    val ph = pw * 0.62f
+    val cx = 22.dp.toPx() + pw / 2f
+    val groundY = h - TET_POT_BOTTOM_MARGIN_DP.dp.toPx()
+    val potBottom = groundY - 12.dp.toPx()
+    val top = potBottom - ph
+    val left = cx - pw / 2f
+    val right = cx + pw / 2f
+
+    // 1) Củi + than hồng
+    val logColor = if (isDark) Color(0xFF8D6E63) else Color(0xFF5D4037)
+    for (k in 0..1) {
+        val c = Offset(cx, groundY - (2f + 3f * k).dp.toPx())
+        withTransform({ rotate(if (k == 0) 8f else -8f, c) }) {
+            drawRoundRect(
+                color = logColor,
+                topLeft = Offset(c.x - pw * 0.46f, c.y - 3.5f.dp.toPx()),
+                size = Size(pw * 0.92f, 7.dp.toPx()),
+                cornerRadius = CornerRadius(3.5f.dp.toPx())
+            )
+        }
+    }
+    val glow = 0.65f + 0.35f * sin(TET_TWO_PI * (t * 24f))
+    drawOval(
+        color = Color(0xFFFF7043).copy(alpha = 0.55f * glow),
+        topLeft = Offset(cx - pw * 0.34f, groundY - 6.dp.toPx()),
+        size = Size(pw * 0.68f, 6.dp.toPx())
+    )
+
+    // 2) Lửa: 5 ngọn nhấp nháy, 2 ngọn ngoài cùng liếm lên hai bên thân nồi
+    val baseY = groundY - 3.dp.toPx()
+    for (i in 0 until 5) {
+        val fx = cx + (i - 2) * pw * 0.20f
+        val centerBoost = 1f - abs(i - 2) / 2f
+        val flick = 0.75f + 0.25f * sin(TET_TWO_PI * (t * (18 + i * 5) + fxRand(i, 311)))
+        val fh = (18f + 12f * centerBoost).dp.toPx() * flick
+        val fw = 9.dp.toPx()
+        val tipX = fx + sin(TET_TWO_PI * (t * (12 + i * 3) + fxRand(i, 312))) * 3.dp.toPx()
+        val tipY = baseY - fh
+        val flame = Path().apply {
+            moveTo(tipX, tipY)
+            cubicTo(fx + fw * 0.15f, tipY + fh * 0.35f, fx + fw * 0.6f, baseY, fx, baseY)
+            cubicTo(fx - fw * 0.6f, baseY, fx - fw * 0.15f, tipY + fh * 0.35f, tipX, tipY)
+            close()
+        }
+        drawPath(flame, Color(0xFFFF6F00).copy(alpha = 0.9f))
+        val inner = Path().apply {
+            val ih = fh * 0.6f
+            val itop = baseY - ih
+            moveTo(fx + (tipX - fx) * 0.5f, itop)
+            cubicTo(fx + fw * 0.1f, itop + ih * 0.35f, fx + fw * 0.35f, baseY, fx, baseY)
+            cubicTo(fx - fw * 0.35f, baseY, fx - fw * 0.1f, itop + ih * 0.35f, fx + (tipX - fx) * 0.5f, itop)
+            close()
+        }
+        drawPath(inner, Color(0xFFFFD54F).copy(alpha = 0.95f))
+    }
+
+    // 3) Hai chiếc bánh chưng nhô lên khỏi miệng nồi (thân nồi vẽ sau sẽ che nửa dưới)
+    val s = pw * 0.27f
+    val banhGreen = if (isDark) Color(0xFF66BB6A) else Color(0xFF388E3C)
+    val lat = Color(0xFFDCE775)
+    val banh = arrayOf(
+        Triple(cx - pw * 0.20f, -12f, 0f),
+        Triple(cx + pw * 0.18f, 10f, 1f)
+    )
+    for ((bx, ang, _) in banh) {
+        val c = Offset(bx, top - s * 0.05f)
+        withTransform({ rotate(ang, c) }) {
+            drawRoundRect(
+                color = banhGreen,
+                topLeft = Offset(c.x - s / 2f, c.y - s / 2f),
+                size = Size(s, s),
+                cornerRadius = CornerRadius(s * 0.14f)
+            )
+            val sw = 1.2f.dp.toPx()
+            for (k in 1..2) {
+                val o = -s / 2f + s * k / 3f
+                drawLine(lat, Offset(c.x + o, c.y - s / 2f), Offset(c.x + o, c.y + s / 2f), strokeWidth = sw)
+                drawLine(lat, Offset(c.x - s / 2f, c.y + o), Offset(c.x + s / 2f, c.y + o), strokeWidth = sw)
+            }
+        }
+    }
+
+    // 4) Thân nồi + miệng nồi + quai
+    val potColor = if (isDark) Color(0xFF607D8B) else Color(0xFF37474F)
+    val rimColor = if (isDark) Color(0xFF78909C) else Color(0xFF263238)
+    val body = Path().apply {
+        moveTo(left, top)
+        cubicTo(left, top + ph * 0.55f, left + pw * 0.08f, potBottom, left + pw * 0.22f, potBottom)
+        lineTo(right - pw * 0.22f, potBottom)
+        cubicTo(right - pw * 0.08f, potBottom, right, top + ph * 0.55f, right, top)
+        close()
+    }
+    drawPath(body, potColor)
+    drawOval(
+        color = Color.White.copy(alpha = 0.14f),
+        topLeft = Offset(left + pw * 0.12f, top + ph * 0.18f),
+        size = Size(pw * 0.09f, ph * 0.45f)
+    )
+    drawRoundRect(
+        color = rimColor,
+        topLeft = Offset(left - pw * 0.03f, top - 3.dp.toPx()),
+        size = Size(pw * 1.06f, 6.dp.toPx()),
+        cornerRadius = CornerRadius(3.dp.toPx())
+    )
+    for (side in 0..1) {
+        val hx = if (side == 0) left - 5.dp.toPx() else right - 5.dp.toPx()
+        drawOval(
+            color = rimColor,
+            topLeft = Offset(hx, top + ph * 0.16f),
+            size = Size(10.dp.toPx(), 8.dp.toPx()),
+            style = Stroke(width = 2.dp.toPx())
+        )
+    }
+
+    // 5) Tàn lửa bay lên
+    for (i in 0 until 4) {
+        val p = tetFract(t * (6 + i) + fxRand(i, 321))
+        val ex = cx + (fxRand(i, 322) - 0.5f) * pw * 0.9f +
+            sin(TET_TWO_PI * (t * (4 + i) + fxRand(i, 323))) * 4.dp.toPx()
+        val ey = groundY - p * ph * 1.4f
+        drawCircle(
+            color = Color(0xFFFFB74D).copy(alpha = (1f - p) * 0.9f),
+            radius = 1.5f.dp.toPx(),
+            center = Offset(ex, ey)
+        )
+    }
+
+    // 6) Hơi nước bốc lên từ miệng nồi
+    val steamColor = if (isDark) Color.White else Color(0xFFB0BEC5)
+    for (i in 0 until 5) {
+        val p = tetFract(t * (6 + i % 3) + fxRand(i, 331))
+        val y = top - s * 0.6f - p * ph * 1.5f
+        val x = cx + (i - 2) * pw * 0.11f +
+            sin(TET_TWO_PI * (t * (3 + i % 3) + fxRand(i, 332))) * pw * 0.10f * (0.3f + p)
+        val a = min(1f, p * 6f) * (1f - p) * 0.7f
+        drawCircle(
+            color = steamColor.copy(alpha = a),
+            radius = (4f + 11f * p).dp.toPx(),
+            center = Offset(x, y)
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bao lì xì và đồng xu vàng bay (rơi từ trên xuống toàn màn hình)
+// ---------------------------------------------------------------------------------------------
+
+private fun DrawScope.tetLiXi(t: Float, isDark: Boolean, envelopes: Int, coins: Int) {
+    val w = size.width
+    val h = size.height
+    val margin = 28.dp.toPx()
+    val red = if (isDark) Color(0xFFE53935) else Color(0xFFD32F2F)
+    val flapRed = if (isDark) Color(0xFFC62828) else Color(0xFFB71C1C)
+    val gold = Color(0xFFFFC107)
+
+    for (i in 0 until envelopes) {
+        val laps = 2 + (i % 3) // 30s / 20s / 15s mỗi lượt rơi
+        val prog = tetFract(t * laps + fxRand(i, 301))
+        val y = prog * (h + margin * 2f) - margin
+        val sway = sin(TET_TWO_PI * (t * (3 + i % 4) + fxRand(i, 302))) * w * 0.04f
+        val x = w * (0.06f + 0.88f * fxRand(i, 303)) + sway
+        val fade = min(prog * 8f, (1f - prog) * 8f).coerceIn(0f, 1f)
+        if (fade <= 0.01f) continue
+
+        val bw = (9f + 5f * fxRand(i, 304)).dp.toPx()
+        val bh = bw * 1.55f
+        val tilt = sin(TET_TWO_PI * (t * (2 + i % 3) + fxRand(i, 305))) * 38f +
+            (fxRand(i, 306) - 0.5f) * 30f
+        val flip = 0.55f + 0.45f * abs(cos(TET_TWO_PI * (t * (3 + i % 3) + fxRand(i, 307))))
+        val pivot = Offset(x, y)
+        withTransform({
+            rotate(tilt, pivot)
+            scale(flip, 1f, pivot)
+        }) {
+            val tl = Offset(x - bw / 2f, y - bh / 2f)
+            drawRoundRect(
+                color = red.copy(alpha = fade),
+                topLeft = tl,
+                size = Size(bw, bh),
+                cornerRadius = CornerRadius(2.dp.toPx())
+            )
+            val flap = Path().apply {
+                moveTo(tl.x, tl.y)
+                lineTo(tl.x + bw, tl.y)
+                lineTo(x, tl.y + bh * 0.34f)
+                close()
+            }
+            drawPath(flap, flapRed.copy(alpha = fade))
+            drawPath(flap, gold.copy(alpha = fade * 0.9f), style = Stroke(width = 0.8f.dp.toPx()))
+            drawRoundRect(
+                color = gold.copy(alpha = fade),
+                topLeft = tl,
+                size = Size(bw, bh),
+                cornerRadius = CornerRadius(2.dp.toPx()),
+                style = Stroke(width = 1.dp.toPx())
+            )
+            drawCircle(gold.copy(alpha = fade), radius = bw * 0.17f, center = Offset(x, y + bh * 0.12f))
+        }
+    }
+
+    for (i in 0 until coins) {
+        val laps = 5 + (i % 3) // rơi nhanh hơn bao lì xì
+        val prog = tetFract(t * laps + fxRand(i, 341))
+        val y = prog * (h + margin * 2f) - margin
+        val x = w * (0.05f + 0.90f * fxRand(i, 342)) +
+            sin(TET_TWO_PI * (t * (4 + i % 3) + fxRand(i, 343))) * w * 0.03f
+        val fade = min(prog * 8f, (1f - prog) * 8f).coerceIn(0f, 1f)
+        if (fade <= 0.01f) continue
+        val r = (3f + 1.6f * fxRand(i, 344)).dp.toPx()
+        val flip = 0.2f + 0.8f * abs(cos(TET_TWO_PI * (t * (6 + i % 4) + fxRand(i, 345))))
+        val twinkle = 0.75f + 0.25f * sin(TET_TWO_PI * (t * 12f + fxRand(i, 346)))
+        val pivot = Offset(x, y)
+        withTransform({ scale(flip, 1f, pivot) }) {
+            drawCircle(gold.copy(alpha = fade * twinkle), radius = r, center = pivot)
+            drawCircle(
+                color = Color(0xFFFF8F00).copy(alpha = fade),
+                radius = r,
+                center = pivot,
+                style = Stroke(width = 0.9f.dp.toPx())
+            )
+            drawCircle(Color(0xFFFFF8E1).copy(alpha = fade * 0.8f), radius = r * 0.35f, center = pivot)
         }
     }
 }
@@ -426,6 +672,8 @@ private fun DrawScope.tetFireworks(t: Float, pal: TetPalette) {
  * @param isActive   false -> đứng hình (tiết kiệm pin khi app ở nền / có pop-up che)
  * @param intensity  0..1, độ đậm tổng thể. Mặc định 0.45 để nhạt, vẫn đọc rõ chữ phía trên
  * @param treeOverride  chỉ để test: ép hiện MAI hoặc DAO bất kể vị trí
+ * @param showPot    bật/tắt nồi bánh chưng
+ * @param showLiXi   bật/tắt bao lì xì + đồng xu bay
  */
 @Composable
 fun TetCanvasEffect(
@@ -434,7 +682,9 @@ fun TetCanvasEffect(
     isActive: Boolean,
     modifier: Modifier = Modifier,
     intensity: Float = 0.45f,
-    treeOverride: TetTreeKind? = null
+    treeOverride: TetTreeKind? = null,
+    showPot: Boolean = true,
+    showLiXi: Boolean = true
 ) {
     val idleProgress = remember { mutableStateOf(0.25f) }
     val progressState = if (isActive) {
@@ -493,6 +743,22 @@ fun TetCanvasEffect(
             // Gió thổi theo từng đợt: biên độ dao động lúc mạnh lúc nhẹ
             val gust = 0.8f + 0.2f * sin(TET_TWO_PI * (t * 2f))
             cache.root?.let { tetDrawLimb(it, t, gust, palette) }
+        }
+
+        // Lớp 3: nồi bánh chưng + bao lì xì/đồng xu (đậm hơn lớp cây một chút để nổi bật)
+        if (showPot || showLiXi) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = min(1f, layerAlpha * 1.5f)
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+            ) {
+                val t = progressState.value
+                if (showLiXi) tetLiXi(t, isDark, envelopes = 9, coins = 7)
+                if (showPot) tetBanhChungPot(t, isDark)
+            }
         }
     }
 }
