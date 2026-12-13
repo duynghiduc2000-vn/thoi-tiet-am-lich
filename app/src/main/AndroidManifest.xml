@@ -610,6 +610,19 @@
                 android:resource="@xml/widget_qrcode_info" />
         </receiver>
 
+        <!-- Widget kiểu "Mã QR" bản 2x2 (chỉ chip Mã QR) -->
+        <receiver
+            android:name=".QrCode2x2Widget"
+            android:label="Mã QR 2x2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_qrcode_2x2_info" />
+        </receiver>
+
         <receiver
             android:name=".TodoAlarmReceiver"
             android:directBootAware="true"
