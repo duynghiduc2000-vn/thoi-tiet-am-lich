@@ -13486,6 +13486,7 @@ fun ThoiTietAmLichApp() {
                                                     darkText = (fixedBgTransparent[pStyle] == true || pStyle.hasFixedBackground()) &&
                                                         fixedDarkText[pStyle] == true,
                                                     twelveHour = fixedTwelveHour[pStyle] == true,
+                                                    compact = pStyle == WidgetStyle.QR_CODE && fixedTwelveHour[pStyle] == true,
                                                     // Widget trong suốt không đổ bóng. Bóng dùng previewSoftShadow() (chỉ vẽ BÊN NGOÀI widget, không xuyên qua nền kính thành ô vuông)
                                                     modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.previewSoftShadow()
                                                 )
@@ -13598,12 +13599,17 @@ fun ThoiTietAmLichApp() {
                                         GlassActionCard(
                                             icon = Icons.Default.AddToHomeScreen,
                                             title = "Ghim Widget",
-                                            subtitle = "Kiểu ${widgetStyle.title}",
+                                            subtitle = "Kiểu ${widgetStyle.title}" +
+                                                if (widgetStyle == WidgetStyle.QR_CODE && fixedTwelveHour[widgetStyle] == true) " 2x2" else "",
                                             accentColor = accentCompose,
                                             palette = palette,
                                             bounceEnabled = cardBounceEnabled,
                                             onClick = {
-                                                val pinned = WidgetStyles.requestPin(context, widgetStyle)
+                                                val pinned = WidgetStyles.requestPin(
+                                                    context,
+                                                    widgetStyle,
+                                                    compact = widgetStyle == WidgetStyle.QR_CODE && fixedTwelveHour[widgetStyle] == true
+                                                )
                                                 if (!pinned) {
                                                     Toast.makeText(
                                                         context,

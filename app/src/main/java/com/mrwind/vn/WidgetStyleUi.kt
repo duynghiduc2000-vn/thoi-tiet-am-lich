@@ -252,6 +252,7 @@ internal fun WidgetStyle.toggleOptionLabel(): String? = when (this) {
     WidgetStyle.CLASSIC -> "12h AM/PM"
     WidgetStyle.CAL_4X1 -> "Thời tiết"
     WidgetStyle.QUOTE_4X1 -> "Cá nhân"
+    WidgetStyle.QR_CODE -> "2x2"
     else -> null
 }
 
@@ -364,8 +365,9 @@ internal fun WidgetTextToneRow(
 }
 
 /** Bề ngang khung xem trước (dp) cho kiểu hẹp 2x1; null = full bề ngang như các kiểu khác. */
-internal fun WidgetStyle.previewWidthDp(): Int? = when (this) {
+internal fun WidgetStyle.previewWidthDp(compact: Boolean = false): Int? = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.EVENT2 -> 164
+    WidgetStyle.QR_CODE -> if (compact) 164 else null // bản 2x2 của Mã QR
     else -> null
 }
 
@@ -390,19 +392,22 @@ fun WidgetStyleRemotePreview(
     /** true = widget đang dùng chữ tối: nền giả đổi sang tông sáng để thấy được chữ tối. Chỉ phục vụ xem trước. */
     darkText: Boolean = false,
     /** Chỉ để bản xem trước vẽ lại khi bật / tắt 12h (renderer tự đọc giá trị từ WidgetBgPrefs). */
-    twelveHour: Boolean = false
+    twelveHour: Boolean = false,
+    /** true = bản 2x2 của Mã QR (chỉ chip Mã QR, khung vuông 2 ô). Các kiểu khác bỏ qua. */
+    compact: Boolean = false
 ) {
     val renderer = style.renderer
+    val isQrCompact = compact && style == WidgetStyle.QR_CODE
     var error by remember(style) { mutableStateOf<String?>(null) }
     Box(
         modifier = modifier
             .fillMaxWidth()
             // Kiểu 2x1: xem trước đúng bề ngang 2 ô (căn giữa), không kéo giãn ra full khung
             .then(
-                style.previewWidthDp()?.let { Modifier.wrapContentWidth(Alignment.CenterHorizontally).width(it.dp) }
+                style.previewWidthDp(isQrCompact)?.let { Modifier.wrapContentWidth(Alignment.CenterHorizontally).width(it.dp) }
                     ?: Modifier
             )
-            .height(style.previewHeightDp.dp)
+            .height(if (isQrCompact) 164.dp else style.previewHeightDp.dp)
             .clip(RoundedCornerShape(28.dp))
             .then(
                 if (backdrop) Modifier.background(
@@ -421,10 +426,11 @@ fun WidgetStyleRemotePreview(
                 }
             },
             update = { frame ->
-                frame.tag = Triple(transparent, darkText, twelveHour) // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
+                frame.tag = listOf(transparent, darkText, twelveHour, isQrCompact) // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
                 frame.removeAllViews()
                 try {
-                    frame.addView(renderer.build(frame.context).apply(frame.context, frame))
+                    val rv = if (isQrCompact) QrCodeRenderer.buildCompact(frame.context) else renderer.build(frame.context)
+                    frame.addView(rv.apply(frame.context, frame))
                     error = null
                 } catch (t: Throwable) {
                     error = describeError(t)

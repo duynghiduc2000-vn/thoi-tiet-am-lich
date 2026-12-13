@@ -35,8 +35,11 @@ interface StyleRenderer {
 
     fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot)
 
-    fun build(context: Context): RemoteViews {
-        val views = RemoteViews(context.packageName, layoutRes)
+    fun build(context: Context): RemoteViews = build(context, layoutRes)
+
+    /** Dựng với một layout khác layout mặc định (vd bản 2x2 của Mã QR). */
+    fun build(context: Context, layout: Int): RemoteViews {
+        val views = RemoteViews(context.packageName, layout)
         // Màu chữ Sáng / Tối dùng chung cho mọi kiểu: đặt TRƯỚC bind() để các setTextColor(..., accent) trong từng
         // renderer ghi đè lên sau (RemoteViews áp dụng theo thứ tự), nên chữ màu chủ đề vẫn giữ màu chủ đề.
         WidgetStyle.values().firstOrNull { it.renderer === this }?.let { applyTextTone(context, views, it) }
