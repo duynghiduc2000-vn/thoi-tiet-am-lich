@@ -127,6 +127,7 @@ object QrCodeRenderer : StyleRenderer {
             views.setImageViewBitmap(R.id.w_qr_img, Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888))
             views.setViewVisibility(R.id.w_qr_img, View.INVISIBLE)
             views.setViewVisibility(R.id.w_qr_hint, View.VISIBLE) // chỉ có ở bản 2x2
+            views.setViewVisibility(R.id.w_qr_name, View.GONE) // chỉ có ở bản 2x2
             views.setTextViewText(R.id.w_qr_bank, "Chưa có mã QR")
             views.setTextColor(R.id.w_qr_bank, primary)
             views.setTextViewText(R.id.w_qr_acc, "Mã QR")
@@ -138,6 +139,10 @@ object QrCodeRenderer : StyleRenderer {
         }
         views.setViewVisibility(R.id.w_qr_img, View.VISIBLE)
         views.setViewVisibility(R.id.w_qr_hint, View.GONE)
+        // Bản 2x2: tên chủ tài khoản phía trên mã QR (bản 4x2 không có id này nên tự bỏ qua)
+        views.setViewVisibility(R.id.w_qr_name, View.VISIBLE)
+        views.setTextViewText(R.id.w_qr_name, holder)
+        views.setTextColor(R.id.w_qr_name, primary)
 
         // Chip Mã QR: ô trắng vuông + màu mã theo màu chủ đề
         views.setImageViewBitmap(R.id.w_qr_img, chipBitmap(matrix, qrInk(accent)))
