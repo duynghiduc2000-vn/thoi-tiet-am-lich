@@ -57,7 +57,7 @@ private const val TET_DEG_TO_RAD = (PI / 180.0).toFloat()
  * CHỈ ĐỂ TEST: true -> hiệu ứng Tết hiện mọi ngày. Test xong đặt lại false để hiệu ứng
  * tự bật đúng dịp (26 tháng Chạp -> mùng 5 tháng Giêng).
  */
-private const val TET_FORCE_ON_FOR_TEST = true
+private const val TET_FORCE_ON_FOR_TEST = false
 
 enum class TetTreeKind { MAI, DAO }
 
