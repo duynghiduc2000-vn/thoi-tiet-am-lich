@@ -197,6 +197,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow as HeaderTextShadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle as HeaderTextStyle
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -12212,9 +12213,15 @@ fun ThoiTietAmLichApp() {
         else -> isSystemInDarkTheme()
     }
 
-    val accentCompose = remember(accentColorInt) { Color(accentColorInt) }
-    val palette = remember(isDark, isMono, accentCompose) {
-        buildAdaptivePalette(isDark = isDark, accentColor = accentCompose, isMono = isMono)
+    // Màu chủ đề gốc người dùng chọn (widget và nền không bị ảnh hưởng)
+    val rawAccentCompose = remember(accentColorInt) { Color(accentColorInt) }
+    // Nền sáng + màu trắng/ngà: các mục dùng màu chủ đề trong app tự đổi sang đen cho dễ đọc
+    val accentTurnsDark = !isDark && rawAccentCompose.luminance() > 0.85f
+    val accentCompose = if (accentTurnsDark) Color(0xFF09090B) else rawAccentCompose
+    val palette = remember(isDark, isMono, rawAccentCompose, accentTurnsDark) {
+        val base = buildAdaptivePalette(isDark = isDark, accentColor = rawAccentCompose, isMono = isMono)
+        // Nút nền đen thì chữ trên nút phải là trắng
+        if (accentTurnsDark) base.copy(onAccentText = Color.White) else base
     }
     // Công tắc "Chữ tối" tự theo giao diện app (sáng -> chữ tối, tối -> chữ sáng) cho tới khi người dùng tự gạt tay
     LaunchedEffect(palette.isDark) {
@@ -13386,7 +13393,7 @@ fun ThoiTietAmLichApp() {
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp,
-                                            color = accentCompose,
+                                            color = rawAccentCompose,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
