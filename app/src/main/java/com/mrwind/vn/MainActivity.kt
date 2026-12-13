@@ -11408,6 +11408,8 @@ fun ThoiTietAmLichApp() {
     var cropSourceBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var shareCardCustomGreeting by remember { mutableStateOf<String?>(null) }
     var showGreetingInput by remember { mutableStateOf(false) }
+    // Pop-up nhập câu Quote cá nhân của widget Quote 4x1 (nút "Cá nhân")
+    var showQuoteInput by remember { mutableStateOf(false) }
 
     // ----- Sao lưu & chuyển máy -----
     var backupBusy by remember { mutableStateOf(false) }
@@ -11958,6 +11960,7 @@ fun ThoiTietAmLichApp() {
         showShareCardPopup,
         cropSourceBitmap,
         showGreetingInput,
+        showQuoteInput,
         showRestoreConfirm,
         activeTodoPopup,
         ageResultPopup,
@@ -12000,6 +12003,7 @@ fun ThoiTietAmLichApp() {
             showShareCardPopup ||
             cropSourceBitmap != null ||
             showGreetingInput ||
+            showQuoteInput ||
             showRestoreConfirm ||
             activeTodoPopup != null ||
             ageResultPopup != null ||
@@ -13482,9 +13486,14 @@ fun ThoiTietAmLichApp() {
                                                     toggleLabel = widgetStyle.toggleOptionLabel(),
                                                     toggleChecked = fixedTwelveHour[widgetStyle] == true,
                                                     onToggleChange = { value ->
-                                                        WidgetBgPrefs.setTwelveHour(context, widgetStyle, value)
-                                                        fixedTwelveHour[widgetStyle] = value
-                                                        WidgetStyles.updateAllFixedStyles(context)
+                                                        if (widgetStyle == WidgetStyle.QUOTE_4X1 && value) {
+                                                            // Quote 4x1 - nút "Cá nhân": bật thì mở pop-up nhập câu, chỉ áp dụng khi bấm OK
+                                                            showQuoteInput = true
+                                                        } else {
+                                                            WidgetBgPrefs.setTwelveHour(context, widgetStyle, value)
+                                                            fixedTwelveHour[widgetStyle] = value
+                                                            WidgetStyles.updateAllFixedStyles(context)
+                                                        }
                                                     }
                                                 )
                                                 WidgetTextToneRow(
@@ -18937,6 +18946,85 @@ fun ThoiTietAmLichApp() {
                                     ) {
                                         Text("Xong", fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up nhập câu Quote cá nhân (widget Quote 4x1, nút "Cá nhân"): tối đa 20 ký tự, OK / Hủy (hoặc vuốt Back để hủy)
+                AnimatedPopupOverlay(
+                    visible = showQuoteInput,
+                    onDismiss = {},
+                    onBack = { showQuoteInput = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    var quoteDraft by remember(showQuoteInput) { mutableStateOf(Quote4x1Prefs.getCustomText(context)) }
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                "Câu Quote của bạn",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            GlassInputField(
+                                value = quoteDraft,
+                                onValueChange = { quoteDraft = it.replace("\n", " ").take(Quote4x1Prefs.MAX_LEN) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                                inPopup = true,
+                                singleLine = true,
+                                placeholder = { Text("Ví dụ: Cố lên nhé!", color = palette.popupTextSecondary) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "${quoteDraft.length}/${Quote4x1Prefs.MAX_LEN}",
+                                color = palette.popupTextSecondary,
+                                fontSize = 12.sp,
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .padding(top = 4.dp, end = 4.dp)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassPillButton(
+                                    onClick = { showQuoteInput = false },
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                GlassPillButton(
+                                    onClick = {
+                                        val text = quoteDraft.trim()
+                                        if (text.isNotEmpty()) {
+                                            Quote4x1Prefs.setCustomText(context, text)
+                                            WidgetBgPrefs.setTwelveHour(context, WidgetStyle.QUOTE_4X1, true)
+                                            fixedTwelveHour[WidgetStyle.QUOTE_4X1] = true
+                                            WidgetStyles.updateAllFixedStyles(context)
+                                            showQuoteInput = false
+                                        }
+                                    },
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    style = GlassPillStyle.SOLID,
+                                    enabled = quoteDraft.isNotBlank(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("OK", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }

@@ -241,11 +241,12 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
 
 /**
  * Tên nút bật / tắt THỨ BA cạnh Nền | Trong suốt. null = không có nút.
- * Cổ điển: "12h AM/PM". Lịch 4x1: "Thời tiết" (dùng chung ô lưu của nút thứ ba, xem Cal4x1Renderer.isWeatherMode).
+ * Cổ điển: "12h AM/PM". Lịch 4x1: "Thời tiết", Quote 4x1: "Cá nhân" (dùng chung ô lưu của nút thứ ba, xem Cal4x1Renderer.isWeatherMode / Quote4x1Prefs.isPersonal).
  */
 internal fun WidgetStyle.toggleOptionLabel(): String? = when (this) {
     WidgetStyle.CLASSIC -> "12h AM/PM"
     WidgetStyle.CAL_4X1 -> "Thời tiết"
+    WidgetStyle.QUOTE_4X1 -> "Cá nhân"
     else -> null
 }
 
