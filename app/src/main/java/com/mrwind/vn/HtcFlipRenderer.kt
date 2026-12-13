@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import java.util.Calendar
@@ -82,8 +83,8 @@ object HtcFlipRenderer : StyleRenderer {
         val primary = if (dark) DARK else CREAM
         val secondary = if (dark) DARK_SOFT else CREAM_SOFT
 
-        // Loang màu chủ đề trên 4 chip
-        for (id in TINT_IDS) views.setInt(id, "setColorFilter", accent)
+        // 4 chip không còn loang màu chủ đề: ẩn lớp tint (đặt GONE rõ ràng vì launcher giữ view cũ khi cập nhật)
+        for (id in TINT_IDS) views.setViewVisibility(id, View.GONE)
 
         // Chip dương lịch / âm lịch (cột trái)
         views.setTextViewText(R.id.w_htc_solar, d.solarShort)
