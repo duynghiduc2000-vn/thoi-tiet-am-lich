@@ -2,6 +2,7 @@ package com.mrwind.vn
 
 import android.content.Context
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
 import java.util.TimeZone
@@ -10,7 +11,7 @@ import java.util.TimeZone
 // Kiểu "Lịch 4x1" (khung 4x1, chip tên "4x1"): 7 chip kính, nền kính như dải 7 ngày của Mr.Wind.
 //
 // Chế độ LỊCH (mặc định): 7 chip CỐ ĐỊNH CN, T.2 ... T.7 của tuần hiện tại. Chip "hôm nay" là chip kính ĐẬM HƠN
-//   (bg_w_cal4x1_today, trắng có alpha, KHÔNG nhuộm màu chủ đề) và di chuyển theo ngày.
+//   (bg_w_cal4x1_today, trắng có alpha, KHÔNG nhuộm màu chủ đề) và di chuyển theo ngày; riêng chip hôm nay có loang NHẸ màu chủ đề (bg_w_cal4x1_today_tint).
 //   - Trên cùng : thứ viết tắt "T.2" ... "CN", cỡ chữ nhỏ.
 //   - Ở giữa    : ngày dương.
 //   - Dưới cùng : ngày âm. Mùng 1 và rằm (15) số màu vàng; mùng 1 và Chủ nhật ghi kèm tháng ("1/11", "5/11") như lịch giấy.
@@ -34,6 +35,10 @@ object Cal4x1Renderer : StyleRenderer {
     private val colIds = listOf(
         R.id.w_c4_col_1, R.id.w_c4_col_2, R.id.w_c4_col_3, R.id.w_c4_col_4,
         R.id.w_c4_col_5, R.id.w_c4_col_6, R.id.w_c4_col_7
+    )
+    private val tintIds = listOf(
+        R.id.w_c4_tint_1, R.id.w_c4_tint_2, R.id.w_c4_tint_3, R.id.w_c4_tint_4,
+        R.id.w_c4_tint_5, R.id.w_c4_tint_6, R.id.w_c4_tint_7
     )
     private val topIds = listOf(
         R.id.w_c4_1_top, R.id.w_c4_2_top, R.id.w_c4_3_top, R.id.w_c4_4_top,
@@ -99,6 +104,10 @@ object Cal4x1Renderer : StyleRenderer {
                 colIds[i], "setBackgroundResource",
                 if (i == todayIdx) R.drawable.bg_w_cal4x1_today else R.drawable.bg_w_cal4x1_chip
             )
+
+            // Loang nhẹ màu chủ đề chỉ ở chip hôm nay; đặt rõ cả hai chiều vì launcher giữ view cũ khi cập nhật
+            views.setViewVisibility(tintIds[i], if (i == todayIdx) View.VISIBLE else View.GONE)
+            if (i == todayIdx) views.setInt(tintIds[i], "setColorFilter", accent)
 
             // Trên cùng: thứ (Chủ nhật màu chủ đề)
             views.setTextViewText(topIds[i], WEEKDAYS[dow])
