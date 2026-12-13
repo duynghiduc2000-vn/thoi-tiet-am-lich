@@ -7,16 +7,16 @@ import java.util.Calendar
 import java.util.TimeZone
 
 // =====================================================================================
-// Kiểu "Sự kiện 2" (khung 2x2, chip xếp sau chip "Sự kiện"): 2 mục, mỗi mục 2 dòng, nền kính, không có chip bên trong.
+// Kiểu "Sự kiện 2" (khung 2x2, chip xếp sau chip "Sự kiện"): 3 mục, mỗi mục 2 dòng, nền kính, không có chip bên trong.
 //
-// Chế độ SỰ KIỆN (mặc định): 2 sự kiện gần nhất theo UpcomingEvents (cùng logic widget "Sự kiện"): sự kiện / sinh nhật / kỷ niệm
+// Chế độ SỰ KIỆN (mặc định): 3 sự kiện gần nhất theo UpcomingEvents (cùng logic widget "Sự kiện"): sự kiện / sinh nhật / kỷ niệm
 //   người dùng tự thêm trong vòng 30 ngày tới đứng TRƯỚC; thiếu thì lấp bằng ngày lễ / kỷ niệm mặc định của app (không giới hạn 30 ngày).
-//   Dòng 1: [chấm] + tên (to hơn). Dòng 2: ngày diễn ra (dd/MM, thêm /yyyy nếu khác năm nay; kèm ngày âm nếu có).
-//   Chấm chỉ có ở mục người dùng TỰ THÊM, màu trùng chip nhóm ở tab Lịch tháng:
-//     Sự kiện = tím (MC_PURPLE), Sinh nhật = hồng (MC_PINK), Kỷ niệm / giỗ = xanh chanh (MC_ANNIV).
-//   Lễ mặc định của app không có chấm.
-// Chế độ VIỆC CẦN LÀM (nút "Việc cần làm", cùng logic widget Sự kiện): 2 việc gần nhất còn lại trong ngày.
-//   Dòng 1: [chấm VÀNG] + tên việc. Dòng 2: giờ.
+//   Dòng 1: [chấm] + tên (to hơn). Dòng 2 (màu chủ đề): ngày diễn ra (dd/MM, thêm /yyyy nếu khác năm nay; kèm ngày âm nếu có).
+//   Chấm màu trùng chip nhóm ở tab Lịch tháng:
+//     Sự kiện = tím (MC_PURPLE), Sinh nhật = hồng (MC_PINK), Kỷ niệm / giỗ = xanh chanh (MC_ANNIV) cho mục người dùng tự thêm;
+//     Lễ / kỷ niệm mặc định của app = đỏ (MC_RED). Việc cần làm = vàng. Năm màu không trùng nhau.
+// Chế độ VIỆC CẦN LÀM (nút "Việc cần làm", cùng logic widget Sự kiện): 3 việc gần nhất còn lại trong ngày.
+//   Dòng 1: [chấm VÀNG] + tên việc. Dòng 2 (màu chủ đề): giờ.
 // =====================================================================================
 object Event2Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_event2
@@ -26,9 +26,10 @@ object Event2Renderer : StyleRenderer {
     private const val DOT_BIRTHDAY = 0xFFEC407A.toInt()
     private const val DOT_ANNIV = 0xFFC0CA33.toInt()
     private const val DOT_TODO = 0xFFFFC107.toInt()
+    /** Lễ / kỷ niệm mặc định của app: đỏ như chip "Ngày lễ" ở tab Lịch tháng (MC_RED), khác hẳn 4 màu trên. */
+    private const val DOT_HOLIDAY = 0xFFE53935.toInt()
 
     private const val LIGHT_PRIMARY = 0xFFFFFFFF.toInt()
-    private const val LIGHT_SECONDARY = 0xFFE8DDD9.toInt()
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
     private const val DARK_SECONDARY = 0xFF2E2D33.toInt()
 
@@ -38,7 +39,8 @@ object Event2Renderer : StyleRenderer {
 
     private val rows = listOf(
         Row(R.id.w_e2_1_row, R.id.w_e2_1_dot, R.id.w_e2_1_title, R.id.w_e2_1_date),
-        Row(R.id.w_e2_2_row, R.id.w_e2_2_dot, R.id.w_e2_2_title, R.id.w_e2_2_date)
+        Row(R.id.w_e2_2_row, R.id.w_e2_2_dot, R.id.w_e2_2_title, R.id.w_e2_2_date),
+        Row(R.id.w_e2_3_row, R.id.w_e2_3_dot, R.id.w_e2_3_title, R.id.w_e2_3_date)
     )
 
     /** Một mục để vẽ: dotColor = 0 nghĩa là không có chấm. */
@@ -48,7 +50,7 @@ object Event2Renderer : StyleRenderer {
         0 -> DOT_EVENT
         1 -> DOT_BIRTHDAY
         2 -> DOT_ANNIV
-        else -> 0
+        else -> DOT_HOLIDAY
     }
 
     /** "06/01/2027 · 29/11 ÂL" -> "06/01 · 29/11 ÂL" (bỏ năm nếu là năm nay cho gọn). */
@@ -65,8 +67,9 @@ object Event2Renderer : StyleRenderer {
         val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.EVENT2) &&
             WidgetBgPrefs.isTransparent(context, WidgetStyle.EVENT2) &&
             WidgetBgPrefs.isDarkText(context, WidgetStyle.EVENT2)
+        val accent = AppPrefs.getAccentColor(context)
         val primary = if (dark) DARK_PRIMARY else LIGHT_PRIMARY
-        val secondary = if (dark) DARK_SECONDARY else LIGHT_SECONDARY
+        val secondary = DARK_SECONDARY
 
         val todoMode = WidgetBgPrefs.isTodoMode(context, WidgetStyle.EVENT2)
         val thisYear = trueCalendar(VN_TZ).get(Calendar.YEAR)
@@ -97,7 +100,7 @@ object Event2Renderer : StyleRenderer {
             views.setTextViewText(r.title, item.title)
             views.setTextColor(r.title, primary)
             views.setTextViewText(r.date, item.line2)
-            views.setTextColor(r.date, secondary)
+            views.setTextColor(r.date, if (dark) secondary else accent) // ngày / giờ: màu chủ đề (chữ tối khi bật "Chữ tối")
             if (item.dotColor != 0) {
                 views.setViewVisibility(r.dot, View.VISIBLE)
                 views.setTextColor(r.dot, item.dotColor)
@@ -107,7 +110,10 @@ object Event2Renderer : StyleRenderer {
                 views.setViewPadding(r.date, 0, 0, 0, 0)
             }
         }
+        val lineColor = if (dark) 0x22000000 else 0x26FFFFFF
         views.setViewVisibility(R.id.w_e2_divider, if (items.size >= 2) View.VISIBLE else View.GONE)
-        views.setInt(R.id.w_e2_divider, "setBackgroundColor", if (dark) 0x22000000 else 0x26FFFFFF)
+        views.setViewVisibility(R.id.w_e2_divider2, if (items.size >= 3) View.VISIBLE else View.GONE)
+        views.setInt(R.id.w_e2_divider, "setBackgroundColor", lineColor)
+        views.setInt(R.id.w_e2_divider2, "setBackgroundColor", lineColor)
     }
 }
