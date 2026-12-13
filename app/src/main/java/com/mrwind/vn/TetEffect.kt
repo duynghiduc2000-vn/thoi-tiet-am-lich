@@ -226,13 +226,13 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
     // Thân chính: vươn cao và xòe ra, đào đứng hơn, mai xòe ngang hơn
     val root = if (dao) {
         newLimb(
-            base, base + Offset(-0.04f * s, -0.20f * s), base + Offset(-0.16f * s, -0.34f * s),
-            base + Offset(-0.40f * s, -0.54f * s), 5.5f, 0, seed
+            base, base + Offset(-0.03f * s, -0.22f * s), base + Offset(-0.10f * s, -0.40f * s),
+            base + Offset(-0.28f * s, -0.62f * s), 5.5f, 0, seed
         )
     } else {
         newLimb(
-            base, base + Offset(-0.08f * s, -0.18f * s), base + Offset(-0.24f * s, -0.30f * s),
-            base + Offset(-0.56f * s, -0.48f * s), 5.5f, 0, seed
+            base, base + Offset(-0.04f * s, -0.20f * s), base + Offset(-0.14f * s, -0.38f * s),
+            base + Offset(-0.38f * s, -0.58f * s), 5.5f, 0, seed
         )
     }
 
@@ -326,7 +326,7 @@ private fun DrawScope.tetPetals(t: Float, pal: TetPalette, count: Int) {
 // ---------------------------------------------------------------------------------------------
 
 /** Khoảng cách từ đáy màn hình lên mặt đất của bếp củi (để nồi nằm trên thanh điều hướng). */
-private const val TET_POT_BOTTOM_MARGIN_DP = 84f
+private const val TET_POT_BOTTOM_MARGIN_DP = 104f
 
 private fun DrawScope.tetBanhChungPot(t: Float, isDark: Boolean) {
     val w = size.width
