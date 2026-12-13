@@ -57,7 +57,8 @@ enum class WidgetStyle(
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
     MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176),
     HPBD("HPBD", "Kính 4x2: ngày sinh nhật chúc mừng theo Thông tin cá nhân, ngày thường là câu Daily Quote, đếm ngược sinh nhật", HpbdWidget::class.java, 176),
-    CAL_4X1("4x1", "Lịch 4x1: 7 chip kính CN → T.7, chip hôm nay đậm hơn, thứ, ngày dương, ngày âm (mùng 1 / rằm màu vàng); nút Thời tiết đổi sang dự báo 7 ngày", Cal4x1Widget::class.java, 76);
+    CAL_4X1("4x1", "Lịch 4x1: 7 chip kính CN → T.7, chip hôm nay đậm hơn, thứ, ngày dương, ngày âm (mùng 1 / rằm màu vàng); nút Thời tiết đổi sang dự báo 7 ngày", Cal4x1Widget::class.java, 76),
+    QUOTE_4X1("Quote 4x1", "Quote 4x1: chip kính câu Daily Quote của ngày, kèm dòng ngày dương + âm", Quote4x1Widget::class.java, 76);
 
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
@@ -97,6 +98,7 @@ enum class WidgetStyle(
             MR_WIND -> MrWindRenderer
             HPBD -> HpbdRenderer
             CAL_4X1 -> Cal4x1Renderer
+            QUOTE_4X1 -> Quote4x1Renderer
         }
 }
 
@@ -225,6 +227,23 @@ class Cal4x1Widget : StyleWidgetProvider(WidgetStyle.CAL_4X1) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, Cal4x1Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Quote 4x1": tự vẽ lại khi đổi ngày / giờ / múi giờ để câu Daily Quote đổi đúng lúc 0h. */
+class Quote4x1Widget : StyleWidgetProvider(WidgetStyle.QUOTE_4X1) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Quote4x1Widget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)
