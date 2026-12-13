@@ -10,7 +10,7 @@ import android.view.View
 import android.widget.RemoteViews
 
 // =====================================================================================
-// Kiểu "Mã QR" (khung 4x2): 2 chip.
+// Kiểu "Mã QR" (khung 4x2): 2 chip. Có thêm bản 2x2 (nút "2x2" dưới khung xem trước) chỉ còn chip Mã QR.
 //  - Chip Mã QR (trái, nền trắng, KHÔNG phủ kính): mã VietQR vẽ bằng code, màu mã theo màu chủ đề (được làm đậm
 //    nếu màu chủ đề quá sáng để vẫn quét được trên nền trắng).
 //  - Chip thông tin (phải trên, kính): tên ngân hàng / số tài khoản / tên chủ tài khoản.
@@ -20,6 +20,14 @@ import android.widget.RemoteViews
 // =====================================================================================
 object QrCodeRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_qrcode
+
+    /** Bản 2x2: chỉ chip Mã QR (layout không có chip thông tin; id nào layout không có thì RemoteViews tự bỏ qua). */
+    private val compactLayoutRes = R.layout.widget_qrcode_2x2
+
+    fun buildCompact(context: Context): RemoteViews = build(context, compactLayoutRes)
+
+    /** Đang chọn nút 2x2 trong app (dùng chung ô lưu của nút thứ ba, như Lịch 4x1 / Quote 4x1). Chỉ ảnh hưởng xem trước và ghim mới. */
+    fun isCompact(context: Context): Boolean = WidgetBgPrefs.isTwelveHour(context, WidgetStyle.QR_CODE)
 
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
     private const val DARK_SECONDARY = 0xFF4B4A52.toInt()
@@ -118,15 +126,23 @@ object QrCodeRenderer : StyleRenderer {
             // Ảnh trong suốt vuông (không phải ảnh rỗng) để ô vẫn giữ nguyên chỗ, chip thông tin không bị giãn ra
             views.setImageViewBitmap(R.id.w_qr_img, Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888))
             views.setViewVisibility(R.id.w_qr_img, View.INVISIBLE)
+            views.setViewVisibility(R.id.w_qr_hint, View.VISIBLE) // chỉ có ở bản 2x2
+            views.setViewVisibility(R.id.w_qr_name, View.GONE) // chỉ có ở bản 2x2
             views.setTextViewText(R.id.w_qr_bank, "Chưa có mã QR")
             views.setTextColor(R.id.w_qr_bank, primary)
             views.setTextViewText(R.id.w_qr_acc, "Mã QR")
             views.setTextColor(R.id.w_qr_acc, accent)
             views.setTextViewText(R.id.w_qr_holder, "Cài đặt › Thông tin cá nhân")
             views.setTextColor(R.id.w_qr_holder, secondary)
+            views.setTextColor(R.id.w_qr_hint, primary)
             return
         }
         views.setViewVisibility(R.id.w_qr_img, View.VISIBLE)
+        views.setViewVisibility(R.id.w_qr_hint, View.GONE)
+        // Bản 2x2: tên chủ tài khoản phía trên mã QR (bản 4x2 không có id này nên tự bỏ qua)
+        views.setViewVisibility(R.id.w_qr_name, View.VISIBLE)
+        views.setTextViewText(R.id.w_qr_name, holder)
+        views.setTextColor(R.id.w_qr_name, primary)
 
         // Chip Mã QR: ô trắng vuông + màu mã theo màu chủ đề
         views.setImageViewBitmap(R.id.w_qr_img, chipBitmap(matrix, qrInk(accent)))

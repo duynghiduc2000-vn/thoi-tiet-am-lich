@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Mã QR" bản 2x2: tên chủ tài khoản ở trên, chip Mã QR (nền trắng bo góc, luôn vuông) nằm dưới, bỏ chip thông tin bên phải.
+     Chưa nhập thông tin ngân hàng: tên ẩn, chip Mã QR ẩn, hiện dòng hướng dẫn (w_qr_hint).
+     Id chung: w_root. Chỉ dùng loại view RemoteViews cho phép. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_bento_card"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <!-- Tên chủ tài khoản: một dòng, tự thu nhỏ chữ nếu tên dài -->
+    <TextView
+        android:id="@+id/w_qr_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="5dp"
+        android:autoSizeMaxTextSize="13dp"
+        android:autoSizeMinTextSize="8dp"
+        android:autoSizeStepGranularity="1dp"
+        android:autoSizeTextType="uniform"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="NGUYEN VAN A"
+        android:textColor="#F6F0E2"
+        android:textSize="13dp" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/w_qr_img"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/w_qr_hint"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="Chưa có mã QR\nCài đặt › Thông tin cá nhân"
+            android:textColor="#F6F0E2"
+            android:textSize="12dp"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

@@ -128,12 +128,16 @@ object WidgetStyles {
     }
 
     /** Ghim đúng kiểu được chọn ra màn hình chính. Trả về false nếu launcher không hỗ trợ. */
-    fun requestPin(context: Context, style: WidgetStyle): Boolean {
+    fun requestPin(context: Context, style: WidgetStyle, compact: Boolean = false): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = context.getSystemService(AppWidgetManager::class.java) ?: return false
         if (!manager.isRequestPinAppWidgetSupported) return false
 
-        val component = ComponentName(context, style.providerClass)
+        // Mã QR bản 2x2 có widget riêng (ô 2x2 mặc định)
+        val component = if (compact && style == WidgetStyle.QR_CODE)
+            ComponentName(context, QrCode2x2Widget::class.java)
+        else
+            ComponentName(context, style.providerClass)
         val callbackIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -160,6 +164,9 @@ object WidgetStyles {
             if (ids.isEmpty()) continue
             manager.updateAppWidget(ids, renderer.build(context))
         }
+        // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
+        val qrIds = manager.getAppWidgetIds(ComponentName(context, QrCode2x2Widget::class.java))
+        if (qrIds.isNotEmpty()) manager.updateAppWidget(qrIds, QrCodeRenderer.buildCompact(context))
     }
 }
 
@@ -169,8 +176,11 @@ object WidgetStyles {
  */
 open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvider() {
 
+    /** Nội dung widget; provider có bản layout khác (vd Mã QR 2x2) ghi đè hàm này. */
+    protected open fun buildViews(context: Context) = style.renderer.build(context)
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        manager.updateAppWidget(appWidgetIds, style.renderer.build(context))
+        manager.updateAppWidget(appWidgetIds, buildViews(context))
         // Giữ nguyên hành vi cũ: mỗi lần widget cập nhật thì kiểm tra thông báo sinh nhật (mỗi ngày chỉ gửi 1 lần)
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
@@ -236,6 +246,11 @@ class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
 class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
 class SnowmanWidget : StyleWidgetProvider(WidgetStyle.SNOWMAN)
 class QrCodeWidget : StyleWidgetProvider(WidgetStyle.QR_CODE)
+
+/** Widget "Mã QR 2x2": cùng dữ liệu / nền với Mã QR nhưng chỉ còn chip Mã QR. */
+class QrCode2x2Widget : StyleWidgetProvider(WidgetStyle.QR_CODE) {
+    override fun buildViews(context: Context) = QrCodeRenderer.buildCompact(context)
+}
 class MrWindWidget : StyleWidgetProvider(WidgetStyle.MR_WIND)
 class HpbdWidget : StyleWidgetProvider(WidgetStyle.HPBD)
 
