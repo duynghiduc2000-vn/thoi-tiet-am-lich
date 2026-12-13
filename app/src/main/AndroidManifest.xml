@@ -509,6 +509,22 @@
                 android:resource="@xml/widget_snowman_info" />
         </receiver>
 
+        <!-- Widget kiểu "Lịch 4x1" (chip "4x1"). Nhận thêm đổi ngày / giờ / múi giờ để chip hôm nay dời đúng lúc nửa đêm. -->
+        <receiver
+            android:name=".Cal4x1Widget"
+            android:label="Lịch 4x1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cal4x1_info" />
+        </receiver>
+
         <!-- Widget kiểu "Mã QR" -->
         <receiver
             android:name=".QrCodeWidget"
