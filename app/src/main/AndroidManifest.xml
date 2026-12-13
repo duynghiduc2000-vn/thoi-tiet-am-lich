@@ -541,6 +541,46 @@
                 android:resource="@xml/widget_quote4x1_info" />
         </receiver>
 
+        <!-- Widget 2x1: Đồng hồ 2x1, Địa điểm 2x1, Ngày tháng 2x1 -->
+        <receiver
+            android:name=".Clock2x1Widget"
+            android:label="Đồng hồ 2x1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clock2x1_info" />
+        </receiver>
+
+        <receiver
+            android:name=".Location2x1Widget"
+            android:label="Địa điểm 2x1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_location2x1_info" />
+        </receiver>
+
+        <receiver
+            android:name=".Date2x1Widget"
+            android:label="Ngày tháng 2x1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_date2x1_info" />
+        </receiver>
+
         <!-- Widget kiểu "Mã QR" -->
         <receiver
             android:name=".QrCodeWidget"
