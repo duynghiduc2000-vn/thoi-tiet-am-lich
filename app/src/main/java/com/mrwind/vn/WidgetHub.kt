@@ -35,6 +35,7 @@ object WidgetHub {
             "com.coloros.alarmclock",
             "com.oneplus.deskclock",
             "com.vivo.clock",
+            "com.android.BBKClock", // Đồng hồ của vivo / iQOO (Funtouch OS, OriginOS)
             "com.huawei.deskclock"
         )
         for (pkg in pkgs) {
