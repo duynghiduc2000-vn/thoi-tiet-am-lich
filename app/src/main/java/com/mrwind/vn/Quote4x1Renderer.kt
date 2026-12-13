@@ -12,7 +12,6 @@ object Quote4x1Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_quote4x1
 
     private const val LIGHT_PRIMARY = 0xFFFBF3EE.toInt()
-    private const val LIGHT_SECONDARY = 0xFFE8DDD9.toInt()
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
     private const val DARK_SECONDARY = 0xFF2E2D33.toInt()
 
@@ -29,6 +28,7 @@ object Quote4x1Renderer : StyleRenderer {
         val dd = d.dayOfMonth.padStart(2, '0')
         val mm = d.monthNum.padStart(2, '0')
         views.setTextViewText(R.id.w_q4_date, "${d.weekdayFull} · $dd/$mm · ${d.lunarDay}/${d.lunarMonth} ÂL")
-        views.setTextColor(R.id.w_q4_date, if (dark) DARK_SECONDARY else LIGHT_SECONDARY)
+        // Dòng ngày: màu chủ đề; khi bật "Chữ tối" (nền sáng) thì dùng chữ tối cho dễ đọc
+        views.setTextColor(R.id.w_q4_date, if (dark) DARK_SECONDARY else AppPrefs.getAccentColor(context))
     }
 }
