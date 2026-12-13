@@ -15,12 +15,15 @@
     android:paddingTop="6dp">
 
         <!-- Cột 1: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
-        <LinearLayout
-            android:id="@+id/w_c4_col_1"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
-            android:layout_weight="1"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
@@ -60,14 +63,26 @@
                 android:textSize="11dp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
 
         <!-- Cột 2: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
-        <LinearLayout
-            android:id="@+id/w_c4_col_2"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
-            android:layout_weight="1"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
@@ -107,14 +122,26 @@
                 android:textSize="11dp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
 
         <!-- Cột 3: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
-        <LinearLayout
-            android:id="@+id/w_c4_col_3"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
-            android:layout_weight="1"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
@@ -154,14 +181,26 @@
                 android:textSize="11dp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
 
         <!-- Cột 4: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
-        <LinearLayout
-            android:id="@+id/w_c4_col_4"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
-            android:layout_weight="1"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
@@ -201,14 +240,26 @@
                 android:textSize="11dp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
 
         <!-- Cột 5: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
-        <LinearLayout
-            android:id="@+id/w_c4_col_5"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
-            android:layout_weight="1"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
@@ -248,14 +299,26 @@
                 android:textSize="11dp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
 
         <!-- Cột 6: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
-        <LinearLayout
-            android:id="@+id/w_c4_col_6"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
-            android:layout_weight="1"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
@@ -295,14 +358,26 @@
                 android:textSize="11dp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
 
         <!-- Cột 7: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
-        <LinearLayout
-            android:id="@+id/w_c4_col_7"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="0dp"
-            android:layout_weight="1"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_7"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
@@ -342,4 +417,13 @@
                 android:textSize="11dp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_7"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
 </LinearLayout>
