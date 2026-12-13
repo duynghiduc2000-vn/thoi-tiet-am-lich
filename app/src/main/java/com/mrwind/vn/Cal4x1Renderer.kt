@@ -1,0 +1,143 @@
+package com.mrwind.vn
+
+import android.content.Context
+import android.util.TypedValue
+import android.widget.RemoteViews
+import java.util.Calendar
+import java.util.TimeZone
+
+// =====================================================================================
+// Kiểu "Lịch 4x1" (khung 4x1, chip tên "4x1"): 7 chip kính, nền kính như dải 7 ngày của Mr.Wind.
+//
+// Chế độ LỊCH (mặc định): 7 chip CỐ ĐỊNH CN, T.2 ... T.7 của tuần hiện tại. Chip "hôm nay" là chip kính ĐẬM HƠN
+//   (bg_w_cal4x1_today, trắng có alpha, KHÔNG nhuộm màu chủ đề) và di chuyển theo ngày.
+//   - Trên cùng : thứ viết tắt "T.2" ... "CN", cỡ chữ nhỏ.
+//   - Ở giữa    : ngày dương.
+//   - Dưới cùng : ngày âm. Mùng 1 và rằm (15) số màu vàng; mùng 1 và Chủ nhật ghi kèm tháng ("1/11", "5/11") như lịch giấy.
+//   - Chủ nhật  : thứ và số dương màu chủ đề.
+//
+// Chế độ THỜI TIẾT (nút "Thời tiết" trong app): cùng 7 chip đổi thành dự báo 7 ngày bắt đầu từ HÔM NAY
+//   (chip hôm nay đứng đầu, vẫn đậm hơn): thứ / icon / nhiệt độ cao (màu chủ đề).
+//
+// Nền / Trong suốt: chỉ đổi nền thẻ ngoài (bg_w_glass_soft); các chip kính vẫn giữ. Trong suốt + "Chữ tối" thì chữ đổi sang tối.
+// Nút "Thời tiết" dùng chung ô lưu của nút thứ ba (WidgetBgPrefs.isTwelveHour) để KHÔNG phải sửa StyleRenderers.kt / MainActivity:
+// xem isWeatherMode(). Chỉ dùng dữ liệu có sẵn (WidgetSnapshot + AppPrefs.getNextSevenDaysForecast).
+// =====================================================================================
+object Cal4x1Renderer : StyleRenderer {
+    override val layoutRes = R.layout.widget_cal4x1
+
+    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+
+    /** Thứ viết tắt, chỉ số = Calendar.DAY_OF_WEEK - 1 (CN = 0). */
+    private val WEEKDAYS = listOf("CN", "T.2", "T.3", "T.4", "T.5", "T.6", "T.7")
+
+    private val colIds = listOf(
+        R.id.w_c4_col_1, R.id.w_c4_col_2, R.id.w_c4_col_3, R.id.w_c4_col_4,
+        R.id.w_c4_col_5, R.id.w_c4_col_6, R.id.w_c4_col_7
+    )
+    private val topIds = listOf(
+        R.id.w_c4_1_top, R.id.w_c4_2_top, R.id.w_c4_3_top, R.id.w_c4_4_top,
+        R.id.w_c4_5_top, R.id.w_c4_6_top, R.id.w_c4_7_top
+    )
+    private val midIds = listOf(
+        R.id.w_c4_1_mid, R.id.w_c4_2_mid, R.id.w_c4_3_mid, R.id.w_c4_4_mid,
+        R.id.w_c4_5_mid, R.id.w_c4_6_mid, R.id.w_c4_7_mid
+    )
+    private val botIds = listOf(
+        R.id.w_c4_1_bot, R.id.w_c4_2_bot, R.id.w_c4_3_bot, R.id.w_c4_4_bot,
+        R.id.w_c4_5_bot, R.id.w_c4_6_bot, R.id.w_c4_7_bot
+    )
+
+    // Màu chữ (sáng = như các kiểu kính khác; tối = khi Trong suốt + Chữ tối)
+    private const val LIGHT_PRIMARY = 0xFFFBF3EE.toInt()
+    private const val LIGHT_SECONDARY = 0xFFE8DDD9.toInt()
+    private const val LIGHT_GOLD = 0xFFF4C95D.toInt()
+    private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
+    private const val DARK_SECONDARY = 0xFF2E2D33.toInt()
+    private const val DARK_GOLD = 0xFFB77900.toInt()
+
+    /** Nút "Thời tiết" đang bật? (ô lưu của nút thứ ba, cùng nơi lưu "12h AM/PM" của kiểu Cổ điển, nhưng khóa riêng theo kiểu.) */
+    fun isWeatherMode(context: Context): Boolean = WidgetBgPrefs.isTwelveHour(context, WidgetStyle.CAL_4X1)
+
+    private fun setMidSize(views: RemoteViews, id: Int, dp: Float) {
+        views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, dp)
+    }
+
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+        val accent = AppPrefs.getAccentColor(context)
+        applyWidgetBackground(context, views, WidgetStyle.CAL_4X1, R.drawable.bg_w_glass_soft)
+
+        // Chữ tối: chỉ khi người dùng đã bật "Chữ tối" lúc Trong suốt (giống các kiểu khác)
+        val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.CAL_4X1) &&
+            WidgetBgPrefs.isTransparent(context, WidgetStyle.CAL_4X1) &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.CAL_4X1)
+        val primary = if (dark) DARK_PRIMARY else LIGHT_PRIMARY
+        val secondary = if (dark) DARK_SECONDARY else LIGHT_SECONDARY
+        val gold = if (dark) DARK_GOLD else LIGHT_GOLD
+
+        val today = trueCalendar(VN_TZ)
+        val weatherMode = isWeatherMode(context)
+
+        // Chế độ lịch: tuần CN..T.7 chứa hôm nay (CN là ngày đầu tuần). Chế độ thời tiết: hôm nay + 6 ngày tới.
+        val todayDow = today.get(Calendar.DAY_OF_WEEK) - 1 // 0 = CN
+        val first = (today.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, if (weatherMode) 0 else -todayDow)
+        }
+        val todayIdx = if (weatherMode) 0 else todayDow
+
+        val saved = if (weatherMode) {
+            try { AppPrefs.getNextSevenDaysForecast(context) } catch (_: Exception) { emptyList() }
+        } else emptyList()
+
+        for (i in 0..6) {
+            val c = (first.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, i) }
+            val dow = c.get(Calendar.DAY_OF_WEEK) - 1
+            val isSunday = dow == 0
+
+            // Chip hôm nay đậm hơn; đặt rõ CẢ HAI chiều vì launcher giữ view cũ khi cập nhật
+            views.setInt(
+                colIds[i], "setBackgroundResource",
+                if (i == todayIdx) R.drawable.bg_w_cal4x1_today else R.drawable.bg_w_cal4x1_chip
+            )
+
+            // Trên cùng: thứ (Chủ nhật màu chủ đề)
+            views.setTextViewText(topIds[i], WEEKDAYS[dow])
+            views.setTextColor(topIds[i], if (isSunday) accent else primary)
+
+            if (!weatherMode) {
+                // Giữa: ngày dương (Chủ nhật màu chủ đề)
+                setMidSize(views, midIds[i], 19f)
+                views.setTextViewText(midIds[i], c.get(Calendar.DAY_OF_MONTH).toString())
+                views.setTextColor(midIds[i], if (isSunday) accent else primary)
+
+                // Dưới: ngày âm (mùng 1 và rằm màu vàng)
+                val lunar = try {
+                    LunarCalendar.convertSolarToLunar(
+                        c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)
+                    )
+                } catch (_: Exception) { null }
+                if (lunar == null) {
+                    views.setTextViewText(botIds[i], "--")
+                    views.setTextColor(botIds[i], secondary)
+                } else {
+                    val special = lunar.day == 1 || lunar.day == 15
+                    views.setTextViewText(botIds[i], if (lunar.day == 1 || isSunday) "${lunar.day}/${lunar.month}" else lunar.day.toString())
+                    views.setTextColor(botIds[i], if (special) gold else secondary)
+                }
+            } else {
+                // Giữa: icon thời tiết (hôm nay theo thời tiết hiện tại, các ngày sau theo dự báo đã lưu "dd/MM|icon|cao")
+                val parts = if (i == 0) null else saved.getOrNull(i - 1)?.split("|")
+                val icon = parts?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: d.emoji
+                setMidSize(views, midIds[i], 17f)
+                views.setTextViewText(midIds[i], icon)
+                views.setTextColor(midIds[i], primary)
+
+                // Dưới: nhiệt độ cao (màu chủ đề). Chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
+                val hi = if (i == 0) d.maxTemp.trim() else parts?.getOrNull(2)?.trim().orEmpty()
+                val ok = hi.isNotEmpty() && !hi.contains("--")
+                views.setTextViewText(botIds[i], if (ok) hi else "")
+                views.setTextColor(botIds[i], accent)
+            }
+        }
+    }
+}

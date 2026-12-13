@@ -13478,7 +13478,7 @@ fun ThoiTietAmLichApp() {
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                                                    toggleLabel = if (widgetStyle.supportsTwelveHour()) "12h AM/PM" else null,
+                                                    toggleLabel = widgetStyle.toggleOptionLabel(),
                                                     toggleChecked = fixedTwelveHour[widgetStyle] == true,
                                                     onToggleChange = { value ->
                                                         WidgetBgPrefs.setTwelveHour(context, widgetStyle, value)
