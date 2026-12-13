@@ -594,6 +594,22 @@ object ManualEventHelper {
         scheduleDerived(context)
     }
 
+    /** Xóa một sinh nhật theo id gốc trong danh sách sinh nhật (dùng cho danh sách "Xem sinh nhật đã thêm"). */
+    @Synchronized
+    fun deleteBirthdayById(context: Context, srcId: String) {
+        cancelDerivedFor(context, srcId)
+        AppPrefs.saveBirthdays(context, AppPrefs.getBirthdays(context).filterNot { it.id == srcId })
+        scheduleDerived(context)
+    }
+
+    /** Xóa một kỷ niệm Âm lịch theo id gốc. */
+    @Synchronized
+    fun deleteLunarById(context: Context, srcId: String) {
+        cancelDerivedFor(context, srcId)
+        AppPrefs.saveLunarCustomEvents(context, AppPrefs.getLunarCustomEvents(context).filterNot { it.id == srcId })
+        scheduleDerived(context)
+    }
+
     @Synchronized
     private fun deleteDerived(context: Context, virtualId: String) {
         val srcId = virtualId.split(":").getOrNull(1) ?: return

@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -202,6 +203,12 @@ fun AddEventButton(
 
 // --------------------------------------------------------------------- dialog
 
+/**
+ * Pop-up thêm / sửa sự kiện. Thêm mới có 4 chip loại: Sự kiện, Sinh nhật, Kỷ niệm, Hóa đơn.
+ * Chip "Hóa đơn" chuyển sang pop-up riêng [BillDialog] (hóa đơn có số tiền, nhắc quá hạn hằng ngày, nút Đã thanh toán...),
+ * chọn lại chip khác thì quay về form sự kiện (giữ lại phần tên đã gõ).
+ * [onDataChanged]: gọi mỗi khi bấm "Xem ... đã thêm" rồi sửa / xóa / thanh toán (để màn hình chính tải lại dữ liệu).
+ */
 @Composable
 internal fun ManualEventDialog(
     palette: AdaptivePalette,
@@ -210,12 +217,64 @@ internal fun ManualEventDialog(
     /** null = thêm sự kiện mới; khác null = sửa sự kiện này (điền sẵn thông tin cũ, lưu đè lên cùng id). */
     editing: ManualEvent? = null,
     onDismiss: () -> Unit,
-    onSaved: () -> Unit
+    onSaved: () -> Unit,
+    onDataChanged: () -> Unit = {}
+) {
+    var billMode by remember { mutableStateOf(false) }
+    var carryTitle by remember { mutableStateOf("") }
+    var carryKind by remember { mutableStateOf(0) }
+    if (billMode && editing == null) {
+        BillDialog(
+            palette = palette,
+            accent = accent,
+            initialDateMillis = initialDateMillis,
+            initialTitle = carryTitle,
+            editing = null,
+            onDismiss = onDismiss,
+            onSaved = onSaved,
+            onDataChanged = onDataChanged,
+            onPickKind = { kind, typed ->
+                carryTitle = typed
+                carryKind = kind
+                billMode = false
+            }
+        )
+    } else {
+        ManualEventDialogBody(
+            palette = palette,
+            accent = accent,
+            initialDateMillis = initialDateMillis,
+            editing = editing,
+            initialKind = carryKind,
+            initialTitle = carryTitle,
+            onPickBill = { typed ->
+                carryTitle = typed
+                billMode = true
+            },
+            onDismiss = onDismiss,
+            onSaved = onSaved,
+            onDataChanged = onDataChanged
+        )
+    }
+}
+
+@Composable
+private fun ManualEventDialogBody(
+    palette: AdaptivePalette,
+    accent: Color,
+    initialDateMillis: Long,
+    editing: ManualEvent?,
+    initialKind: Int,
+    initialTitle: String,
+    onPickBill: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+    onDataChanged: () -> Unit
 ) {
     val ctx = LocalContext.current
     val initialStart = remember { editing?.startMillis ?: defaultStart(initialDateMillis) }
 
-    var title by remember { mutableStateOf(editing?.title ?: "") }
+    var title by remember { mutableStateOf(editing?.title ?: initialTitle) }
     var desc by remember { mutableStateOf(editing?.description ?: "") }
     var allDay by remember { mutableStateOf(editing?.allDay ?: false) }
     var start by remember { mutableStateOf(initialStart) }
@@ -231,10 +290,12 @@ internal fun ManualEventDialog(
             when (editing?.kind) {
                 "birthday" -> 1
                 "anniversary", "lunar" -> 2
-                else -> 0
+                else -> if (editing == null) initialKind.coerceIn(0, 2) else 0
             }
         )
     }
+    // Đang mở danh sách "Xem ... đã thêm" của loại nào (1 = sinh nhật, 2 = kỷ niệm), null = không mở
+    var listKind by remember { mutableStateOf<Int?>(null) }
     var lunarMode by remember { mutableStateOf(editing?.kind == "lunar") }
     var leapMonth by remember { mutableStateOf(editing?.srcLeap ?: false) }
     val initCal = remember { calOf(initialDateMillis) }
@@ -385,14 +446,19 @@ internal fun ManualEventDialog(
                 }
             }
 
-            // Ba chip chọn loại (chỉ khi thêm mới; khi sửa thì giữ nguyên loại)
+            // Bốn chip chọn loại (chỉ khi thêm mới; khi sửa thì giữ nguyên loại). "Hóa đơn" chuyển sang pop-up hóa đơn.
             if (editing == null) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf("Sự kiện", "Sinh nhật", "Kỷ niệm").forEachIndexed { i, label ->
-                        KindChip(label, kindSel == i, palette, accent) { kindSel = i }
+                    listOf("Sự kiện", "Sinh nhật", "Kỷ niệm", "Hóa đơn").forEachIndexed { i, label ->
+                        KindChip(label, kindSel == i, palette, accent, compact = true) {
+                            if (i == 3) onPickBill(title) else kindSel = i
+                        }
                     }
                 }
             }
@@ -505,6 +571,14 @@ internal fun ManualEventDialog(
                         fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 6.dp).popInEffect(260)
                     )
+                    // Xem / sửa nhanh / xóa các mục đã thêm (chỉ khi đang thêm mới)
+                    if (editing == null) {
+                        GlassPopupButton(
+                            if (kindSel == 1) "Xem các sinh nhật đã thêm" else "Xem các kỷ niệm đã thêm",
+                            { listKind = kindSel },
+                            palette, accent, Modifier.fillMaxWidth().popInEffect(300), filled = false
+                        )
+                    }
                     Spacer(Modifier.size(4.dp))
                 } else {
 
@@ -584,10 +658,28 @@ internal fun ManualEventDialog(
                         modifier = Modifier.padding(horizontal = 6.dp).popInEffect(340)
                     )
                 }
+                // Xem / sửa nhanh / xóa các sự kiện đã thêm (chỉ khi đang thêm mới)
+                if (editing == null) {
+                    GlassPopupButton(
+                        "Xem các sự kiện đã thêm",
+                        { listKind = 0 },
+                        palette, accent, Modifier.fillMaxWidth().popInEffect(380), filled = false
+                    )
+                }
                 Spacer(Modifier.size(4.dp))
                 }
             }
         }
+    }
+
+    listKind?.let { k ->
+        AddedItemsDialog(
+            kind = k,
+            palette = palette,
+            accent = accent,
+            onDismiss = { listKind = null },
+            onChanged = onDataChanged
+        )
     }
 
     // Nhập ngày bằng 3 ô Ngày / Tháng / Năm (giống ô nhập ngày sinh), thay cho lịch chọn ngày
@@ -736,19 +828,28 @@ private fun DateTimeRow(
 
 /** Chip nhỏ chọn loại (Sự kiện / Sinh nhật / Kỷ niệm, Dương lịch / Âm lịch). */
 @Composable
-private fun KindChip(text: String, selected: Boolean, palette: AdaptivePalette, accent: Color, onClick: () -> Unit) {
+internal fun KindChip(
+    text: String,
+    selected: Boolean,
+    palette: AdaptivePalette,
+    accent: Color,
+    compact: Boolean = false,
+    onClick: () -> Unit
+) {
     Box(
         Modifier
             .popPressClickable(onClick = onClick)
             .clip(RoundedCornerShape(50))
             .background(accent.copy(alpha = if (selected) 0.28f else 0.08f))
             .border(1.dp, accent.copy(alpha = if (selected) 0.9f else 0.35f), RoundedCornerShape(50))
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = 7.dp)
     ) {
         Text(
             text,
             color = if (selected) accent else palette.popupTextSecondary,
-            fontSize = 13.5.sp,
+            fontSize = if (compact) 13.sp else 13.5.sp,
+            maxLines = 1,
+            softWrap = false,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
     }
@@ -769,7 +870,7 @@ private fun Pill(text: String, palette: AdaptivePalette, accent: Color, onClick:
 }
 
 @Composable
-private fun SelectRow(
+internal fun SelectRow(
     label: String,
     value: String,
     palette: AdaptivePalette,
@@ -798,7 +899,7 @@ private fun SelectRow(
 }
 
 @Composable
-private fun OptionPickerDialog(
+internal fun OptionPickerDialog(
     title: String,
     options: List<Pair<String, Boolean>>,
     palette: AdaptivePalette,
@@ -1126,7 +1227,7 @@ internal fun ManualEventsList(
  * [month] tính từ 1..12; [onConfirm] trả (năm, tháng 1..12, ngày).
  */
 @Composable
-private fun GlassDateInputContent(
+internal fun GlassDateInputContent(
     palette: AdaptivePalette,
     accent: Color,
     year: Int,

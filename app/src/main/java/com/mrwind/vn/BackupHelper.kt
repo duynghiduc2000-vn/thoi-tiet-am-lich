@@ -144,6 +144,8 @@ object BackupHelper {
         internal val notes: Map<String, String>,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên sự kiện hiện có trên máy. */
         internal val manualEvents: List<ManualEvent>? = null,
+        /** null = file sao lưu cũ không có mục này -> giữ nguyên hóa đơn hiện có trên máy. */
+        internal val bills: List<BillItem>? = null,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên điểm danh / huy hiệu hiện có trên máy. */
         internal val badges: BadgeState? = null,
         /** false = file sao lưu cũ không có mục này -> giữ nguyên ngày sinh Tử vi hiện có trên máy. */
@@ -249,6 +251,9 @@ object BackupHelper {
             )
         }
         root.put("manualEvents", manual)
+
+        // Hóa đơn (tên, số tiền, ngày đến hạn, nhắc, lặp lại, trạng thái đã thanh toán)
+        root.put("bills", BillHelper.toJsonArray(BillHelper.loadAll(context)))
 
         // Lịch sử
         val history = JSONObject()
@@ -514,6 +519,9 @@ object BackupHelper {
             manualEvents = list
         }
 
+        // ----- Hóa đơn (null = file sao lưu cũ không có mục này -> giữ nguyên hóa đơn hiện có trên máy) -----
+        val bills: List<BillItem>? = root.optJSONArray("bills")?.let { BillHelper.parseJsonArray(it) }
+
         // ----- Lịch sử -----
         val historyJson = root.optJSONObject("history") ?: JSONObject()
 
@@ -687,6 +695,7 @@ object BackupHelper {
             goodBadHistory = goodBad,
             notes = notes,
             manualEvents = manualEvents,
+            bills = bills,
             badges = badges,
             tuViProvided = tuViProvided,
             tuVi = tuVi,
@@ -776,6 +785,7 @@ object BackupHelper {
         AppPrefs.saveBirthdays(context, data.birthdays)
         AppPrefs.saveLunarCustomEvents(context, data.lunarEvents)
         data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
+        data.bills?.let { BillHelper.replaceAll(context, it) }
         data.badges?.let { BadgeHelper.restore(context, BadgeHelper.mergeUsageLogs(BadgeHelper.load(context), it)) }
         if (data.tuViProvided) {
             val tp = context.getSharedPreferences(TUVI_PREFS, Context.MODE_PRIVATE).edit()
