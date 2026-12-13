@@ -11,7 +11,9 @@ data class UpcomingEvent(
     /** "06/01/2027 · 29/11 ÂL" (có phần âm lịch nếu là giỗ / Tết...) hoặc "01/02/2027" */
     val dateText: String,
     /** Số ngày còn lại tính từ hôm nay (0 = hôm nay) */
-    val daysLeft: Int
+    val daysLeft: Int,
+    /** Loại mục do người dùng tự thêm (cùng nhóm màu chip ở tab Lịch tháng): 0 = sự kiện, 1 = sinh nhật, 2 = kỷ niệm / giỗ. -1 = lễ mặc định của app (không có chấm). */
+    val kind: Int = -1
 )
 
 /**
@@ -108,19 +110,20 @@ object UpcomingEvents {
         val todayMs = today.timeInMillis
         val out = mutableListOf<UpcomingEvent>()
 
-        fun addSolar(title: String, d: Int, m: Int) {
+        fun addSolar(title: String, d: Int, m: Int, kind: Int = -1) {
             val s = nextSolar(d, m, today) ?: return
-            out.add(UpcomingEvent(title, fmt(s.first, s.second, s.third), daysUntil(s.first, s.second, s.third, todayMs) ?: return))
+            out.add(UpcomingEvent(title, fmt(s.first, s.second, s.third), daysUntil(s.first, s.second, s.third, todayMs) ?: return, kind))
         }
 
-        fun addLunar(title: String, h: HolidayDefinition) {
+        fun addLunar(title: String, h: HolidayDefinition, kind: Int = -1) {
             val s = nextLunar(h, today) ?: return
             val leap = if (h.isLunarLeapMonth) " nhuận" else ""
             out.add(
                 UpcomingEvent(
                     title,
                     "${fmt(s.first, s.second, s.third)} · ${h.day}/${h.month}$leap ÂL",
-                    daysUntil(s.first, s.second, s.third, todayMs) ?: return
+                    daysUntil(s.first, s.second, s.third, todayMs) ?: return,
+                    kind
                 )
             )
         }
@@ -129,7 +132,8 @@ object UpcomingEvents {
         for (e in AppPrefs.getLunarCustomEvents(context)) {
             addLunar(
                 e.title,
-                HolidayDefinition("custom_lunar_${e.id}", e.title, e.lunarDay, e.lunarMonth, HolidayCalendarType.LUNAR, e.isLeapMonth)
+                HolidayDefinition("custom_lunar_${e.id}", e.title, e.lunarDay, e.lunarMonth, HolidayCalendarType.LUNAR, e.isLeapMonth),
+                2 // giỗ / kỷ niệm Âm lịch: cùng nhóm "Kỷ niệm" ở tab Lịch tháng
             )
         }
 
@@ -141,7 +145,7 @@ object UpcomingEvents {
                 name.startsWith("sinh nhật", ignoreCase = true) -> name
                 else -> "Sinh nhật $name"
             }
-            addSolar(title, b.day, b.month)
+            addSolar(title, b.day, b.month, 1)
         }
 
         // 2) Sự kiện nhập ở tab Lịch tháng (các lần diễn ra trong 366 ngày tới)
@@ -154,7 +158,7 @@ object UpcomingEvents {
             val c = Calendar.getInstance(VN).apply { timeInMillis = occ.startMillis }
             val d = c.get(Calendar.DAY_OF_MONTH); val m = c.get(Calendar.MONTH) + 1; val y = c.get(Calendar.YEAR)
             val left = daysUntil(d, m, y, todayMs) ?: continue
-            out.add(UpcomingEvent(ev.title.trim().ifEmpty { "Sự kiện" }, fmt(d, m, y), left))
+            out.add(UpcomingEvent(ev.title.trim().ifEmpty { "Sự kiện" }, fmt(d, m, y), left, if (ev.kind == "anniversary") 2 else 0))
         }
 
         // Sự kiện tự thêm (1 + 2) trong vòng PRIORITY_DAYS ngày tới được ưu tiên: sắp theo ngày, đứng TRƯỚC mọi lễ.

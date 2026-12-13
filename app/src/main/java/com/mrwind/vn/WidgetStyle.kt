@@ -50,6 +50,7 @@ enum class WidgetStyle(
     PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, 250),
     NEON("Neon", "Thành phố neon về đêm, giờ phát sáng, trời đổi theo giờ và thời tiết", NeonWidget::class.java, 176),
     EVENT("Sự kiện", "Giờ serif, ngày âm, thời tiết và 3 sự kiện gần nhất còn bao nhiêu ngày", EventWidget::class.java, 230),
+    EVENT2("Sự kiện 2", "Sự kiện 2 (2x2): 2 sự kiện trong 30 ngày tới, mỗi mục 2 dòng, chấm màu theo nhóm; nút Việc cần làm", Event2Widget::class.java, 164),
     XMAS("Giáng sinh", "Đồng hồ kim 12 bóng đèn, ngày âm, thời tiết, đếm ngày Giáng sinh", XmasWidget::class.java, 250),
     XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, 172),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
@@ -93,6 +94,7 @@ enum class WidgetStyle(
             PAINTING -> PaintingRenderer
             NEON -> NeonRenderer
             EVENT -> EventRenderer
+            EVENT2 -> Event2Renderer
             XMAS -> XmasRenderer
             XMAS2 -> Xmas2Renderer
             PINE -> PineRenderer
@@ -212,6 +214,23 @@ class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
 class GradientWidget : StyleWidgetProvider(WidgetStyle.GRADIENT)
 class EventWidget : StyleWidgetProvider(WidgetStyle.EVENT)
+
+/** Widget "Sự kiện 2": tự vẽ lại khi đổi ngày / giờ / múi giờ để danh sách sự kiện đổi đúng lúc 0h. */
+class Event2Widget : StyleWidgetProvider(WidgetStyle.EVENT2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Event2Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
 class XmasWidget : StyleWidgetProvider(WidgetStyle.XMAS)
 class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
 class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)

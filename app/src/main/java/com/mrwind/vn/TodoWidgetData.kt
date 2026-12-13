@@ -20,7 +20,7 @@ import java.util.TimeZone
 
 /** Kiểu widget có nút "Việc cần làm" dưới khung xem trước (chip sự kiện <-> chip việc cần làm). */
 internal fun WidgetStyle.supportsTodoMode(): Boolean =
-    this == WidgetStyle.VIETNAM2 || this == WidgetStyle.VIETNAM3 || this == WidgetStyle.EVENT
+    this == WidgetStyle.VIETNAM2 || this == WidgetStyle.VIETNAM3 || this == WidgetStyle.EVENT || this == WidgetStyle.EVENT2
 
 /**
  * Việc cần làm trong ngày cho widget.

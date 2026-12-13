@@ -237,6 +237,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.HPBD -> "Nền"
     WidgetStyle.CAL_4X1 -> "Nền"
     WidgetStyle.QUOTE_4X1 -> "Nền"
+    WidgetStyle.EVENT2 -> "Nền"
     WidgetStyle.CLOCK_2X1 -> "Nền"
     WidgetStyle.LOCATION_2X1 -> "Nền"
     WidgetStyle.DATE_2X1 -> "Nền"
@@ -364,7 +365,7 @@ internal fun WidgetTextToneRow(
 
 /** Bề ngang khung xem trước (dp) cho kiểu hẹp 2x1; null = full bề ngang như các kiểu khác. */
 internal fun WidgetStyle.previewWidthDp(): Int? = when (this) {
-    WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1 -> 164
+    WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.EVENT2 -> 164
     else -> null
 }
 
