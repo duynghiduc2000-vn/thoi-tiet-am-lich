@@ -6451,6 +6451,8 @@ class MainActivity : ComponentActivity() {
         BirthdayHelper.runDailyBackgroundReminders(this)
         ManualEventHelper.ensureChannel(this)
         ManualEventHelper.rescheduleAll(this)
+        BillHelper.ensureChannel(this)
+        BillHelper.rescheduleAll(this)
         WidgetHub.updateAllWidgets(this)
         val initialTasks = TodoHelper.ensureCurrentDayOrReset(this)
         TodoHelper.scheduleAllTodayAlarms(this, initialTasks)
@@ -16116,6 +16118,13 @@ fun ThoiTietAmLichApp() {
                             activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
                             // Vừa thêm sinh nhật rơi vào hôm nay: hiện pop-up ngay
                             if (BirthdayHelper.shouldShowBirthdayPopupToday(context)) showBirthdayPopup = true
+                        },
+                        // Sửa / xóa trong "Xem các mục đã thêm": tải lại dữ liệu nhưng giữ pop-up đang mở
+                        onDataChanged = {
+                            manualEventRefresh++
+                            birthdays = AppPrefs.getBirthdays(context)
+                            lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
+                            activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
                         }
                     )
                 }
