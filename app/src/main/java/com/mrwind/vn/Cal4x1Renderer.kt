@@ -166,7 +166,7 @@ object Cal4x1Renderer : StyleRenderer {
                 views.setTextViewText(midIds[i], icon)
                 views.setTextColor(midIds[i], if (isPast) secondary else primary)
 
-                // Dưới: nhiệt độ "cao/thấp" kiểu 33/21 (cao màu chủ đề, thấp màu phụ). Ngày đã qua / chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
+                // Dưới: nhiệt độ "cao/thấp" kiểu 33°/21° (cao màu chủ đề, thấp màu phụ). Ngày đã qua / chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
                 val hiRaw = when {
                     isPast -> ""
                     i == todayIdx -> d.maxTemp.trim()
@@ -179,8 +179,9 @@ object Cal4x1Renderer : StyleRenderer {
                 }
                 val hiOk = hiRaw.isNotEmpty() && !hiRaw.contains("--")
                 val loOk = loRaw.isNotEmpty() && !loRaw.contains("--")
-                val hiNum = hiRaw.removeSuffix("°")
-                val loNum = loRaw.removeSuffix("°")
+                // Giữ ký tự độ cho cả hai số (dữ liệu thiếu "°" thì tự thêm)
+                val hiNum = hiRaw.removeSuffix("°") + "°"
+                val loNum = loRaw.removeSuffix("°") + "°"
                 val tempText = SpannableStringBuilder().apply {
                     when {
                         hiOk && loOk -> {
@@ -191,7 +192,7 @@ object Cal4x1Renderer : StyleRenderer {
                             setSpan(ForegroundColorSpan(secondary), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                         }
                         hiOk -> {
-                            append(hiRaw)
+                            append(hiNum)
                             setSpan(ForegroundColorSpan(accent), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                         }
                     }

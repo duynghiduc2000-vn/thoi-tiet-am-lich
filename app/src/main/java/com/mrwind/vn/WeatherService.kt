@@ -504,6 +504,47 @@ object WeatherService {
         return null
     }
 
+    /** % mưa cao nhất mỗi ngày, tính từ hourly.precipitation_probability (theo thứ tự ngày của daily.time). -1 = không có. */
+    private fun rainMaxFromHourly(daily: JSONObject?, hourly: JSONObject?): List<Int> {
+        val days = daily?.optJSONArray("time") ?: return emptyList()
+        val hTimes = hourly?.optJSONArray("time")
+        val hPops = hourly?.optJSONArray("precipitation_probability")
+        val out = MutableList(days.length()) { -1 }
+        if (hTimes == null || hPops == null) return out
+        val dayIndex = HashMap<String, Int>()
+        for (i in 0 until days.length()) dayIndex[days.optString(i, "")] = i
+        for (h in 0 until minOf(hTimes.length(), hPops.length())) {
+            if (hPops.isNull(h)) continue
+            val idx = dayIndex[hTimes.optString(h, "").take(10)] ?: continue
+            out[idx] = maxOf(out[idx], hPops.optInt(h, -1))
+        }
+        return out
+    }
+
+    /** Chỉ xin % mưa theo ngày ở chế độ Tự động (không chọn mô hình). Lỗi / không có -> danh sách toàn -1. */
+    private fun fetchAutoDailyRain(lat: Double, lon: Double, days: Int): List<Int> {
+        return try {
+            val urlStr = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+                "&daily=precipitation_probability_max&timezone=Asia%2FBangkok&forecast_days=$days"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10000
+                readTimeout = 10000
+            }
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                return emptyList()
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val arr = JSONObject(body).optJSONObject("daily")?.optJSONArray("precipitation_probability_max")
+                ?: return emptyList()
+            List(arr.length()) { if (arr.isNull(it)) -1 else arr.optInt(it, -1) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun parseDailyForecastItems(daily: JSONObject?): List<DailyForecastItem> {
         if (daily == null) return emptyList()
         val times = daily.optJSONArray("time") ?: return emptyList()
@@ -610,7 +651,16 @@ object WeatherService {
             val windNow = current.optDouble("wind_speed_10m", Double.NaN)
             val wCode = current.optInt("weather_code", 0)
 
-            val dailyItems = parseDailyForecastItems(daily)
+            var dailyItems = parseDailyForecastItems(daily)
+            // Một số nguồn/mô hình không có "xác suất mưa theo ngày" (trả về null). Khi đó thử lấy từ hourly cùng nguồn,
+            // vẫn không có thì hỏi thêm chế độ Tự động chỉ riêng % mưa. Không có thì để -1 (widget tự ẩn dòng mưa).
+            if (dailyItems.isNotEmpty() && dailyItems.all { it.rainChance < 0 }) {
+                var rains = rainMaxFromHourly(daily, hourly)
+                if (rains.all { it < 0 }) rains = fetchAutoDailyRain(lat, lon, safeDays)
+                if (rains.any { it >= 0 }) {
+                    dailyItems = dailyItems.mapIndexed { idx, it -> it.copy(rainChance = rains.getOrElse(idx) { -1 }) }
+                }
+            }
             val maxToday = daily?.optJSONArray("temperature_2m_max")?.optDouble(0, Double.NaN) ?: Double.NaN
             val minToday = daily?.optJSONArray("temperature_2m_min")?.optDouble(0, Double.NaN) ?: Double.NaN
 
