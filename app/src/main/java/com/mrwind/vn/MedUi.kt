@@ -1,6 +1,7 @@
 package com.mrwind.vn
 
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -173,16 +175,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                             TodayRow(
                                 e = e, isNext = next != null && next.kind == e.kind && next.id == e.id && next.minute == e.minute,
                                 palette = palette, accent = accent,
-                                onToggle = { toggle(e) },
-                                onOpen = {
-                                    if (e.kind == MedHelper.KIND_MED) {
-                                        editingMed = meds.firstOrNull { it.id == e.id }
-                                        medDialog = editingMed != null
-                                    } else {
-                                        editingHabit = habits.firstOrNull { it.id == e.id }
-                                        habitDialog = editingHabit != null
-                                    }
-                                }
+                                onToggle = { toggle(e) }
                             )
                         }
                     }
@@ -367,17 +360,18 @@ private fun TodayRow(
     isNext: Boolean,
     palette: AdaptivePalette,
     accent: Color,
-    onToggle: () -> Unit,
-    onOpen: () -> Unit
+    onToggle: () -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
+    // Mục đã xong thì mờ đi (vẫn bấm vào ô vuông để bỏ tích). Thẻ này không mở màn sửa: muốn sửa thì vào tab Thuốc / Thói quen.
+    val rowAlpha by animateFloatAsState(if (e.done) 0.45f else 1f)
     Row(
         Modifier
             .fillMaxWidth()
+            .alpha(rowAlpha)
             .clip(shape)
-            .background(accent.copy(alpha = if (e.done) 0.03f else 0.08f))
+            .background(accent.copy(alpha = 0.08f))
             .border(1.dp, if (isNext) accent else accent.copy(alpha = 0.18f), shape)
-            .clickable(onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -396,7 +390,7 @@ private fun TodayRow(
         Column(Modifier.weight(1f)) {
             Text(
                 e.title,
-                color = if (e.done) palette.textSecondary else palette.textPrimary,
+                color = palette.textPrimary,
                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
             )
             Text(e.sub, color = palette.textSecondary, fontSize = 12.sp, maxLines = 2)
@@ -499,23 +493,32 @@ private fun TimesEditor(
     palette: AdaptivePalette, accent: Color,
     onChange: (List<Int>) -> Unit
 ) {
+    val ctx = LocalContext.current
     var picking by remember { mutableStateOf(false) }
+    // Giờ đang được sửa (null = không sửa giờ nào)
+    var editingTime by remember { mutableStateOf<Int?>(null) }
+    val canDelete = times.size > minCount
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         times.forEach { t ->
-            KindChip("${BillHelper.timeLabel(t)}  ✕", true, palette, accent, compact = true) {
-                if (times.size > minCount) onChange(times.filter { it != t })
-            }
+            TimeChip(
+                t = t, canDelete = canDelete, palette = palette, accent = accent,
+                onEdit = { editingTime = t },
+                onDelete = { onChange(times.filter { it != t }) }
+            )
         }
         if (times.size < maxTimes) {
             KindChip("+ Thêm giờ", false, palette, accent, compact = true) { picking = true }
         }
     }
     if (times.isNotEmpty()) {
-        Text("Chạm vào một giờ để xóa giờ đó.", color = palette.popupTextSecondary, fontSize = 11.5.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        Text(
+            if (canDelete) "Chạm vào giờ để sửa, chạm ✕ để xóa giờ đó." else "Chạm vào giờ để sửa.",
+            color = palette.popupTextSecondary, fontSize = 11.5.sp, modifier = Modifier.padding(horizontal = 6.dp)
+        )
     }
     if (picking) {
         val base = times.maxOrNull()?.let { (it + 240).coerceAtMost(1380) } ?: 480
@@ -529,6 +532,62 @@ private fun TimesEditor(
                     if (v !in times) onChange((times + v).sorted())
                     picking = false
                 }
+            )
+        }
+    }
+    editingTime?.let { old ->
+        LiquidGlassDialog(palette = palette, onDismissRequest = { editingTime = null }) {
+            GlassTimePickerContent(
+                palette = palette, accent = accent, hour = old / 60, minute = old % 60,
+                title = "⏰ Sửa giờ",
+                onCancel = { editingTime = null },
+                onConfirm = { h, mi ->
+                    val v = h * 60 + mi
+                    if (v != old) {
+                        if (v in times) {
+                            Toast.makeText(ctx, "Giờ này đã có rồi", Toast.LENGTH_SHORT).show()
+                        } else {
+                            onChange(times.map { if (it == old) v else it }.sorted())
+                        }
+                    }
+                    editingTime = null
+                }
+            )
+        }
+    }
+}
+
+/** Chip một giờ đã thêm: chạm vào giờ để sửa, chạm dấu ✕ để xóa (✕ chỉ hiện khi được phép xóa). */
+@Composable
+private fun TimeChip(
+    t: Int, canDelete: Boolean,
+    palette: AdaptivePalette, accent: Color,
+    onEdit: () -> Unit, onDelete: () -> Unit
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(accent.copy(alpha = 0.28f))
+            .border(1.dp, accent.copy(alpha = 0.9f), shape),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            BillHelper.timeLabel(t),
+            color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, softWrap = false,
+            modifier = Modifier
+                .clickable(onClick = onEdit)
+                .padding(start = 12.dp, end = if (canDelete) 6.dp else 12.dp, top = 7.dp, bottom = 7.dp)
+        )
+        if (canDelete) {
+            Text(
+                "✕",
+                color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, softWrap = false,
+                modifier = Modifier
+                    .clickable(onClick = onDelete)
+                    .padding(start = 6.dp, end = 12.dp, top = 7.dp, bottom = 7.dp)
             )
         }
     }
