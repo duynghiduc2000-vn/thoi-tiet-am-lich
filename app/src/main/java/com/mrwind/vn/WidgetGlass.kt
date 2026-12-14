@@ -3,7 +3,7 @@ package com.mrwind.vn
 import androidx.annotation.DrawableRes
 
 /**
- * Độ trong của nền kính widget (thanh kéo dưới hàng Nền / Trong suốt). 5 mức: 0 = trong nhất ... 4 = đục nhất, 2 = mặc định (bản gốc).
+ * Độ trong của nền kính widget (thanh kéo dưới hàng Nền / Trong suốt). 5 mức: 0 = trong nhất ... 4 = đục nhất (đục theo hướng tối để chữ và họa tiết vẫn rõ), 2 = mặc định (bản gốc).
  * Mỗi nền có sẵn 4 bản phụ <tên>_t0, _t1, _t3, _t4 trong res/drawable (sinh từ bản gốc bằng cách đổi alpha các lớp).
  * Dùng bảng tra tường minh (không dùng getIdentifier) để trình rút gọn tài nguyên không xóa nhầm các file này.
  * Thêm nền mới = thêm 4 bản phụ + thêm một dòng vào bảng bên dưới.
@@ -26,8 +26,8 @@ object WidgetGlass {
         0 -> "Rất trong"
         1 -> "Trong"
         2 -> "Mặc định"
-        3 -> "Mờ"
-        else -> "Rất mờ"
+        3 -> "Đục"
+        else -> "Rất đục"
     }
 
     // Mỗi mảng: [t0, t1, t3, t4]
