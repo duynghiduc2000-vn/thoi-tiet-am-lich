@@ -1,6 +1,9 @@
 package com.mrwind.vn
 
 import android.content.Context
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -47,6 +50,10 @@ object Cal4x1Renderer : StyleRenderer {
     private val midIds = listOf(
         R.id.w_c4_1_mid, R.id.w_c4_2_mid, R.id.w_c4_3_mid, R.id.w_c4_4_mid,
         R.id.w_c4_5_mid, R.id.w_c4_6_mid, R.id.w_c4_7_mid
+    )
+    private val rainIds = listOf(
+        R.id.w_c4_1_rain, R.id.w_c4_2_rain, R.id.w_c4_3_rain, R.id.w_c4_4_rain,
+        R.id.w_c4_5_rain, R.id.w_c4_6_rain, R.id.w_c4_7_rain
     )
     private val botIds = listOf(
         R.id.w_c4_1_bot, R.id.w_c4_2_bot, R.id.w_c4_3_bot, R.id.w_c4_4_bot,
@@ -122,6 +129,10 @@ object Cal4x1Renderer : StyleRenderer {
             views.setTextColor(topIds[i], if (isSunday) accent else primary)
 
             if (!weatherMode) {
+                // Cỡ chữ chế độ lịch + ẩn dòng mưa (đặt rõ cả hai chiều vì launcher giữ view cũ)
+                views.setTextViewTextSize(topIds[i], TypedValue.COMPLEX_UNIT_DIP, 9f)
+                views.setTextViewTextSize(botIds[i], TypedValue.COMPLEX_UNIT_DIP, 11f)
+                views.setViewVisibility(rainIds[i], View.GONE)
                 // Giữa: ngày dương (Chủ nhật màu chủ đề)
                 setMidSize(views, midIds[i], 19f)
                 views.setTextViewText(midIds[i], c.get(Calendar.DAY_OF_MONTH).toString())
@@ -148,19 +159,56 @@ object Cal4x1Renderer : StyleRenderer {
                 else forecastByDate[(c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)]
                 val icon = if (isPast) "–"
                 else parts?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: d.emoji
-                setMidSize(views, midIds[i], 17f)
+                // Thu nhỏ thứ / icon / nhiệt độ một chút để thêm dòng % mưa
+                views.setTextViewTextSize(topIds[i], TypedValue.COMPLEX_UNIT_DIP, 8f)
+                views.setTextViewTextSize(botIds[i], TypedValue.COMPLEX_UNIT_DIP, 9.5f)
+                setMidSize(views, midIds[i], 14.5f)
                 views.setTextViewText(midIds[i], icon)
                 views.setTextColor(midIds[i], if (isPast) secondary else primary)
 
-                // Dưới: nhiệt độ cao (màu chủ đề). Ngày đã qua / chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
-                val hi = when {
+                // Dưới: nhiệt độ "cao/thấp" kiểu 33/21 (cao màu chủ đề, thấp màu phụ). Ngày đã qua / chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
+                val hiRaw = when {
                     isPast -> ""
                     i == todayIdx -> d.maxTemp.trim()
                     else -> parts?.getOrNull(2)?.trim().orEmpty()
                 }
-                val ok = hi.isNotEmpty() && !hi.contains("--")
-                views.setTextViewText(botIds[i], if (ok) hi else "")
-                views.setTextColor(botIds[i], accent)
+                val loRaw = when {
+                    isPast -> ""
+                    i == todayIdx -> d.minTemp.trim()
+                    else -> parts?.getOrNull(3)?.trim().orEmpty()
+                }
+                val hiOk = hiRaw.isNotEmpty() && !hiRaw.contains("--")
+                val loOk = loRaw.isNotEmpty() && !loRaw.contains("--")
+                val hiNum = hiRaw.removeSuffix("°")
+                val loNum = loRaw.removeSuffix("°")
+                val tempText = SpannableStringBuilder().apply {
+                    when {
+                        hiOk && loOk -> {
+                            append(hiNum)
+                            setSpan(ForegroundColorSpan(accent), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            val start = length
+                            append("/$loNum")
+                            setSpan(ForegroundColorSpan(secondary), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
+                        hiOk -> {
+                            append(hiRaw)
+                            setSpan(ForegroundColorSpan(accent), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
+                    }
+                }
+                views.setTextViewText(botIds[i], tempText)
+
+                // Dòng cuối: xác suất mưa. Không có dữ liệu thì ẩn (INVISIBLE) nhưng vẫn giữ chỗ để chip không co lại.
+                val rain = when {
+                    isPast -> -1
+                    i == todayIdx -> AppPrefs.getTodayRainChance(context)
+                    else -> parts?.getOrNull(4)?.trim()?.toIntOrNull() ?: -1
+                }
+                views.setViewVisibility(rainIds[i], if (rain >= 0) View.VISIBLE else View.INVISIBLE)
+                if (rain >= 0) {
+                    views.setTextViewText(rainIds[i], "💧$rain%")
+                    views.setTextColor(rainIds[i], secondary)
+                }
             }
         }
     }

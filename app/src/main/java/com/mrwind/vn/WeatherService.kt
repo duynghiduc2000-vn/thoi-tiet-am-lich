@@ -40,7 +40,9 @@ data class DailyForecastItem(
     val weatherCode: Int,
     val maxTemp: String,
     val minTemp: String,
-    val description: String
+    val description: String,
+    /** Xác suất mưa cao nhất trong ngày (%), -1 nếu nguồn dữ liệu không có. */
+    val rainChance: Int = -1
 )
 
 object WeatherService {
@@ -70,11 +72,13 @@ object WeatherService {
     }
 
     private fun saveSevenDaysToPrefs(context: Context, dailyItems: List<DailyForecastItem>) {
+        // % mưa của hôm nay (hôm nay không nằm trong danh sách 7 ngày tới) cho widget Lịch 4x1 chế độ thời tiết
+        dailyItems.firstOrNull()?.let { AppPrefs.saveTodayRainChance(context, it.rainChance) }
         if (dailyItems.size <= 1) return
         val sevenNext = dailyItems.drop(1).take(7).map { day ->
             val icon = weatherEmojiForWidgetCode(day.weatherCode)
-            // Phần thứ 3 = nhiệt độ cao của ngày (widget Mr.Wind dùng). Các chỗ đọc cũ chỉ lấy 2 phần đầu nên không ảnh hưởng.
-            "${day.dateLabel}|$icon|${day.maxTemp}"
+            // "dd/MM|icon|cao|thấp|%mưa". Phần 3 (cao) là Mr.Wind dùng; các chỗ đọc cũ chỉ lấy tối đa 3 phần đầu nên không ảnh hưởng.
+            "${day.dateLabel}|$icon|${day.maxTemp}|${day.minTemp}|${day.rainChance}"
         }
         if (sevenNext.isNotEmpty()) {
             AppPrefs.saveNextSevenDaysForecast(context, sevenNext)
@@ -506,6 +510,7 @@ object WeatherService {
         val codes = daily.optJSONArray("weather_code")
         val maxArr = daily.optJSONArray("temperature_2m_max")
         val minArr = daily.optJSONArray("temperature_2m_min")
+        val rainArr = daily.optJSONArray("precipitation_probability_max")
 
         val vnTz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = vnTz }
@@ -535,7 +540,8 @@ object WeatherService {
                     weatherCode = code,
                     maxTemp = maxStr,
                     minTemp = minStr,
-                    description = describeWeatherCode(code)
+                    description = describeWeatherCode(code),
+                    rainChance = rainArr?.let { if (it.isNull(i)) -1 else it.optInt(i, -1) } ?: -1
                 )
             )
         }
@@ -572,7 +578,7 @@ object WeatherService {
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
                     "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
                     "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,uv_index" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                     "&timezone=Asia%2FBangkok&forecast_days=$safeDays" +
                     (if (modelId.isNotEmpty()) "&models=$modelId" else "")
 

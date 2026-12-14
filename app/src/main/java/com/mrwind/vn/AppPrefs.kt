@@ -202,6 +202,14 @@ object AppPrefs {
         writeBoolean(context, "auto_gps_on_open", enabled)
     }
 
+    /** Xác suất mưa (%) của hôm nay; -1 = chưa có. */
+    fun saveTodayRainChance(context: Context, percent: Int) {
+        prefs(context).edit().putInt("widget_today_rain_chance", percent).apply()
+    }
+
+    fun getTodayRainChance(context: Context): Int =
+        prefs(context).getInt("widget_today_rain_chance", -1)
+
     fun saveNextSevenDaysForecast(context: Context, items: List<String>) {
         val arr = JSONArray()
         items.take(7).forEach { arr.put(it) }
