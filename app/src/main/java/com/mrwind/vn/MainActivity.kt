@@ -3580,7 +3580,7 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "cung_phi_section",
         "numerology_section"
     ),
-    MainTab.REMINDERS to listOf("todo_section", "ledger_section", "birthday_and_holiday_row_section", "weather_alert_section"),
+    MainTab.REMINDERS to listOf("todo_section", "ledger_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
     MainTab.SETTINGS to listOf(
         "personal_info_section",
@@ -3680,6 +3680,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Sổ thu chi", MainTab.REMINDERS, ExpandableSection.LEDGER, "ledger_section",
         listOf("sổ thu chi", "thu chi", "chi tiêu", "tiền", "ngân sách", "tài chính", "lương", "ngày lương", "lì xì", "quỹ", "kế toán")
+    ),
+    FeatureSearchTarget(
+        "Thuốc và thói quen", MainTab.REMINDERS, ExpandableSection.MEDS, "meds_section",
+        listOf("thuốc", "uống thuốc", "nhắc thuốc", "thói quen", "viên thuốc", "liệu trình", "kháng sinh", "vitamin", "uống nước", "chuỗi ngày", "sức khỏe", "thuoc", "thoi quen")
     ),
     FeatureSearchTarget(
         "Nhắc ngày lễ & kỷ niệm", MainTab.REMINDERS, ExpandableSection.HOLIDAY, "birthday_and_holiday_row_section",
@@ -4489,6 +4493,7 @@ private enum class ExpandableSection {
     WEATHER_SOURCE,
     TODO,
     LEDGER,
+    MEDS,
     LUNAR_LOOKUP,
     TUVI_CANCHI,
     TAROT,
@@ -6461,6 +6466,8 @@ class MainActivity : ComponentActivity() {
         ManualEventHelper.rescheduleAll(this)
         BillHelper.ensureChannel(this)
         BillHelper.rescheduleAll(this)
+        MedHelper.ensureChannels(this)
+        MedHelper.rescheduleAll(this)
         WidgetHub.updateAllWidgets(this)
         val initialTasks = TodoHelper.ensureCurrentDayOrReset(this)
         TodoHelper.scheduleAllTodayAlarms(this, initialTasks)
@@ -14687,6 +14694,25 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.LEDGER) }
                             ) {
                                 LedgerCardContent(accent = accentCompose, palette = palette)
+                            }
+                        }
+                        item(key = "meds_section") {
+                            var medTick by remember { mutableIntStateOf(0) }
+                            val medBadge = remember(medTick, countdownTick) { MedHelper.todaySummary(context) }
+                            CollapsibleSectionCard(
+                                title = "Thuốc và thói quen",
+                                badgeText = medBadge,
+                                accentColor = accentCompose,
+                                palette = palette,
+                                bounceEnabled = cardBounceEnabled,
+                                expanded = expandedSection == ExpandableSection.MEDS,
+                                onToggle = { toggleSection(ExpandableSection.MEDS) }
+                            ) {
+                                MedHabitCardContent(
+                                    accent = accentCompose,
+                                    palette = palette,
+                                    onChanged = { medTick++ }
+                                )
                             }
                         }
                         }

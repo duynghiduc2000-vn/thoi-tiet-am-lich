@@ -146,6 +146,8 @@ object BackupHelper {
         internal val manualEvents: List<ManualEvent>? = null,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên hóa đơn hiện có trên máy. */
         internal val bills: List<BillItem>? = null,
+        /** null = file sao lưu cũ không có mục này -> giữ nguyên thuốc và thói quen hiện có trên máy. */
+        internal val medHabit: MedBackup? = null,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên điểm danh / huy hiệu hiện có trên máy. */
         internal val badges: BadgeState? = null,
         /** false = file sao lưu cũ không có mục này -> giữ nguyên ngày sinh Tử vi hiện có trên máy. */
@@ -254,6 +256,9 @@ object BackupHelper {
 
         // Hóa đơn (tên, số tiền, ngày đến hạn, nhắc, lặp lại, trạng thái đã thanh toán)
         root.put("bills", BillHelper.toJsonArray(BillHelper.loadAll(context)))
+
+        // Thuốc và thói quen (thuốc, thói quen, nhật ký uống thuốc, nhật ký thói quen)
+        root.put("medHabit", MedHelper.exportBackup(context))
 
         // Lịch sử
         val history = JSONObject()
@@ -522,6 +527,9 @@ object BackupHelper {
         // ----- Hóa đơn (null = file sao lưu cũ không có mục này -> giữ nguyên hóa đơn hiện có trên máy) -----
         val bills: List<BillItem>? = root.optJSONArray("bills")?.let { BillHelper.parseJsonArray(it) }
 
+        // ----- Thuốc và thói quen (null = file sao lưu cũ không có mục này -> giữ nguyên dữ liệu hiện có trên máy) -----
+        val medHabit: MedBackup? = MedHelper.parseBackup(root.optJSONObject("medHabit"))
+
         // ----- Lịch sử -----
         val historyJson = root.optJSONObject("history") ?: JSONObject()
 
@@ -696,6 +704,7 @@ object BackupHelper {
             notes = notes,
             manualEvents = manualEvents,
             bills = bills,
+            medHabit = medHabit,
             badges = badges,
             tuViProvided = tuViProvided,
             tuVi = tuVi,
@@ -786,6 +795,7 @@ object BackupHelper {
         AppPrefs.saveLunarCustomEvents(context, data.lunarEvents)
         data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
         data.bills?.let { BillHelper.replaceAll(context, it) }
+        data.medHabit?.let { MedHelper.restore(context, it) }
         data.badges?.let { BadgeHelper.restore(context, BadgeHelper.mergeUsageLogs(BadgeHelper.load(context), it)) }
         if (data.tuViProvided) {
             val tp = context.getSharedPreferences(TUVI_PREFS, Context.MODE_PRIVATE).edit()

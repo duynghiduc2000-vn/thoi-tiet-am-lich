@@ -73,6 +73,16 @@
             android:taskAffinity=""
             android:turnScreenOn="true" />
 
+        <!-- Màn hình báo thức của Thuốc và Thói quen (công tắc "Báo thức kêu") -->
+        <activity
+            android:name=".MedAlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
         <!-- Nhận lệnh làm mới thời tiết khi bấm vào khối thời tiết trên widget -->
         <receiver
             android:name=".WeatherRefreshReceiver"
@@ -639,6 +649,18 @@
         <!-- Nhắc hóa đơn: báo thức trước hạn / đúng hạn / hằng ngày khi quá hạn, nút "Đã thanh toán" trên thông báo -->
         <receiver
             android:name=".BillReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Nhắc thuốc và thói quen: báo thức từng liều, nút Đã uống / Báo lại / Bỏ qua trên thông báo -->
+        <receiver
+            android:name=".MedReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

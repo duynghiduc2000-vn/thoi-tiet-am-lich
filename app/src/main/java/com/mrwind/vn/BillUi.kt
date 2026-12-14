@@ -125,6 +125,8 @@ internal fun BillDialog(
             toast("Hãy chọn ngày đến hạn"); return
         }
         val day = dueKey.substring(8, 10).toInt()
+        // Tên tự nhập sẽ được nhớ vào danh sách thả xuống
+        if (n !in BillHelper.NAME_SUGGESTIONS) MedHelper.addSaved(ctx, MedHelper.LIST_BILL_NAMES, n)
         if (editing == null) {
             val bill = BillItem(
                 id = BillHelper.newId(),
@@ -208,24 +210,13 @@ internal fun BillDialog(
             ) {
                 // 1) Tên hóa đơn: chọn gợi ý hoặc tự nhập
                 Text("Tên hóa đơn", color = palette.popupTextSecondary, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    BillHelper.NAME_SUGGESTIONS.forEach { s ->
-                        KindChip(s, name.trim() == s, palette, accent, compact = true) { name = s }
-                    }
-                }
-                GlassInputField(
+                ComboField(
                     value = name,
                     onValueChange = { name = it.take(BillHelper.MAX_NAME_LEN) },
-                    accentColor = accent,
-                    palette = palette,
-                    inPopup = true,
-                    cornerRadius = 18.dp,
-                    singleLine = true,
-                    placeholder = { Text("Hoặc nhập tên hóa đơn khác", color = palette.popupTextSecondary) },
+                    placeholder = "Chọn hoặc nhập tên hóa đơn",
+                    pickerTitle = "Chọn tên hóa đơn",
+                    defaults = BillHelper.NAME_SUGGESTIONS, listKey = MedHelper.LIST_BILL_NAMES,
+                    palette = palette, accent = accent,
                     modifier = Modifier.fillMaxWidth()
                 )
 
