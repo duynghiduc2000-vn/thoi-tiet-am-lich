@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -364,6 +366,52 @@ internal fun WidgetTextToneRow(
     }
 }
 
+/**
+ * Hàng thanh kéo "Độ trong" của nền kính (dưới hàng Nền / Trong suốt). Chỉ hiện (trượt xuống) khi đang chọn Nền.
+ * 5 nấc. [onChange] gọi liên tục khi kéo (để xem trước đổi ngay), [onFinished] gọi khi thả tay (để cập nhật widget thật).
+ */
+@Composable
+internal fun WidgetGlassLevelRow(
+    visible: Boolean,
+    level: Int,
+    accent: Color,
+    palette: AdaptivePalette,
+    onChange: (Int) -> Unit,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(260)),
+        exit = shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(160))
+    ) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Độ trong của nền", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                Text(WidgetGlass.label(level), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = accent)
+            }
+            Slider(
+                value = level.toFloat(),
+                onValueChange = { onChange(it.toInt().coerceIn(WidgetGlass.LEVEL_MIN, WidgetGlass.LEVEL_MAX)) },
+                onValueChangeFinished = onFinished,
+                valueRange = WidgetGlass.LEVEL_MIN.toFloat()..WidgetGlass.LEVEL_MAX.toFloat(),
+                steps = WidgetGlass.LEVEL_MAX - WidgetGlass.LEVEL_MIN - 1,
+                colors = SliderDefaults.colors(
+                    thumbColor = accent,
+                    activeTrackColor = accent,
+                    inactiveTrackColor = accent.copy(alpha = 0.25f),
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent
+                )
+            )
+        }
+    }
+}
+
 /** Bề ngang khung xem trước (dp) cho kiểu hẹp 2x1; null = full bề ngang như các kiểu khác. */
 internal fun WidgetStyle.previewWidthDp(compact: Boolean = false): Int? = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.EVENT2 -> 164
@@ -394,7 +442,9 @@ fun WidgetStyleRemotePreview(
     /** Chỉ để bản xem trước vẽ lại khi bật / tắt 12h (renderer tự đọc giá trị từ WidgetBgPrefs). */
     twelveHour: Boolean = false,
     /** true = bản 2x2 của Mã QR (chỉ chip Mã QR, khung vuông 2 ô). Các kiểu khác bỏ qua. */
-    compact: Boolean = false
+    compact: Boolean = false,
+    /** Mức độ trong của nền kính (chỉ để bản xem trước vẽ lại khi kéo thanh; renderer tự đọc giá trị từ WidgetBgPrefs). */
+    glassLevel: Int = WidgetGlass.LEVEL_DEFAULT
 ) {
     val renderer = style.renderer
     val isQrCompact = compact && style == WidgetStyle.QR_CODE
@@ -426,7 +476,7 @@ fun WidgetStyleRemotePreview(
                 }
             },
             update = { frame ->
-                frame.tag = listOf(transparent, darkText, twelveHour, isQrCompact) // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
+                frame.tag = listOf(transparent, darkText, twelveHour, isQrCompact, glassLevel) // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
                 frame.removeAllViews()
                 try {
                     val rv = if (isQrCompact) QrCodeRenderer.buildCompact(frame.context) else renderer.build(frame.context)
