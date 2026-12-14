@@ -681,7 +681,7 @@ internal fun MedDialog(
                     )
                 }
 
-                FieldLabel("Số thuốc đang có (để trống nếu không theo dõi)", palette)
+                FieldLabel("Số ${unit.trim().ifEmpty { "viên" }} còn lại (tùy chọn)", palette)
                 GlassInputField(
                     value = stockText,
                     onValueChange = { stockText = it.filter { c -> c.isDigit() }.take(4) },
@@ -690,6 +690,12 @@ internal fun MedDialog(
                     placeholder = { Text("Ví dụ 14", color = palette.popupTextSecondary) },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (stockText.isBlank()) {
+                    Text(
+                        "Nhập để app tự trừ mỗi lần uống và nhắc mua thêm khi sắp hết. Để trống nếu không cần theo dõi.",
+                        color = palette.popupTextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                }
                 if (stockText.isNotBlank()) {
                     SelectRow(
                         "Báo khi sắp hết", if (lowDays <= 0) "Không báo" else "còn đủ $lowDays ngày",
