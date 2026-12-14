@@ -91,6 +91,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
     fun toggle(e: TodayEntry) {
         val today = MedHelper.today()
         if (e.kind == MedHelper.KIND_MED) {
+            if (e.locked) return
             MedHelper.setDose(appCtx, e.id, today, e.minute, if (e.done) null else MedHelper.STATUS_TAKEN)
         } else {
             val h = habits.firstOrNull { it.id == e.id } ?: return
@@ -363,8 +364,9 @@ private fun TodayRow(
     onToggle: () -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
-    // Mục đã xong thì mờ đi (vẫn bấm vào ô vuông để bỏ tích). Thẻ này không mở màn sửa: muốn sửa thì vào tab Thuốc / Thói quen.
-    val rowAlpha by animateFloatAsState(if (e.done) 0.45f else 1f)
+    // Thuốc đã uống hoặc đã bỏ lỡ: thẻ mờ đi và khóa (không bấm hoàn thành / hoàn tác nữa). Thói quen đã xong thì mờ nhưng vẫn bỏ tích được.
+    // Thẻ này không mở màn sửa: muốn sửa thì vào tab Thuốc / Thói quen.
+    val rowAlpha by animateFloatAsState(if (e.done || e.locked) 0.45f else 1f)
     Row(
         Modifier
             .fillMaxWidth()
@@ -381,7 +383,7 @@ private fun TodayRow(
                 .clip(RoundedCornerShape(13.dp))
                 .background(if (e.done) accent else Color.Transparent)
                 .border(2.dp, if (e.done) accent else accent.copy(alpha = 0.55f), RoundedCornerShape(13.dp))
-                .clickable(onClick = onToggle),
+                .clickable(enabled = !e.locked, onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             if (e.done) Icon(Icons.Default.Check, contentDescription = "Đã xong", tint = palette.onAccentText)
@@ -1115,7 +1117,7 @@ private fun timingFull(t: Int): String = when (t) {
  * Mục tự thêm có nút ✕ để xóa khỏi danh sách. Tên mới nhập sẽ được nhớ khi lưu (xem hàm save của hộp thoại).
  */
 @Composable
-private fun ComboField(
+internal fun ComboField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,

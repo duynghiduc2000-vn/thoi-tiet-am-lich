@@ -29,7 +29,8 @@ import java.util.UUID
 //  THUỐC (MedHelper) - dùng chung hạ tầng nhắc với THÓI QUEN (HabitHelper)
 //  - Lưu trong AppPrefs.backupPrefs (khóa "meds_json", "med_logs_json"), BackupHelper sao lưu cùng.
 //  - Mỗi thuốc có 1 báo thức: đặt vào lần uống kế tiếp, nổ xong tự đặt lần kế tiếp (giống BillHelper).
-//  - Thông báo có nút Đã uống / Báo lại 10 phút / Bỏ qua. Không bấm gì sau 60 phút thì ghi "Bỏ lỡ".
+//  - Thông báo có nút Đã uống / Báo lại 10 phút / Bỏ qua. Không bấm gì: nhắc lần 1 sau 30 phút, lần 2 sau 50 phút, đủ 60 phút thì ghi "Bỏ lỡ".
+//  - Thuốc đã uống hoặc đã bỏ lỡ thì khóa, không bấm hoàn thành / hoàn tác được nữa.
 //  - Ghi nhật ký từng liều (đã uống / uống trễ / bỏ qua / bỏ lỡ), tự trừ số thuốc còn lại, nhắc sắp hết.
 //  - Ứng dụng chỉ nhắc theo thông tin người dùng nhập, không tư vấn liều dùng.
 // =====================================================================================
@@ -83,7 +84,9 @@ data class TodayEntry(
     /** Phút trong ngày dùng để sắp xếp; 1440 = cả ngày. */
     val minute: Int,
     val done: Boolean,
-    val statusText: String
+    val statusText: String,
+    /** Thuốc đã uống hoặc đã bỏ lỡ: thẻ mờ đi và không bấm hoàn thành / hoàn tác được nữa. */
+    val locked: Boolean = false
 )
 
 data class DayStat(val label: String, val taken: Int, val total: Int)
@@ -120,6 +123,9 @@ object MedHelper {
     const val STATUS_MISSED = 4
 
     private const val LATE_AFTER_MS = 30L * 60 * 1000
+    /** Nhắc lần 1 sau 30 phút, lần 2 sau 50 phút (cách lần 1 là 20 phút), hết 60 phút thì ghi bỏ lỡ. */
+    private const val NUDGE1_MS = 30L * 60 * 1000
+    private const val NUDGE2_MS = 50L * 60 * 1000
     private const val MISS_AFTER_MS = 60L * 60 * 1000
     private const val SNOOZE_MS = 10L * 60 * 1000
     private const val HABIT_LATER_MS = 60L * 60 * 1000
@@ -141,6 +147,8 @@ object MedHelper {
     const val EXTRA_ID = "extra_med_id"
     const val EXTRA_DATE = "extra_med_date"
     const val EXTRA_MIN = "extra_med_min"
+    const val ACTION_NUDGE = "com.mrwind.vn.ACTION_MED_NUDGE"
+    const val EXTRA_STEP = "extra_med_step"
 
     val UNIT_SUGGESTIONS = listOf("viên", "gói", "ml", "giọt", "ống")
     val NAME_SUGGESTIONS = listOf("Vitamin D3", "Paracetamol", "Omega-3", "Canxi", "Vitamin C", "Men tiêu hóa")
@@ -200,8 +208,9 @@ object MedHelper {
     const val LIST_MED_NAMES = "med_saved_names_json"
     const val LIST_UNITS = "med_saved_units_json"
     const val LIST_HABIT_NAMES = "habit_saved_names_json"
+    const val LIST_BILL_NAMES = "bill_saved_names_json"
     private const val MAX_SAVED = 40
-    private val SAVED_KEYS = listOf(LIST_MED_NAMES, LIST_UNITS, LIST_HABIT_NAMES)
+    private val SAVED_KEYS = listOf(LIST_MED_NAMES, LIST_UNITS, LIST_HABIT_NAMES, LIST_BILL_NAMES)
 
     fun loadSaved(context: Context, listKey: String): List<String> = try {
         val a = JSONArray(prefs(context).getString(listKey, "[]") ?: "[]")
@@ -467,6 +476,8 @@ object MedHelper {
         val logs = loadLogs(context).toMutableList()
         val existing = logOf(logs, id, date, minute)
         if (onlyIfNone && existing != null) return false
+        // Đã bỏ lỡ thì khóa: không hoàn tác, không đổi sang đã uống nữa
+        if (existing?.status == STATUS_MISSED && !onlyIfNone) return false
         val now = System.currentTimeMillis()
         var st = status
         if (st == STATUS_TAKEN && now - millisAt(date, minute) > LATE_AFTER_MS) st = STATUS_LATE
@@ -483,6 +494,11 @@ object MedHelper {
         }
         cancelNotification(context, id)
         cancelAlarmOf(context, miss(context, id))
+        if (st != null) {
+            cancelAlarmOf(context, nudge(context, id, date, minute, 1))
+            cancelAlarmOf(context, nudge(context, id, date, minute, 2))
+            cancelAlarmOf(context, nudge(context, id, date, minute, 3))
+        }
         return true
     }
 
@@ -544,12 +560,13 @@ object MedHelper {
             m.times.forEach { t ->
                 val log = logOf(logs, m.id, today, t)
                 val st = log?.status
+                val missedByTime = st == null && now > millisAt(today, t) + MISS_AFTER_MS
                 val status = when (st) {
                     STATUS_TAKEN -> "Đã uống lúc ${hhmm(log?.at ?: 0L)}"
                     STATUS_LATE -> "Uống trễ lúc ${hhmm(log?.at ?: 0L)}"
                     STATUS_SKIPPED -> "Đã bỏ qua"
                     STATUS_MISSED -> "Bỏ lỡ"
-                    else -> if (now > millisAt(today, t) + LATE_AFTER_MS) "Chưa uống" else ""
+                    else -> if (missedByTime) "Bỏ lỡ" else if (now > millisAt(today, t) + LATE_AFTER_MS) "Chưa uống" else ""
                 }
                 val timing = timingLabel(m.timing)
                 out.add(
@@ -558,7 +575,8 @@ object MedHelper {
                         sub = if (timing.isEmpty()) m.doseText else "${m.doseText} · $timing",
                         minute = t,
                         done = st == STATUS_TAKEN || st == STATUS_LATE,
-                        statusText = status
+                        statusText = status,
+                        locked = st == STATUS_TAKEN || st == STATUS_LATE || st == STATUS_MISSED || missedByTime
                     )
                 )
             }
@@ -638,10 +656,11 @@ object MedHelper {
     }
 
     internal fun alarmPi(
-        context: Context, action: String, kind: Int, id: String, date: String, minute: Int, code: String
+        context: Context, action: String, kind: Int, id: String, date: String, minute: Int, code: String, step: Int = 0
     ): PendingIntent {
         val intent = Intent(context, MedReceiver::class.java).apply {
             this.action = action
+            putExtra(EXTRA_STEP, step)
             putExtra(EXTRA_KIND, kind)
             putExtra(EXTRA_ID, id)
             putExtra(EXTRA_DATE, date)
@@ -661,6 +680,10 @@ object MedHelper {
 
     private fun miss(context: Context, id: String) =
         alarmPi(context, ACTION_MISS, KIND_MED, id, "", 0, "med_mis_$id")
+
+    /** Mốc [step] (1 = nhắc lần 1, 2 = nhắc lần 2, 3 = ghi bỏ lỡ) cho một liều cụ thể. */
+    private fun nudge(context: Context, id: String, date: String, minute: Int, step: Int) =
+        alarmPi(context, ACTION_NUDGE, KIND_MED, id, date, minute, "med_nud${step}_${id}_${date}_$minute", step)
 
     private fun cancelAlarmOf(context: Context, pi: PendingIntent) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -691,6 +714,7 @@ object MedHelper {
 
     fun rescheduleAll(context: Context) {
         loadAll(context).forEach { schedule(context, it) }
+        reschedulePendingNudges(context)
         HabitHelper.rescheduleAll(context)
     }
 
@@ -820,7 +844,7 @@ object MedHelper {
         }
     }
 
-    private fun showMedReminder(context: Context, m: MedItem, date: String, minute: Int) {
+    private fun showMedReminder(context: Context, m: MedItem, date: String, minute: Int, scheduleNudge: Boolean = true) {
         val timing = timingLabel(m.timing)
         val sb = StringBuilder("${m.doseText}")
         if (timing.isNotEmpty()) sb.append(" · ").append(timing)
@@ -834,11 +858,50 @@ object MedHelper {
             laterLabel = "Báo lại 10 phút", laterAction = ACTION_SNOOZE,
             skipLabel = "Bỏ qua", skipAction = ACTION_SKIP
         )
-        // Không phản hồi trong 60 phút thì tự ghi "Bỏ lỡ"
-        scheduleAt(
-            context, System.currentTimeMillis() + MISS_AFTER_MS,
-            alarmPi(context, ACTION_MISS, KIND_MED, m.id, date, minute, "med_mis_${m.id}")
+        // Không phản hồi: 30 phút sau nhắc lần 1, 60 phút sau nhắc lần 2 và ghi "Bỏ lỡ"
+        if (scheduleNudge) scheduleNudgeStep(context, m.id, date, minute, 1)
+    }
+
+    private fun stepOffset(step: Int): Long = when (step) {
+        1 -> NUDGE1_MS
+        2 -> NUDGE2_MS
+        else -> MISS_AFTER_MS
+    }
+
+    /** Đặt mốc [step] vào giờ uống + 30 / 50 / 60 phút (nếu đã quá giờ thì chạy sau 1 giây). */
+    private fun scheduleNudgeStep(context: Context, id: String, date: String, minute: Int, step: Int) {
+        val at = maxOf(millisAt(date, minute) + stepOffset(step), System.currentTimeMillis() + 1000L)
+        scheduleAt(context, at, nudge(context, id, date, minute, step))
+    }
+
+    private fun missedText(m: MedItem, minute: Int) = "Bạn đã bỏ lỡ cữ ${m.name} vào lúc ${BillHelper.timeLabel(minute)}! Uống ngay nhé!"
+
+    /** Nhắc lần 1 và lần 2: vẫn có nút Đã uống / Báo lại / Bỏ qua. Nếu đã bật báo thức thì kêu như báo thức. */
+    private fun showNudge(context: Context, m: MedItem, date: String, minute: Int) {
+        postReminder(
+            context, KIND_MED, m.id, date, minute,
+            title = "Bỏ lỡ cữ ${m.name}",
+            text = missedText(m, minute),
+            ringing = m.alarm,
+            positiveLabel = "Đã uống", positiveAction = ACTION_TAKEN,
+            laterLabel = "Báo lại 10 phút", laterAction = ACTION_SNOOZE,
+            skipLabel = "Bỏ qua", skipAction = ACTION_SKIP
         )
+    }
+
+    /** Sau khởi động lại máy: đặt lại lần nhắc còn dang dở của các liều hôm nay chưa uống. */
+    private fun reschedulePendingNudges(context: Context) {
+        val today = today()
+        val now = System.currentTimeMillis()
+        val logs = loadLogs(context).filter { it.date == today }
+        loadAll(context).forEach { m ->
+            if (!isActiveOn(m, today)) return@forEach
+            m.times.forEach { t ->
+                val at = millisAt(today, t)
+                if (now < at || now >= at + MISS_AFTER_MS || logOf(logs, m.id, today, t) != null) return@forEach
+                scheduleNudgeStep(context, m.id, today, t, if (now < at + NUDGE1_MS) 1 else if (now < at + NUDGE2_MS) 2 else 3)
+            }
+        }
     }
 
     // ------------------------------------------------------------------ receiver
@@ -859,7 +922,7 @@ object MedHelper {
                         isActiveOn(m, date) && minute in m.times &&
                         logOf(loadLogs(context), id, date, minute) == null
                     ) {
-                        showMedReminder(context, m, date, minute)
+                        showMedReminder(context, m, date, minute, scheduleNudge = action == ACTION_TRIGGER)
                     }
                     if (action == ACTION_TRIGGER) schedule(context, m)
                 } else {
@@ -871,6 +934,27 @@ object MedHelper {
             ACTION_SNOOZE -> {
                 cancelNotification(context, id)
                 scheduleAt(context, System.currentTimeMillis() + SNOOZE_MS, snooze(context, KIND_MED, id, date, minute))
+            }
+            ACTION_NUDGE -> {
+                if (kind != KIND_MED || id.isEmpty() || !BillHelper.isValidDateKey(date)) return
+                val m = loadAll(context).firstOrNull { it.id == id } ?: return
+                if (!isActiveOn(m, date) || minute !in m.times) return
+                if (logOf(loadLogs(context), id, date, minute) != null) return
+                when (intent.getIntExtra(EXTRA_STEP, 1)) {
+                    1 -> {
+                        showNudge(context, m, date, minute)
+                        scheduleNudgeStep(context, id, date, minute, 2)
+                    }
+                    2 -> {
+                        showNudge(context, m, date, minute)
+                        scheduleNudgeStep(context, id, date, minute, 3)
+                    }
+                    else -> {
+                        // Đủ 2 lần nhắc mà vẫn chưa bấm: ghi "Bỏ lỡ", tắt thông báo, không nhắc nữa
+                        setDose(context, id, date, minute, STATUS_MISSED, onlyIfNone = true)
+                        cancelNotification(context, id)
+                    }
+                }
             }
             ACTION_MISS -> {
                 if (date.isNotEmpty() && BillHelper.isValidDateKey(date)) {
