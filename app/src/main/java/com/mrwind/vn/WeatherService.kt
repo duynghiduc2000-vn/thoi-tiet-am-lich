@@ -40,7 +40,9 @@ data class DailyForecastItem(
     val weatherCode: Int,
     val maxTemp: String,
     val minTemp: String,
-    val description: String
+    val description: String,
+    /** Xác suất mưa cao nhất trong ngày (%), -1 nếu nguồn dữ liệu không có. */
+    val rainChance: Int = -1
 )
 
 object WeatherService {
@@ -70,11 +72,13 @@ object WeatherService {
     }
 
     private fun saveSevenDaysToPrefs(context: Context, dailyItems: List<DailyForecastItem>) {
+        // % mưa của hôm nay (hôm nay không nằm trong danh sách 7 ngày tới) cho widget Lịch 4x1 chế độ thời tiết
+        dailyItems.firstOrNull()?.let { AppPrefs.saveTodayRainChance(context, it.rainChance) }
         if (dailyItems.size <= 1) return
         val sevenNext = dailyItems.drop(1).take(7).map { day ->
             val icon = weatherEmojiForWidgetCode(day.weatherCode)
-            // Phần thứ 3 = nhiệt độ cao của ngày (widget Mr.Wind dùng). Các chỗ đọc cũ chỉ lấy 2 phần đầu nên không ảnh hưởng.
-            "${day.dateLabel}|$icon|${day.maxTemp}"
+            // "dd/MM|icon|cao|thấp|%mưa". Phần 3 (cao) là Mr.Wind dùng; các chỗ đọc cũ chỉ lấy tối đa 3 phần đầu nên không ảnh hưởng.
+            "${day.dateLabel}|$icon|${day.maxTemp}|${day.minTemp}|${day.rainChance}"
         }
         if (sevenNext.isNotEmpty()) {
             AppPrefs.saveNextSevenDaysForecast(context, sevenNext)
@@ -500,12 +504,54 @@ object WeatherService {
         return null
     }
 
+    /** % mưa cao nhất mỗi ngày, tính từ hourly.precipitation_probability (theo thứ tự ngày của daily.time). -1 = không có. */
+    private fun rainMaxFromHourly(daily: JSONObject?, hourly: JSONObject?): List<Int> {
+        val days = daily?.optJSONArray("time") ?: return emptyList()
+        val hTimes = hourly?.optJSONArray("time")
+        val hPops = hourly?.optJSONArray("precipitation_probability")
+        val out = MutableList(days.length()) { -1 }
+        if (hTimes == null || hPops == null) return out
+        val dayIndex = HashMap<String, Int>()
+        for (i in 0 until days.length()) dayIndex[days.optString(i, "")] = i
+        for (h in 0 until minOf(hTimes.length(), hPops.length())) {
+            if (hPops.isNull(h)) continue
+            val idx = dayIndex[hTimes.optString(h, "").take(10)] ?: continue
+            out[idx] = maxOf(out[idx], hPops.optInt(h, -1))
+        }
+        return out
+    }
+
+    /** Chỉ xin % mưa theo ngày ở chế độ Tự động (không chọn mô hình). Lỗi / không có -> danh sách toàn -1. */
+    private fun fetchAutoDailyRain(lat: Double, lon: Double, days: Int): List<Int> {
+        return try {
+            val urlStr = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+                "&daily=precipitation_probability_max&timezone=Asia%2FBangkok&forecast_days=$days"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10000
+                readTimeout = 10000
+            }
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                return emptyList()
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val arr = JSONObject(body).optJSONObject("daily")?.optJSONArray("precipitation_probability_max")
+                ?: return emptyList()
+            List(arr.length()) { if (arr.isNull(it)) -1 else arr.optInt(it, -1) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private fun parseDailyForecastItems(daily: JSONObject?): List<DailyForecastItem> {
         if (daily == null) return emptyList()
         val times = daily.optJSONArray("time") ?: return emptyList()
         val codes = daily.optJSONArray("weather_code")
         val maxArr = daily.optJSONArray("temperature_2m_max")
         val minArr = daily.optJSONArray("temperature_2m_min")
+        val rainArr = daily.optJSONArray("precipitation_probability_max")
 
         val vnTz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = vnTz }
@@ -535,7 +581,8 @@ object WeatherService {
                     weatherCode = code,
                     maxTemp = maxStr,
                     minTemp = minStr,
-                    description = describeWeatherCode(code)
+                    description = describeWeatherCode(code),
+                    rainChance = rainArr?.let { if (it.isNull(i)) -1 else it.optInt(i, -1) } ?: -1
                 )
             )
         }
@@ -572,7 +619,7 @@ object WeatherService {
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
                     "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
                     "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,uv_index" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                     "&timezone=Asia%2FBangkok&forecast_days=$safeDays" +
                     (if (modelId.isNotEmpty()) "&models=$modelId" else "")
 
@@ -604,7 +651,16 @@ object WeatherService {
             val windNow = current.optDouble("wind_speed_10m", Double.NaN)
             val wCode = current.optInt("weather_code", 0)
 
-            val dailyItems = parseDailyForecastItems(daily)
+            var dailyItems = parseDailyForecastItems(daily)
+            // Một số nguồn/mô hình không có "xác suất mưa theo ngày" (trả về null). Khi đó thử lấy từ hourly cùng nguồn,
+            // vẫn không có thì hỏi thêm chế độ Tự động chỉ riêng % mưa. Không có thì để -1 (widget tự ẩn dòng mưa).
+            if (dailyItems.isNotEmpty() && dailyItems.all { it.rainChance < 0 }) {
+                var rains = rainMaxFromHourly(daily, hourly)
+                if (rains.all { it < 0 }) rains = fetchAutoDailyRain(lat, lon, safeDays)
+                if (rains.any { it >= 0 }) {
+                    dailyItems = dailyItems.mapIndexed { idx, it -> it.copy(rainChance = rains.getOrElse(idx) { -1 }) }
+                }
+            }
             val maxToday = daily?.optJSONArray("temperature_2m_max")?.optDouble(0, Double.NaN) ?: Double.NaN
             val minToday = daily?.optJSONArray("temperature_2m_min")?.optDouble(0, Double.NaN) ?: Double.NaN
 

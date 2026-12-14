@@ -261,9 +261,9 @@ internal fun WidgetStyle.supportsTwelveHour(): Boolean = this == WidgetStyle.CLA
 
 /**
  * Kiểu có nền RIÊNG, cố định (không có hai nút Nền / Trong suốt) nhưng VẪN có công tắc "Chữ tối".
- * Hiện chỉ có Gradient. Thêm kiểu tương tự = thêm một dòng ở đây.
+ * Hiện chưa có kiểu nào (Gradient đã bị xóa). Thêm kiểu tương tự = thêm điều kiện ở đây, vd `this == WidgetStyle.TEN_KIEU`.
  */
-internal fun WidgetStyle.hasFixedBackground(): Boolean = this == WidgetStyle.GRADIENT
+internal fun WidgetStyle.hasFixedBackground(): Boolean = false
 
 /**
  * Hai nút chọn nền của widget (Tối giản, Âm lịch): [solidLabel] | Trong suốt.

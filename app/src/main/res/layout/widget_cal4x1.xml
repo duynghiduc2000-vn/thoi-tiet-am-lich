@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Kiểu "Lịch 4x1" (chip tên "4x1"): 7 chip kính CN → T.7, cố định ngày; chip đậm hơn là hôm nay (di chuyển theo ngày).
      Mỗi chip: trên = thứ (nhỏ), giữa = ngày dương, dưới = ngày âm (mùng 1 / rằm màu vàng). Chủ nhật: thứ và số màu chủ đề.
-     Nút "Thời tiết" trong app: cùng 7 chip đổi thành dự báo 7 ngày (thứ / icon / nhiệt độ cao). Màu, cỡ chữ và nền chip đều do Cal4x1Renderer đặt.
+     Nút "Thời tiết" trong app: cùng 7 chip đổi thành dự báo 7 ngày (thứ / icon / nhiệt độ cao/thấp / % mưa). Màu, cỡ chữ và nền chip đều do Cal4x1Renderer đặt.
      Id chung: w_root (mở app). Không có w_clock / w_weather_block. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
@@ -62,6 +62,19 @@
                 android:textColor="#E8DDD9"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_1_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
         <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
         <ImageView
@@ -121,6 +134,19 @@
                 android:textColor="#E8DDD9"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_2_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
         <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
         <ImageView
@@ -180,6 +206,19 @@
                 android:textColor="#E8DDD9"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_3_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
         <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
         <ImageView
@@ -239,6 +278,19 @@
                 android:textColor="#E8DDD9"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_4_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
         <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
         <ImageView
@@ -298,6 +350,19 @@
                 android:textColor="#E8DDD9"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_5_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
         <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
         <ImageView
@@ -357,6 +422,19 @@
                 android:textColor="#E8DDD9"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_6_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
         <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
         <ImageView
@@ -416,6 +494,19 @@
                 android:textColor="#E8DDD9"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_7_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
         <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
         <ImageView

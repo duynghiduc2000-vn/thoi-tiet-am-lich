@@ -406,19 +406,6 @@
                 android:resource="@xml/widget_weather_info" />
         </receiver>
 
-        <!-- Widget kiểu "Gradient" -->
-        <receiver
-            android:name=".GradientWidget"
-            android:label="Gradient"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_gradient_info" />
-        </receiver>
-
         <!-- Widget kiểu "Tranh" -->
         <receiver
             android:name=".PaintingWidget"
