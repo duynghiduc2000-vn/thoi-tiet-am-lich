@@ -581,6 +581,9 @@ internal fun MedDialog(
 
     var showStartPick by remember { mutableStateOf(false) }
     var showLowPick by remember { mutableStateOf(false) }
+    var showTimingPick by remember { mutableStateOf(false) }
+    var showCoursePick by remember { mutableStateOf(false) }
+    var showCourseCustom by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
 
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
@@ -610,6 +613,8 @@ internal fun MedDialog(
             alarm = alarm,
             createdAt = editing?.createdAt ?: System.currentTimeMillis()
         )
+        if (item.name !in MedHelper.NAME_SUGGESTIONS) MedHelper.addSaved(ctx, MedHelper.LIST_MED_NAMES, item.name)
+        if (item.unit !in MedHelper.UNIT_SUGGESTIONS) MedHelper.addSaved(ctx, MedHelper.LIST_UNITS, item.unit)
         if (editing == null) {
             if (!MedHelper.add(ctx, item)) { toast("Đã đạt tối đa ${MedHelper.MAX_ITEMS} loại thuốc"); return }
         } else {
@@ -629,21 +634,11 @@ internal fun MedDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 FieldLabel("Tên thuốc", palette)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    MedHelper.NAME_SUGGESTIONS.forEach { s ->
-                        KindChip(s, name.trim() == s, palette, accent, compact = true) { name = s }
-                    }
-                }
-                GlassInputField(
-                    value = name,
-                    onValueChange = { name = it.take(MedHelper.MAX_NAME_LEN) },
-                    accentColor = accent, palette = palette, inPopup = true, cornerRadius = 18.dp, singleLine = true,
-                    placeholder = { Text("Nhập tên thuốc (ví dụ Amoxicillin 500mg)", color = palette.popupTextSecondary) },
-                    modifier = Modifier.fillMaxWidth()
+                ComboField(
+                    value = name, onValueChange = { name = it.take(MedHelper.MAX_NAME_LEN) },
+                    placeholder = "Chọn hoặc nhập tên thuốc", pickerTitle = "Chọn tên thuốc",
+                    defaults = MedHelper.NAME_SUGGESTIONS, listKey = MedHelper.LIST_MED_NAMES,
+                    palette = palette, accent = accent, modifier = Modifier.fillMaxWidth()
                 )
 
                 FieldLabel("Liều mỗi lần uống", palette)
@@ -655,25 +650,15 @@ internal fun MedDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
                     )
-                    GlassInputField(
-                        value = unit,
-                        onValueChange = { unit = it.take(MedHelper.MAX_UNIT_LEN) },
-                        accentColor = accent, palette = palette, inPopup = true, cornerRadius = 18.dp, singleLine = true,
-                        modifier = Modifier.weight(1f)
+                    ComboField(
+                        value = unit, onValueChange = { unit = it.take(MedHelper.MAX_UNIT_LEN) },
+                        placeholder = "Đơn vị", pickerTitle = "Chọn đơn vị",
+                        defaults = MedHelper.UNIT_SUGGESTIONS, listKey = MedHelper.LIST_UNITS,
+                        palette = palette, accent = accent, modifier = Modifier.weight(1f)
                     )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MedHelper.UNIT_SUGGESTIONS.forEach { s ->
-                        KindChip(s, unit.trim() == s, palette, accent, compact = true) { unit = s }
-                    }
-                }
 
-                FieldLabel("Cách dùng", palette)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(0 to "Lúc nào cũng được", 1 to "Trước ăn", 2 to "Sau ăn", 3 to "Cùng bữa ăn").forEach { (v, label) ->
-                        KindChip(label, timing == v, palette, accent, compact = true) { timing = v }
-                    }
-                }
+                SelectRow("Cách dùng", timingFull(timing), palette, accent) { showTimingPick = true }
 
                 FieldLabel("Giờ uống", palette)
                 TimesEditor(times, MedHelper.MAX_TIMES, 1, palette, accent) { times = it }
@@ -688,13 +673,7 @@ internal fun MedDialog(
 
                 SelectRow("Ngày bắt đầu", BillHelper.displayDate(startKey), palette, accent) { showStartPick = true }
 
-                FieldLabel("Thời gian dùng", palette)
-                val courseOptions = (MedHelper.COURSE_OPTIONS + courseDays).distinct().sorted()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    courseOptions.forEach { d ->
-                        KindChip(MedHelper.courseLabel(d), courseDays == d, palette, accent, compact = true) { courseDays = d }
-                    }
-                }
+                SelectRow("Thời gian dùng", MedHelper.courseLabel(courseDays), palette, accent) { showCoursePick = true }
                 if (courseDays > 0) {
                     Text(
                         "Kết thúc ${BillHelper.displayDate(BillHelper.addDays(startKey, courseDays - 1))}. Hết liệu trình app tự ngừng nhắc.",
@@ -754,6 +733,36 @@ internal fun MedDialog(
                 }
             )
         }
+    }
+    if (showTimingPick) {
+        OptionPickerDialog(
+            title = "Cách dùng",
+            options = (0..3).map { timingFull(it) to (it == timing) },
+            palette = palette, accent = accent,
+            onPick = { i -> timing = i; showTimingPick = false },
+            onDismiss = { showTimingPick = false }
+        )
+    }
+    if (showCoursePick) {
+        val courseOptions = (MedHelper.COURSE_OPTIONS + courseDays).distinct().sorted()
+        OptionPickerDialog(
+            title = "Thời gian dùng",
+            options = courseOptions.map { MedHelper.courseLabel(it) to (it == courseDays) } + ("Số ngày khác…" to false),
+            palette = palette, accent = accent,
+            onPick = { i ->
+                showCoursePick = false
+                if (i < courseOptions.size) courseDays = courseOptions[i] else showCourseCustom = true
+            },
+            onDismiss = { showCoursePick = false }
+        )
+    }
+    if (showCourseCustom) {
+        NumberInputDialog(
+            title = "Số ngày dùng", hint = "Ví dụ 21", initial = if (courseDays > 0) courseDays.toString() else "",
+            maxDigits = 3, max = 365, palette = palette, accent = accent,
+            onConfirm = { courseDays = it; showCourseCustom = false },
+            onDismiss = { showCourseCustom = false }
+        )
     }
     if (showLowPick) {
         OptionPickerDialog(
@@ -816,6 +825,7 @@ internal fun HabitDialog(
             alarm = alarm,
             createdAt = editing?.createdAt ?: System.currentTimeMillis()
         )
+        if (item.name !in HabitHelper.NAME_SUGGESTIONS) MedHelper.addSaved(ctx, MedHelper.LIST_HABIT_NAMES, item.name)
         if (editing == null) {
             if (!HabitHelper.add(ctx, item)) { toast("Đã đạt tối đa ${HabitHelper.MAX_ITEMS} thói quen"); return }
         } else {
@@ -835,17 +845,11 @@ internal fun HabitDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 FieldLabel("Tên thói quen", palette)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    HabitHelper.NAME_SUGGESTIONS.forEach { s ->
-                        KindChip(s, name.trim() == s, palette, accent, compact = true) { name = s }
-                    }
-                }
-                GlassInputField(
-                    value = name,
-                    onValueChange = { name = it.take(HabitHelper.MAX_NAME_LEN) },
-                    accentColor = accent, palette = palette, inPopup = true, cornerRadius = 18.dp, singleLine = true,
-                    placeholder = { Text("Hoặc nhập thói quen khác", color = palette.popupTextSecondary) },
-                    modifier = Modifier.fillMaxWidth()
+                ComboField(
+                    value = name, onValueChange = { name = it.take(HabitHelper.MAX_NAME_LEN) },
+                    placeholder = "Chọn hoặc nhập tên thói quen", pickerTitle = "Chọn thói quen",
+                    defaults = HabitHelper.NAME_SUGGESTIONS, listKey = MedHelper.LIST_HABIT_NAMES,
+                    palette = palette, accent = accent, modifier = Modifier.fillMaxWidth()
                 )
 
                 FieldLabel("Cách tính", palette)
@@ -1028,6 +1032,150 @@ internal fun MedStatsDialog(palette: AdaptivePalette, accent: Color, onDismiss: 
             }
             Spacer(Modifier.height(12.dp))
             GlassPopupButton("Đóng", onDismiss, palette, accent, Modifier.fillMaxWidth(), filled = false)
+        }
+    }
+}
+
+// --------------------------------------------------------------------------- ô nhập kèm danh sách xổ
+
+private fun timingFull(t: Int): String = when (t) {
+    1 -> "Trước ăn"
+    2 -> "Sau ăn"
+    3 -> "Cùng bữa ăn"
+    else -> "Lúc nào cũng được"
+}
+
+/**
+ * Ô nhập có mũi tên ▾: bấm mũi tên mở danh sách (gợi ý có sẵn + các mục bạn từng nhập), chọn để điền vào ô.
+ * Mục tự thêm có nút ✕ để xóa khỏi danh sách. Tên mới nhập sẽ được nhớ khi lưu (xem hàm save của hộp thoại).
+ */
+@Composable
+private fun ComboField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    pickerTitle: String,
+    defaults: List<String>,
+    listKey: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(MedHelper.loadSaved(ctx, listKey)) }
+
+    GlassInputField(
+        value = value,
+        onValueChange = onValueChange,
+        accentColor = accent, palette = palette, inPopup = true, cornerRadius = 18.dp, singleLine = true,
+        placeholder = { Text(placeholder, color = palette.popupTextSecondary, maxLines = 1) },
+        trailingIcon = {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable {
+                    saved = MedHelper.loadSaved(ctx, listKey)
+                    open = true
+                },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("▾", color = palette.popupTextPrimary, fontSize = 18.sp)
+            }
+        },
+        modifier = modifier
+    )
+
+    if (open) {
+        val all = defaults + saved.filter { it !in defaults }
+        LiquidGlassDialog(palette = palette, onDismissRequest = { open = false }) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp)) {
+                Text(
+                    pickerTitle, color = palette.popupTextPrimary, fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    all.forEach { item ->
+                        val selected = item.equals(value.trim(), ignoreCase = true)
+                        val removable = item in saved && item !in defaults
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) accent.copy(alpha = 0.16f) else Color.Transparent)
+                                .clickable { onValueChange(item); open = false }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                item,
+                                color = if (selected) accent else palette.popupTextPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (removable) {
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape).clickable {
+                                        MedHelper.removeSaved(ctx, listKey, item)
+                                        saved = MedHelper.loadSaved(ctx, listKey)
+                                    },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("✕", color = palette.popupTextSecondary, fontSize = 15.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Gõ tên mới vào ô rồi lưu, tên đó sẽ tự có trong danh sách này.",
+                    color = palette.popupTextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                GlassPopupButton("Đóng", { open = false }, palette, accent, Modifier.fillMaxWidth(), filled = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumberInputDialog(
+    title: String,
+    hint: String,
+    initial: String,
+    maxDigits: Int,
+    max: Int,
+    palette: AdaptivePalette,
+    accent: Color,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf(initial) }
+    LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
+        Column(Modifier.padding(20.dp)) {
+            Text(
+                title, color = palette.popupTextPrimary, fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            GlassInputField(
+                value = text,
+                onValueChange = { text = it.filter { c -> c.isDigit() }.take(maxDigits) },
+                accentColor = accent, palette = palette, inPopup = true, cornerRadius = 18.dp, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                placeholder = { Text(hint, color = palette.popupTextSecondary) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                GlassPopupButton("Hủy", onDismiss, palette, accent, Modifier.weight(1f), filled = false)
+                GlassPopupButton(
+                    "Chọn",
+                    { val n = text.toIntOrNull(); if (n != null && n in 1..max) onConfirm(n) },
+                    palette, accent, Modifier.weight(1f)
+                )
+            }
         }
     }
 }

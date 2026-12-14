@@ -94,7 +94,9 @@ data class MedBackup(
     val meds: List<MedItem>,
     val habits: List<HabitItem>,
     val doseLogs: List<DoseLog>,
-    val habitLogs: Map<String, Int>
+    val habitLogs: Map<String, Int>,
+    /** Danh sách tên thuốc / đơn vị / tên thói quen người dùng tự thêm. null = file sao lưu cũ không có mục này. */
+    val savedLists: Map<String, List<String>>? = null
 )
 
 object MedHelper {
@@ -192,6 +194,38 @@ object MedHelper {
     fun courseLabel(days: Int): String = if (days <= 0) "Liên tục" else "$days ngày"
 
     fun newId(): String = UUID.randomUUID().toString()
+
+    // ------------------------------------------------------------------ danh sách tên / đơn vị người dùng tự thêm
+
+    const val LIST_MED_NAMES = "med_saved_names_json"
+    const val LIST_UNITS = "med_saved_units_json"
+    const val LIST_HABIT_NAMES = "habit_saved_names_json"
+    private const val MAX_SAVED = 40
+    private val SAVED_KEYS = listOf(LIST_MED_NAMES, LIST_UNITS, LIST_HABIT_NAMES)
+
+    fun loadSaved(context: Context, listKey: String): List<String> = try {
+        val a = JSONArray(prefs(context).getString(listKey, "[]") ?: "[]")
+        (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun writeSaved(context: Context, listKey: String, list: List<String>) {
+        prefs(context).edit().putString(listKey, JSONArray(list).toString()).apply()
+    }
+
+    /** Tên / đơn vị mới người dùng nhập sẽ được nhớ để chọn lại lần sau. */
+    fun addSaved(context: Context, listKey: String, value: String) {
+        val v = value.trim().take(MAX_NAME_LEN)
+        if (v.isEmpty()) return
+        val cur = loadSaved(context, listKey)
+        if (cur.any { it.equals(v, ignoreCase = true) }) return
+        writeSaved(context, listKey, (cur + v).takeLast(MAX_SAVED))
+    }
+
+    fun removeSaved(context: Context, listKey: String, value: String) {
+        writeSaved(context, listKey, loadSaved(context, listKey).filter { it != value })
+    }
 
     // ------------------------------------------------------------------ lịch uống
 
@@ -375,6 +409,9 @@ object MedHelper {
         .put("doseLogs", doseLogsToJson(loadLogs(context)))
         .put("habits", HabitHelper.toJsonArray(HabitHelper.loadAll(context)))
         .put("habitLogs", HabitHelper.logsToJson(HabitHelper.loadLogs(context)))
+        .put("savedLists", JSONObject().also { o ->
+            SAVED_KEYS.forEach { k -> o.put(k, JSONArray(loadSaved(context, k))) }
+        })
 
     /** null = file sao lưu cũ không có mục này (giữ nguyên dữ liệu trên máy). */
     fun parseBackup(o: JSONObject?): MedBackup? {
@@ -383,7 +420,21 @@ object MedHelper {
             meds = parseJsonArray(o.optJSONArray("meds")),
             habits = HabitHelper.parseJsonArray(o.optJSONArray("habits")),
             doseLogs = parseDoseLogs(o.optJSONArray("doseLogs")),
-            habitLogs = HabitHelper.parseLogs(o.optJSONObject("habitLogs"))
+            habitLogs = HabitHelper.parseLogs(o.optJSONObject("habitLogs")),
+            savedLists = o.optJSONObject("savedLists")?.let { sl ->
+                SAVED_KEYS.associateWith { k ->
+                    val a = sl.optJSONArray(k)
+                    val out = ArrayList<String>()
+                    if (a != null) {
+                        for (i in 0 until a.length()) {
+                            if (out.size >= MAX_SAVED) break
+                            val v = a.optString(i).trim().take(MAX_NAME_LEN)
+                            if (v.isNotEmpty() && out.none { it.equals(v, ignoreCase = true) }) out.add(v)
+                        }
+                    }
+                    out as List<String>
+                }
+            }
         )
     }
 
@@ -394,6 +445,7 @@ object MedHelper {
         saveAll(context, b.meds)
         saveLogs(context, b.doseLogs)
         HabitHelper.replaceData(context, b.habits, b.habitLogs)
+        b.savedLists?.forEach { (k, v) -> writeSaved(context, k, v) }
         prefs(context).edit().commit()
         rescheduleAll(context)
     }
