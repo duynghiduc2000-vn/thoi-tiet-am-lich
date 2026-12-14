@@ -83,16 +83,24 @@ object Cal4x1Renderer : StyleRenderer {
         val today = trueCalendar(VN_TZ)
         val weatherMode = isWeatherMode(context)
 
-        // Chế độ lịch: tuần CN..T.7 chứa hôm nay (CN là ngày đầu tuần). Chế độ thời tiết: hôm nay + 6 ngày tới.
+        // Cả hai chế độ đều hiển thị tuần CN..T.7 chứa hôm nay (CN là ngày đầu tuần).
+        // Chế độ thời tiết: các ngày đã qua trong tuần không có dự báo nên chỉ hiện dấu "–".
         val todayDow = today.get(Calendar.DAY_OF_WEEK) - 1 // 0 = CN
-        val first = (today.clone() as Calendar).apply {
-            add(Calendar.DAY_OF_MONTH, if (weatherMode) 0 else -todayDow)
-        }
-        val todayIdx = if (weatherMode) 0 else todayDow
+        val first = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -todayDow) }
+        val todayIdx = todayDow
 
+        // Dự báo đã lưu dạng "dd/MM|icon|cao", tra theo ngày để khớp đúng cột trong tuần
         val saved = if (weatherMode) {
             try { AppPrefs.getNextSevenDaysForecast(context) } catch (_: Exception) { emptyList() }
         } else emptyList()
+        val forecastByDate = HashMap<Int, List<String>>()
+        for (entry in saved) {
+            val p = entry.split("|")
+            val dm = p.getOrNull(0)?.trim()?.split("/")
+            val dd = dm?.getOrNull(0)?.trim()?.toIntOrNull()
+            val mm = dm?.getOrNull(1)?.trim()?.toIntOrNull()
+            if (dd != null && mm != null) forecastByDate[mm * 100 + dd] = p
+        }
 
         for (i in 0..6) {
             val c = (first.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, i) }
@@ -134,15 +142,22 @@ object Cal4x1Renderer : StyleRenderer {
                     views.setTextColor(botIds[i], if (special) gold else secondary)
                 }
             } else {
-                // Giữa: icon thời tiết (hôm nay theo thời tiết hiện tại, các ngày sau theo dự báo đã lưu "dd/MM|icon|cao")
-                val parts = if (i == 0) null else saved.getOrNull(i - 1)?.split("|")
-                val icon = parts?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: d.emoji
+                // Giữa: icon thời tiết (hôm nay theo thời tiết hiện tại, các ngày sau theo dự báo đã lưu)
+                val isPast = i < todayIdx
+                val parts = if (i <= todayIdx) null
+                else forecastByDate[(c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)]
+                val icon = if (isPast) "–"
+                else parts?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: d.emoji
                 setMidSize(views, midIds[i], 17f)
                 views.setTextViewText(midIds[i], icon)
-                views.setTextColor(midIds[i], primary)
+                views.setTextColor(midIds[i], if (isPast) secondary else primary)
 
-                // Dưới: nhiệt độ cao (màu chủ đề). Chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
-                val hi = if (i == 0) d.maxTemp.trim() else parts?.getOrNull(2)?.trim().orEmpty()
+                // Dưới: nhiệt độ cao (màu chủ đề). Ngày đã qua / chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
+                val hi = when {
+                    isPast -> ""
+                    i == todayIdx -> d.maxTemp.trim()
+                    else -> parts?.getOrNull(2)?.trim().orEmpty()
+                }
                 val ok = hi.isNotEmpty() && !hi.contains("--")
                 views.setTextViewText(botIds[i], if (ok) hi else "")
                 views.setTextColor(botIds[i], accent)
