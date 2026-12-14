@@ -46,7 +46,6 @@ enum class WidgetStyle(
     WINDOW("Cửa sổ", "Ô cửa sổ vòm nhìn ra trời theo giờ và thời tiết", WindowWidget::class.java, 176),
     ARCH("Ô vòm", "Ba ô cửa vòm Sáng · Trưa · Chiều, buổi hiện tại viền màu chủ đề, giờ serif đậm, âm lịch, thời tiết", ArchWidget::class.java, 230),
     WEATHER("Thời tiết", "Nhiệt độ lớn, 7 ngày, ngày dông icon vàng", WeatherForecastWidget::class.java, 262),
-    GRADIENT("Gradient", "Nền gradient phối từ màu chủ đề, giờ lớn nét mảnh", GradientWidget::class.java, 250),
     PAINTING("Tranh", "Tranh núi non đổi theo giờ và thời tiết, chữ tự đổi màu", PaintingWidget::class.java, 250),
     NEON("Neon", "Thành phố neon về đêm, giờ phát sáng, trời đổi theo giờ và thời tiết", NeonWidget::class.java, 176),
     EVENT("Sự kiện", "Giờ serif, ngày âm, thời tiết và 3 sự kiện gần nhất còn bao nhiêu ngày", EventWidget::class.java, 230),
@@ -90,7 +89,6 @@ enum class WidgetStyle(
             TRONG_DONG2 -> TrongDong2Renderer
             CHIM_LAC -> ChimLacRenderer
             WEATHER -> WeatherRenderer
-            GRADIENT -> GradientRenderer
             PAINTING -> PaintingRenderer
             NEON -> NeonRenderer
             EVENT -> EventRenderer
@@ -222,7 +220,6 @@ class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
 class Vietnam2Widget : StyleWidgetProvider(WidgetStyle.VIETNAM2)
 class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
-class GradientWidget : StyleWidgetProvider(WidgetStyle.GRADIENT)
 class EventWidget : StyleWidgetProvider(WidgetStyle.EVENT)
 
 /** Widget "Sự kiện 2": tự vẽ lại khi đổi ngày / giờ / múi giờ để danh sách sự kiện đổi đúng lúc 0h. */
