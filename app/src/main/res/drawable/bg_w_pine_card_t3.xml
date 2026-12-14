@@ -4,7 +4,7 @@
      4 ánh sáng mép dưới, 5 viền ngoài duy nhất, 6 ánh sáng mềm sát mép trong (5 vòng mảnh nhạt dần, KHÔNG có vạch rời).
      Chữ khó đọc: tăng alpha lớp 1 (#1A -> #33). Kính trong hơn: giảm alpha lớp 1 và 2.
      Viền ngoài rõ/nhạt hơn: sửa alpha lớp 5. Bỏ ánh sáng mép trong: xóa lớp 6. -->
-<!-- Bản độ trong mức 3/4 của bg_w_pine_card (sinh tự động từ bản gốc, mức 2 = bản gốc). -->
+<!-- Bản độ trong mức 3/4 của bg_w_pine_card (sinh tự động từ bản gốc, mức 2 = bản gốc): đục theo hướng tối. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- 1. Nền tối nhẹ -->
@@ -20,8 +20,8 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#257FD6A8"
-                android:startColor="#1AFFFFFF" />
+                android:endColor="#197FD6A8"
+                android:startColor="#12FFFFFF" />
             <corners android:radius="30dp" />
         </shape>
     </item>

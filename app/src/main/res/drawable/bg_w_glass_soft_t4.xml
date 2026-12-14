@@ -4,13 +4,13 @@
      4 ánh sáng mép dưới, 5 viền ngoài duy nhất, 6 ánh sáng mềm sát mép trong (5 vòng mảnh nhạt dần, KHÔNG có vạch rời).
      Chữ khó đọc: tăng alpha lớp 1 (#1A -> #33). Kính trong hơn: giảm alpha lớp 1 và 2.
      Viền ngoài rõ/nhạt hơn: sửa alpha lớp 5. Bỏ ánh sáng mép trong: xóa lớp 6. -->
-<!-- Bản độ trong mức 4/4 của bg_w_glass_soft (sinh tự động từ bản gốc, mức 2 = bản gốc). -->
+<!-- Bản độ trong mức 4/4 của bg_w_glass_soft (sinh tự động từ bản gốc, mức 2 = bản gốc): đục theo hướng tối. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- 1. Nền tối nhẹ -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#75000000" />
+            <solid android:color="#B6000000" />
             <corners android:radius="28dp" />
         </shape>
     </item>
@@ -20,8 +20,8 @@
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:endColor="#5AFFFFFF"
-                android:startColor="#63FFFFFF" />
+                android:endColor="#0CFFFFFF"
+                android:startColor="#0DFFFFFF" />
             <corners android:radius="28dp" />
         </shape>
     </item>
