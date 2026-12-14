@@ -579,6 +579,14 @@ object ClassicRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_solar, d.solarLine)
         views.setTextViewText(R.id.w_lunar, "${d.lunarDay}/${d.lunarMonth} ÂL$lunarYear")
         views.setTextViewText(R.id.w_location, "📍 ${d.location}")
+        // Tên địa điểm và tình trạng thời tiết: màu chữ chính (đậm, rõ) thay vì màu phụ xám nhạt.
+        // Chữ tối chỉ khi người dùng đã bật "Chữ tối" lúc Trong suốt (cùng quy tắc với applyTextTone).
+        val darkText = WidgetBgPrefs.isToneTouched(context, WidgetStyle.CLASSIC) &&
+            WidgetBgPrefs.isTransparent(context, WidgetStyle.CLASSIC) &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.CLASSIC)
+        val strongText = if (darkText) TONE_DARK_PRIMARY else TONE_LIGHT_PRIMARY
+        views.setTextColor(R.id.w_location, strongText)
+        views.setTextColor(R.id.w_desc, strongText)
 
         // Cột 2: cao nhất, thấp nhất, độ ẩm
         views.setTextViewText(R.id.w_max, "↑ ${d.maxTemp.ifBlank { "--" }}")

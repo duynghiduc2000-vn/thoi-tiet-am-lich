@@ -31,6 +31,14 @@ object ChimLacRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, $date")
         val year = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
         views.setTextViewText(R.id.w_lunar_line, "Âm lịch: ${d.lunarDay}/${d.lunarMonth}$year")
+        // Tên địa điểm và tình trạng thời tiết: dùng màu chữ chính (đậm, rõ) thay vì màu phụ xám nhạt của applyTextTone.
+        // Chữ tối chỉ khi người dùng đã bật "Chữ tối" lúc Trong suốt (cùng quy tắc với applyTextTone).
+        val darkText = WidgetBgPrefs.isToneTouched(context, WidgetStyle.CHIM_LAC) &&
+            WidgetBgPrefs.isTransparent(context, WidgetStyle.CHIM_LAC) &&
+            WidgetBgPrefs.isDarkText(context, WidgetStyle.CHIM_LAC)
+        val strongText = if (darkText) 0xFF1C1B1F.toInt() else 0xFFFBF3EE.toInt()
+        views.setTextColor(R.id.w_loc, strongText)
+        views.setTextColor(R.id.w_desc, strongText)
         views.setTextViewText(R.id.w_loc, d.location.substringBefore(",").trim().ifEmpty { "Chưa có vị trí" })
         views.setTextViewText(R.id.w_emoji, d.emoji)
         views.setTextViewText(R.id.w_temp, d.temp)

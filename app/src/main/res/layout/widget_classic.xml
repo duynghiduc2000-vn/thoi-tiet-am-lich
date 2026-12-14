@@ -197,6 +197,7 @@
                 android:textSize="11dp" />
             <TextView
                 android:id="@+id/w_location"
+                android:fontFamily="sans-serif-medium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -305,6 +306,7 @@
             </LinearLayout>
             <TextView
                 android:id="@+id/w_desc"
+                android:fontFamily="sans-serif-medium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
