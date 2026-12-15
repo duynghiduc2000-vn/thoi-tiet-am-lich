@@ -36,6 +36,25 @@ data class TodoTaskItem(
         get() = String.format(Locale.getDefault(), "%02d:%02d", hour, minute)
 }
 
+/**
+ * Việc có chọn ngày hoặc lặp lại. Không nằm trong danh sách "hôm nay" mà được lưu riêng;
+ * tới ngày khớp thì app tự đổ vào danh sách hôm nay (lúc 00:00, lúc mở máy, lúc mở app).
+ * [weekDays] dùng giá trị Calendar.DAY_OF_WEEK (Chủ nhật = 1 ... Thứ bảy = 7), chỉ dùng khi lặp hằng tuần.
+ */
+data class TodoScheduledItem(
+    val id: String,
+    val hour: Int,
+    val minute: Int,
+    val title: String,
+    val startDate: String,
+    val repeat: String = TodoHelper.REPEAT_NONE,
+    val weekDays: List<Int> = emptyList(),
+    val lastApplied: String = ""
+) {
+    val timeFormatted: String
+        get() = String.format(Locale.getDefault(), "%02d:%02d", hour, minute)
+}
+
 object TodoHelper {
     private const val PREF_TODO = "mrwind_todo_prefs"
     private const val KEY_DATE = "todo_date_key"
@@ -48,7 +67,11 @@ object TodoHelper {
     private const val ALARM_RING_TIMEOUT_MS = 2 * 60 * 1000L   // tự ngừng kêu sau 2 phút nếu không ai bấm
     private const val SNOOZE_MS = 5 * 60 * 1000L               // "Báo lại" sau 5 phút
 
-    const val MAX_TASKS_PER_DAY = 10
+    private const val KEY_SCHEDULED = "todo_scheduled_json"
+    const val REPEAT_NONE = "NONE"
+    const val REPEAT_DAILY = "DAILY"
+    const val REPEAT_WEEKLY = "WEEKLY"
+    const val REPEAT_MONTHLY = "MONTHLY"
     const val ACTION_TRIGGER_TASK = "com.mrwind.vn.ACTION_TRIGGER_TASK"
     const val ACTION_DAILY_RESET = "com.mrwind.vn.ACTION_DAILY_RESET"
     const val EXTRA_TASK_ID = "extra_task_id"
@@ -92,19 +115,155 @@ object TodoHelper {
         }
     }
 
+    @Synchronized
     fun ensureCurrentDayOrReset(context: Context): List<TodoTaskItem> {
         val currentKey = todayKey()
         val savedKey = prefs(context).getString(KEY_DATE, "") ?: ""
         if (savedKey != currentKey) {
+            // Sang ngày mới: xóa việc cũ, rồi tự thêm các việc đã lên lịch / lặp lại khớp với hôm nay
+            val fresh = applyScheduledToToday(context, emptyList())
             prefs(context).edit()
                 .putString(KEY_DATE, currentKey)
-                .putString(KEY_TASKS, "[]")
+                .putString(KEY_TASKS, tasksToJson(fresh))
                 .remove(KEY_PENDING_POPUP_ID)
                 .apply()
             scheduleMidnightReset(context)
-            return emptyList()
+            if (fresh.isNotEmpty()) {
+                scheduleAllTodayAlarms(context, fresh)
+                TodoWidgetData.refreshWidgets(context)
+            }
+            return fresh
         }
         return loadRawTasks(context)
+    }
+
+    // ---------- Việc có chọn ngày / lặp lại ----------
+
+    fun dateKeyPlusDays(days: Int): String {
+        val cal = trueCalendar(tz())
+        cal.add(Calendar.DAY_OF_MONTH, days)
+        return todayKey(cal)
+    }
+
+    private fun calOfKey(key: String): Calendar {
+        val y = key.substring(0, 4).toIntOrNull() ?: 1970
+        val m = key.substring(5, 7).toIntOrNull() ?: 1
+        val d = key.substring(8, 10).toIntOrNull() ?: 1
+        return Calendar.getInstance(tz()).apply { clear(); set(y, m - 1, d) }
+    }
+
+    /** Thứ của một ngày dạng Calendar.DAY_OF_WEEK (Chủ nhật = 1). */
+    fun dayOfWeekOf(key: String): Int = calOfKey(key).get(Calendar.DAY_OF_WEEK)
+
+    fun matchesDate(item: TodoScheduledItem, key: String): Boolean {
+        if (key < item.startDate) return false
+        return when (item.repeat) {
+            REPEAT_DAILY -> true
+            REPEAT_WEEKLY -> {
+                val days = item.weekDays.ifEmpty { listOf(dayOfWeekOf(item.startDate)) }
+                dayOfWeekOf(key) in days
+            }
+            REPEAT_MONTHLY -> {
+                val startDay = calOfKey(item.startDate).get(Calendar.DAY_OF_MONTH)
+                val c = calOfKey(key)
+                val dom = c.get(Calendar.DAY_OF_MONTH)
+                val last = c.getActualMaximum(Calendar.DAY_OF_MONTH)
+                dom == startDay || (startDay > last && dom == last)
+            }
+            else -> key == item.startDate
+        }
+    }
+
+    fun loadScheduled(context: Context): List<TodoScheduledItem> {
+        val raw = prefs(context).getString(KEY_SCHEDULED, "[]") ?: "[]"
+        val out = mutableListOf<TodoScheduledItem>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val wd = mutableListOf<Int>()
+                o.optJSONArray("weekDays")?.let { a -> for (j in 0 until a.length()) wd.add(a.optInt(j)) }
+                out.add(
+                    TodoScheduledItem(
+                        id = o.optString("id"),
+                        hour = o.optInt("hour", 8),
+                        minute = o.optInt("minute", 0),
+                        title = o.optString("title", ""),
+                        startDate = o.optString("startDate", todayKey()),
+                        repeat = o.optString("repeat", REPEAT_NONE),
+                        weekDays = wd,
+                        lastApplied = o.optString("lastApplied", "")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private fun saveScheduled(context: Context, items: List<TodoScheduledItem>) {
+        val arr = JSONArray()
+        items.forEach { s ->
+            val o = JSONObject()
+            o.put("id", s.id)
+            o.put("hour", s.hour)
+            o.put("minute", s.minute)
+            o.put("title", s.title)
+            o.put("startDate", s.startDate)
+            o.put("repeat", s.repeat)
+            o.put("weekDays", JSONArray(s.weekDays))
+            o.put("lastApplied", s.lastApplied)
+            arr.put(o)
+        }
+        prefs(context).edit().putString(KEY_SCHEDULED, arr.toString()).commit()
+    }
+
+    /**
+     * Thêm các việc đã lên lịch khớp với hôm nay vào [base]. Mỗi việc chỉ được thêm 1 lần/ngày
+     * (nhờ lastApplied và id cố định theo ngày), nên xóa việc hôm nay đi thì không bị thêm lại.
+     * Việc không lặp: thêm xong là xóa khỏi danh sách lên lịch. Việc không lặp đã quá ngày thì bỏ.
+     */
+    private fun applyScheduledToToday(context: Context, base: List<TodoTaskItem>): List<TodoTaskItem> {
+        val scheduled = loadScheduled(context)
+        if (scheduled.isEmpty()) return base
+        val today = todayKey()
+        val out = base.toMutableList()
+        val keep = mutableListOf<TodoScheduledItem>()
+        var changed = false
+        for (s in scheduled) {
+            if (matchesDate(s, today) && s.lastApplied != today) {
+                val tid = "sch_${s.id}_$today"
+                if (out.none { it.id == tid }) {
+                    out.add(TodoTaskItem(id = tid, hour = s.hour, minute = s.minute, title = s.title))
+                }
+                changed = true
+                if (s.repeat != REPEAT_NONE) keep.add(s.copy(lastApplied = today))
+            } else if (s.repeat == REPEAT_NONE && s.startDate < today) {
+                changed = true
+            } else {
+                keep.add(s)
+            }
+        }
+        if (changed) saveScheduled(context, keep)
+        return out.sortedWith(compareBy({ it.hour }, { it.minute }))
+    }
+
+    /** Thêm một việc có chọn ngày / lặp lại. Nếu khớp hôm nay thì vào luôn danh sách hôm nay. Trả về danh sách hôm nay. */
+    @Synchronized
+    fun addScheduledItem(context: Context, item: TodoScheduledItem): List<TodoTaskItem> {
+        saveScheduled(context, loadScheduled(context) + item)
+        val today = ensureCurrentDayOrReset(context)
+        val merged = applyScheduledToToday(context, today)
+        if (merged != today) {
+            saveTasks(context, merged, commitNow = true)
+            scheduleAllTodayAlarms(context, merged)
+        }
+        return merged
+    }
+
+    @Synchronized
+    fun deleteScheduledItem(context: Context, id: String) {
+        saveScheduled(context, loadScheduled(context).filterNot { it.id == id })
     }
 
     /** Việc của HÔM NAY, chỉ đọc (không reset, không ghi gì): dùng cho widget. Sang ngày mới mà chưa reset thì trả về rỗng. */
@@ -134,9 +293,9 @@ object TodoHelper {
         return out
     }
 
-    fun saveTasks(context: Context, tasks: List<TodoTaskItem>, commitNow: Boolean = false) {
+    private fun tasksToJson(tasks: List<TodoTaskItem>): String {
         val arr = JSONArray()
-        tasks.take(MAX_TASKS_PER_DAY).forEach { item ->
+        tasks.forEach { item ->
             val obj = JSONObject()
             obj.put("id", item.id)
             obj.put("hour", item.hour)
@@ -146,9 +305,13 @@ object TodoHelper {
             obj.put("triggeredToday", item.triggeredToday)
             arr.put(obj)
         }
+        return arr.toString()
+    }
+
+    fun saveTasks(context: Context, tasks: List<TodoTaskItem>, commitNow: Boolean = false) {
         val editor = prefs(context).edit()
             .putString(KEY_DATE, todayKey())
-            .putString(KEY_TASKS, arr.toString())
+            .putString(KEY_TASKS, tasksToJson(tasks))
         if (commitNow) editor.commit() else editor.apply()
         TodoWidgetData.refreshWidgets(context) // widget đang ở chế độ Việc cần làm: thêm / sửa / xong / bỏ qua / tới giờ đều vẽ lại
     }
@@ -497,8 +660,10 @@ object TodoHelper {
         val appCtx = context.applicationContext
         when (intent.action) {
             ACTION_DAILY_RESET -> {
-                clearAllTasksForToday(appCtx)
-                scheduleMidnightReset(appCtx)
+                // Qua 00:00: xóa việc cũ, tự thêm việc lên lịch / lặp lại của hôm nay và đặt báo thức cho chúng
+                val tasks = ensureCurrentDayOrReset(appCtx)
+                scheduleAllTodayAlarms(appCtx, tasks)
+                TodoWidgetData.refreshWidgets(appCtx)
             }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,

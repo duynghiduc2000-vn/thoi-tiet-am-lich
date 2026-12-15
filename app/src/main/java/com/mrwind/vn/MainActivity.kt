@@ -11380,6 +11380,12 @@ fun ThoiTietAmLichApp() {
     var todoTitleInput by remember { mutableStateOf("") }
     var todoError by remember { mutableStateOf<String?>(null) }
     var activeTodoPopup by remember { mutableStateOf<TodoTaskItem?>(null) }
+    var todoScheduled by remember { mutableStateOf(TodoHelper.loadScheduled(context)) }
+    var todoStartKey by remember { mutableStateOf(TodoHelper.todayKey()) }
+    var todoRepeat by remember { mutableStateOf(TodoHelper.REPEAT_NONE) }
+    var todoWeekDays by remember { mutableStateOf(setOf<Int>()) }
+    var todoShowRepeatPanel by remember { mutableStateOf(false) }
+    var todoScheduledExpanded by remember { mutableStateOf(false) }
 
     var birthdays by remember { mutableStateOf(AppPrefs.getBirthdays(context)) }
     // Huy hiệu "Quan tâm người khác": đủ mốc -> trao, xóa bớt sinh nhật làm hụt mốc -> thu hồi
@@ -11708,6 +11714,7 @@ fun ThoiTietAmLichApp() {
 
     fun refreshTodosAndCheckDueTasks() {
         val currentList = TodoHelper.ensureCurrentDayOrReset(context)
+        todoScheduled = TodoHelper.loadScheduled(context)
         val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         val curH = c.get(Calendar.HOUR_OF_DAY)
         val curM = c.get(Calendar.MINUTE)
@@ -14454,8 +14461,8 @@ fun ThoiTietAmLichApp() {
                                     .bringIntoViewRequester(todoSectionBringIntoView)
                             ) {
                                 CollapsibleSectionCard(
-                                    title = "Việc cần làm hôm nay",
-                                    badgeText = "${todoTasks.size}/${TodoHelper.MAX_TASKS_PER_DAY}",
+                                    title = "Việc cần làm",
+                                    badgeText = "${todoTasks.size}",
                                     accentColor = accentCompose,
                                     palette = palette,
                                     bounceEnabled = cardBounceEnabled,
@@ -14463,7 +14470,7 @@ fun ThoiTietAmLichApp() {
                                     onToggle = { toggleSection(ExpandableSection.TODO) }
                                 ) {
                                     Text(
-                                        "Tối đa 10 việc/ngày. Đúng giờ đặt sẽ hiện pop-up; tự động xóa hết lúc 00:00 ngày hôm sau.",
+                                        "Đúng giờ đặt sẽ hiện pop-up. Việc hôm nay tự xóa lúc 00:00 ngày hôm sau; việc có chọn ngày hoặc lặp lại được app tự thêm vào đúng ngày.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = palette.textSecondary
                                     )
@@ -14590,13 +14597,35 @@ fun ThoiTietAmLichApp() {
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
+                                    TodoRepeatButtonRow(
+                                        palette = palette,
+                                        accent = accentCompose,
+                                        summary = todoScheduleSummary(todoStartKey, todoRepeat, todoWeekDays),
+                                        highlighted = todoStartKey != TodoHelper.todayKey() || todoRepeat != TodoHelper.REPEAT_NONE,
+                                        onClick = { todoShowRepeatPanel = !todoShowRepeatPanel }
+                                    )
+                                    if (todoShowRepeatPanel) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        TodoRepeatPanel(
+                                            palette = palette,
+                                            accent = accentCompose,
+                                            startKey = todoStartKey,
+                                            repeat = todoRepeat,
+                                            weekDays = todoWeekDays,
+                                            onChange = { k, r, w ->
+                                                todoStartKey = k
+                                                todoRepeat = r
+                                                todoWeekDays = w
+                                            },
+                                            onClose = { todoShowRepeatPanel = false }
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
                                     GlassPillButton(
                                         onClick = {
                                             val currentList = TodoHelper.ensureCurrentDayOrReset(context)
-                                            if (currentList.size >= TodoHelper.MAX_TASKS_PER_DAY) {
-                                                todoError = "Mỗi ngày chỉ được thêm tối đa ${TodoHelper.MAX_TASKS_PER_DAY} việc cần làm."
-                                                return@GlassPillButton
-                                            }
                                             val h = todoHourInput.toIntOrNull() ?: -1
                                             val m = todoMinuteInput.toIntOrNull() ?: -1
                                             val titleTrim = todoTitleInput.trim()
@@ -14608,20 +14637,48 @@ fun ThoiTietAmLichApp() {
                                                 todoError = "Vui lòng nhập nội dung việc cần làm."
                                                 return@GlassPillButton
                                             }
-                                            val newTask = TodoTaskItem(
-                                                id = UUID.randomUUID().toString(),
-                                                hour = h,
-                                                minute = m,
-                                                title = titleTrim
-                                            )
-                                            val updated = (currentList + newTask).sortedWith(
-                                                compareBy({ it.hour }, { it.minute })
-                                            )
-                                            TodoHelper.saveTasks(context, updated, commitNow = true)
-                                            TodoHelper.scheduleAllTodayAlarms(context, updated)
-                                            todoTasks = updated
+                                            val todayK = TodoHelper.todayKey()
+                                            val startK = if (todoStartKey < todayK) todayK else todoStartKey
+                                            if (startK == todayK && todoRepeat == TodoHelper.REPEAT_NONE) {
+                                                // Việc thường của hôm nay (không chọn ngày, không lặp)
+                                                val newTask = TodoTaskItem(
+                                                    id = UUID.randomUUID().toString(),
+                                                    hour = h,
+                                                    minute = m,
+                                                    title = titleTrim
+                                                )
+                                                val updated = (currentList + newTask).sortedWith(
+                                                    compareBy({ it.hour }, { it.minute })
+                                                )
+                                                TodoHelper.saveTasks(context, updated, commitNow = true)
+                                                TodoHelper.scheduleAllTodayAlarms(context, updated)
+                                                todoTasks = updated
+                                            } else {
+                                                // Việc có chọn ngày / lặp lại: lưu vào danh sách lên lịch,
+                                                // nếu khớp hôm nay thì vào luôn danh sách hôm nay
+                                                val days = if (todoRepeat == TodoHelper.REPEAT_WEEKLY) {
+                                                    todoWeekDays.toList().sorted()
+                                                        .ifEmpty { listOf(TodoHelper.dayOfWeekOf(startK)) }
+                                                } else emptyList()
+                                                val item = TodoScheduledItem(
+                                                    id = UUID.randomUUID().toString(),
+                                                    hour = h,
+                                                    minute = m,
+                                                    title = titleTrim,
+                                                    startDate = startK,
+                                                    repeat = todoRepeat,
+                                                    weekDays = days
+                                                )
+                                                todoTasks = TodoHelper.addScheduledItem(context, item)
+                                                todoScheduled = TodoHelper.loadScheduled(context)
+                                                todoScheduledExpanded = true
+                                            }
                                             todoTitleInput = ""
                                             todoError = null
+                                            todoStartKey = todayK
+                                            todoRepeat = TodoHelper.REPEAT_NONE
+                                            todoWeekDays = emptySet()
+                                            todoShowRepeatPanel = false
                                         },
                                         accentColor = accentCompose,
                                         palette = palette,
@@ -14697,6 +14754,19 @@ fun ThoiTietAmLichApp() {
                                             }
                                         }
                                     }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    TodoScheduledList(
+                                        palette = palette,
+                                        accent = accentCompose,
+                                        items = todoScheduled,
+                                        expanded = todoScheduledExpanded,
+                                        onToggle = { todoScheduledExpanded = !todoScheduledExpanded },
+                                        onDelete = { s ->
+                                            TodoHelper.deleteScheduledItem(context, s.id)
+                                            todoScheduled = TodoHelper.loadScheduled(context)
+                                        }
+                                    )
                                 }
                             }
                         }
