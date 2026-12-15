@@ -3617,7 +3617,9 @@ private data class FeatureSearchTarget(
     val keywords: List<String> = emptyList(),
     val action: QuickToolAction? = null,
     /** Mục tìm kiếm của một chip kiểu widget: khi chọn sẽ chuyển tới Trang chủ và chọn luôn kiểu đó. */
-    val widgetStyle: WidgetStyle? = null
+    val widgetStyle: WidgetStyle? = null,
+    /** Mục "Thêm ...": mở thẳng trang thêm ở tab Lịch tháng. 0 = Sự kiện, 1 = Sinh nhật, 2 = Kỷ niệm, 3 = Hóa đơn. */
+    val addKind: Int? = null
 )
 
 private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
@@ -3632,6 +3634,26 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "top_bento_editorial",
         listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "việc cần làm", "sinh nhật sắp tới")
+    ),
+    FeatureSearchTarget(
+        "Thêm sự kiện", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("sự kiện", "thêm sự kiện", "tạo sự kiện", "lịch hẹn", "cuộc hẹn", "thêm lịch"),
+        addKind = 0
+    ),
+    FeatureSearchTarget(
+        "Thêm sinh nhật", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("sinh nhật", "thêm sinh nhật", "tạo sinh nhật", "nhắc sinh nhật"),
+        addKind = 1
+    ),
+    FeatureSearchTarget(
+        "Thêm kỷ niệm", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("kỷ niệm", "thêm kỷ niệm", "ngày kỷ niệm", "tạo kỷ niệm"),
+        addKind = 2
+    ),
+    FeatureSearchTarget(
+        "Thêm hóa đơn", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("hóa đơn", "thêm hóa đơn", "tạo hóa đơn", "tiền điện", "tiền nước", "thanh toán", "đến hạn"),
+        addKind = 3
     ),
     FeatureSearchTarget(
         "Đếm ngược", MainTab.WEATHER, ExpandableSection.COUNTDOWN, "top_bento_editorial",
@@ -4019,7 +4041,8 @@ private fun FeatureSearchCard(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            if (target.action == null) "Trong tab ${target.tab.label}"
+                                            if (target.addKind != null) "Mở trang thêm ở tab ${target.tab.label}"
+                                            else if (target.action == null) "Trong tab ${target.tab.label}"
                                             else if (target.action.inMenu) "Nút trong menu ba gạch (≡) ở thanh trên"
                                             else "Nút ở thanh trên cùng",
                                             fontSize = 11.5.sp,
@@ -11383,6 +11406,9 @@ fun ThoiTietAmLichApp() {
     var todoMinuteInput by remember { mutableStateOf("") }
     var todoTitleInput by remember { mutableStateOf("") }
     var todoError by remember { mutableStateOf<String?>(null) }
+    // Nhập nhanh bằng câu tự nhiên (VD: "họp 3h chiều mai") -> tự điền giờ, ngày, lặp, nội dung
+    var todoQuickInput by remember { mutableStateOf("") }
+    var todoQuickHasHour by remember { mutableStateOf(true) }
     var activeTodoPopup by remember { mutableStateOf<TodoTaskItem?>(null) }
     var todoScheduled by remember { mutableStateOf(TodoHelper.loadScheduled(context)) }
     var todoStartKey by remember { mutableStateOf(TodoHelper.todayKey()) }
@@ -11585,6 +11611,10 @@ fun ThoiTietAmLichApp() {
     var searchCardBounds by remember { mutableStateOf(Rect.Zero) }
     var searchButtonBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingSearchTarget by remember { mutableStateOf<FeatureSearchTarget?>(null) }
+    // Hộp thoại thêm sự kiện / sinh nhật / kỷ niệm / hóa đơn (mở từ nút "+" ở tab Lịch hoặc từ kết quả tìm kiếm "Thêm ...")
+    var showAddManualEvent by remember { mutableStateOf(false) }
+    var manualEventInitialMillis by remember { mutableStateOf(TrueTime.now()) }
+    var manualEventInitialKind by remember { mutableStateOf(0) }
     var pendingQuickToolAction by remember { mutableStateOf<QuickToolAction?>(null) }
     // Tìm kiếm chip widget: cuộn khung "Xem trước widget" vào màn hình + ép hàng chip cuộn tới chip đang chọn
     val widgetPreviewBringIntoView = remember { BringIntoViewRequester() }
@@ -11598,6 +11628,17 @@ fun ThoiTietAmLichApp() {
         focusManager.clearFocus()
         showFeatureSearch = false
         featureSearchQuery = ""
+        val addKind = target.addKind
+        if (addKind != null) {
+            // "Thêm sự kiện / sinh nhật / kỷ niệm / hóa đơn": sang tab Lịch và mở luôn trang thêm tương ứng
+            manualEventInitialMillis = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+                set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            manualEventInitialKind = addKind
+            selectedMainTab = MainTab.MONTH_GRID
+            showAddManualEvent = true
+            return
+        }
         val toolAction = target.action
         if (toolAction != null) {
             // Tính năng dạng nút trong menu ba gạch: chạy luôn như khi bấm nút
@@ -11710,11 +11751,9 @@ fun ThoiTietAmLichApp() {
     var isSavingBdayCard by remember { mutableStateOf(false) }
     var showMonthDetail by remember { mutableStateOf(false) }
     var monthDetailDate by remember { mutableStateOf(McDate.today()) }
-    var showAddManualEvent by remember { mutableStateOf(false) }
     var manualEventRefresh by remember { mutableStateOf(0) }
     var showCalendarSync by remember { mutableStateOf(false) }
     var calendarSyncRefresh by remember { mutableStateOf(0) }
-    var manualEventInitialMillis by remember { mutableStateOf(TrueTime.now()) }
 
     fun refreshTodosAndCheckDueTasks() {
         val currentList = TodoHelper.ensureCurrentDayOrReset(context)
@@ -13885,6 +13924,7 @@ fun ThoiTietAmLichApp() {
                                         clear()
                                         set(date.year, date.month - 1, date.day, 12, 0, 0)
                                     }.timeInMillis
+                                    manualEventInitialKind = 0
                                     showAddManualEvent = true
                                 },
                                 onManualEventsChanged = {
@@ -14603,6 +14643,51 @@ fun ThoiTietAmLichApp() {
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
 
+                                    ModernTextField(
+                                        value = todoQuickInput,
+                                        onValueChange = { v ->
+                                            todoQuickInput = v
+                                            todoError = null
+                                            if (v.isNotBlank()) {
+                                                val q = TodoQuickParse.parse(v, trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")))
+                                                todoQuickHasHour = q.hour != null
+                                                todoHourInput = q.hour?.toString() ?: ""
+                                                todoMinuteInput = if (q.hour != null) q.minute.toString().padStart(2, '0') else ""
+                                                todoTitleInput = q.title
+                                                todoStartKey = q.startKey
+                                                todoRepeat = q.repeat
+                                                todoWeekDays = q.weekDays
+                                            }
+                                        },
+                                        label = "Nhập nhanh: họp 3h chiều mai",
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    scope.launch {
+                                                        delay(180)
+                                                        todoSectionBringIntoView.bringIntoView()
+                                                    }
+                                                }
+                                            }
+                                    )
+                                    if (todoQuickInput.isNotBlank()) {
+                                        val when_ = todoScheduleSummary(todoStartKey, todoRepeat, todoWeekDays)
+                                        Text(
+                                            if (todoQuickHasHour) {
+                                                "→ ${todoHourInput.padStart(2, '0')}:${todoMinuteInput.padStart(2, '0')} · $when_"
+                                            } else {
+                                                "Chưa rõ giờ, nhập giờ ở ô bên dưới · $when_"
+                                            },
+                                            fontSize = 12.sp,
+                                            color = if (todoQuickHasHour) accentCompose else MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -14760,6 +14845,8 @@ fun ThoiTietAmLichApp() {
                                                 todoScheduledExpanded = true
                                             }
                                             todoTitleInput = ""
+                                            todoQuickInput = ""
+                                            todoQuickHasHour = true
                                             todoError = null
                                             todoStartKey = todayK
                                             todoRepeat = TodoHelper.REPEAT_NONE
@@ -16378,6 +16465,7 @@ fun ThoiTietAmLichApp() {
                         palette = palette,
                         accent = accentCompose,
                         initialDateMillis = manualEventInitialMillis,
+                        initialKind = manualEventInitialKind,
                         onDismiss = { showAddManualEvent = false },
                         onSaved = {
                             showAddManualEvent = false
