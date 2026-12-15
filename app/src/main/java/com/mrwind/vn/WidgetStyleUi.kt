@@ -76,6 +76,14 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -756,22 +764,25 @@ internal object WidgetStyleFilter {
     }
 }
 
+/** Độ rộng mỗi ô lọc (cố định, không kéo dài hết chiều ngang), chiều cao mỗi dòng danh sách và số dòng hiện sẵn (còn lại cuộn). */
+private val FILTER_FIELD_WIDTH = 128.dp
+private val FILTER_ROW_HEIGHT = 42.dp
+private const val FILTER_VISIBLE_ROWS = 4
+
 /**
- * Thanh lọc xổ xuống: hai ô "Kích thước" và "Chủ đề". Bấm ô nào thì danh sách mở ngay bên dưới (đẩy nội dung xuống,
- * không dùng cửa sổ nổi), chọn xong tự đóng. Mỗi dòng ghi số kiểu còn lại nếu chọn nó.
+ * Thanh lọc xổ xuống: hai ô "Kích thước" và "Chủ đề". Bấm ô nào thì danh sách mở ngay bên dưới ô (không
+ * đẩy nội dung). Danh sách là Popup nổi lên trên nội dung bên dưới, nền kính, hiện 4 dòng, còn lại vuốt lên xuống; chọn xong tự đóng.
+ * Mỗi dòng ghi số kiểu còn lại nếu chọn nó.
  */
 @Composable
 private fun WidgetStyleFilterBar(accent: Color, palette: AdaptivePalette) {
     var open by remember { mutableStateOf(-1) }     // -1 = đóng, 0 = Kích thước, 1 = Chủ đề
-    var lastOpen by remember { mutableStateOf(0) }  // giữ nội dung danh sách trong lúc đóng lại (animation)
+    var barWidthPx by remember { mutableStateOf(0) }
+    var barHeightPx by remember { mutableStateOf(0) }
     fun toggle(which: Int) {
-        if (open == which) {
-            open = -1
-        } else {
-            open = which
-            lastOpen = which
-        }
+        open = if (open == which) -1 else which
     }
+    val density = LocalDensity.current
     val visibleCount = WidgetStyleFilter.countWith()
     Column(
         modifier = Modifier
@@ -779,76 +790,112 @@ private fun WidgetStyleFilterBar(accent: Color, palette: AdaptivePalette) {
             .padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WidgetFilterField(
-                label = "Kích thước",
-                value = WidgetStyleFilter.size,
-                expanded = open == 0,
-                active = WidgetStyleFilter.size != WidgetStyleFilter.ALL,
-                accent = accent,
-                palette = palette,
-                modifier = Modifier.weight(1f),
-                onClick = { toggle(0) }
-            )
-            WidgetFilterField(
-                label = "Chủ đề",
-                value = WidgetStyleFilter.category,
-                expanded = open == 1,
-                active = WidgetStyleFilter.category != WidgetStyleFilter.ALL,
-                accent = accent,
-                palette = palette,
-                modifier = Modifier.weight(1f),
-                onClick = { toggle(1) }
-            )
-        }
-        AnimatedVisibility(
-            visible = open >= 0,
-            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(180)) + fadeOut(tween(120))
+        // Hàng hai ô lọc. Danh sách là Popup neo ngay dưới hàng này, nổi lên trên nội dung phía dưới (không đẩy xuống).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged {
+                    barWidthPx = it.width
+                    barHeightPx = it.height
+                }
         ) {
-            val sizeMode = lastOpen == 0
-            val options = listOf(WidgetStyleFilter.ALL) +
-                if (sizeMode) WidgetStyleFilter.sizeOptions else WidgetStyleFilter.categoryOptions
-            val current = if (sizeMode) WidgetStyleFilter.size else WidgetStyleFilter.category
-            val shape = RoundedCornerShape(16.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(palette.subtleBg)
-                    .border(0.5.dp, palette.border, shape)
-            ) {
-                options.forEach { option ->
-                    val isSel = option == current
-                    val n = if (sizeMode) WidgetStyleFilter.countWith(size = option)
-                    else WidgetStyleFilter.countWith(category = option)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (sizeMode) WidgetStyleFilter.size = option else WidgetStyleFilter.category = option
-                                open = -1
-                            }
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetFilterField(
+                    label = "Kích thước",
+                    value = WidgetStyleFilter.size,
+                    expanded = open == 0,
+                    active = WidgetStyleFilter.size != WidgetStyleFilter.ALL,
+                    accent = accent,
+                    palette = palette,
+                    modifier = Modifier.width(FILTER_FIELD_WIDTH),
+                    onClick = { toggle(0) }
+                )
+                WidgetFilterField(
+                    label = "Chủ đề",
+                    value = WidgetStyleFilter.category,
+                    expanded = open == 1,
+                    active = WidgetStyleFilter.category != WidgetStyleFilter.ALL,
+                    accent = accent,
+                    palette = palette,
+                    modifier = Modifier.width(FILTER_FIELD_WIDTH),
+                    onClick = { toggle(1) }
+                )
+            }
+            if (open >= 0) {
+                val sizeMode = open == 0
+                val options = listOf(WidgetStyleFilter.ALL) +
+                    if (sizeMode) WidgetStyleFilter.sizeOptions else WidgetStyleFilter.categoryOptions
+                val current = if (sizeMode) WidgetStyleFilter.size else WidgetStyleFilter.category
+                val gapPx = with(density) { 6.dp.roundToPx() }
+                // Chạm ra ngoài hoặc bấm Back chỉ đóng danh sách (focusable = true).
+                Popup(
+                    alignment = Alignment.TopStart,
+                    offset = IntOffset(0, barHeightPx + gapPx),
+                    onDismissRequest = { open = -1 },
+                    properties = PopupProperties(focusable = true)
+                ) {
+                    val appear = remember { MutableTransitionState(false).apply { targetState = true } }
+                    AnimatedVisibility(
+                        visibleState = appear,
+                        enter = fadeIn(tween(140)) + expandVertically(tween(180), expandFrom = Alignment.Top)
                     ) {
-                        Text(
-                            option,
-                            modifier = Modifier.weight(1f),
-                            fontSize = 13.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) accent else palette.textPrimary.copy(alpha = if (n == 0) 0.4f else 1f)
-                        )
-                        Text("$n kiểu", fontSize = 11.5.sp, color = palette.textSecondary)
-                        if (isSel) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = accent,
+                        key(sizeMode) {
+                            val scroll = rememberScrollState()
+                            val rowPx = with(density) { FILTER_ROW_HEIGHT.roundToPx() }
+                            // Mở danh sách mà mục đang chọn nằm ngoài 4 dòng đầu thì cuộn sẵn tới đó.
+                            LaunchedEffect(Unit) {
+                                val idx = options.indexOf(current)
+                                if (idx > FILTER_VISIBLE_ROWS - 1) scroll.scrollTo((idx - (FILTER_VISIBLE_ROWS - 1)) * rowPx)
+                            }
+                            Column(
                                 modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .size(16.dp)
-                            )
+                                    .width(with(density) { barWidthPx.toDp() })
+                                    .heightIn(max = FILTER_ROW_HEIGHT * FILTER_VISIBLE_ROWS)
+                                    .glassSurface(
+                                        palette = palette,
+                                        accentColor = accent,
+                                        cornerRadius = 16.dp,
+                                        borderColor = accent.copy(alpha = 0.45f),
+                                        opaqueBase = true
+                                    )
+                                    .verticalScroll(scroll)
+                            ) {
+                                options.forEach { option ->
+                                    val isSel = option == current
+                                    val n = if (sizeMode) WidgetStyleFilter.countWith(size = option)
+                                    else WidgetStyleFilter.countWith(category = option)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(FILTER_ROW_HEIGHT)
+                                            .clickable {
+                                                if (sizeMode) WidgetStyleFilter.size = option else WidgetStyleFilter.category = option
+                                                open = -1
+                                            }
+                                            .padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            option,
+                                            modifier = Modifier.weight(1f),
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSel) accent else palette.textPrimary.copy(alpha = if (n == 0) 0.4f else 1f)
+                                        )
+                                        Text("$n kiểu", fontSize = 11.5.sp, color = palette.textSecondary)
+                                        if (isSel) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = accent,
+                                                modifier = Modifier
+                                                    .padding(start = 8.dp)
+                                                    .size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -895,7 +942,7 @@ private fun WidgetFilterField(
         modifier = modifier,
         style = if (active || expanded) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
         cornerRadius = 16.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
         labelTextStyle = false
     ) {
         Row(
@@ -917,7 +964,7 @@ private fun WidgetFilterField(
                 if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
                 tint = palette.textSecondary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
     }
