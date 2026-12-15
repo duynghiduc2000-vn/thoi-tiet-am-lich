@@ -13688,6 +13688,13 @@ fun ThoiTietAmLichApp() {
                                         expanded = expandedSection == ExpandableSection.TODAY_INFO,
                                         onToggle = { toggleSection(ExpandableSection.TODAY_INFO) }
                                     ) {
+                                        Text(
+                                            "HÔM NAY CẦN BIẾT",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textSecondary,
+                                            modifier = Modifier.padding(start = 2.dp)
+                                        )
                                         TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
                                             selectedMainTab = MainTab.CALENDAR
                                         }
