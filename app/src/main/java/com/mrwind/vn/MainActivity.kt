@@ -179,6 +179,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -260,6 +261,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -889,6 +891,39 @@ private fun TopBarQuickMenuButton(
 internal class ConstFloatState(override val value: Float) : State<Float>
 internal val FLOAT_ZERO: State<Float> = ConstFloatState(0f)
 internal val FLOAT_ONE: State<Float> = ConstFloatState(1f)
+
+/**
+ * Tiến độ 0..1 của vòng lặp hiệu ứng nền (thời tiết / Tết / Giáng sinh), mỗi vòng [periodMs] mili giây.
+ * - Đứng yên khi isActive = false, hoặc khi isPaused() = true (vd. đang cuộn danh sách), rồi chạy tiếp ĐÚNG chỗ cũ, không bị giật nhảy.
+ * - Khi đang tạm dừng thì không đánh thức mỗi khung hình, nên Canvas không phải vẽ lại và việc cuộn được nhường hết tài nguyên.
+ * - Tôn trọng cài đặt hoạt ảnh của hệ thống: nếu người dùng tắt hoạt ảnh (tỉ lệ 0x) thì đứng yên như rememberInfiniteTransition.
+ * Chỉ nên đọc State trả về bên trong khối vẽ (Canvas / drawBehind) để mỗi khung hình chỉ vẽ lại chứ không recompose.
+ */
+@Composable
+internal fun rememberFxLoopProgress(
+    isActive: Boolean,
+    isPaused: () -> Boolean = { false },
+    periodMs: Long = 60_000L
+): State<Float> {
+    val progress = remember { mutableFloatStateOf(if (isActive) 0f else 0.25f) }
+    val pausedFn = rememberUpdatedState(isPaused)
+    LaunchedEffect(isActive) {
+        if (!isActive) return@LaunchedEffect
+        if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) return@LaunchedEffect
+        val periodNanos = periodMs * 1_000_000f
+        while (true) {
+            // Chờ tới khi hết tạm dừng (trong lúc dừng không đánh thức theo từng khung hình)
+            snapshotFlow { pausedFn.value.invoke() }.first { !it }
+            var last = withFrameNanos { it }
+            while (!pausedFn.value.invoke()) {
+                val now = withFrameNanos { it }
+                progress.floatValue = (progress.floatValue + (now - last) / periodNanos) % 1f
+                last = now
+            }
+        }
+    }
+    return progress
+}
 
 @Composable
 private fun TopBarShareCardButton(
@@ -5960,25 +5995,13 @@ private fun TopWeatherCanvasEffect(
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
     /** true: mức HD (lấp lánh, rực rỡ hơn). false: mức Thường (hiệu ứng gốc). */
-    hd: Boolean = false
+    hd: Boolean = false,
+    /** true -> tạm dừng hiệu ứng (vd. đang cuộn danh sách) để nhường tài nguyên cho việc vuốt */
+    isScrolling: () -> Boolean = { false }
 ) {
     // Một vòng lặp 60s; mọi phần tử dùng t * (số nguyên) nên lặp liền mạch, không giật
     // Đọc State ngay trong khối vẽ -> chỉ vẽ lại Canvas, không recompose cả composable mỗi khung hình
-    val idleProgress = remember { mutableStateOf(0.25f) }
-    val progressState = if (isActive) {
-        val transition = rememberInfiniteTransition(label = "top_weather_canvas")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 60_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "weather_progress"
-        )
-    } else {
-        idleProgress
-    }
+    val progressState = rememberFxLoopProgress(isActive, isScrolling)
 
     val kind = remember(weatherCode) { weatherFxKind(weatherCode) }
     val heavy = remember(weatherCode) { weatherCode in intArrayOf(65, 67, 82, 75, 86, 99) }
@@ -13217,11 +13240,14 @@ fun ThoiTietAmLichApp() {
                 ) {
                 // Hiệu ứng thời tiết nền: phủ toàn màn hình, dùng chung cho mọi tab
                 if (topWeatherBgEnabled) {
+                    // Tạm dừng các hiệu ứng nền khi đang cuộn để nhường tài nguyên cho việc vuốt; thôi cuộn thì chạy tiếp đúng chỗ cũ
+                    val fxScrollPaused: () -> Boolean = remember { { mainListState.isScrollInProgress } }
                     TopWeatherCanvasEffect(
                         weatherCode = weather.weatherCode,
                         accentColor = accentCompose,
                         isDark = palette.isDark,
                         isActive = canAnimateVisuals,
+                        isScrolling = fxScrollPaused,
                         fullScreen = true,
                         hd = topWeatherFxHd,
                         modifier = Modifier.fillMaxSize()
@@ -13243,6 +13269,7 @@ fun ThoiTietAmLichApp() {
                             latitude = weather.latitude.toDouble(),
                             isDark = palette.isDark,
                             isActive = canAnimateVisuals,
+                            isScrolling = fxScrollPaused,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -13251,6 +13278,7 @@ fun ThoiTietAmLichApp() {
                         ChristmasCanvasEffect(
                             isDark = palette.isDark,
                             isActive = canAnimateVisuals,
+                            isScrolling = fxScrollPaused,
                             modifier = Modifier.fillMaxSize()
                         )
                     }

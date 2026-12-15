@@ -684,23 +684,11 @@ fun TetCanvasEffect(
     intensity: Float = 0.45f,
     treeOverride: TetTreeKind? = null,
     showPot: Boolean = true,
-    showLiXi: Boolean = true
+    showLiXi: Boolean = true,
+    /** true -> tạm dừng hiệu ứng (vd. đang cuộn danh sách) để nhường tài nguyên cho việc vuốt */
+    isScrolling: () -> Boolean = { false }
 ) {
-    val idleProgress = remember { mutableStateOf(0.25f) }
-    val progressState = if (isActive) {
-        val transition = rememberInfiniteTransition(label = "tet_fx")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 60_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "tet_progress"
-        )
-    } else {
-        idleProgress
-    }
+    val progressState = rememberFxLoopProgress(isActive, isScrolling)
 
     val kind = treeOverride ?: tetTreeKindForLatitude(latitude)
     val palette = remember(kind, isDark) { tetPalette(kind, isDark) }

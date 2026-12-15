@@ -726,7 +726,9 @@ fun ChristmasCanvasEffect(
     isDark: Boolean,
     isActive: Boolean,
     modifier: Modifier = Modifier,
-    intensity: Float = 0.5f
+    intensity: Float = 0.5f,
+    /** true -> tạm dừng hiệu ứng (vd. đang cuộn danh sách) để nhường tài nguyên cho việc vuốt */
+    isScrolling: () -> Boolean = { false }
 ) {
     // Công tắc "Thường / ✨ HD" của hiệu ứng thời tiết nền (cùng khóa lưu với màn Cài đặt), tự cập nhật khi người dùng bật/tắt
     val context = LocalContext.current
@@ -748,21 +750,7 @@ fun ChristmasCanvasEffect(
     val eve = christmasIsEve(cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
     val glint = if (isDark) XM_GLINT_DARK else XM_GLINT_LIGHT
 
-    val idleProgress = remember { mutableStateOf(0.25f) }
-    val progressState = if (isActive) {
-        val transition = rememberInfiniteTransition(label = "xmas_fx")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 60_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "xmas_progress"
-        )
-    } else {
-        idleProgress
-    }
+    val progressState = rememberFxLoopProgress(isActive, isScrolling)
 
     val baseAlpha = intensity.coerceIn(0f, 1f)
     // HD: lớp dây đèn + tuyết đậm hơn 25% để ánh sáng nổi bật
