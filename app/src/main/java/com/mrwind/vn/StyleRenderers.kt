@@ -187,6 +187,9 @@ internal fun applyWidgetBackground(
     if (WidgetBgPrefs.isTransparent(context, style)) {
         views.setInt(R.id.w_root, "setBackgroundColor", Color.TRANSPARENT)
     } else {
+        // Android 17: launcher có thể không vẽ lại widget cũ khi chỉ đổi id drawable của cùng lệnh
+        // setBackgroundResource (đổi độ trong). Đặt trong suốt trước để buộc launcher áp lại nền.
+        views.setInt(R.id.w_root, "setBackgroundColor", Color.TRANSPARENT)
         views.setInt(
             R.id.w_root, "setBackgroundResource",
             WidgetGlass.variant(solidBackground, WidgetBgPrefs.getGlassLevel(context, style))
