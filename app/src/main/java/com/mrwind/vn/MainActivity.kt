@@ -6321,6 +6321,9 @@ private fun hasInternetNow(context: Context): Boolean {
         caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
+/** Thời gian tối thiểu hiện màn chờ (logo + tên app + vòng xoay) trước khi vào app hoặc báo mất mạng. */
+private const val SPLASH_MIN_MS = 1500L
+
 /**
  * Màn chờ lúc mở app (trong lúc kiểm tra kết nối):
  * - Amoled: nền đen tuyền
@@ -6329,7 +6332,7 @@ private fun hasInternetNow(context: Context): Boolean {
  * Giữa màn hình là logo app và tên app 2 dòng, căn giữa.
  */
 @Composable
-private fun ConnectionSplash() {
+private fun ConnectionSplash(showSpinner: Boolean) {
     val context = LocalContext.current
     val mode = remember { AppPrefs.getAppThemeMode(context) }
     val systemDark = isSystemInDarkTheme()
@@ -6405,13 +6408,18 @@ private fun ConnectionSplash() {
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(28.dp))
-            // Vòng xoay nhỏ báo app đang kiểm tra kết nối (nền sáng + màu chủ đề quá nhạt thì đổi sang đen)
-            androidx.compose.material3.CircularProgressIndicator(
-                modifier = Modifier.size(26.dp),
-                color = if (!isDark && accent.luminance() > 0.85f) Color(0xFF09090B) else accent,
-                trackColor = Color.Transparent,
-                strokeWidth = 2.5.dp
-            )
+            // Chừa sẵn chỗ cho vòng xoay để logo + tên app không bị nhảy vị trí khi vòng xoay hiện ra
+            Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                if (showSpinner) {
+                    // Vòng xoay báo app đang kiểm tra kết nối (nền sáng + màu chủ đề quá nhạt thì đổi sang đen)
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        color = if (!isDark && accent.luminance() > 0.85f) Color(0xFF09090B) else accent,
+                        trackColor = Color.Transparent,
+                        strokeWidth = 2.5.dp
+                    )
+                }
+            }
         }
     }
 }
@@ -6429,12 +6437,21 @@ fun InternetGate(content: @Composable () -> Unit) {
     var ready by remember { mutableStateOf(TrueTime.synced) }
     var showDialog by remember { mutableStateOf(false) }
     var rechecking by remember { mutableStateOf(false) }
+    // true trong lúc màn chờ đang kiểm tra mạng (vòng xoay quay)
+    var checking by remember { mutableStateOf(!TrueTime.synced) }
     val lostSignal = remember { kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED) }
 
     // Kiểm tra lúc mở app
     LaunchedEffect(Unit) {
         if (!ready) {
-            if (TrueTime.sync()) ready = true else showDialog = true
+            // Vòng xoay + kiểm tra mạng chạy cùng lúc với màn chờ; xong sớm cũng chờ đủ SPLASH_MIN_MS mới vào app / báo mất mạng
+            checking = true
+            val startMs = android.os.SystemClock.elapsedRealtime()
+            val ok = TrueTime.sync()
+            val remain = SPLASH_MIN_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
+            if (remain > 0L) delay(remain)
+            checking = false
+            if (ok) ready = true else showDialog = true
         }
     }
 
@@ -6499,7 +6516,7 @@ fun InternetGate(content: @Composable () -> Unit) {
         content()
     } else {
         // Màn chờ khi kiểm tra kết nối: nền theo kiểu giao diện đang chọn + logo + tên app
-        ConnectionSplash()
+        ConnectionSplash(showSpinner = checking)
     }
 
     if (showDialog) {
