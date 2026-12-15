@@ -902,13 +902,28 @@ internal fun MonthCalendarSection(
                 .border(1.dp, palette.liquidGlassBorder, cardShape)
                 .padding(14.dp)
         ) {
-            Text(
-                "SỰ KIỆN TRONG THÁNG",
-                fontSize = 11.sp,
-                letterSpacing = 0.8.sp,
-                color = palette.textSecondary,
-                fontWeight = FontWeight.Bold
-            )
+            // "Sự kiện của bạn" nằm trên cùng, rồi tới "Sự kiện trong tháng"
+            if (manualOccs.isNotEmpty()) {
+                Text(
+                    "SỰ KIỆN CỦA BẠN",
+                    fontSize = 11.sp,
+                    letterSpacing = 0.8.sp,
+                    color = palette.textSecondary,
+                    fontWeight = FontWeight.Bold
+                )
+                ManualEventsList(manualOccs, palette, accent, onManualEventsChanged)
+            }
+            // Không có ngày lễ/tiết khí nào mà đã có sự kiện của bạn -> khỏi hiện tiêu đề trống
+            if (monthEvents.isNotEmpty() || (manualOccs.isEmpty() && syncMonthEntries.isEmpty())) {
+                Text(
+                    "SỰ KIỆN TRONG THÁNG",
+                    fontSize = if (manualOccs.isNotEmpty()) 10.5.sp else 11.sp,
+                    letterSpacing = 0.8.sp,
+                    color = palette.textSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = if (manualOccs.isNotEmpty()) Modifier.padding(top = 8.dp) else Modifier
+                )
+            }
             if (monthEvents.isEmpty() && manualOccs.isEmpty() && syncMonthEntries.isEmpty()) {
                 Text(
                     "Tháng này chưa có ngày lễ, tiết khí, ngày giỗ hay ngày Rằm / Mùng 1 nào.",
@@ -1041,17 +1056,6 @@ internal fun MonthCalendarSection(
                         }
                     }
                 }
-            }
-            if (manualOccs.isNotEmpty()) {
-                Text(
-                    "SỰ KIỆN CỦA BẠN",
-                    fontSize = 10.5.sp,
-                    letterSpacing = 0.8.sp,
-                    color = palette.textSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-                ManualEventsList(manualOccs, palette, accent, onManualEventsChanged)
             }
         }
     }
