@@ -13966,9 +13966,9 @@ fun ThoiTietAmLichApp() {
                                                     })
                                                     idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
                                                     idx >= 4 -> ({
-                                                        // Thuốc / Thói quen: mở thẻ "Thuốc và thói quen" ở tab Tính năng
+                                                        // Thuốc / Thói quen: mở thẻ "Thuốc và thói quen" ở tab Nhắc nhở
                                                         expandedSection = ExpandableSection.MEDS
-                                                        selectedMainTab = MainTab.CALENDAR
+                                                        selectedMainTab = MainTab.REMINDERS
                                                     })
                                                     else -> null
                                                 }
@@ -21342,7 +21342,7 @@ private fun rememberCardBounceScale(
  * Khi mở rộng (expanded) viền chuyển sang màu nhấn.
  */
 @Composable
-private fun Modifier.glassHeaderSurface(
+internal fun Modifier.glassHeaderSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     expanded: Boolean,
@@ -21519,7 +21519,7 @@ private fun Modifier.glassMenuFrame(
  * Nền kính cho phần mở rộng bên dưới thẻ tên (ô nhập liệu...): cùng kiểu với thẻ tên đang mở
  * (nền ngả màu chủ đề, vệt sáng phía trên, viền màu chủ đề, quầng sáng mỏng). Amoled: đen tuyền + viền màu chủ đề.
  */
-private fun Modifier.glassPanelSurface(
+internal fun Modifier.glassPanelSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     shape: androidx.compose.ui.graphics.Shape

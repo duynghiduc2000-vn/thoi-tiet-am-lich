@@ -281,9 +281,8 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.subtleBg)
-                    .padding(14.dp)
+                    .glassPanelSurface(palette, accent, RoundedCornerShape(24.dp))
+                    .padding(16.dp)
             ) {
                 Text("Số dư tháng", fontSize = 12.sp, color = palette.textSecondary)
                 Text(
@@ -340,7 +339,8 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                 summary = budgetSummary,
                 dot = budgetDot,
                 open = budgetOpen,
-                palette = palette
+                palette = palette,
+                accent = accent
             ) { budgetOpen = !budgetOpen }
             AnimatedVisibility(visible = budgetOpen) {
                 Column(
@@ -492,7 +492,8 @@ internal fun LedgerCardContent(accent: Color, palette: AdaptivePalette) {
                 summary = statsSummary,
                 dot = null,
                 open = statsOpen,
-                palette = palette
+                palette = palette,
+                accent = accent
             ) { statsOpen = !statsOpen }
             AnimatedVisibility(visible = statsOpen) {
                 LedgerStats(
@@ -1093,17 +1094,18 @@ private fun LedgerSectionHeader(
     dot: Color?,
     open: Boolean,
     palette: AdaptivePalette,
+    accent: Color,
     onToggle: () -> Unit
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(palette.subtleBg)
+            .glassHeaderSurface(palette, accent, open, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable { onToggle() }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         if (dot != null) {
             Text("●", fontSize = 12.sp, color = dot)
