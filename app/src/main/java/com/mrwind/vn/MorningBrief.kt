@@ -32,7 +32,7 @@ import java.util.TimeZone
 // =====================================================================================
 //  BẢN TIN SÁNG
 //  Gom dữ liệu có sẵn của app thành một bản tin: việc cần làm hôm nay, hóa đơn đến hạn / quá hạn,
-//  sự kiện hôm nay, mưa hôm nay. Dùng cho: mục "Hôm nay cần biết và Bản tin sáng" (Trang chủ),
+//  sự kiện hôm nay, mưa hôm nay, thuốc và thói quen hôm nay. Dùng cho: mục "Hôm nay cần biết và Bản tin sáng" (Trang chủ),
 //  thông báo buổi sáng, và thẻ ảnh (lưu / chia sẻ).
 // =====================================================================================
 
@@ -51,11 +51,20 @@ data class MorningBrief(
     /** Giờ bắt đầu có mưa (từ giờ hiện tại tới 22h), null = không mưa. */
     val rainHour: Int?,
     val rainMaxProb: Int,
-    val rainThunder: Boolean
+    val rainThunder: Boolean,
+    /** Tổng số liều thuốc hôm nay (mỗi giờ uống tính 1 liều). */
+    val medTotal: Int = 0,
+    /** Các liều chưa uống (chưa bỏ lỡ / bỏ qua), dạng "08:00 Tên thuốc", đã xếp theo giờ. */
+    val medPending: List<String> = emptyList(),
+    /** Tổng số thói quen có lịch hôm nay. */
+    val habitTotal: Int = 0,
+    /** Tên các thói quen hôm nay chưa xong. */
+    val habitPending: List<String> = emptyList()
 ) {
-    /** true khi không có gì đáng báo: không việc chưa xong, không hóa đơn, không sự kiện, không mưa. */
+    /** true khi không có gì đáng báo: không việc chưa xong, không hóa đơn, không sự kiện, không mưa, không thuốc / thói quen chưa xong. */
     val isEmpty: Boolean
-        get() = todoPending == 0 && billsToday.isEmpty() && billsOverdue.isEmpty() && events.isEmpty() && rainHour == null
+        get() = todoPending == 0 && billsToday.isEmpty() && billsOverdue.isEmpty() && events.isEmpty() && rainHour == null &&
+            medPending.isEmpty() && habitPending.isEmpty()
 }
 
 object MorningBriefHelper {
@@ -125,6 +134,19 @@ object MorningBriefHelper {
                 (it.rainProb >= RAIN_PROB_THRESHOLD || it.precipMm >= RAIN_MM_THRESHOLD || it.weatherCode in 95..99)
         }
 
+        // Thuốc và thói quen hôm nay (lấy từ cùng nguồn với tab "Thuốc và thói quen")
+        val entries = try {
+            MedHelper.todayEntries(context)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val meds = entries.filter { it.kind == MedHelper.KIND_MED }
+        val medPending = meds
+            .filter { !it.done && it.statusText != "Bỏ lỡ" && it.statusText != "Đã bỏ qua" }
+            .map { "${pad(it.minute / 60)}:${pad(it.minute % 60)} ${it.title}" }
+        val habits = entries.filter { it.kind == MedHelper.KIND_HABIT }
+        val habitPending = habits.filter { !it.done }.map { it.title }
+
         return MorningBrief(
             todoTotal = tasks.size,
             todoPending = pending.size,
@@ -135,7 +157,11 @@ object MorningBriefHelper {
             hasWeather = points.isNotEmpty(),
             rainHour = rainy.firstOrNull()?.hour,
             rainMaxProb = rainy.maxOfOrNull { it.rainProb } ?: 0,
-            rainThunder = rainy.any { it.weatherCode in 95..99 }
+            rainThunder = rainy.any { it.weatherCode in 95..99 },
+            medTotal = meds.size,
+            medPending = medPending,
+            habitTotal = habits.size,
+            habitPending = habitPending
         )
     }
 
@@ -159,7 +185,21 @@ object MorningBriefHelper {
         else -> "Hôm nay ít khả năng mưa"
     }
 
-    /** Các dòng hiển thị trên Trang chủ và thẻ ảnh. Luôn đủ 4 dòng để người dùng thấy bản tin có gì. */
+    private fun medText(b: MorningBrief): String = when {
+        b.medTotal == 0 -> "Hôm nay không có lịch uống thuốc"
+        b.medPending.isEmpty() -> "Đã xử lý hết ${b.medTotal} liều thuốc hôm nay"
+        else -> "Còn ${b.medPending.size}/${b.medTotal} liều: " + b.medPending.take(3).joinToString("; ") +
+            if (b.medPending.size > 3) " và ${b.medPending.size - 3} liều khác" else ""
+    }
+
+    private fun habitText(b: MorningBrief): String = when {
+        b.habitTotal == 0 -> "Hôm nay chưa có thói quen nào"
+        b.habitPending.isEmpty() -> "Đã hoàn thành hết ${b.habitTotal} thói quen"
+        else -> "Còn ${b.habitPending.size}/${b.habitTotal}: " + b.habitPending.take(3).joinToString("; ") +
+            if (b.habitPending.size > 3) " và ${b.habitPending.size - 3} thói quen khác" else ""
+    }
+
+    /** Các dòng hiển thị trên Trang chủ và thẻ ảnh. Luôn đủ 6 dòng để người dùng thấy bản tin có gì. */
     fun rows(b: MorningBrief): List<MorningBriefRow> {
         val todo = when {
             b.todoTotal == 0 -> "Hôm nay chưa có việc nào trong danh sách"
@@ -172,7 +212,9 @@ object MorningBriefHelper {
             MorningBriefRow("✅", "Việc cần làm", todo),
             MorningBriefRow("🧾", "Hóa đơn", billText(b)),
             MorningBriefRow("📌", "Sự kiện", events),
-            MorningBriefRow("☔", "Mưa hôm nay", rainText(b))
+            MorningBriefRow("☔", "Mưa hôm nay", rainText(b)),
+            MorningBriefRow("💊", "Thuốc", medText(b)),
+            MorningBriefRow("🌱", "Thói quen", habitText(b))
         )
     }
 
@@ -184,6 +226,8 @@ object MorningBriefHelper {
         if (b.billsOverdue.isNotEmpty()) parts += "${b.billsOverdue.size} hóa đơn quá hạn"
         if (b.events.isNotEmpty()) parts += "${b.events.size} sự kiện"
         if (b.rainHour != null) parts += "${b.rainHour}h có mưa"
+        if (b.medPending.isNotEmpty()) parts += "${b.medPending.size} liều thuốc"
+        if (b.habitPending.isNotEmpty()) parts += "${b.habitPending.size} thói quen"
         return if (parts.isEmpty()) null else "Hôm nay " + parts.joinToString(", ")
     }
 
@@ -202,7 +246,7 @@ object MorningBriefHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(CHANNEL_ID, "Bản tin sáng", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Thông báo buổi sáng: việc cần làm, hóa đơn đến hạn, sự kiện và mưa hôm nay"
+                description = "Thông báo buổi sáng: việc cần làm, hóa đơn đến hạn, sự kiện, mưa, thuốc và thói quen hôm nay"
             }
             manager.createNotificationChannel(channel)
         }

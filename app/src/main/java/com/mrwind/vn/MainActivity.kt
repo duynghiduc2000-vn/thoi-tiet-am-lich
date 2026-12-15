@@ -12440,7 +12440,7 @@ fun ThoiTietAmLichApp() {
         )
     }
 
-    // ----- Bản tin sáng (Trang chủ): việc cần làm, hóa đơn, sự kiện, mưa hôm nay -----
+    // ----- Bản tin sáng (Trang chủ): việc cần làm, hóa đơn, sự kiện, mưa, thuốc, thói quen hôm nay -----
     val morningBrief = remember(weather, todoTasks, todoScheduled, countdownTick, manualEventRefresh) {
         MorningBriefHelper.build(context)
     }
@@ -13730,7 +13730,20 @@ fun ThoiTietAmLichApp() {
                                             if (idx > 0) SectionHairline(palette)
                                             TodayInfoRow(
                                                 row.emoji, row.label, row.text, palette, accentCompose,
-                                                if (idx <= 2) ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS }) else null
+                                                when {
+                                                    idx == 1 -> ({
+                                                        // Hóa đơn: mở thẻ "Đếm ngược" (cùng Trang chủ, nơi có nút "Đã thanh toán")
+                                                        expandedSection = ExpandableSection.COUNTDOWN
+                                                        selectedMainTab = MainTab.WEATHER
+                                                    })
+                                                    idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
+                                                    idx >= 4 -> ({
+                                                        // Thuốc / Thói quen: mở thẻ "Thuốc và thói quen" ở tab Tính năng
+                                                        expandedSection = ExpandableSection.MEDS
+                                                        selectedMainTab = MainTab.CALENDAR
+                                                    })
+                                                    else -> null
+                                                }
                                             )
                                         }
                                         SectionHairline(palette)
@@ -13751,7 +13764,7 @@ fun ThoiTietAmLichApp() {
                                         SectionHairline(palette)
                                         FlatSwitchRow(
                                             title = "Thông báo Bản tin sáng",
-                                            subtitle = "Gửi 1 lần mỗi sáng (5h-12h): việc, hóa đơn, sự kiện, mưa. Không có gì thì không gửi",
+                                            subtitle = "Gửi 1 lần mỗi sáng (5h-12h): việc, hóa đơn, sự kiện, mưa, thuốc, thói quen. Không có gì thì không gửi",
                                             checked = morningBriefNotifyEnabled,
                                             accentColor = accentCompose,
                                             palette = palette,
@@ -14873,7 +14886,7 @@ fun ThoiTietAmLichApp() {
                                 MedHabitCardContent(
                                     accent = accentCompose,
                                     palette = palette,
-                                    onChanged = { medTick++ }
+                                    onChanged = { medTick++; countdownTick++ }
                                 )
                             }
                         }
