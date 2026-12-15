@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -704,7 +705,7 @@ internal fun BottomGuideCircleButton(
     tooltipText: String = "Hướng dẫn sử dụng",
     modifier: Modifier = Modifier
 ) {
-    val pulse: Float = if (isActive) {
+    val pulse: State<Float> = if (isActive) {
         val transition = rememberInfiniteTransition(label = "bottom_guide_icon_anim")
         transition.animateFloat(
             initialValue = 0.94f,
@@ -714,9 +715,9 @@ internal fun BottomGuideCircleButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "guide_icon_pulse"
-        ).value
+        )
     } else {
-        1f
+        FLOAT_ONE
     }
 
     CircleActionTooltipWrapper(
@@ -747,8 +748,8 @@ internal fun BottomGuideCircleButton(
                     fontWeight = FontWeight.ExtraBold,
                     color = accentColor,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = pulse
-                        scaleY = pulse
+                        scaleX = pulse.value
+                        scaleY = pulse.value
                     }
                 )
             }
