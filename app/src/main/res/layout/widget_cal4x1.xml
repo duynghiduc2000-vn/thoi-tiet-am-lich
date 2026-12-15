@@ -14,7 +14,7 @@
     android:paddingStart="8dp"
     android:paddingTop="6dp">
 
-        <!-- Cột 1: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
+        <!-- Cột 1: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -24,7 +24,6 @@
             android:id="@+id/w_c4_col_1"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
@@ -86,7 +85,7 @@
             android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Cột 2: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
+        <!-- Cột 2: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -96,7 +95,6 @@
             android:id="@+id/w_c4_col_2"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
@@ -158,7 +156,7 @@
             android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Cột 3: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
+        <!-- Cột 3: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -168,7 +166,6 @@
             android:id="@+id/w_c4_col_3"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
@@ -230,7 +227,7 @@
             android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Cột 4: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
+        <!-- Cột 4: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -240,7 +237,6 @@
             android:id="@+id/w_c4_col_4"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
@@ -302,7 +298,7 @@
             android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Cột 5: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
+        <!-- Cột 5: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -312,7 +308,6 @@
             android:id="@+id/w_c4_col_5"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
@@ -374,7 +369,7 @@
             android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Cột 6: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
+        <!-- Cột 6: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -384,7 +379,6 @@
             android:id="@+id/w_c4_col_6"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
@@ -446,7 +440,7 @@
             android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Cột 7: chip kính (nền đặt lại trong renderer: chip thường / chip hôm nay) -->
+        <!-- Cột 7: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -456,7 +450,6 @@
             android:id="@+id/w_c4_col_7"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_w_cal4x1_chip"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
