@@ -3716,6 +3716,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("cảnh báo", "mưa", "áo mưa", "nắng nóng", "uv", "tia cực tím", "thông báo thời tiết")
     ),
     FeatureSearchTarget(
+        "Nhật kí", MainTab.JOURNAL, null, "diary_tab",
+        listOf("nhật kí", "nhật ký", "viết nhật kí", "ghi âm", "khóa nhật kí", "mã pin", "diary", "nhat ki")
+    ),
+    FeatureSearchTarget(
         "Thông tin cá nhân", MainTab.SETTINGS, ExpandableSection.PERSONAL_INFO, "personal_info_section",
         listOf("thông tin cá nhân", "họ tên", "họ và tên", "tên", "ngày sinh", "giới tính", "sở thích", "mô tả", "giới thiệu", "sinh nhật của tôi", "hồ sơ", "profile")
     ),
@@ -11266,6 +11270,10 @@ fun ThoiTietAmLichApp() {
     var customLunarEventError by remember { mutableStateOf<String?>(null) }
     var showContactPopup by remember { mutableStateOf(false) }
     var showDonateQrPopup by remember { mutableStateOf(false) }
+    // Hướng dẫn sử dụng: pop-up chính, pop-up hỏi lần đầu mở app, và cờ "nhảy tới nút ? rồi mở hướng dẫn"
+    var showGuidePopup by remember { mutableStateOf(false) }
+    var showGuidePrompt by remember { mutableStateOf(false) }
+    var guideOpenAfterJump by remember { mutableStateOf(false) }
     var showDownloadPopup by remember { mutableStateOf(false) }
     var showGreetingPopup by remember { mutableStateOf(false) }
     var greetingPopupText by remember { mutableStateOf("") }
@@ -11794,6 +11802,15 @@ fun ThoiTietAmLichApp() {
         pendingSearchTarget = null
     }
 
+    // Từ pop-up hỏi lần đầu: chờ app nhảy xong tới hàng nút cuối tab Cài đặt rồi mới mở hướng dẫn
+    LaunchedEffect(guideOpenAfterJump) {
+        if (!guideOpenAfterJump) return@LaunchedEffect
+        snapshotFlow { pendingSearchTarget }.first { it == null }
+        delay(350L)
+        guideOpenAfterJump = false
+        showGuidePopup = true
+    }
+
     // Khi mở một thẻ: nếu phần nội dung sổ xuống bị thanh tab dưới che khuất thì tự cuộn lên vừa đủ.
     // Thẻ có nội dung quá dài (không vừa màn hình) thì bỏ qua, để người dùng tự kéo.
     LaunchedEffect(expandedSection) {
@@ -12116,6 +12133,8 @@ fun ThoiTietAmLichApp() {
         luckyResultPopup,
         showLuckyDisclaimerPopup,
         showContactPopup,
+        showGuidePopup,
+        showGuidePrompt,
         showDownloadPopup,
         updateInfo,
         showGreetingPopup,
@@ -12161,6 +12180,8 @@ fun ThoiTietAmLichApp() {
             luckyResultPopup != null ||
             showLuckyDisclaimerPopup ||
             showContactPopup ||
+            showGuidePopup ||
+            showGuidePrompt ||
             showDonateQrPopup ||
             showDownloadPopup ||
             updateInfo != null ||
@@ -12210,6 +12231,15 @@ fun ThoiTietAmLichApp() {
         updatedNotes = notes?.let { UpdateHelper.prettyNotes(it) }
         showUpdatedPopup = true
         UpdateHelper.markVersionAnnounced(appContext)
+    }
+    // Lần đầu mở app sau khi cài: hỏi có muốn đọc hướng dẫn không (chỉ hỏi 1 lần)
+    LaunchedEffect(Unit) {
+        if (!GuidePromptHelper.shouldPrompt(appContext)) return@LaunchedEffect
+        delay(2500L)
+        snapshotFlow { isAppResumed && !blockingPopupState.value }.first { it }
+        delay(400L)
+        GuidePromptHelper.markShown(appContext)
+        showGuidePrompt = true
     }
 
     val previewSevenDays = remember(weather) {
@@ -16472,6 +16502,13 @@ fun ThoiTietAmLichApp() {
                                         }
                                     )
                                 }
+                                BottomGuideCircleButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    isActive = canAnimateVisuals,
+                                    tooltipText = "Hướng dẫn sử dụng",
+                                    onClick = { showGuidePopup = true }
+                                )
                                 BottomDownloadCircleButton(
                                     palette = palette,
                                     accentColor = accentCompose,
@@ -18153,6 +18190,90 @@ fun ThoiTietAmLichApp() {
                                 }
                             }
                         }
+                    }
+                }
+
+                // Pop-up hỏi có muốn đọc hướng dẫn (lần đầu mở app sau khi cài)
+                AnimatedPopupOverlay(
+                    visible = showGuidePrompt,
+                    onDismiss = { showGuidePrompt = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                text = "Hướng dẫn sử dụng",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "Đọc hướng dẫn sử dụng app chứ?",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = palette.popupTextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassPopupOutlinedButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    onClick = { showGuidePrompt = false },
+                                    cornerRadius = 16.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text(text = "Hủy", fontWeight = FontWeight.Bold)
+                                }
+                                GlassPopupFilledButton(
+                                    palette = palette,
+                                    onClick = {
+                                        showGuidePrompt = false
+                                        // Nhảy tới hàng nút cuối tab Cài đặt (chỗ có nút ?) rồi mở hướng dẫn
+                                        FEATURE_SEARCH_TARGETS.firstOrNull { it.label == "Thông tin liên hệ" }
+                                            ?.let { pendingSearchTarget = it }
+                                        guideOpenAfterJump = true
+                                    },
+                                    cornerRadius = 16.dp,
+                                    containerColor = accentCompose,
+                                    contentColor = palette.onAccentText,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text(text = "OK", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up Hướng dẫn sử dụng (7 thẻ: Trang chủ, Lịch, Tính năng, Nhắc nhở, Nhật kí, Cài đặt, Khác)
+                AnimatedPopupOverlay(
+                    visible = showGuidePopup,
+                    onDismiss = { showGuidePopup = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        UserGuidePopupContent(
+                            palette = palette,
+                            accent = accentCompose,
+                            onClose = { showGuidePopup = false },
+                            onJump = { label ->
+                                showGuidePopup = false
+                                FEATURE_SEARCH_TARGETS.firstOrNull { it.label == label }
+                                    ?.let { navigateToFeature(it) }
+                            }
+                        )
                     }
                 }
 
