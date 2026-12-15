@@ -11,7 +11,7 @@ import java.util.Calendar
 import java.util.TimeZone
 
 // =====================================================================================
-// Kiểu "Lịch 4x1" (khung 4x1, chip tên "4x1"): 7 chip kính, nền kính như dải 7 ngày của Mr.Wind.
+// Kiểu "Lịch 4x1" (khung 4x1, chip tên "4x1"): 7 cột ngày, CHỈ ngày hôm nay có chip kính, các ngày khác không có chip.
 //
 // Chế độ LỊCH (mặc định): 7 chip CỐ ĐỊNH CN, T.2 ... T.7 của tuần hiện tại. Chip "hôm nay" là chip kính ĐẬM HƠN
 //   (bg_w_cal4x1_today, trắng có alpha, KHÔNG nhuộm màu chủ đề) và di chuyển theo ngày; riêng chip hôm nay có loang NHẸ màu chủ đề (bg_w_cal4x1_today_tint).
@@ -114,10 +114,11 @@ object Cal4x1Renderer : StyleRenderer {
             val dow = c.get(Calendar.DAY_OF_WEEK) - 1
             val isSunday = dow == 0
 
-            // Chip hôm nay đậm hơn; đặt rõ CẢ HAI chiều vì launcher giữ view cũ khi cập nhật
+            // Chỉ chip hôm nay có nền kính; các ngày còn lại KHÔNG có chip (nền = 0, trong suốt).
+            // Đặt rõ CẢ HAI chiều vì launcher giữ view cũ khi cập nhật
             views.setInt(
                 colIds[i], "setBackgroundResource",
-                if (i == todayIdx) R.drawable.bg_w_cal4x1_today else R.drawable.bg_w_cal4x1_chip
+                if (i == todayIdx) R.drawable.bg_w_cal4x1_today else 0
             )
 
             // Loang nhẹ màu chủ đề chỉ ở chip hôm nay; đặt rõ cả hai chiều vì launcher giữ view cũ khi cập nhật

@@ -170,6 +170,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -178,6 +179,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -259,6 +261,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -880,6 +883,48 @@ private fun TopBarQuickMenuButton(
     }
 }
 
+/**
+ * State hằng số dùng làm giá trị "đứng yên" khi animation tắt.
+ * Các nút có animation lặp vô hạn đọc State này bên trong graphicsLayer { } / khối vẽ (không đọc ở thân composable),
+ * nên mỗi khung hình chỉ cập nhật layer chứ không recompose cả nút.
+ */
+internal class ConstFloatState(override val value: Float) : State<Float>
+internal val FLOAT_ZERO: State<Float> = ConstFloatState(0f)
+internal val FLOAT_ONE: State<Float> = ConstFloatState(1f)
+
+/**
+ * Tiến độ 0..1 của vòng lặp hiệu ứng nền (thời tiết / Tết / Giáng sinh), mỗi vòng [periodMs] mili giây.
+ * - Đứng yên khi isActive = false, hoặc khi isPaused() = true (vd. đang cuộn danh sách), rồi chạy tiếp ĐÚNG chỗ cũ, không bị giật nhảy.
+ * - Khi đang tạm dừng thì không đánh thức mỗi khung hình, nên Canvas không phải vẽ lại và việc cuộn được nhường hết tài nguyên.
+ * - Tôn trọng cài đặt hoạt ảnh của hệ thống: nếu người dùng tắt hoạt ảnh (tỉ lệ 0x) thì đứng yên như rememberInfiniteTransition.
+ * Chỉ nên đọc State trả về bên trong khối vẽ (Canvas / drawBehind) để mỗi khung hình chỉ vẽ lại chứ không recompose.
+ */
+@Composable
+internal fun rememberFxLoopProgress(
+    isActive: Boolean,
+    isPaused: () -> Boolean = { false },
+    periodMs: Long = 60_000L
+): State<Float> {
+    val progress = remember { mutableFloatStateOf(if (isActive) 0f else 0.25f) }
+    val pausedFn = rememberUpdatedState(isPaused)
+    LaunchedEffect(isActive) {
+        if (!isActive) return@LaunchedEffect
+        if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) return@LaunchedEffect
+        val periodNanos = periodMs * 1_000_000f
+        while (true) {
+            // Chờ tới khi hết tạm dừng (trong lúc dừng không đánh thức theo từng khung hình)
+            snapshotFlow { pausedFn.value.invoke() }.first { !it }
+            var last = withFrameNanos { it }
+            while (!pausedFn.value.invoke()) {
+                val now = withFrameNanos { it }
+                progress.floatValue = (progress.floatValue + (now - last) / periodNanos) % 1f
+                last = now
+            }
+        }
+    }
+    return progress
+}
+
 @Composable
 private fun TopBarShareCardButton(
     palette: AdaptivePalette,
@@ -889,7 +934,7 @@ private fun TopBarShareCardButton(
     tooltipText: String = "Chia sẻ thẻ thời tiết",
     modifier: Modifier = Modifier
 ) {
-    val iconScale: Float
+    val iconScale: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "share_card_idle")
         iconScale = transition.animateFloat(
@@ -900,9 +945,9 @@ private fun TopBarShareCardButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "share_card_idle_scale"
-        ).value
+        )
     } else {
-        iconScale = 1f
+        iconScale = FLOAT_ONE
     }
 
     CircleActionTooltipWrapper(
@@ -934,8 +979,8 @@ private fun TopBarShareCardButton(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
+                        scaleX = iconScale.value
+                        scaleY = iconScale.value
                     }
                 )
             }
@@ -952,8 +997,8 @@ private fun TopBarLiXiButton(
     tooltipText: String = "Lắc lì xì",
     modifier: Modifier = Modifier
 ) {
-    val tilt: Float
-    val scale: Float
+    val tilt: State<Float>
+    val scale: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "top_lixi_anim")
         tilt = transition.animateFloat(
@@ -964,7 +1009,7 @@ private fun TopBarLiXiButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "lixi_btn_tilt"
-        ).value
+        )
         scale = transition.animateFloat(
             initialValue = 0.94f,
             targetValue = 1.10f,
@@ -973,10 +1018,10 @@ private fun TopBarLiXiButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "lixi_btn_scale"
-        ).value
+        )
     } else {
-        tilt = 0f
-        scale = 1f
+        tilt = FLOAT_ZERO
+        scale = FLOAT_ONE
     }
 
     CircleActionTooltipWrapper(
@@ -1008,9 +1053,9 @@ private fun TopBarLiXiButton(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        rotationZ = tilt
+                        scaleX = scale.value
+                        scaleY = scale.value
+                        rotationZ = tilt.value
                     }
                 )
             }
@@ -1027,8 +1072,8 @@ private fun TopBarXamButton(
     tooltipText: String = "Rút xăm đầu năm",
     modifier: Modifier = Modifier
 ) {
-    val tilt: Float
-    val scale: Float
+    val tilt: State<Float>
+    val scale: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "top_xam_anim")
         tilt = transition.animateFloat(
@@ -1039,7 +1084,7 @@ private fun TopBarXamButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "xam_btn_tilt"
-        ).value
+        )
         scale = transition.animateFloat(
             initialValue = 0.94f,
             targetValue = 1.10f,
@@ -1048,10 +1093,10 @@ private fun TopBarXamButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "xam_btn_scale"
-        ).value
+        )
     } else {
-        tilt = 0f
-        scale = 1f
+        tilt = FLOAT_ZERO
+        scale = FLOAT_ONE
     }
 
     CircleActionTooltipWrapper(
@@ -1083,9 +1128,9 @@ private fun TopBarXamButton(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        rotationZ = tilt
+                        scaleX = scale.value
+                        scaleY = scale.value
+                        rotationZ = tilt.value
                     }
                 )
             }
@@ -1102,8 +1147,8 @@ private fun TopBarCheckInButton(
     tooltipText: String = "Điểm danh & huy hiệu",
     modifier: Modifier = Modifier
 ) {
-    val scale: Float
-    val tilt: Float
+    val scale: State<Float>
+    val tilt: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "top_checkin_anim")
         scale = transition.animateFloat(
@@ -1114,7 +1159,7 @@ private fun TopBarCheckInButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "checkin_btn_scale"
-        ).value
+        )
         tilt = transition.animateFloat(
             initialValue = -6f,
             targetValue = 6f,
@@ -1123,10 +1168,10 @@ private fun TopBarCheckInButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "checkin_btn_tilt"
-        ).value
+        )
     } else {
-        scale = 1f
-        tilt = 0f
+        scale = FLOAT_ONE
+        tilt = FLOAT_ZERO
     }
 
     CircleActionTooltipWrapper(
@@ -1158,9 +1203,9 @@ private fun TopBarCheckInButton(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        rotationZ = tilt
+                        scaleX = scale.value
+                        scaleY = scale.value
+                        rotationZ = tilt.value
                     }
                 )
             }
@@ -1177,8 +1222,8 @@ private fun TopBarFoodChoiceButton(
     tooltipText: String = "Gợi ý món ăn",
     modifier: Modifier = Modifier
 ) {
-    val scale: Float
-    val tilt: Float
+    val scale: State<Float>
+    val tilt: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "top_food_choice_anim")
         scale = transition.animateFloat(
@@ -1189,7 +1234,7 @@ private fun TopBarFoodChoiceButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "food_btn_scale"
-        ).value
+        )
         tilt = transition.animateFloat(
             initialValue = -7f,
             targetValue = 7f,
@@ -1198,10 +1243,10 @@ private fun TopBarFoodChoiceButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "food_btn_tilt"
-        ).value
+        )
     } else {
-        scale = 1f
-        tilt = 0f
+        scale = FLOAT_ONE
+        tilt = FLOAT_ZERO
     }
 
     CircleActionTooltipWrapper(
@@ -1233,9 +1278,9 @@ private fun TopBarFoodChoiceButton(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        rotationZ = tilt
+                        scaleX = scale.value
+                        scaleY = scale.value
+                        rotationZ = tilt.value
                     }
                 )
             }
@@ -1253,8 +1298,8 @@ private fun TopBarLuckyButton(
     tooltipText: String = "Số may mắn",
     modifier: Modifier = Modifier
 ) {
-    val iconScale: Float
-    val iconTilt: Float
+    val iconScale: State<Float>
+    val iconTilt: State<Float>
     if (isRolling) {
         val transition = rememberInfiniteTransition(label = "top_lucky_btn_pulse")
         iconScale = transition.animateFloat(
@@ -1265,7 +1310,7 @@ private fun TopBarLuckyButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "lucky_btn_scale"
-        ).value
+        )
         iconTilt = transition.animateFloat(
             initialValue = -12f,
             targetValue = 12f,
@@ -1274,7 +1319,7 @@ private fun TopBarLuckyButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "lucky_btn_tilt"
-        ).value
+        )
     } else if (isActive) {
         val transition = rememberInfiniteTransition(label = "top_lucky_idle_anim")
         iconScale = transition.animateFloat(
@@ -1285,7 +1330,7 @@ private fun TopBarLuckyButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "lucky_idle_scale"
-        ).value
+        )
         iconTilt = transition.animateFloat(
             initialValue = -6f,
             targetValue = 6f,
@@ -1294,10 +1339,10 @@ private fun TopBarLuckyButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "lucky_idle_tilt"
-        ).value
+        )
     } else {
-        iconScale = 1f
-        iconTilt = 0f
+        iconScale = FLOAT_ONE
+        iconTilt = FLOAT_ZERO
     }
 
     CircleActionTooltipWrapper(
@@ -1330,9 +1375,9 @@ private fun TopBarLuckyButton(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                        rotationZ = iconTilt
+                        scaleX = iconScale.value
+                        scaleY = iconScale.value
+                        rotationZ = iconTilt.value
                     }
                 )
             }
@@ -3429,8 +3474,8 @@ private fun Row2CoinTossButton(
     tooltipText: String = "Tung đồng xu",
     modifier: Modifier = Modifier
 ) {
-    val coinScale: Float
-    val coinTilt: Float
+    val coinScale: State<Float>
+    val coinTilt: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "row2_coin_toss_idle")
         coinScale = transition.animateFloat(
@@ -3441,7 +3486,7 @@ private fun Row2CoinTossButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "coin_idle_scale"
-        ).value
+        )
         coinTilt = transition.animateFloat(
             initialValue = -8f,
             targetValue = 8f,
@@ -3450,10 +3495,10 @@ private fun Row2CoinTossButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "coin_idle_tilt"
-        ).value
+        )
     } else {
-        coinScale = 1f
-        coinTilt = 0f
+        coinScale = FLOAT_ONE
+        coinTilt = FLOAT_ZERO
     }
 
     CircleActionTooltipWrapper(
@@ -3485,9 +3530,9 @@ private fun Row2CoinTossButton(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
-                        scaleX = coinScale
-                        scaleY = coinScale
-                        rotationZ = coinTilt
+                        scaleX = coinScale.value
+                        scaleY = coinScale.value
+                        rotationZ = coinTilt.value
                     }
                 )
             }
@@ -4783,7 +4828,7 @@ private fun BatteryOptimizationIconGlyph(
     isAnimated: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val pulseScale: Float
+    val pulseScale: State<Float>
     if (isAnimated) {
         val transition = rememberInfiniteTransition(label = "battery_opt_glyph_pulse")
         pulseScale = transition.animateFloat(
@@ -4794,15 +4839,15 @@ private fun BatteryOptimizationIconGlyph(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "bolt_pulse"
-        ).value
+        )
     } else {
-        pulseScale = 1f
+        pulseScale = FLOAT_ONE
     }
 
     Canvas(
         modifier = modifier.graphicsLayer {
-            scaleX = pulseScale
-            scaleY = pulseScale
+            scaleX = pulseScale.value
+            scaleY = pulseScale.value
         }
     ) {
         val w = size.width
@@ -4851,7 +4896,7 @@ private fun TopBarBatteryOptimizeButton(
     tooltipText: String = "Tối ưu hóa ứng dụng",
     modifier: Modifier = Modifier
 ) {
-    val ringRotation: Float
+    val ringRotation: State<Float>
     if (isOptimizing) {
         val transition = rememberInfiniteTransition(label = "top_battery_opt_spin")
         ringRotation = transition.animateFloat(
@@ -4862,12 +4907,12 @@ private fun TopBarBatteryOptimizeButton(
                 repeatMode = RepeatMode.Restart
             ),
             label = "opt_ring_rotation"
-        ).value
+        )
     } else {
-        ringRotation = 0f
+        ringRotation = FLOAT_ZERO
     }
 
-    val idleTilt: Float
+    val idleTilt: State<Float>
     if (!isOptimizing && isActive) {
         val transition = rememberInfiniteTransition(label = "top_battery_idle_tilt")
         idleTilt = transition.animateFloat(
@@ -4878,9 +4923,9 @@ private fun TopBarBatteryOptimizeButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "battery_idle_tilt"
-        ).value
+        )
     } else {
-        idleTilt = 0f
+        idleTilt = FLOAT_ZERO
     }
 
     CircleActionTooltipWrapper(
@@ -4909,7 +4954,7 @@ private fun TopBarBatteryOptimizeButton(
             ) {
                 if (isOptimizing) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        rotate(degrees = ringRotation) {
+                        rotate(degrees = ringRotation.value) {
                             drawArc(
                                 color = accentColor,
                                 startAngle = 0f,
@@ -4928,7 +4973,7 @@ private fun TopBarBatteryOptimizeButton(
                     modifier = Modifier
                         .size(19.dp)
                         .graphicsLayer {
-                            rotationZ = idleTilt
+                            rotationZ = idleTilt.value
                         }
                 )
             }
@@ -4962,10 +5007,10 @@ private fun TopBarDayNightIndicator(
     val moonGoldColor = Color(0xFFFFCA63)
     val cloudIceBlueColor = Color(0xFFB5E3F2)
 
-    val sunSpin: Float
-    val moonTilt: Float
-    val cloudGlidePx: Float
-    val cloudBobPx: Float
+    val sunSpin: State<Float>
+    val moonTilt: State<Float>
+    val cloudGlidePx: State<Float>
+    val cloudBobPx: State<Float>
 
     if (isActive) {
         val infiniteTransition = rememberInfiniteTransition(label = "day_night_top_badge")
@@ -4977,7 +5022,7 @@ private fun TopBarDayNightIndicator(
                 repeatMode = RepeatMode.Restart
             ),
             label = "sun_spin"
-        ).value
+        )
         moonTilt = infiniteTransition.animateFloat(
             initialValue = -5f,
             targetValue = 5f,
@@ -4986,7 +5031,7 @@ private fun TopBarDayNightIndicator(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "moon_tilt"
-        ).value
+        )
         cloudGlidePx = infiniteTransition.animateFloat(
             initialValue = -2.4f,
             targetValue = 2.4f,
@@ -4995,7 +5040,7 @@ private fun TopBarDayNightIndicator(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "cloud_glide"
-        ).value
+        )
         cloudBobPx = infiniteTransition.animateFloat(
             initialValue = -0.8f,
             targetValue = 0.8f,
@@ -5004,12 +5049,12 @@ private fun TopBarDayNightIndicator(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "cloud_bob"
-        ).value
+        )
     } else {
-        sunSpin = 0f
-        moonTilt = 0f
-        cloudGlidePx = 0f
-        cloudBobPx = 0f
+        sunSpin = FLOAT_ZERO
+        moonTilt = FLOAT_ZERO
+        cloudGlidePx = FLOAT_ZERO
+        cloudBobPx = FLOAT_ZERO
     }
 
     CircleActionTooltipWrapper(
@@ -5041,7 +5086,7 @@ private fun TopBarDayNightIndicator(
                     fontSize = 17.sp,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.rotate(sunSpin * 0.15f)
+                    modifier = Modifier.graphicsLayer { rotationZ = sunSpin.value * 0.15f }
                 )
             } else {
                 Canvas(modifier = Modifier.size(27.dp)) {
@@ -5049,7 +5094,7 @@ private fun TopBarDayNightIndicator(
                     val h = size.height
 
                     rotate(
-                        degrees = moonTilt - 18f,
+                        degrees = moonTilt.value - 18f,
                         pivot = Offset(w * 0.56f, h * 0.44f)
                     ) {
                         val moonPath = buildCrescentMoonPath(
@@ -5064,8 +5109,8 @@ private fun TopBarDayNightIndicator(
                         )
                     }
 
-                    val dx = cloudGlidePx.dp.toPx()
-                    val dy = cloudBobPx.dp.toPx()
+                    val dx = cloudGlidePx.value.dp.toPx()
+                    val dy = cloudBobPx.value.dp.toPx()
                     translate(left = dx, top = dy) {
                         val cloudScale = w / 28f
                         val cloudPath = buildSoftCloudPath(
@@ -5094,8 +5139,8 @@ private fun BottomContactCircleButton(
     tooltipText: String = "Thông tin",
     modifier: Modifier = Modifier
 ) {
-    val gentleScale: Float
-    val gentleTilt: Float
+    val gentleScale: State<Float>
+    val gentleTilt: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "bottom_contact_icon_anim")
         gentleScale = transition.animateFloat(
@@ -5106,7 +5151,7 @@ private fun BottomContactCircleButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "contact_icon_scale"
-        ).value
+        )
         gentleTilt = transition.animateFloat(
             initialValue = -6f,
             targetValue = 6f,
@@ -5115,10 +5160,10 @@ private fun BottomContactCircleButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "contact_icon_tilt"
-        ).value
+        )
     } else {
-        gentleScale = 1f
-        gentleTilt = 0f
+        gentleScale = FLOAT_ONE
+        gentleTilt = FLOAT_ZERO
     }
 
     CircleActionTooltipWrapper(
@@ -5151,9 +5196,9 @@ private fun BottomContactCircleButton(
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
-                            scaleX = gentleScale
-                            scaleY = gentleScale
-                            rotationZ = gentleTilt
+                            scaleX = gentleScale.value
+                            scaleY = gentleScale.value
+                            rotationZ = gentleTilt.value
                         }
                 )
             }
@@ -5170,8 +5215,8 @@ private fun BottomDownloadCircleButton(
     tooltipText: String = "Tải xuống",
     modifier: Modifier = Modifier
 ) {
-    val bobY: Float
-    val pulse: Float
+    val bobY: State<Float>
+    val pulse: State<Float>
     if (isActive) {
         val transition = rememberInfiniteTransition(label = "bottom_download_icon_anim")
         bobY = transition.animateFloat(
@@ -5182,7 +5227,7 @@ private fun BottomDownloadCircleButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "download_icon_bob"
-        ).value
+        )
         pulse = transition.animateFloat(
             initialValue = 0.94f,
             targetValue = 1.06f,
@@ -5191,10 +5236,10 @@ private fun BottomDownloadCircleButton(
                 repeatMode = RepeatMode.Reverse
             ),
             label = "download_icon_pulse"
-        ).value
+        )
     } else {
-        bobY = 0f
-        pulse = 1f
+        bobY = FLOAT_ZERO
+        pulse = FLOAT_ONE
     }
 
     CircleActionTooltipWrapper(
@@ -5227,9 +5272,9 @@ private fun BottomDownloadCircleButton(
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
-                            translationY = bobY.dp.toPx()
-                            scaleX = pulse
-                            scaleY = pulse
+                            translationY = bobY.value.dp.toPx()
+                            scaleX = pulse.value
+                            scaleY = pulse.value
                         }
                 )
             }
@@ -5950,25 +5995,13 @@ private fun TopWeatherCanvasEffect(
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
     /** true: mức HD (lấp lánh, rực rỡ hơn). false: mức Thường (hiệu ứng gốc). */
-    hd: Boolean = false
+    hd: Boolean = false,
+    /** true -> tạm dừng hiệu ứng (vd. đang cuộn danh sách) để nhường tài nguyên cho việc vuốt */
+    isScrolling: () -> Boolean = { false }
 ) {
     // Một vòng lặp 60s; mọi phần tử dùng t * (số nguyên) nên lặp liền mạch, không giật
     // Đọc State ngay trong khối vẽ -> chỉ vẽ lại Canvas, không recompose cả composable mỗi khung hình
-    val idleProgress = remember { mutableStateOf(0.25f) }
-    val progressState = if (isActive) {
-        val transition = rememberInfiniteTransition(label = "top_weather_canvas")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 60_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "weather_progress"
-        )
-    } else {
-        idleProgress
-    }
+    val progressState = rememberFxLoopProgress(isActive, isScrolling)
 
     val kind = remember(weatherCode) { weatherFxKind(weatherCode) }
     val heavy = remember(weatherCode) { weatherCode in intArrayOf(65, 67, 82, 75, 86, 99) }
@@ -13207,11 +13240,14 @@ fun ThoiTietAmLichApp() {
                 ) {
                 // Hiệu ứng thời tiết nền: phủ toàn màn hình, dùng chung cho mọi tab
                 if (topWeatherBgEnabled) {
+                    // Tạm dừng các hiệu ứng nền khi đang cuộn để nhường tài nguyên cho việc vuốt; thôi cuộn thì chạy tiếp đúng chỗ cũ
+                    val fxScrollPaused: () -> Boolean = remember { { mainListState.isScrollInProgress } }
                     TopWeatherCanvasEffect(
                         weatherCode = weather.weatherCode,
                         accentColor = accentCompose,
                         isDark = palette.isDark,
                         isActive = canAnimateVisuals,
+                        isScrolling = fxScrollPaused,
                         fullScreen = true,
                         hd = topWeatherFxHd,
                         modifier = Modifier.fillMaxSize()
@@ -13233,6 +13269,7 @@ fun ThoiTietAmLichApp() {
                             latitude = weather.latitude.toDouble(),
                             isDark = palette.isDark,
                             isActive = canAnimateVisuals,
+                            isScrolling = fxScrollPaused,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -13241,6 +13278,7 @@ fun ThoiTietAmLichApp() {
                         ChristmasCanvasEffect(
                             isDark = palette.isDark,
                             isActive = canAnimateVisuals,
+                            isScrolling = fxScrollPaused,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -13928,9 +13966,9 @@ fun ThoiTietAmLichApp() {
                                                     })
                                                     idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
                                                     idx >= 4 -> ({
-                                                        // Thuốc / Thói quen: mở thẻ "Thuốc và thói quen" ở tab Tính năng
+                                                        // Thuốc / Thói quen: mở thẻ "Thuốc và thói quen" ở tab Nhắc nhở
                                                         expandedSection = ExpandableSection.MEDS
-                                                        selectedMainTab = MainTab.CALENDAR
+                                                        selectedMainTab = MainTab.REMINDERS
                                                     })
                                                     else -> null
                                                 }
@@ -21304,7 +21342,7 @@ private fun rememberCardBounceScale(
  * Khi mở rộng (expanded) viền chuyển sang màu nhấn.
  */
 @Composable
-private fun Modifier.glassHeaderSurface(
+internal fun Modifier.glassHeaderSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     expanded: Boolean,
@@ -21481,7 +21519,7 @@ private fun Modifier.glassMenuFrame(
  * Nền kính cho phần mở rộng bên dưới thẻ tên (ô nhập liệu...): cùng kiểu với thẻ tên đang mở
  * (nền ngả màu chủ đề, vệt sáng phía trên, viền màu chủ đề, quầng sáng mỏng). Amoled: đen tuyền + viền màu chủ đề.
  */
-private fun Modifier.glassPanelSurface(
+internal fun Modifier.glassPanelSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     shape: androidx.compose.ui.graphics.Shape

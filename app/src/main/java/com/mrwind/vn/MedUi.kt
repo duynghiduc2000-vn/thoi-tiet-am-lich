@@ -994,7 +994,10 @@ internal fun MedStatsDialog(palette: AdaptivePalette, accent: Color, onDismiss: 
     val logs = remember { MedHelper.loadLogs(ctx) }
     val streaks = remember { habits.map { it to HabitHelper.streak(ctx, it) } }
     val nameOf = remember(meds) { meds.associate { it.id to it.name } }
-    val recent = remember(logs) { logs.sortedByDescending { it.at }.take(8) }
+    val recent = remember(logs) {
+        val from = BillHelper.addDays(MedHelper.today(), -6)
+        logs.filter { it.date >= from }.sortedByDescending { it.at }
+    }
     val lows = remember(meds) { meds.filter { MedHelper.isLowStock(it) } }
     val pct = if (stats.total > 0) stats.taken * 100 / stats.total else -1
 
@@ -1034,21 +1037,29 @@ internal fun MedStatsDialog(palette: AdaptivePalette, accent: Color, onDismiss: 
                 // Cột 7 ngày
                 if (stats.total > 0) {
                     val maxT = stats.days.maxOf { it.total }.coerceAtLeast(1)
-                    Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    // Mỗi cột có vùng biểu đồ CAO CỐ ĐỊNH (số liều + thanh nằm sát đáy vùng này),
+                    // nhãn thứ nằm ngoài vùng đó => cột đầy 100% không còn đẩy lệch nhãn thứ.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
                         stats.days.forEach { d ->
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("${d.taken}/${d.total}", color = palette.popupTextSecondary, fontSize = 10.sp)
-                                Spacer(Modifier.height(2.dp))
-                                val h = (66f * d.total / maxT).dp
-                                val f = if (d.total == 0) 0f else d.taken.toFloat() / d.total
-                                Box(
-                                    Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(6.dp)).background(accent.copy(alpha = 0.18f)),
-                                    contentAlignment = Alignment.BottomCenter
+                                Column(
+                                    Modifier.fillMaxWidth().height(96.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom
                                 ) {
-                                    Box(Modifier.fillMaxWidth().fillMaxHeight(f).background(accent))
+                                    Text("${d.taken}/${d.total}", color = palette.popupTextSecondary, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                                    Spacer(Modifier.height(2.dp))
+                                    val h = (64f * d.total / maxT).dp
+                                    val f = if (d.total == 0) 0f else d.taken.toFloat() / d.total
+                                    Box(
+                                        Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(6.dp)).background(accent.copy(alpha = 0.18f)),
+                                        contentAlignment = Alignment.BottomCenter
+                                    ) {
+                                        Box(Modifier.fillMaxWidth().fillMaxHeight(f).background(accent))
+                                    }
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                Text(d.label, color = palette.popupTextSecondary, fontSize = 11.sp)
+                                Text(d.label, color = palette.popupTextSecondary, fontSize = 11.sp, maxLines = 1)
                             }
                         }
                     }
@@ -1072,7 +1083,12 @@ internal fun MedStatsDialog(palette: AdaptivePalette, accent: Color, onDismiss: 
                 }
 
                 if (recent.isNotEmpty()) {
-                    Text("Nhật ký gần đây", color = palette.popupTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Nhật ký 7 ngày qua", color = palette.popupTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    // Khung cao cố định ~6 dòng, kéo lên xuống bên trong để xem hết 7 ngày
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     recent.forEach { l ->
                         val st = when (l.status) {
                             MedHelper.STATUS_TAKEN -> "Đã uống"
@@ -1093,6 +1109,7 @@ internal fun MedStatsDialog(palette: AdaptivePalette, accent: Color, onDismiss: 
                             Text(nameOf[l.id] ?: "(đã xóa)", color = palette.popupTextPrimary, fontSize = 13.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
                             Text(st, color = col, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
                     }
                 }
                 Spacer(Modifier.size(2.dp))
