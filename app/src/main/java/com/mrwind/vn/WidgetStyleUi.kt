@@ -799,7 +799,7 @@ private fun WidgetStyleFilterBar(accent: Color, palette: AdaptivePalette) {
                     barHeightPx = it.height
                 }
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WidgetFilterField(
                     label = "Kích thước",
                     value = WidgetStyleFilter.size,
@@ -807,7 +807,7 @@ private fun WidgetStyleFilterBar(accent: Color, palette: AdaptivePalette) {
                     active = WidgetStyleFilter.size != WidgetStyleFilter.ALL,
                     accent = accent,
                     palette = palette,
-                    modifier = Modifier.width(FILTER_FIELD_WIDTH),
+                    modifier = Modifier.weight(1f),
                     onClick = { toggle(0) }
                 )
                 WidgetFilterField(
@@ -817,7 +817,7 @@ private fun WidgetStyleFilterBar(accent: Color, palette: AdaptivePalette) {
                     active = WidgetStyleFilter.category != WidgetStyleFilter.ALL,
                     accent = accent,
                     palette = palette,
-                    modifier = Modifier.width(FILTER_FIELD_WIDTH),
+                    modifier = Modifier.weight(1f),
                     onClick = { toggle(1) }
                 )
             }
@@ -943,7 +943,7 @@ private fun WidgetFilterField(
         modifier = modifier,
         style = if (active || expanded) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
         cornerRadius = 16.dp,
-        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
+        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 1.dp),
         labelTextStyle = false
     ) {
         Row(
@@ -951,10 +951,11 @@ private fun WidgetFilterField(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(label, fontSize = 10.5.sp, color = palette.textSecondary, maxLines = 1)
+                Text(label, fontSize = 10.5.sp, lineHeight = 12.sp, color = palette.textSecondary, maxLines = 1)
                 Text(
                     value,
                     fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     color = if (active) accent else palette.textPrimary,
                     maxLines = 1,
@@ -965,7 +966,7 @@ private fun WidgetFilterField(
                 if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
                 tint = palette.textSecondary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }
