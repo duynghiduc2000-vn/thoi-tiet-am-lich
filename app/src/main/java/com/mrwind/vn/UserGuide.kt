@@ -80,10 +80,10 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
         entries = listOf(
             GuideEntry(
                 title = "Xem trước widget và chọn kiểu",
-                body = "Khung “Xem trước widget” cho bạn xem thử 39 kiểu widget trước khi ghim ra màn hình chính.",
+                body = "Khung “Xem trước widget” cho bạn xem thử các kiểu widget trước khi ghim ra màn hình chính.",
                 steps = listOf(
                     "Chạm vào một chip kiểu, hoặc vuốt ngang khung xem trước để đổi kiểu.",
-                    "Dùng ô lọc “Kích thước” (2x1, 2x2, 4x1, 4x2, 4x3) và “Chủ đề” (Việt Nam, Đồng hồ, Lịch, Thời tiết, Phong cảnh, Tổng hợp, Sự kiện, Giáng sinh, Khác) để thu hẹp danh sách. Bấm “Xóa lọc” để hiện lại tất cả.",
+                    "Dùng ô lọc “Kích thước” và “Chủ đề” để thu hẹp danh sách. Bấm “Xóa lọc” để hiện lại tất cả.",
                     "Nhiều kiểu có tùy chọn ngay dưới khung: Nền hoặc Trong suốt, độ kính, Chữ tối, nút Việc cần làm (kiểu Sự kiện), nút B.đồ mưa (kiểu Việt Nam 3)."
                 ),
                 jumpLabel = "Ghim Widget"
