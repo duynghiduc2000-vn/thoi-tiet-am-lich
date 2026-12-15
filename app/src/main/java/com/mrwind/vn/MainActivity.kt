@@ -6322,6 +6322,101 @@ private fun hasInternetNow(context: Context): Boolean {
 }
 
 /**
+ * Màn chờ lúc mở app (trong lúc kiểm tra kết nối):
+ * - Amoled: nền đen tuyền
+ * - Sáng: nền trắng
+ * - Tối: nền kính tối (cùng nền với màn hình chính của app)
+ * Giữa màn hình là logo app và tên app 2 dòng, căn giữa.
+ */
+@Composable
+private fun ConnectionSplash() {
+    val context = LocalContext.current
+    val mode = remember { AppPrefs.getAppThemeMode(context) }
+    val systemDark = isSystemInDarkTheme()
+    val isMono = mode == 3
+    val isDark = when (mode) {
+        1 -> false
+        2, 3 -> true
+        else -> systemDark
+    }
+    val accent = remember { Color(AppPrefs.getAccentColor(context)) }
+
+    val bgBrush: Brush = when {
+        isMono -> SolidColor(Color.Black)
+        !isDark -> SolidColor(Color.White)
+        else -> remember(accent) { buildAdaptivePalette(isDark = true, accentColor = accent).screenBrush }
+    }
+    val titleColor = if (isDark) Color.White else Color(0xFF09090B)
+    val subColor = if (isDark) Color(0xFFA1A1AA) else Color(0xFF52525B)
+
+    // Icon thanh trạng thái / thanh điều hướng đổi sáng-tối theo nền màn chờ
+    val view = LocalView.current
+    SideEffect {
+        val win = (view.context as? android.app.Activity)?.window
+        if (win != null) {
+            val ctrl = WindowCompat.getInsetsController(win, view)
+            ctrl.isAppearanceLightStatusBars = !isDark
+            ctrl.isAppearanceLightNavigationBars = !isDark
+        }
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgBrush)
+    ) {
+        // Nền kính (Tối): thêm quầng sáng mờ theo màu chủ đề phía sau logo
+        if (isDark && !isMono) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
+                            radius = 700f
+                        )
+                    )
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painter = painterResource(id = R.drawable.app_icon),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(24.dp))
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "Thời tiết và Âm lịch",
+                color = titleColor,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "by Mr.Wind",
+                color = subColor,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(28.dp))
+            // Vòng xoay nhỏ báo app đang kiểm tra kết nối (nền sáng + màu chủ đề quá nhạt thì đổi sang đen)
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(26.dp),
+                color = if (!isDark && accent.luminance() > 0.85f) Color(0xFF09090B) else accent,
+                trackColor = Color.Transparent,
+                strokeWidth = 2.5.dp
+            )
+        }
+    }
+}
+
+/**
  * Bắt buộc có internet:
  * - Mở app mà không có mạng -> pop-up. Bấm OK: có mạng thì vào tiếp, không thì thoát app.
  * - Đang dùng app mà mất mạng đột ngột -> cũng hiện pop-up tương tự (giữ nguyên màn hình bên dưới).
@@ -6403,13 +6498,8 @@ fun InternetGate(content: @Composable () -> Unit) {
     if (ready) {
         content()
     } else {
-        Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
-            if (!showDialog) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Text("Đang kiểm tra kết nối...", color = androidx.compose.ui.graphics.Color.White)
-                }
-            }
-        }
+        // Màn chờ khi kiểm tra kết nối: nền theo kiểu giao diện đang chọn + logo + tên app
+        ConnectionSplash()
     }
 
     if (showDialog) {
