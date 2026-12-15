@@ -11364,6 +11364,10 @@ fun ThoiTietAmLichApp() {
 
     val lunarInsight = remember(context) { BirthdayHelper.getLunarUsefulInsightForToday(context) }
     var dailyNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
+    var morningBriefNotifyEnabled by remember { mutableStateOf(MorningBriefHelper.isNotifyEnabled(context)) }
+    // Hộp chọn loại thẻ: null = đóng, 0 = đang chọn để chia sẻ, 1 = đang chọn để lưu
+    var todayCardPickAction by remember { mutableStateOf<Int?>(null) }
+    var pendingSaveCardKind by remember { mutableStateOf(0) }
 
     var ageDayInput by remember { mutableStateOf("") }
     var ageMonthInput by remember { mutableStateOf("") }
@@ -12436,13 +12440,32 @@ fun ThoiTietAmLichApp() {
         )
     }
 
-    fun shareTodayCard() {
+    // ----- Bản tin sáng (Trang chủ): việc cần làm, hóa đơn, sự kiện, mưa hôm nay -----
+    val morningBrief = remember(weather, todoTasks, todoScheduled, countdownTick, manualEventRefresh) {
+        MorningBriefHelper.build(context)
+    }
+    val morningBriefRows = remember(morningBrief) { MorningBriefHelper.rows(morningBrief) }
+
+    /** kind: 0 = Hôm nay cần biết, 1 = Bản tin sáng. */
+    suspend fun renderTodayCardBitmap(kind: Int): android.graphics.Bitmap =
+        if (kind == 1) {
+            ShareCardHelper.renderBriefAsync(
+                context,
+                MorningBriefHelper.toCardData(morningBrief, solarToday, weather.locationName)
+            )
+        } else {
+            ShareCardHelper.renderTodayAsync(context, todayCardData)
+        }
+
+    fun todayCardFilePrefix(kind: Int) = if (kind == 1) "BanTinSang" else "HomNayCanBiet"
+
+    fun shareTodayCard(kind: Int = 0) {
         if (isSharingCard) return
         scope.launch {
             isSharingCard = true
             val ok = try {
-                val bmp = ShareCardHelper.renderTodayAsync(context, todayCardData)
-                CardSharer.share(context, bmp, "HomNayCanBiet")
+                val bmp = renderTodayCardBitmap(kind)
+                CardSharer.share(context, bmp, todayCardFilePrefix(kind))
             } catch (e: Exception) {
                 false
             }
@@ -12452,13 +12475,13 @@ fun ThoiTietAmLichApp() {
     }
 
     // Lưu thẻ "Hôm nay cần biết" về thư viện ảnh (nền do app tự chọn ngẫu nhiên mỗi lần lưu)
-    fun renderAndSaveTodayCard() {
+    fun renderAndSaveTodayCard(kind: Int = 0) {
         if (isSharingCard) return
         scope.launch {
             isSharingCard = true
             val ok = try {
-                val bmp = ShareCardHelper.renderTodayAsync(context, todayCardData)
-                ShareCardHelper.saveToGalleryAsync(context, bmp, "HomNayCanBiet")
+                val bmp = renderTodayCardBitmap(kind)
+                ShareCardHelper.saveToGalleryAsync(context, bmp, todayCardFilePrefix(kind))
             } catch (e: Exception) {
                 false
             }
@@ -12475,20 +12498,21 @@ fun ThoiTietAmLichApp() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            renderAndSaveTodayCard()
+            renderAndSaveTodayCard(pendingSaveCardKind)
         } else {
             Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
         }
     }
 
-    fun saveTodayCard() {
+    fun saveTodayCard(kind: Int = 0) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED
         ) {
+            pendingSaveCardKind = kind
             todayStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
-            renderAndSaveTodayCard()
+            renderAndSaveTodayCard(kind)
         }
     }
 
@@ -13656,7 +13680,7 @@ fun ThoiTietAmLichApp() {
                                     }
 
                                     CollapsibleSectionCard(
-                                        title = "Hôm nay cần biết",
+                                        title = "Hôm nay cần biết và Bản tin sáng",
                                         badgeText = lunarInsight.auspiciousStatus,
                                         accentColor = accentCompose,
                                         palette = palette,
@@ -13675,10 +13699,6 @@ fun ThoiTietAmLichApp() {
                                         TodayInfoRow("🕐", "Giờ hoàng đạo", todayCardData.hoursLine, palette, accentCompose) {
                                             selectedMainTab = MainTab.MONTH_GRID
                                         }
-                                        SectionHairline(palette)
-                                        TodayInfoRow("✅", "Việc cần làm", todayCardData.todoLine, palette, accentCompose) {
-                                            selectedMainTab = MainTab.REMINDERS
-                                        }
                                         todayCardData.birthdayLine?.let { line ->
                                             SectionHairline(palette)
                                             TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
@@ -13688,6 +13708,23 @@ fun ThoiTietAmLichApp() {
                                         todayCardData.tipLine?.let { line ->
                                             SectionHairline(palette)
                                             TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
+                                        }
+
+                                        // ----- Bản tin sáng -----
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text(
+                                            "BẢN TIN SÁNG",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textSecondary,
+                                            modifier = Modifier.padding(start = 2.dp)
+                                        )
+                                        morningBriefRows.forEachIndexed { idx, row ->
+                                            if (idx > 0) SectionHairline(palette)
+                                            TodayInfoRow(
+                                                row.emoji, row.label, row.text, palette, accentCompose,
+                                                if (idx <= 2) ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS }) else null
+                                            )
                                         }
                                         SectionHairline(palette)
                                         FlatSwitchRow(
@@ -13704,13 +13741,28 @@ fun ThoiTietAmLichApp() {
                                                 }
                                             }
                                         )
+                                        SectionHairline(palette)
+                                        FlatSwitchRow(
+                                            title = "Thông báo Bản tin sáng",
+                                            subtitle = "Gửi 1 lần mỗi sáng (5h-12h): việc, hóa đơn, sự kiện, mưa. Không có gì thì không gửi",
+                                            checked = morningBriefNotifyEnabled,
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            onCheckedChange = { checked ->
+                                                morningBriefNotifyEnabled = checked
+                                                MorningBriefHelper.setNotifyEnabled(context, checked)
+                                                if (checked) {
+                                                    MorningBriefHelper.notifyOncePerDay(context)
+                                                }
+                                            }
+                                        )
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             GlassPillButton(
-                                                onClick = { shareTodayCard() },
+                                                onClick = { todayCardPickAction = 0 },
                                                 accentColor = accentCompose,
                                                 palette = palette,
                                                 enabled = !isSharingCard,
@@ -13733,7 +13785,7 @@ fun ThoiTietAmLichApp() {
                                             }
                                             // Nút chính: nền màu chủ đề của app (SOLID), chữ/icon tự đổi sang onAccentText
                                             GlassPillButton(
-                                                onClick = { saveTodayCard() },
+                                                onClick = { todayCardPickAction = 1 },
                                                 accentColor = accentCompose,
                                                 palette = palette,
                                                 enabled = !isSharingCard,
@@ -13755,6 +13807,20 @@ fun ThoiTietAmLichApp() {
                                                 }
                                             }
                                         }
+                                    }
+
+                                    // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu
+                                    todayCardPickAction?.let { action ->
+                                        TodayCardKindDialog(
+                                            palette = palette,
+                                            accent = accentCompose,
+                                            title = if (action == 0) "Chia sẻ thẻ" else "Lưu thẻ",
+                                            onPick = { kind ->
+                                                todayCardPickAction = null
+                                                if (action == 0) shareTodayCard(kind) else saveTodayCard(kind)
+                                            },
+                                            onDismiss = { todayCardPickAction = null }
+                                        )
                                     }
 
                                     // Thẻ "Đếm ngược": sự kiện / sinh nhật / kỷ niệm / hóa đơn tự thêm, trong vòng 30 ngày tới (chỉ xem)

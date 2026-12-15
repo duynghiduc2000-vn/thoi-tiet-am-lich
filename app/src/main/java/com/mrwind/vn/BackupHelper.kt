@@ -89,6 +89,7 @@ object BackupHelper {
         Spec("holiday_reminder_enabled", Kind.BOOL),
         Spec("enabled_holiday_ids_json", Kind.STRING_ARRAY),
         Spec("lunar_useful_notify_enabled", Kind.BOOL),
+        Spec("morning_brief_notify_enabled", Kind.BOOL),
         Spec("ram_mung1_reminder_enabled", Kind.BOOL),
         Spec("weather_alert_enabled", Kind.BOOL),
         // Vị trí thủ công (chỉ có trong file khi không dùng GPS)

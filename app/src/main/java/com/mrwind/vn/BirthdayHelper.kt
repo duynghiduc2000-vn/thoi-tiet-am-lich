@@ -1135,6 +1135,11 @@ object BirthdayHelper {
         notifyTodayHolidaysOncePerDay(context)
         notifyTodayRamMung1OncePerDay(context)
         notifyLunarUsefulInfoOncePerDay(context)
+        // Bản tin sáng (thông báo thứ 2 mỗi sáng): việc, hóa đơn, sự kiện, mưa. Không có gì để báo thì không gửi
+        try {
+            MorningBriefHelper.notifyOncePerDay(context)
+        } catch (_: Exception) {
+        }
     }
 
     private fun createLunarUsefulChannelIfNeeded(context: Context) {
