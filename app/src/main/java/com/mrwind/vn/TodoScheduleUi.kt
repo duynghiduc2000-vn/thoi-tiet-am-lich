@@ -138,7 +138,42 @@ internal fun TodoRepeatPanel(
     val todayKey = TodoHelper.todayKey()
     val tomorrowKey = TodoHelper.dateKeyPlusDays(1)
     val nextWeekKey = TodoHelper.dateKeyPlusDays(7)
-    var showDatePicker by remember { mutableStateOf(false) }
+    val isCustomDate = startKey != todayKey && startKey != tomorrowKey && startKey != nextWeekKey
+    var showDateInput by remember { mutableStateOf(isCustomDate) }
+    var dayText by remember { mutableStateOf(if (startKey.length >= 10) startKey.substring(8, 10) else "") }
+    var monthText by remember { mutableStateOf(if (startKey.length >= 10) startKey.substring(5, 7) else "") }
+    var yearText by remember { mutableStateOf(if (startKey.length >= 10) startKey.substring(0, 4) else "") }
+    var dateError by remember { mutableStateOf<String?>(null) }
+
+    // Nhập tay ngày/tháng/năm: hợp lệ và không ở quá khứ thì áp dụng ngay
+    fun applyTypedDate(d: String, m: String, y: String) {
+        val di = d.toIntOrNull()
+        val mi = m.toIntOrNull()
+        val yi = y.toIntOrNull()
+        if (di == null || mi == null || yi == null || y.length != 4) {
+            dateError = null
+            return
+        }
+        val cal = java.util.Calendar.getInstance().apply {
+            clear()
+            isLenient = false
+            try {
+                set(yi, mi - 1, di)
+                timeInMillis
+            } catch (_: Exception) {
+                dateError = "Ngày không hợp lệ."
+                return
+            }
+        }
+        val key = String.format(java.util.Locale.US, "%04d-%02d-%02d",
+            cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.DAY_OF_MONTH))
+        if (key < todayKey) {
+            dateError = "Ngày này đã qua, hãy nhập ngày từ hôm nay trở đi."
+            return
+        }
+        dateError = null
+        onChange(key, repeat, weekDays)
+    }
 
     @Composable
     fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -155,9 +190,10 @@ internal fun TodoRepeatPanel(
         }
     }
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = palette.subtleBg,
+    GlassInputCard(
+        palette = palette,
+        accentColor = accent,
+        cornerRadius = 14.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -168,11 +204,77 @@ internal fun TodoRepeatPanel(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Chip("Hôm nay", startKey == todayKey) { onChange(todayKey, repeat, weekDays) }
-                Chip("Ngày mai", startKey == tomorrowKey) { onChange(tomorrowKey, repeat, weekDays) }
-                Chip("Tuần sau", startKey == nextWeekKey) { onChange(nextWeekKey, repeat, weekDays) }
-                val custom = startKey != todayKey && startKey != tomorrowKey && startKey != nextWeekKey
-                Chip(if (custom) fmtDateKey(startKey) else "Chọn ngày...", custom) { showDatePicker = true }
+                Chip("Hôm nay", startKey == todayKey) {
+                    showDateInput = false; dateError = null
+                    onChange(todayKey, repeat, weekDays)
+                }
+                Chip("Ngày mai", startKey == tomorrowKey) {
+                    showDateInput = false; dateError = null
+                    onChange(tomorrowKey, repeat, weekDays)
+                }
+                Chip("Tuần sau", startKey == nextWeekKey) {
+                    showDateInput = false; dateError = null
+                    onChange(nextWeekKey, repeat, weekDays)
+                }
+                Chip(if (isCustomDate) fmtDateKey(startKey) else "Nhập ngày...", isCustomDate || showDateInput) {
+                    if (!showDateInput) {
+                        dayText = startKey.substring(8, 10)
+                        monthText = startKey.substring(5, 7)
+                        yearText = startKey.substring(0, 4)
+                    }
+                    showDateInput = !showDateInput
+                    dateError = null
+                }
+            }
+
+            if (showDateInput) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    ModernTextField(
+                        value = dayText,
+                        onValueChange = {
+                            dayText = it.filter { ch -> ch.isDigit() }.take(2)
+                            applyTypedDate(dayText, monthText, yearText)
+                        },
+                        label = "Ngày",
+                        accentColor = accent,
+                        palette = palette,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernTextField(
+                        value = monthText,
+                        onValueChange = {
+                            monthText = it.filter { ch -> ch.isDigit() }.take(2)
+                            applyTypedDate(dayText, monthText, yearText)
+                        },
+                        label = "Tháng",
+                        accentColor = accent,
+                        palette = palette,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernTextField(
+                        value = yearText,
+                        onValueChange = {
+                            yearText = it.filter { ch -> ch.isDigit() }.take(4)
+                            applyTypedDate(dayText, monthText, yearText)
+                        },
+                        label = "Năm",
+                        accentColor = accent,
+                        palette = palette,
+                        modifier = Modifier.weight(1.4f)
+                    )
+                }
+                if (dateError != null) {
+                    Text(
+                        dateError!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -241,28 +343,6 @@ internal fun TodoRepeatPanel(
             }
         }
     }
-
-    if (showDatePicker) {
-        val base = if (startKey.length >= 10) startKey else todayKey
-        LiquidGlassDialog(palette = palette, onDismissRequest = { showDatePicker = false }) {
-            GlassDatePickerContent(
-                palette = palette,
-                accent = accent,
-                year = base.substring(0, 4).toInt(),
-                month = base.substring(5, 7).toInt(),
-                day = base.substring(8, 10).toInt(),
-                title = "Chọn ngày làm",
-                onCancel = { showDatePicker = false },
-                onConfirm = { y, m, d ->
-                    val picked = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, d)
-                    // Không cho chọn ngày đã qua
-                    val fixed = if (picked < todayKey) todayKey else picked
-                    onChange(fixed, repeat, weekDays)
-                    showDatePicker = false
-                }
-            )
-        }
-    }
 }
 
 /** Thanh xổ xuống "Việc đã lên lịch": các việc có chọn ngày hoặc lặp lại. */
@@ -276,9 +356,10 @@ internal fun TodoScheduledList(
     onDelete: (TodoScheduledItem) -> Unit
 ) {
     val angle by animateFloatAsState(if (expanded) 180f else 0f, label = "todoScheduledChevron")
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = palette.subtleBg,
+    GlassInputCard(
+        palette = palette,
+        accentColor = accent,
+        cornerRadius = 14.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -299,7 +380,7 @@ internal fun TodoScheduledList(
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (expanded) accent.copy(alpha = 0.22f) else palette.cardBg
+                    color = if (expanded) accent.copy(alpha = 0.22f) else palette.subtleBg
                 ) {
                     Text(
                         items.size.toString(),
