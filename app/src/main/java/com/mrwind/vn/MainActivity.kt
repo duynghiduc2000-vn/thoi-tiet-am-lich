@@ -11735,6 +11735,9 @@ fun ThoiTietAmLichApp() {
     var pendingQuickToolAction by remember { mutableStateOf<QuickToolAction?>(null) }
     // Tìm kiếm chip widget: cuộn khung "Xem trước widget" vào màn hình + ép hàng chip cuộn tới chip đang chọn
     val widgetPreviewBringIntoView = remember { BringIntoViewRequester() }
+    // Trang chủ là một mục rất dài: thẻ "Hôm nay cần biết" / "Đếm ngược" nằm sâu bên trong, cần kéo thẳng thẻ vào màn hình
+    val todayInfoBringIntoView = remember { BringIntoViewRequester() }
+    val countdownBringIntoView = remember { BringIntoViewRequester() }
     var widgetChipRevealTick by remember { mutableStateOf(0) }
 
     val featureSearchResults = remember(featureSearchQuery, liXiSeason) {
@@ -11798,6 +11801,14 @@ fun ThoiTietAmLichApp() {
             // Khung "Xem trước widget" nằm sâu trong một mục của danh sách: kéo nó (hàng chip ở đầu khung) vào màn hình
             delay(120)
             try { widgetPreviewBringIntoView.bringIntoView() } catch (_: Exception) { }
+        }
+        if (t.section == ExpandableSection.TODAY_INFO || t.section == ExpandableSection.COUNTDOWN) {
+            // Chờ thẻ sổ xuống xong rồi kéo thẻ lên cho người dùng thấy ngay, khỏi phải vuốt
+            delay(260)
+            try {
+                if (t.section == ExpandableSection.TODAY_INFO) todayInfoBringIntoView.bringIntoView()
+                else countdownBringIntoView.bringIntoView()
+            } catch (_: Exception) { }
         }
         pendingSearchTarget = null
     }
@@ -13864,7 +13875,8 @@ fun ThoiTietAmLichApp() {
                                         palette = palette,
                                         bounceEnabled = cardBounceEnabled,
                                         expanded = expandedSection == ExpandableSection.TODAY_INFO,
-                                        onToggle = { toggleSection(ExpandableSection.TODAY_INFO) }
+                                        onToggle = { toggleSection(ExpandableSection.TODAY_INFO) },
+                                        modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView)
                                     ) {
                                         Text(
                                             "HÔM NAY CẦN BIẾT",
@@ -14032,7 +14044,8 @@ fun ThoiTietAmLichApp() {
                                         palette = palette,
                                         bounceEnabled = cardBounceEnabled,
                                         expanded = expandedSection == ExpandableSection.COUNTDOWN,
-                                        onToggle = { toggleSection(ExpandableSection.COUNTDOWN) }
+                                        onToggle = { toggleSection(ExpandableSection.COUNTDOWN) },
+                                        modifier = Modifier.bringIntoViewRequester(countdownBringIntoView)
                                     ) {
                                         CountdownCardContent(
                                             items = countdownItems,

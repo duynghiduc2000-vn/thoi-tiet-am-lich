@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,26 +25,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 
 // =====================================================================================
 //  HƯỚNG DẪN SỬ DỤNG
@@ -483,7 +483,6 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
  * - Nội dung mỗi thẻ kéo lên xuống. Nút OK ở dưới cùng để đóng.
  * - [onJump] nhận nhãn của FeatureSearchTarget (mục có chữ "Đi tới ›").
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun UserGuidePopupContent(
     palette: AdaptivePalette,
@@ -492,16 +491,15 @@ internal fun UserGuidePopupContent(
     onJump: (String) -> Unit
 ) {
     val tabs = USER_GUIDE_TABS
-    val pagerState = rememberPagerState(pageCount = { tabs.size })
+    var selectedPage by remember { mutableStateOf(0) }
     val tabListState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     // Pop-up cao khoảng 60% màn hình, phần nội dung ở giữa cuộn được
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val pagerHeight = (screenHeightDp * 0.58f).dp
 
     // Vuốt nội dung sang thẻ khác thì cuộn hàng tiêu đề để thẻ đang chọn luôn nằm trong tầm nhìn
-    LaunchedEffect(pagerState.currentPage) {
-        tabListState.animateScrollToItem((pagerState.currentPage - 1).coerceAtLeast(0))
+    LaunchedEffect(selectedPage) {
+        tabListState.animateScrollToItem((selectedPage - 1).coerceAtLeast(0))
     }
 
     Column(modifier = Modifier.padding(top = 18.dp, bottom = 16.dp)) {
@@ -525,9 +523,9 @@ internal fun UserGuidePopupContent(
             modifier = Modifier.fillMaxWidth()
         ) {
             items(tabs.size) { index ->
-                val selected = pagerState.currentPage == index
+                val selected = selectedPage == index
                 GlassPillButton(
-                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                    onClick = { selectedPage = index },
                     accentColor = accent,
                     palette = palette,
                     style = if (selected) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
@@ -549,18 +547,34 @@ internal fun UserGuidePopupContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        HorizontalPager(
-            state = pagerState,
+        // Vuốt ngang trên nội dung để sang thẻ kế bên (trái = thẻ sau, phải = thẻ trước)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(pagerHeight)
-        ) { page ->
-            GuidePage(
-                tab = tabs[page],
-                palette = palette,
-                accent = accent,
-                onJump = onJump
-            )
+                .pointerInput(tabs.size) {
+                    var dragSum = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragSum = 0f },
+                        onDragEnd = {
+                            if (dragSum < -90f) selectedPage = (selectedPage + 1).coerceAtMost(tabs.size - 1)
+                            else if (dragSum > 90f) selectedPage = (selectedPage - 1).coerceAtLeast(0)
+                            dragSum = 0f
+                        },
+                        onDragCancel = { dragSum = 0f },
+                        onHorizontalDrag = { _, dragAmount -> dragSum += dragAmount }
+                    )
+                }
+        ) {
+            // key: mỗi thẻ có vị trí cuộn riêng, đổi thẻ thì bắt đầu từ đầu
+            androidx.compose.runtime.key(selectedPage) {
+                GuidePage(
+                    tab = tabs[selectedPage],
+                    palette = palette,
+                    accent = accent,
+                    onJump = onJump
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
