@@ -5129,6 +5129,7 @@ private fun BottomContactCircleButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -5204,6 +5205,7 @@ private fun BottomDownloadCircleButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
