@@ -6322,7 +6322,7 @@ private fun hasInternetNow(context: Context): Boolean {
 }
 
 /** Thời gian tối thiểu hiện màn chờ (logo + tên app + vòng xoay) trước khi vào app hoặc báo mất mạng. */
-private const val SPLASH_MIN_MS = 1500L
+private const val SPLASH_MIN_MS = 1000L
 
 /**
  * Màn chờ lúc mở app (trong lúc kiểm tra kết nối):
