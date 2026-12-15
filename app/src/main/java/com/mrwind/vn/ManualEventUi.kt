@@ -216,13 +216,15 @@ internal fun ManualEventDialog(
     initialDateMillis: Long = System.currentTimeMillis(),
     /** null = thêm sự kiện mới; khác null = sửa sự kiện này (điền sẵn thông tin cũ, lưu đè lên cùng id). */
     editing: ManualEvent? = null,
+    /** Loại mở sẵn khi thêm mới: 0 = Sự kiện, 1 = Sinh nhật, 2 = Kỷ niệm, 3 = Hóa đơn (dùng cho tìm kiếm tính năng). */
+    initialKind: Int = 0,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onDataChanged: () -> Unit = {}
 ) {
-    var billMode by remember { mutableStateOf(false) }
+    var billMode by remember { mutableStateOf(editing == null && initialKind == 3) }
     var carryTitle by remember { mutableStateOf("") }
-    var carryKind by remember { mutableStateOf(0) }
+    var carryKind by remember { mutableStateOf(if (initialKind in 0..2) initialKind else 0) }
     if (billMode && editing == null) {
         BillDialog(
             palette = palette,

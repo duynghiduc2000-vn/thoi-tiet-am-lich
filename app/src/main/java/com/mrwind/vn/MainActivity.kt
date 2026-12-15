@@ -3617,7 +3617,9 @@ private data class FeatureSearchTarget(
     val keywords: List<String> = emptyList(),
     val action: QuickToolAction? = null,
     /** Mục tìm kiếm của một chip kiểu widget: khi chọn sẽ chuyển tới Trang chủ và chọn luôn kiểu đó. */
-    val widgetStyle: WidgetStyle? = null
+    val widgetStyle: WidgetStyle? = null,
+    /** Mục "Thêm ...": mở thẳng trang thêm ở tab Lịch tháng. 0 = Sự kiện, 1 = Sinh nhật, 2 = Kỷ niệm, 3 = Hóa đơn. */
+    val addKind: Int? = null
 )
 
 private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
@@ -3632,6 +3634,26 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "top_bento_editorial",
         listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "việc cần làm", "sinh nhật sắp tới")
+    ),
+    FeatureSearchTarget(
+        "Thêm sự kiện", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("sự kiện", "thêm sự kiện", "tạo sự kiện", "lịch hẹn", "cuộc hẹn", "thêm lịch"),
+        addKind = 0
+    ),
+    FeatureSearchTarget(
+        "Thêm sinh nhật", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("sinh nhật", "thêm sinh nhật", "tạo sinh nhật", "nhắc sinh nhật"),
+        addKind = 1
+    ),
+    FeatureSearchTarget(
+        "Thêm kỷ niệm", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("kỷ niệm", "thêm kỷ niệm", "ngày kỷ niệm", "tạo kỷ niệm"),
+        addKind = 2
+    ),
+    FeatureSearchTarget(
+        "Thêm hóa đơn", MainTab.MONTH_GRID, null, "month_calendar_section",
+        listOf("hóa đơn", "thêm hóa đơn", "tạo hóa đơn", "tiền điện", "tiền nước", "thanh toán", "đến hạn"),
+        addKind = 3
     ),
     FeatureSearchTarget(
         "Đếm ngược", MainTab.WEATHER, ExpandableSection.COUNTDOWN, "top_bento_editorial",
@@ -4019,7 +4041,8 @@ private fun FeatureSearchCard(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            if (target.action == null) "Trong tab ${target.tab.label}"
+                                            if (target.addKind != null) "Mở trang thêm ở tab ${target.tab.label}"
+                                            else if (target.action == null) "Trong tab ${target.tab.label}"
                                             else if (target.action.inMenu) "Nút trong menu ba gạch (≡) ở thanh trên"
                                             else "Nút ở thanh trên cùng",
                                             fontSize = 11.5.sp,
@@ -5106,6 +5129,7 @@ private fun BottomContactCircleButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -5181,6 +5205,7 @@ private fun BottomDownloadCircleButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
@@ -6298,6 +6323,109 @@ private fun hasInternetNow(context: Context): Boolean {
         caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
+/** Thời gian tối thiểu hiện màn chờ (logo + tên app + vòng xoay) trước khi vào app hoặc báo mất mạng. */
+private const val SPLASH_MIN_MS = 1000L
+
+/**
+ * Màn chờ lúc mở app (trong lúc kiểm tra kết nối):
+ * - Amoled: nền đen tuyền
+ * - Sáng: nền trắng
+ * - Tối: nền kính tối (cùng nền với màn hình chính của app)
+ * Giữa màn hình là logo app và tên app 2 dòng, căn giữa.
+ */
+@Composable
+private fun ConnectionSplash(showSpinner: Boolean) {
+    val context = LocalContext.current
+    val mode = remember { AppPrefs.getAppThemeMode(context) }
+    val systemDark = isSystemInDarkTheme()
+    val isMono = mode == 3
+    val isDark = when (mode) {
+        1 -> false
+        2, 3 -> true
+        else -> systemDark
+    }
+    val accent = remember { Color(AppPrefs.getAccentColor(context)) }
+
+    val bgBrush: Brush = when {
+        isMono -> SolidColor(Color.Black)
+        !isDark -> SolidColor(Color.White)
+        else -> remember(accent) { buildAdaptivePalette(isDark = true, accentColor = accent).screenBrush }
+    }
+    val titleColor = if (isDark) Color.White else Color(0xFF09090B)
+    val subColor = if (isDark) Color(0xFFA1A1AA) else Color(0xFF52525B)
+
+    // Icon thanh trạng thái / thanh điều hướng đổi sáng-tối theo nền màn chờ
+    val view = LocalView.current
+    SideEffect {
+        val win = (view.context as? android.app.Activity)?.window
+        if (win != null) {
+            val ctrl = WindowCompat.getInsetsController(win, view)
+            ctrl.isAppearanceLightStatusBars = !isDark
+            ctrl.isAppearanceLightNavigationBars = !isDark
+        }
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgBrush)
+    ) {
+        // Nền kính (Tối): thêm quầng sáng mờ theo màu chủ đề phía sau logo
+        if (isDark && !isMono) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
+                            radius = 700f
+                        )
+                    )
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painter = painterResource(id = R.drawable.app_icon),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(24.dp))
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "Thời tiết và Âm lịch",
+                color = titleColor,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "by Mr.Wind",
+                color = subColor,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(28.dp))
+            // Chừa sẵn chỗ cho vòng xoay để logo + tên app không bị nhảy vị trí khi vòng xoay hiện ra
+            Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                if (showSpinner) {
+                    // Vòng xoay báo app đang kiểm tra kết nối (nền sáng + màu chủ đề quá nhạt thì đổi sang đen)
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        color = if (!isDark && accent.luminance() > 0.85f) Color(0xFF09090B) else accent,
+                        trackColor = Color.Transparent,
+                        strokeWidth = 2.5.dp
+                    )
+                }
+            }
+        }
+    }
+}
+
 /**
  * Bắt buộc có internet:
  * - Mở app mà không có mạng -> pop-up. Bấm OK: có mạng thì vào tiếp, không thì thoát app.
@@ -6311,12 +6439,21 @@ fun InternetGate(content: @Composable () -> Unit) {
     var ready by remember { mutableStateOf(TrueTime.synced) }
     var showDialog by remember { mutableStateOf(false) }
     var rechecking by remember { mutableStateOf(false) }
+    // true trong lúc màn chờ đang kiểm tra mạng (vòng xoay quay)
+    var checking by remember { mutableStateOf(!TrueTime.synced) }
     val lostSignal = remember { kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED) }
 
     // Kiểm tra lúc mở app
     LaunchedEffect(Unit) {
         if (!ready) {
-            if (TrueTime.sync()) ready = true else showDialog = true
+            // Vòng xoay + kiểm tra mạng chạy cùng lúc với màn chờ; xong sớm cũng chờ đủ SPLASH_MIN_MS mới vào app / báo mất mạng
+            checking = true
+            val startMs = android.os.SystemClock.elapsedRealtime()
+            val ok = TrueTime.sync()
+            val remain = SPLASH_MIN_MS - (android.os.SystemClock.elapsedRealtime() - startMs)
+            if (remain > 0L) delay(remain)
+            checking = false
+            if (ok) ready = true else showDialog = true
         }
     }
 
@@ -6380,13 +6517,8 @@ fun InternetGate(content: @Composable () -> Unit) {
     if (ready) {
         content()
     } else {
-        Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
-            if (!showDialog) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Text("Đang kiểm tra kết nối...", color = androidx.compose.ui.graphics.Color.White)
-                }
-            }
-        }
+        // Màn chờ khi kiểm tra kết nối: nền theo kiểu giao diện đang chọn + logo + tên app
+        ConnectionSplash(showSpinner = checking)
     }
 
     if (showDialog) {
@@ -11364,6 +11496,10 @@ fun ThoiTietAmLichApp() {
 
     val lunarInsight = remember(context) { BirthdayHelper.getLunarUsefulInsightForToday(context) }
     var dailyNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
+    var morningBriefNotifyEnabled by remember { mutableStateOf(MorningBriefHelper.isNotifyEnabled(context)) }
+    // Hộp chọn loại thẻ: null = đóng, 0 = đang chọn để chia sẻ, 1 = đang chọn để lưu
+    var todayCardPickAction by remember { mutableStateOf<Int?>(null) }
+    var pendingSaveCardKind by remember { mutableStateOf(0) }
 
     var ageDayInput by remember { mutableStateOf("") }
     var ageMonthInput by remember { mutableStateOf("") }
@@ -11379,7 +11515,16 @@ fun ThoiTietAmLichApp() {
     var todoMinuteInput by remember { mutableStateOf("") }
     var todoTitleInput by remember { mutableStateOf("") }
     var todoError by remember { mutableStateOf<String?>(null) }
+    // Nhập nhanh bằng câu tự nhiên (VD: "họp 3h chiều mai") -> tự điền giờ, ngày, lặp, nội dung
+    var todoQuickInput by remember { mutableStateOf("") }
+    var todoQuickHasHour by remember { mutableStateOf(true) }
     var activeTodoPopup by remember { mutableStateOf<TodoTaskItem?>(null) }
+    var todoScheduled by remember { mutableStateOf(TodoHelper.loadScheduled(context)) }
+    var todoStartKey by remember { mutableStateOf(TodoHelper.todayKey()) }
+    var todoRepeat by remember { mutableStateOf(TodoHelper.REPEAT_NONE) }
+    var todoWeekDays by remember { mutableStateOf(setOf<Int>()) }
+    var todoShowRepeatPanel by remember { mutableStateOf(false) }
+    var todoScheduledExpanded by remember { mutableStateOf(false) }
 
     var birthdays by remember { mutableStateOf(AppPrefs.getBirthdays(context)) }
     // Huy hiệu "Quan tâm người khác": đủ mốc -> trao, xóa bớt sinh nhật làm hụt mốc -> thu hồi
@@ -11575,6 +11720,10 @@ fun ThoiTietAmLichApp() {
     var searchCardBounds by remember { mutableStateOf(Rect.Zero) }
     var searchButtonBounds by remember { mutableStateOf(Rect.Zero) }
     var pendingSearchTarget by remember { mutableStateOf<FeatureSearchTarget?>(null) }
+    // Hộp thoại thêm sự kiện / sinh nhật / kỷ niệm / hóa đơn (mở từ nút "+" ở tab Lịch hoặc từ kết quả tìm kiếm "Thêm ...")
+    var showAddManualEvent by remember { mutableStateOf(false) }
+    var manualEventInitialMillis by remember { mutableStateOf(TrueTime.now()) }
+    var manualEventInitialKind by remember { mutableStateOf(0) }
     var pendingQuickToolAction by remember { mutableStateOf<QuickToolAction?>(null) }
     // Tìm kiếm chip widget: cuộn khung "Xem trước widget" vào màn hình + ép hàng chip cuộn tới chip đang chọn
     val widgetPreviewBringIntoView = remember { BringIntoViewRequester() }
@@ -11588,6 +11737,17 @@ fun ThoiTietAmLichApp() {
         focusManager.clearFocus()
         showFeatureSearch = false
         featureSearchQuery = ""
+        val addKind = target.addKind
+        if (addKind != null) {
+            // "Thêm sự kiện / sinh nhật / kỷ niệm / hóa đơn": sang tab Lịch và mở luôn trang thêm tương ứng
+            manualEventInitialMillis = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+                set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            manualEventInitialKind = addKind
+            selectedMainTab = MainTab.MONTH_GRID
+            showAddManualEvent = true
+            return
+        }
         val toolAction = target.action
         if (toolAction != null) {
             // Tính năng dạng nút trong menu ba gạch: chạy luôn như khi bấm nút
@@ -11700,14 +11860,13 @@ fun ThoiTietAmLichApp() {
     var isSavingBdayCard by remember { mutableStateOf(false) }
     var showMonthDetail by remember { mutableStateOf(false) }
     var monthDetailDate by remember { mutableStateOf(McDate.today()) }
-    var showAddManualEvent by remember { mutableStateOf(false) }
     var manualEventRefresh by remember { mutableStateOf(0) }
     var showCalendarSync by remember { mutableStateOf(false) }
     var calendarSyncRefresh by remember { mutableStateOf(0) }
-    var manualEventInitialMillis by remember { mutableStateOf(TrueTime.now()) }
 
     fun refreshTodosAndCheckDueTasks() {
         val currentList = TodoHelper.ensureCurrentDayOrReset(context)
+        todoScheduled = TodoHelper.loadScheduled(context)
         val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
         val curH = c.get(Calendar.HOUR_OF_DAY)
         val curM = c.get(Calendar.MINUTE)
@@ -12429,13 +12588,32 @@ fun ThoiTietAmLichApp() {
         )
     }
 
-    fun shareTodayCard() {
+    // ----- Bản tin sáng (Trang chủ): việc cần làm, hóa đơn, sự kiện, mưa, thuốc, thói quen hôm nay -----
+    val morningBrief = remember(weather, todoTasks, todoScheduled, countdownTick, manualEventRefresh) {
+        MorningBriefHelper.build(context)
+    }
+    val morningBriefRows = remember(morningBrief) { MorningBriefHelper.rows(morningBrief) }
+
+    /** kind: 0 = Hôm nay cần biết, 1 = Bản tin sáng. */
+    suspend fun renderTodayCardBitmap(kind: Int): android.graphics.Bitmap =
+        if (kind == 1) {
+            ShareCardHelper.renderBriefAsync(
+                context,
+                MorningBriefHelper.toCardData(morningBrief, solarToday, weather.locationName)
+            )
+        } else {
+            ShareCardHelper.renderTodayAsync(context, todayCardData)
+        }
+
+    fun todayCardFilePrefix(kind: Int) = if (kind == 1) "BanTinSang" else "HomNayCanBiet"
+
+    fun shareTodayCard(kind: Int = 0) {
         if (isSharingCard) return
         scope.launch {
             isSharingCard = true
             val ok = try {
-                val bmp = ShareCardHelper.renderTodayAsync(context, todayCardData)
-                CardSharer.share(context, bmp, "HomNayCanBiet")
+                val bmp = renderTodayCardBitmap(kind)
+                CardSharer.share(context, bmp, todayCardFilePrefix(kind))
             } catch (e: Exception) {
                 false
             }
@@ -12445,13 +12623,13 @@ fun ThoiTietAmLichApp() {
     }
 
     // Lưu thẻ "Hôm nay cần biết" về thư viện ảnh (nền do app tự chọn ngẫu nhiên mỗi lần lưu)
-    fun renderAndSaveTodayCard() {
+    fun renderAndSaveTodayCard(kind: Int = 0) {
         if (isSharingCard) return
         scope.launch {
             isSharingCard = true
             val ok = try {
-                val bmp = ShareCardHelper.renderTodayAsync(context, todayCardData)
-                ShareCardHelper.saveToGalleryAsync(context, bmp, "HomNayCanBiet")
+                val bmp = renderTodayCardBitmap(kind)
+                ShareCardHelper.saveToGalleryAsync(context, bmp, todayCardFilePrefix(kind))
             } catch (e: Exception) {
                 false
             }
@@ -12468,20 +12646,21 @@ fun ThoiTietAmLichApp() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            renderAndSaveTodayCard()
+            renderAndSaveTodayCard(pendingSaveCardKind)
         } else {
             Toast.makeText(context, "Cần cấp quyền lưu ảnh để tải thẻ về máy", Toast.LENGTH_LONG).show()
         }
     }
 
-    fun saveTodayCard() {
+    fun saveTodayCard(kind: Int = 0) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED
         ) {
+            pendingSaveCardKind = kind
             todayStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
-            renderAndSaveTodayCard()
+            renderAndSaveTodayCard(kind)
         }
     }
 
@@ -13649,7 +13828,7 @@ fun ThoiTietAmLichApp() {
                                     }
 
                                     CollapsibleSectionCard(
-                                        title = "Hôm nay cần biết",
+                                        title = "Hôm nay cần biết và Bản tin sáng",
                                         badgeText = lunarInsight.auspiciousStatus,
                                         accentColor = accentCompose,
                                         palette = palette,
@@ -13657,6 +13836,13 @@ fun ThoiTietAmLichApp() {
                                         expanded = expandedSection == ExpandableSection.TODAY_INFO,
                                         onToggle = { toggleSection(ExpandableSection.TODAY_INFO) }
                                     ) {
+                                        Text(
+                                            "HÔM NAY CẦN BIẾT",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textSecondary,
+                                            modifier = Modifier.padding(start = 2.dp)
+                                        )
                                         TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
                                             selectedMainTab = MainTab.CALENDAR
                                         }
@@ -13668,10 +13854,6 @@ fun ThoiTietAmLichApp() {
                                         TodayInfoRow("🕐", "Giờ hoàng đạo", todayCardData.hoursLine, palette, accentCompose) {
                                             selectedMainTab = MainTab.MONTH_GRID
                                         }
-                                        SectionHairline(palette)
-                                        TodayInfoRow("✅", "Việc cần làm", todayCardData.todoLine, palette, accentCompose) {
-                                            selectedMainTab = MainTab.REMINDERS
-                                        }
                                         todayCardData.birthdayLine?.let { line ->
                                             SectionHairline(palette)
                                             TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
@@ -13681,6 +13863,36 @@ fun ThoiTietAmLichApp() {
                                         todayCardData.tipLine?.let { line ->
                                             SectionHairline(palette)
                                             TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
+                                        }
+
+                                        // ----- Bản tin sáng -----
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text(
+                                            "BẢN TIN SÁNG",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textSecondary,
+                                            modifier = Modifier.padding(start = 2.dp)
+                                        )
+                                        morningBriefRows.forEachIndexed { idx, row ->
+                                            if (idx > 0) SectionHairline(palette)
+                                            TodayInfoRow(
+                                                row.emoji, row.label, row.text, palette, accentCompose,
+                                                when {
+                                                    idx == 1 -> ({
+                                                        // Hóa đơn: mở thẻ "Đếm ngược" (cùng Trang chủ, nơi có nút "Đã thanh toán")
+                                                        expandedSection = ExpandableSection.COUNTDOWN
+                                                        selectedMainTab = MainTab.WEATHER
+                                                    })
+                                                    idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
+                                                    idx >= 4 -> ({
+                                                        // Thuốc / Thói quen: mở thẻ "Thuốc và thói quen" ở tab Tính năng
+                                                        expandedSection = ExpandableSection.MEDS
+                                                        selectedMainTab = MainTab.CALENDAR
+                                                    })
+                                                    else -> null
+                                                }
+                                            )
                                         }
                                         SectionHairline(palette)
                                         FlatSwitchRow(
@@ -13697,13 +13909,28 @@ fun ThoiTietAmLichApp() {
                                                 }
                                             }
                                         )
+                                        SectionHairline(palette)
+                                        FlatSwitchRow(
+                                            title = "Thông báo Bản tin sáng",
+                                            subtitle = "Gửi 1 lần mỗi sáng (5h-12h): việc, hóa đơn, sự kiện, mưa, thuốc, thói quen. Không có gì thì không gửi",
+                                            checked = morningBriefNotifyEnabled,
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            onCheckedChange = { checked ->
+                                                morningBriefNotifyEnabled = checked
+                                                MorningBriefHelper.setNotifyEnabled(context, checked)
+                                                if (checked) {
+                                                    MorningBriefHelper.notifyOncePerDay(context)
+                                                }
+                                            }
+                                        )
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             GlassPillButton(
-                                                onClick = { shareTodayCard() },
+                                                onClick = { todayCardPickAction = 0 },
                                                 accentColor = accentCompose,
                                                 palette = palette,
                                                 enabled = !isSharingCard,
@@ -13726,7 +13953,7 @@ fun ThoiTietAmLichApp() {
                                             }
                                             // Nút chính: nền màu chủ đề của app (SOLID), chữ/icon tự đổi sang onAccentText
                                             GlassPillButton(
-                                                onClick = { saveTodayCard() },
+                                                onClick = { todayCardPickAction = 1 },
                                                 accentColor = accentCompose,
                                                 palette = palette,
                                                 enabled = !isSharingCard,
@@ -13748,6 +13975,20 @@ fun ThoiTietAmLichApp() {
                                                 }
                                             }
                                         }
+                                    }
+
+                                    // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu
+                                    todayCardPickAction?.let { action ->
+                                        TodayCardKindDialog(
+                                            palette = palette,
+                                            accent = accentCompose,
+                                            title = if (action == 0) "Chia sẻ thẻ" else "Lưu thẻ",
+                                            onPick = { kind ->
+                                                todayCardPickAction = null
+                                                if (action == 0) shareTodayCard(kind) else saveTodayCard(kind)
+                                            },
+                                            onDismiss = { todayCardPickAction = null }
+                                        )
                                     }
 
                                     // Thẻ "Đếm ngược": sự kiện / sinh nhật / kỷ niệm / hóa đơn tự thêm, trong vòng 30 ngày tới (chỉ xem)
@@ -13792,6 +14033,7 @@ fun ThoiTietAmLichApp() {
                                         clear()
                                         set(date.year, date.month - 1, date.day, 12, 0, 0)
                                     }.timeInMillis
+                                    manualEventInitialKind = 0
                                     showAddManualEvent = true
                                 },
                                 onManualEventsChanged = {
@@ -14454,8 +14696,8 @@ fun ThoiTietAmLichApp() {
                                     .bringIntoViewRequester(todoSectionBringIntoView)
                             ) {
                                 CollapsibleSectionCard(
-                                    title = "Việc cần làm hôm nay",
-                                    badgeText = "${todoTasks.size}/${TodoHelper.MAX_TASKS_PER_DAY}",
+                                    title = "Việc cần làm",
+                                    badgeText = "${todoTasks.size}",
                                     accentColor = accentCompose,
                                     palette = palette,
                                     bounceEnabled = cardBounceEnabled,
@@ -14463,7 +14705,7 @@ fun ThoiTietAmLichApp() {
                                     onToggle = { toggleSection(ExpandableSection.TODO) }
                                 ) {
                                     Text(
-                                        "Tối đa 10 việc/ngày. Đúng giờ đặt sẽ hiện pop-up; tự động xóa hết lúc 00:00 ngày hôm sau.",
+                                        "Đúng giờ đặt sẽ hiện pop-up. Việc hôm nay tự xóa lúc 00:00 ngày hôm sau; việc có chọn ngày hoặc lặp lại được app tự thêm vào đúng ngày.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = palette.textSecondary
                                     )
@@ -14509,6 +14751,51 @@ fun ThoiTietAmLichApp() {
                                         modifier = Modifier.padding(top = 4.dp)
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
+
+                                    ModernTextField(
+                                        value = todoQuickInput,
+                                        onValueChange = { v ->
+                                            todoQuickInput = v
+                                            todoError = null
+                                            if (v.isNotBlank()) {
+                                                val q = TodoQuickParse.parse(v, trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")))
+                                                todoQuickHasHour = q.hour != null
+                                                todoHourInput = q.hour?.toString() ?: ""
+                                                todoMinuteInput = if (q.hour != null) q.minute.toString().padStart(2, '0') else ""
+                                                todoTitleInput = q.title
+                                                todoStartKey = q.startKey
+                                                todoRepeat = q.repeat
+                                                todoWeekDays = q.weekDays
+                                            }
+                                        },
+                                        label = "Nhập nhanh: họp 3h chiều mai",
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onFocusChanged { focusState ->
+                                                if (focusState.isFocused) {
+                                                    scope.launch {
+                                                        delay(180)
+                                                        todoSectionBringIntoView.bringIntoView()
+                                                    }
+                                                }
+                                            }
+                                    )
+                                    if (todoQuickInput.isNotBlank()) {
+                                        val when_ = todoScheduleSummary(todoStartKey, todoRepeat, todoWeekDays)
+                                        Text(
+                                            if (todoQuickHasHour) {
+                                                "→ ${todoHourInput.padStart(2, '0')}:${todoMinuteInput.padStart(2, '0')} · $when_"
+                                            } else {
+                                                "Chưa rõ giờ, nhập giờ ở ô bên dưới · $when_"
+                                            },
+                                            fontSize = 12.sp,
+                                            color = if (todoQuickHasHour) accentCompose else MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
 
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -14590,13 +14877,35 @@ fun ThoiTietAmLichApp() {
 
                                     Spacer(modifier = Modifier.height(10.dp))
 
+                                    TodoRepeatButtonRow(
+                                        palette = palette,
+                                        accent = accentCompose,
+                                        summary = todoScheduleSummary(todoStartKey, todoRepeat, todoWeekDays),
+                                        highlighted = todoStartKey != TodoHelper.todayKey() || todoRepeat != TodoHelper.REPEAT_NONE,
+                                        onClick = { todoShowRepeatPanel = !todoShowRepeatPanel }
+                                    )
+                                    if (todoShowRepeatPanel) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        TodoRepeatPanel(
+                                            palette = palette,
+                                            accent = accentCompose,
+                                            startKey = todoStartKey,
+                                            repeat = todoRepeat,
+                                            weekDays = todoWeekDays,
+                                            onChange = { k, r, w ->
+                                                todoStartKey = k
+                                                todoRepeat = r
+                                                todoWeekDays = w
+                                            },
+                                            onClose = { todoShowRepeatPanel = false }
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
                                     GlassPillButton(
                                         onClick = {
                                             val currentList = TodoHelper.ensureCurrentDayOrReset(context)
-                                            if (currentList.size >= TodoHelper.MAX_TASKS_PER_DAY) {
-                                                todoError = "Mỗi ngày chỉ được thêm tối đa ${TodoHelper.MAX_TASKS_PER_DAY} việc cần làm."
-                                                return@GlassPillButton
-                                            }
                                             val h = todoHourInput.toIntOrNull() ?: -1
                                             val m = todoMinuteInput.toIntOrNull() ?: -1
                                             val titleTrim = todoTitleInput.trim()
@@ -14608,20 +14917,50 @@ fun ThoiTietAmLichApp() {
                                                 todoError = "Vui lòng nhập nội dung việc cần làm."
                                                 return@GlassPillButton
                                             }
-                                            val newTask = TodoTaskItem(
-                                                id = UUID.randomUUID().toString(),
-                                                hour = h,
-                                                minute = m,
-                                                title = titleTrim
-                                            )
-                                            val updated = (currentList + newTask).sortedWith(
-                                                compareBy({ it.hour }, { it.minute })
-                                            )
-                                            TodoHelper.saveTasks(context, updated, commitNow = true)
-                                            TodoHelper.scheduleAllTodayAlarms(context, updated)
-                                            todoTasks = updated
+                                            val todayK = TodoHelper.todayKey()
+                                            val startK = if (todoStartKey < todayK) todayK else todoStartKey
+                                            if (startK == todayK && todoRepeat == TodoHelper.REPEAT_NONE) {
+                                                // Việc thường của hôm nay (không chọn ngày, không lặp)
+                                                val newTask = TodoTaskItem(
+                                                    id = UUID.randomUUID().toString(),
+                                                    hour = h,
+                                                    minute = m,
+                                                    title = titleTrim
+                                                )
+                                                val updated = (currentList + newTask).sortedWith(
+                                                    compareBy({ it.hour }, { it.minute })
+                                                )
+                                                TodoHelper.saveTasks(context, updated, commitNow = true)
+                                                TodoHelper.scheduleAllTodayAlarms(context, updated)
+                                                todoTasks = updated
+                                            } else {
+                                                // Việc có chọn ngày / lặp lại: lưu vào danh sách lên lịch,
+                                                // nếu khớp hôm nay thì vào luôn danh sách hôm nay
+                                                val days = if (todoRepeat == TodoHelper.REPEAT_WEEKLY) {
+                                                    todoWeekDays.toList().sorted()
+                                                        .ifEmpty { listOf(TodoHelper.dayOfWeekOf(startK)) }
+                                                } else emptyList()
+                                                val item = TodoScheduledItem(
+                                                    id = UUID.randomUUID().toString(),
+                                                    hour = h,
+                                                    minute = m,
+                                                    title = titleTrim,
+                                                    startDate = startK,
+                                                    repeat = todoRepeat,
+                                                    weekDays = days
+                                                )
+                                                todoTasks = TodoHelper.addScheduledItem(context, item)
+                                                todoScheduled = TodoHelper.loadScheduled(context)
+                                                todoScheduledExpanded = true
+                                            }
                                             todoTitleInput = ""
+                                            todoQuickInput = ""
+                                            todoQuickHasHour = true
                                             todoError = null
+                                            todoStartKey = todayK
+                                            todoRepeat = TodoHelper.REPEAT_NONE
+                                            todoWeekDays = emptySet()
+                                            todoShowRepeatPanel = false
                                         },
                                         accentColor = accentCompose,
                                         palette = palette,
@@ -14697,6 +15036,19 @@ fun ThoiTietAmLichApp() {
                                             }
                                         }
                                     }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    TodoScheduledList(
+                                        palette = palette,
+                                        accent = accentCompose,
+                                        items = todoScheduled,
+                                        expanded = todoScheduledExpanded,
+                                        onToggle = { todoScheduledExpanded = !todoScheduledExpanded },
+                                        onDelete = { s ->
+                                            TodoHelper.deleteScheduledItem(context, s.id)
+                                            todoScheduled = TodoHelper.loadScheduled(context)
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -14730,7 +15082,7 @@ fun ThoiTietAmLichApp() {
                                 MedHabitCardContent(
                                     accent = accentCompose,
                                     palette = palette,
-                                    onChanged = { medTick++ }
+                                    onChanged = { medTick++; countdownTick++ }
                                 )
                             }
                         }
@@ -16222,6 +16574,7 @@ fun ThoiTietAmLichApp() {
                         palette = palette,
                         accent = accentCompose,
                         initialDateMillis = manualEventInitialMillis,
+                        initialKind = manualEventInitialKind,
                         onDismiss = { showAddManualEvent = false },
                         onSaved = {
                             showAddManualEvent = false

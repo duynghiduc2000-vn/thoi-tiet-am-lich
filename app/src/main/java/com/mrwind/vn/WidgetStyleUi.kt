@@ -75,10 +75,25 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
- * Hàng chọn kiểu widget: Âm lịch | Đồng hồ | Tối giản | ...
- * Tự dài ra khi thêm kiểu mới vào enum WidgetStyle.
+ * Khu chọn kiểu widget: thanh lọc xổ xuống (Kích thước | Chủ đề) + hàng chip kiểu.
+ * Hàng chip vẫn lấy kiểu từ WidgetStyle.values() rồi lọc theo [WidgetStyleFilter], nên thêm kiểu mới vào enum là tự có mặt.
  * Mọi ô đều phủ liquid glass (GlassPillButton, cùng phong cách các nút khác):
  * ô đang chọn = kính pha màu nhấn + viền nhấn (SOFT), ô còn lại = kính trong (GLASS).
  */
@@ -93,9 +108,23 @@ internal fun WidgetStyleChips(
     revealKey: Int = 0
 ) {
     val listState = rememberLazyListState()
-    // Khi đổi kiểu bằng cách vuốt khung xem trước, tự cuộn hàng chip để chip đang chọn luôn nằm giữa, thấy được.
+    val styles = WidgetStyleFilter.visibleStyles()
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+
+    // Đổi bộ lọc mà kiểu đang chọn bị ẩn: chuyển sang kiểu đầu tiên còn hiện để khung xem trước không lệch với danh sách.
+    LaunchedEffect(WidgetStyleFilter.size, WidgetStyleFilter.category) {
+        val list = WidgetStyleFilter.visibleStyles()
+        if (list.isNotEmpty() && currentSelected !in list) currentOnSelect(list.first())
+    }
+    // Kiểu được chọn từ nơi khác (kết quả tìm kiếm...) mà đang bị lọc ẩn: bỏ lọc để thấy đúng kiểu đó.
     LaunchedEffect(selected, revealKey) {
-        val index = selected.ordinal
+        if (selected !in WidgetStyleFilter.visibleStyles()) WidgetStyleFilter.clear()
+    }
+    // Khi đổi kiểu bằng cách vuốt khung xem trước, tự cuộn hàng chip để chip đang chọn luôn nằm giữa, thấy được.
+    LaunchedEffect(selected, revealKey, styles) {
+        val index = styles.indexOf(selected)
+        if (index < 0) return@LaunchedEffect
         fun visibleItem() = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
         if (visibleItem() == null) listState.animateScrollToItem(index)
         visibleItem()?.let { item ->
@@ -104,29 +133,44 @@ internal fun WidgetStyleChips(
             listState.animateScrollBy(item.offset + item.size / 2f - viewportCenter)
         }
     }
-    LazyRow(
-        state = listState,
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(WidgetStyle.values().toList()) { style ->
-            val isSel = style == selected
-            GlassPillButton(
-                onClick = { onSelect(style) },
-                accentColor = accent,
-                palette = palette,
-                style = if (isSel) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
-                cornerRadius = 50.dp,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                labelTextStyle = false
+        WidgetStyleFilterBar(accent = accent, palette = palette)
+        if (styles.isEmpty()) {
+            Text(
+                "Không có kiểu nào khớp. Thử bỏ bớt một bộ lọc.",
+                fontSize = 12.5.sp,
+                color = palette.textSecondary,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+            )
+        } else {
+            LazyRow(
+                state = listState,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp)
             ) {
-                Text(
-                    style.title,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSel) accent else palette.textPrimary
-                )
+                items(styles, key = { it.name }) { style ->
+                    val isSel = style == selected
+                    GlassPillButton(
+                        onClick = { onSelect(style) },
+                        accentColor = accent,
+                        palette = palette,
+                        style = if (isSel) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+                        cornerRadius = 50.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                        labelTextStyle = false
+                    ) {
+                        Text(
+                            style.title,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSel) accent else palette.textPrimary
+                        )
+                    }
+                }
             }
         }
     }
@@ -134,7 +178,7 @@ internal fun WidgetStyleChips(
 
 /**
  * Khung xem trước widget có VUỐT ngang để đổi kiểu + hiệu ứng chuyển cảnh.
- *   - Vuốt sang trái  -> kiểu kế tiếp trong enum WidgetStyle; vuốt sang phải -> kiểu trước đó (đến đầu/cuối thì dừng).
+ *   - Vuốt sang trái  -> kiểu kế tiếp trong danh sách đang lọc (WidgetStyleFilter); vuốt sang phải -> kiểu trước đó (đến đầu/cuối thì dừng).
  *   - Thứ tự và số lượng kiểu lấy thẳng từ WidgetStyle.values() (cùng nguồn với hàng chip), nên thêm kiểu mới
  *     vào enum là tự vuốt được, không phải sửa gì ở đây.
  *   - Đổi kiểu bằng chip hay bằng vuốt đều dùng chung một hiệu ứng: kiểu mới trượt vào theo hướng vuốt, kiểu cũ
@@ -153,7 +197,8 @@ internal fun WidgetStyleSwipePreview(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable (WidgetStyle) -> Unit
 ) {
-    val styles = remember { WidgetStyle.values().toList() }
+    val styles = WidgetStyleFilter.visibleStyles() // vuốt đi theo danh sách đang lọc
+    val currentStyles by rememberUpdatedState(styles)
     val currentSelected by rememberUpdatedState(selected)
     val currentOnSelect by rememberUpdatedState(onSelect)
 
@@ -185,8 +230,8 @@ internal fun WidgetStyleSwipePreview(
                             change.consume()
                             if (!committed && abs(dx) > commitDistance) {
                                 committed = true // mỗi lần vuốt chỉ đổi một kiểu
-                                val next = styles.indexOf(currentSelected) + if (dx < 0) 1 else -1
-                                styles.getOrNull(next)?.let { currentOnSelect(it) }
+                                val next = currentStyles.indexOf(currentSelected) + if (dx < 0) 1 else -1
+                                currentStyles.getOrNull(next)?.let { currentOnSelect(it) }
                             }
                         }
                     }
@@ -655,4 +700,274 @@ private fun describeError(t: Throwable): String {
         depth++
     }
     return sb.toString().trim()
+}
+
+
+// ======================= BỘ LỌC KIỂU WIDGET =======================
+
+/**
+ * Kích thước ô (cột x hàng) của từng kiểu, đúng với targetCellWidth/targetCellHeight trong res/xml/widget_*_info.xml.
+ * `when` không có nhánh else: thêm kiểu mới vào enum mà quên khai báo ở đây thì build báo lỗi ngay.
+ */
+internal fun WidgetStyle.sizeLabel(): String = when (this) {
+    WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1 -> "2x1"
+    WidgetStyle.EVENT2 -> "2x2"
+    WidgetStyle.CAL_4X1, WidgetStyle.QUOTE_4X1 -> "4x1"
+    WidgetStyle.CHIM_LAC, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.CALENDAR, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD -> "4x2"
+    WidgetStyle.VIETNAM, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE -> "4x3"
+}
+
+/**
+ * Chủ đề (nhóm) của từng kiểu, dùng cho ô lọc "Chủ đề". Cũng không có else, thêm kiểu mới phải xếp nhóm.
+ */
+internal fun WidgetStyle.category(): String = when (this) {
+    WidgetStyle.VIETNAM, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CHIM_LAC -> "Việt Nam"
+    WidgetStyle.CLOCK, WidgetStyle.CLOCK2, WidgetStyle.CLASSIC, WidgetStyle.HTC_FLIP, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLOCK_2X1 -> "Đồng hồ"
+    WidgetStyle.LUNAR_HERO, WidgetStyle.LUNAR_BG, WidgetStyle.CALENDAR, WidgetStyle.CALENDAR2, WidgetStyle.MONTH_CAL, WidgetStyle.MONTH_CAL2, WidgetStyle.CAL_4X1, WidgetStyle.DATE_2X1 -> "Lịch"
+    WidgetStyle.WEATHER, WidgetStyle.LOCATION_2X1 -> "Thời tiết"
+    WidgetStyle.WINDOW, WidgetStyle.ARCH, WidgetStyle.PAINTING, WidgetStyle.NEON -> "Phong cảnh"
+    WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"
+    WidgetStyle.EVENT, WidgetStyle.EVENT2, WidgetStyle.HPBD -> "Sự kiện"
+    WidgetStyle.XMAS, WidgetStyle.XMAS2, WidgetStyle.PINE, WidgetStyle.SNOWMAN -> "Giáng sinh"
+    WidgetStyle.QUOTE_4X1, WidgetStyle.QR_CODE -> "Khác"
+}
+
+/**
+ * Trạng thái bộ lọc kiểu widget, dùng chung cho hàng chip và khung vuốt xem trước
+ * (vuốt chỉ đi qua các kiểu đang hiện). Giữ trong bộ nhớ, mở lại app thì về "Tất cả".
+ */
+internal object WidgetStyleFilter {
+    const val ALL = "Tất cả"
+    private val CATEGORY_ORDER = listOf("Việt Nam", "Đồng hồ", "Lịch", "Thời tiết", "Phong cảnh", "Tổng hợp", "Sự kiện", "Giáng sinh", "Khác")
+
+    var size by mutableStateOf(ALL)
+    var category by mutableStateOf(ALL)
+
+    val sizeOptions: List<String> = WidgetStyle.values().map { it.sizeLabel() }.distinct()
+        .sortedWith(compareBy({ it.substringBefore('x').toInt() }, { it.substringAfter('x').toInt() }))
+    val categoryOptions: List<String> = CATEGORY_ORDER.filter { c -> WidgetStyle.values().any { it.category() == c } }
+
+    val isActive: Boolean get() = size != ALL || category != ALL
+
+    fun matches(style: WidgetStyle, size: String = this.size, category: String = this.category): Boolean =
+        (size == ALL || style.sizeLabel() == size) && (category == ALL || style.category() == category)
+
+    fun visibleStyles(): List<WidgetStyle> = WidgetStyle.values().filter { matches(it) }
+
+    /** Số kiểu còn lại nếu áp dụng [size] và [category] (mặc định là bộ lọc hiện tại). */
+    fun countWith(size: String = this.size, category: String = this.category): Int =
+        WidgetStyle.values().count { matches(it, size, category) }
+
+    fun clear() {
+        size = ALL
+        category = ALL
+    }
+}
+
+/** Độ rộng mỗi ô lọc (cố định, không kéo dài hết chiều ngang), chiều cao mỗi dòng danh sách và số dòng hiện sẵn (còn lại cuộn). */
+private val FILTER_FIELD_WIDTH = 128.dp
+private val FILTER_ROW_HEIGHT = 42.dp
+private const val FILTER_VISIBLE_ROWS = 4
+
+/**
+ * Thanh lọc xổ xuống: hai ô "Kích thước" và "Chủ đề". Bấm ô nào thì danh sách mở ngay bên dưới ô (không
+ * đẩy nội dung). Danh sách là Popup nổi lên trên nội dung bên dưới, nền kính, hiện 4 dòng, còn lại vuốt lên xuống; chọn xong tự đóng.
+ * Mỗi dòng ghi số kiểu còn lại nếu chọn nó.
+ */
+@Composable
+private fun WidgetStyleFilterBar(accent: Color, palette: AdaptivePalette) {
+    var open by remember { mutableStateOf(-1) }     // -1 = đóng, 0 = Kích thước, 1 = Chủ đề
+    var barWidthPx by remember { mutableStateOf(0) }
+    var barHeightPx by remember { mutableStateOf(0) }
+    fun toggle(which: Int) {
+        open = if (open == which) -1 else which
+    }
+    val density = LocalDensity.current
+    val visibleCount = WidgetStyleFilter.countWith()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Hàng hai ô lọc. Danh sách là Popup neo ngay dưới hàng này, nổi lên trên nội dung phía dưới (không đẩy xuống).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged {
+                    barWidthPx = it.width
+                    barHeightPx = it.height
+                }
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WidgetFilterField(
+                    label = "Kích thước",
+                    value = WidgetStyleFilter.size,
+                    expanded = open == 0,
+                    active = WidgetStyleFilter.size != WidgetStyleFilter.ALL,
+                    accent = accent,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = { toggle(0) }
+                )
+                WidgetFilterField(
+                    label = "Chủ đề",
+                    value = WidgetStyleFilter.category,
+                    expanded = open == 1,
+                    active = WidgetStyleFilter.category != WidgetStyleFilter.ALL,
+                    accent = accent,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = { toggle(1) }
+                )
+            }
+            if (open >= 0) {
+                val sizeMode = open == 0
+                val options = listOf(WidgetStyleFilter.ALL) +
+                    if (sizeMode) WidgetStyleFilter.sizeOptions else WidgetStyleFilter.categoryOptions
+                val current = if (sizeMode) WidgetStyleFilter.size else WidgetStyleFilter.category
+                val gapPx = with(density) { 6.dp.roundToPx() }
+                // Chạm ra ngoài hoặc bấm Back chỉ đóng danh sách (focusable = true).
+                Popup(
+                    alignment = Alignment.TopStart,
+                    offset = IntOffset(0, barHeightPx + gapPx),
+                    onDismissRequest = { open = -1 },
+                    properties = PopupProperties(focusable = true)
+                ) {
+                    val appear = remember { MutableTransitionState(false).apply { targetState = true } }
+                    // Gọi bản AnimatedVisibility cấp cao nhất (không phải ColumnScope.AnimatedVisibility của Column bên ngoài)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visibleState = appear,
+                        enter = fadeIn(tween(140)) + expandVertically(tween(180), expandFrom = Alignment.Top)
+                    ) {
+                        key(sizeMode) {
+                            val scroll = rememberScrollState()
+                            val rowPx = with(density) { FILTER_ROW_HEIGHT.roundToPx() }
+                            // Mở danh sách mà mục đang chọn nằm ngoài 4 dòng đầu thì cuộn sẵn tới đó.
+                            LaunchedEffect(Unit) {
+                                val idx = options.indexOf(current)
+                                if (idx > FILTER_VISIBLE_ROWS - 1) scroll.scrollTo((idx - (FILTER_VISIBLE_ROWS - 1)) * rowPx)
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .width(with(density) { barWidthPx.toDp() })
+                                    .heightIn(max = FILTER_ROW_HEIGHT * FILTER_VISIBLE_ROWS)
+                                    .glassSurface(
+                                        palette = palette,
+                                        accentColor = accent,
+                                        cornerRadius = 16.dp,
+                                        borderColor = accent.copy(alpha = 0.45f),
+                                        opaqueBase = true
+                                    )
+                                    .verticalScroll(scroll)
+                            ) {
+                                options.forEach { option ->
+                                    val isSel = option == current
+                                    val n = if (sizeMode) WidgetStyleFilter.countWith(size = option)
+                                    else WidgetStyleFilter.countWith(category = option)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(FILTER_ROW_HEIGHT)
+                                            .clickable {
+                                                if (sizeMode) WidgetStyleFilter.size = option else WidgetStyleFilter.category = option
+                                                open = -1
+                                            }
+                                            .padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            option,
+                                            modifier = Modifier.weight(1f),
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSel) accent else palette.textPrimary.copy(alpha = if (n == 0) 0.4f else 1f)
+                                        )
+                                        Text("$n kiểu", fontSize = 11.5.sp, color = palette.textSecondary)
+                                        if (isSel) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = accent,
+                                                modifier = Modifier
+                                                    .padding(start = 8.dp)
+                                                    .size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Hiện $visibleCount kiểu",
+                modifier = Modifier.weight(1f),
+                fontSize = 11.5.sp,
+                color = palette.textSecondary
+            )
+            if (WidgetStyleFilter.isActive) {
+                Text(
+                    "Xóa lọc",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50.dp))
+                        .clickable { WidgetStyleFilter.clear(); open = -1 }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetFilterField(
+    label: String,
+    value: String,
+    expanded: Boolean,
+    active: Boolean,
+    accent: Color,
+    palette: AdaptivePalette,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    GlassPillButton(
+        onClick = onClick,
+        accentColor = accent,
+        palette = palette,
+        modifier = modifier,
+        style = if (active || expanded) GlassPillStyle.SOFT else GlassPillStyle.GLASS,
+        cornerRadius = 16.dp,
+        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 1.dp),
+        labelTextStyle = false
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, fontSize = 10.5.sp, lineHeight = 12.sp, color = palette.textSecondary, maxLines = 1)
+                Text(
+                    value,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) accent else palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = palette.textSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
 }
