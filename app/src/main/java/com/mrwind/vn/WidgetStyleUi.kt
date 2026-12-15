@@ -835,7 +835,8 @@ private fun WidgetStyleFilterBar(accent: Color, palette: AdaptivePalette) {
                     properties = PopupProperties(focusable = true)
                 ) {
                     val appear = remember { MutableTransitionState(false).apply { targetState = true } }
-                    AnimatedVisibility(
+                    // Gọi bản AnimatedVisibility cấp cao nhất (không phải ColumnScope.AnimatedVisibility của Column bên ngoài)
+                    androidx.compose.animation.AnimatedVisibility(
                         visibleState = appear,
                         enter = fadeIn(tween(140)) + expandVertically(tween(180), expandFrom = Alignment.Top)
                     ) {
