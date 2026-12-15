@@ -98,6 +98,17 @@ object WidgetBgPrefs {
             .edit().putBoolean(key(style), value).apply()
     }
 
+    // ---- Độ trong của nền kính (chỉ có tác dụng khi đang chọn Nền, không phải Trong suốt). 0..4, mặc định 2 = như cũ. ----
+    fun getGlassLevel(context: Context, style: WidgetStyle): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt("glass_level_${style.name}", WidgetGlass.LEVEL_DEFAULT)
+            .coerceIn(WidgetGlass.LEVEL_MIN, WidgetGlass.LEVEL_MAX)
+
+    fun setGlassLevel(context: Context, style: WidgetStyle, level: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putInt("glass_level_${style.name}", level.coerceIn(WidgetGlass.LEVEL_MIN, WidgetGlass.LEVEL_MAX)).apply()
+    }
+
     // ---- Đồng hồ 12h (AM/PM). Hiện chỉ kiểu Cổ điển dùng (xem supportsTwelveHour). ----
     fun isTwelveHour(context: Context, style: WidgetStyle): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean("twelve_hour_${style.name}", false)
@@ -176,7 +187,10 @@ internal fun applyWidgetBackground(
     if (WidgetBgPrefs.isTransparent(context, style)) {
         views.setInt(R.id.w_root, "setBackgroundColor", Color.TRANSPARENT)
     } else {
-        views.setInt(R.id.w_root, "setBackgroundResource", solidBackground)
+        views.setInt(
+            R.id.w_root, "setBackgroundResource",
+            WidgetGlass.variant(solidBackground, WidgetBgPrefs.getGlassLevel(context, style))
+        )
     }
 }
 

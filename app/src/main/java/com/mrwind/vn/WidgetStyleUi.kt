@@ -12,6 +12,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -364,6 +374,184 @@ internal fun WidgetTextToneRow(
     }
 }
 
+/**
+ * Hàng thanh kéo "Độ trong" của nền kính (dưới hàng Nền / Trong suốt). Chỉ hiện (trượt xuống) khi đang chọn Nền.
+ * Cùng kiểu với thanh Âm lượng nhạc nền (khung kính + thanh mảnh + nút tròn), nhưng nhảy theo 5 nấc.
+ * [onChange] gọi liên tục khi kéo (để xem trước đổi ngay), [onFinished] gọi khi thả tay (để cập nhật widget thật).
+ */
+@Composable
+internal fun WidgetGlassLevelRow(
+    visible: Boolean,
+    level: Int,
+    accent: Color,
+    palette: AdaptivePalette,
+    onChange: (Int) -> Unit,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(260)),
+        exit = shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(160))
+    ) {
+        val density = LocalDensity.current
+        val currentOnChange by rememberUpdatedState(onChange)
+        val currentOnFinished by rememberUpdatedState(onFinished)
+        val maxLevel = WidgetGlass.LEVEL_MAX - WidgetGlass.LEVEL_MIN
+        val clamped = level.coerceIn(WidgetGlass.LEVEL_MIN, WidgetGlass.LEVEL_MAX)
+
+        val glassFill = remember(palette.isDark, palette.isMono, accent) {
+            if (palette.isMono) {
+                SolidColor(Color.Black)
+            } else if (palette.isDark) {
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF283244).copy(alpha = 0.72f),
+                        Color(0xFF171C26).copy(alpha = 0.62f),
+                        accent.copy(alpha = 0.18f),
+                        Color(0xFF11151D).copy(alpha = 0.75f)
+                    )
+                )
+            } else {
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.92f),
+                        accent.copy(alpha = 0.14f),
+                        Color(0xFFEFF4FA).copy(alpha = 0.82f)
+                    )
+                )
+            }
+        }
+        val glassBorder = remember(palette.isDark, palette.isMono, accent) {
+            if (palette.isMono) SolidColor(Color.White) else Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = if (palette.isDark) 0.34f else 0.95f),
+                    accent.copy(alpha = 0.48f),
+                    Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.65f)
+                )
+            )
+        }
+
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(glassFill)
+                .border(1.2.dp, glassBorder, RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 11.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Độ trong của nền", fontSize = 12.5.sp, color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accent.copy(alpha = 0.18f),
+                        modifier = Modifier.border(0.8.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    ) {
+                        Text(
+                            WidgetGlass.label(clamped),
+                            fontSize = 11.5.sp, color = accent, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val thumbSize = 20.dp
+                val trackHeight = 6.dp
+
+                // Vị trí chạm -> nấc gần nhất
+                fun levelAt(x: Float, widthPx: Float): Int {
+                    val thumbPx = with(density) { thumbSize.toPx() }
+                    val usable = (widthPx - thumbPx).coerceAtLeast(1f)
+                    val ratio = ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
+                    return WidgetGlass.LEVEL_MIN + (ratio * maxLevel).roundToInt()
+                }
+
+                BoxWithConstraints(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                currentOnChange(levelAt(offset.x, size.width.toFloat()))
+                                currentOnFinished()
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragEnd = { currentOnFinished() },
+                                onDragCancel = { currentOnFinished() }
+                            ) { change, _ ->
+                                change.consume()
+                                currentOnChange(levelAt(change.position.x, size.width.toFloat()))
+                            }
+                        }
+                ) {
+                    val maxWidthPx = with(density) { maxWidth.toPx() }
+                    val thumbPx = with(density) { thumbSize.toPx() }
+                    val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
+                    val fraction = (clamped - WidgetGlass.LEVEL_MIN).toFloat() / maxLevel
+                    val thumbOffsetPx = (fraction * usableWidthPx).roundToInt()
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(trackHeight)
+                            .clip(CircleShape)
+                            .background(if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(with(density) { (thumbOffsetPx + thumbPx / 2f).toDp() })
+                            .height(trackHeight)
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.72f), accent)))
+                    )
+                    // Chấm nhỏ đánh dấu từng nấc (nấc đã qua thì chìm vào phần màu)
+                    for (i in 0..maxLevel) {
+                        val cx = ((i.toFloat() / maxLevel) * usableWidthPx + thumbPx / 2f).roundToInt()
+                        Box(
+                            modifier = Modifier
+                                .offset { IntOffset(cx - 2.dp.roundToPx(), 0) }
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (i <= clamped - WidgetGlass.LEVEL_MIN) Color.White.copy(alpha = 0.55f)
+                                    else (if (palette.isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.25f))
+                                )
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .offset { IntOffset(thumbOffsetPx, 0) }
+                            .size(thumbSize)
+                            .shadow(elevation = 4.dp, shape = CircleShape)
+                            .clip(CircleShape)
+                            .background(accent)
+                            .border(2.2.dp, Color.White, CircleShape)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.90f))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Bề ngang khung xem trước (dp) cho kiểu hẹp 2x1; null = full bề ngang như các kiểu khác. */
 internal fun WidgetStyle.previewWidthDp(compact: Boolean = false): Int? = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.EVENT2 -> 164
@@ -394,7 +582,9 @@ fun WidgetStyleRemotePreview(
     /** Chỉ để bản xem trước vẽ lại khi bật / tắt 12h (renderer tự đọc giá trị từ WidgetBgPrefs). */
     twelveHour: Boolean = false,
     /** true = bản 2x2 của Mã QR (chỉ chip Mã QR, khung vuông 2 ô). Các kiểu khác bỏ qua. */
-    compact: Boolean = false
+    compact: Boolean = false,
+    /** Mức độ trong của nền kính (chỉ để bản xem trước vẽ lại khi kéo thanh; renderer tự đọc giá trị từ WidgetBgPrefs). */
+    glassLevel: Int = WidgetGlass.LEVEL_DEFAULT
 ) {
     val renderer = style.renderer
     val isQrCompact = compact && style == WidgetStyle.QR_CODE
@@ -426,7 +616,7 @@ fun WidgetStyleRemotePreview(
                 }
             },
             update = { frame ->
-                frame.tag = listOf(transparent, darkText, twelveHour, isQrCompact) // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
+                frame.tag = listOf(transparent, darkText, twelveHour, isQrCompact, glassLevel) // chỉ để khối này "thấy" giá trị mới => vẽ lại khi đổi Nền / Trong suốt
                 frame.removeAllViews()
                 try {
                     val rv = if (isQrCompact) QrCodeRenderer.buildCompact(frame.context) else renderer.build(frame.context)

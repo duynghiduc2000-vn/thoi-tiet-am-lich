@@ -74,7 +74,10 @@ object HtcFlipRenderer : StyleRenderer {
         if (WidgetBgPrefs.isTransparent(context, style)) {
             views.setInt(R.id.w_htc_panel, "setBackgroundColor", Color.TRANSPARENT)
         } else {
-            views.setInt(R.id.w_htc_panel, "setBackgroundResource", R.drawable.bg_w_htc_card)
+            views.setInt(
+                R.id.w_htc_panel, "setBackgroundResource",
+                WidgetGlass.variant(R.drawable.bg_w_htc_card, WidgetBgPrefs.getGlassLevel(context, style))
+            )
         }
 
         // Chữ Sáng / Tối: chỉ tối khi người dùng đã bật công tắc và đang Trong suốt (đặt rõ cả hai chiều vì launcher giữ view cũ)

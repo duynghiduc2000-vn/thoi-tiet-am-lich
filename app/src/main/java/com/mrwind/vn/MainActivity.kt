@@ -11288,6 +11288,12 @@ fun ThoiTietAmLichApp() {
             WidgetStyle.values().forEach { put(it, WidgetBgPrefs.isTransparent(context, it)) }
         }
     }
+    // Độ trong của nền kính từng kiểu widget cố định (chỉ có tác dụng khi chọn Nền)
+    val fixedGlassLevel = remember {
+        mutableStateMapOf<WidgetStyle, Int>().apply {
+            WidgetStyle.values().forEach { put(it, WidgetBgPrefs.getGlassLevel(context, it)) }
+        }
+    }
     // Công tắc "Chữ tối" của từng kiểu widget cố định (chỉ có tác dụng khi Trong suốt)
     val fixedDarkText = remember {
         mutableStateMapOf<WidgetStyle, Boolean>().apply {
@@ -13494,6 +13500,7 @@ fun ThoiTietAmLichApp() {
                                                         fixedDarkText[pStyle] == true,
                                                     twelveHour = fixedTwelveHour[pStyle] == true,
                                                     compact = pStyle == WidgetStyle.QR_CODE && fixedTwelveHour[pStyle] == true,
+                                                    glassLevel = fixedGlassLevel[pStyle] ?: WidgetGlass.LEVEL_DEFAULT,
                                                     // Widget trong suốt không đổ bóng. Bóng dùng previewSoftShadow() (chỉ vẽ BÊN NGOÀI widget, không xuyên qua nền kính thành ô vuông)
                                                     modifier = if (fixedBgTransparent[pStyle] == true) Modifier else Modifier.previewSoftShadow()
                                                 )
@@ -13526,6 +13533,18 @@ fun ThoiTietAmLichApp() {
                                                             WidgetStyles.updateAllFixedStyles(context)
                                                         }
                                                     }
+                                                )
+                                                WidgetGlassLevelRow(
+                                                    visible = fixedBgTransparent[widgetStyle] != true,
+                                                    level = fixedGlassLevel[widgetStyle] ?: WidgetGlass.LEVEL_DEFAULT,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setGlassLevel(context, widgetStyle, value)
+                                                        fixedGlassLevel[widgetStyle] = value
+                                                    },
+                                                    onFinished = { WidgetStyles.updateAllFixedStyles(context) },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
                                                 )
                                                 WidgetTextToneRow(
                                                     visible = fixedBgTransparent[widgetStyle] == true,
