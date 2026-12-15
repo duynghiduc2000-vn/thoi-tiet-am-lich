@@ -39,7 +39,10 @@ interface StyleRenderer {
 
     /** Dựng với một layout khác layout mặc định (vd bản 2x2 của Mã QR). */
     fun build(context: Context, layout: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, layout)
+        val ownStyle = WidgetStyle.values().firstOrNull { it.renderer === this }
+        // Đổi id layout theo mức độ trong của nền để launcher Android 17 buộc dựng lại widget đã ghim (xem GlassLayouts)
+        val actualLayout = if (ownStyle != null) GlassLayouts.pick(layout, WidgetBgPrefs.getGlassLevel(context, ownStyle)) else layout
+        val views = RemoteViews(context.packageName, actualLayout)
         // Màu chữ Sáng / Tối dùng chung cho mọi kiểu: đặt TRƯỚC bind() để các setTextColor(..., accent) trong từng
         // renderer ghi đè lên sau (RemoteViews áp dụng theo thứ tự), nên chữ màu chủ đề vẫn giữ màu chủ đề.
         WidgetStyle.values().firstOrNull { it.renderer === this }?.let { applyTextTone(context, views, it) }

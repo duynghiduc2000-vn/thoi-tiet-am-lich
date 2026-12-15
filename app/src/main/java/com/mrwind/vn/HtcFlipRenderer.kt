@@ -66,6 +66,10 @@ object HtcFlipRenderer : StyleRenderer {
 
     private const val STATE_PREFS = "htc_flip_state"
 
+    /** Layout đang dùng theo mức độ trong của nền (bí danh, xem GlassLayouts). Cập nhật nhỏ (lật thẻ) phải dùng ĐÚNG id này cho khớp bản đầy đủ. */
+    private fun currentLayout(context: Context): Int =
+        GlassLayouts.pick(layoutRes, WidgetBgPrefs.getGlassLevel(context, WidgetStyle.HTC_FLIP))
+
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val style = WidgetStyle.HTC_FLIP
         val accent = AppPrefs.getAccentColor(context)
@@ -74,6 +78,7 @@ object HtcFlipRenderer : StyleRenderer {
         if (WidgetBgPrefs.isTransparent(context, style)) {
             views.setInt(R.id.w_htc_panel, "setBackgroundColor", Color.TRANSPARENT)
         } else {
+            views.setInt(R.id.w_htc_panel, "setBackgroundColor", Color.TRANSPARENT)
             views.setInt(
                 R.id.w_htc_panel, "setBackgroundResource",
                 WidgetGlass.variant(R.drawable.bg_w_htc_card, WidgetBgPrefs.getGlassLevel(context, style))
@@ -133,7 +138,7 @@ object HtcFlipRenderer : StyleRenderer {
      * [boundary] = mốc phút mới (giây 00). [hourChanged] = true khi vừa sang giờ mới (phút 00) thì thẻ giờ cũng lật.
      */
     internal fun buildStart(context: Context, boundary: Long, hourChanged: Boolean): RemoteViews {
-        val v = RemoteViews(context.packageName, layoutRes)
+        val v = RemoteViews(context.packageName, currentLayout(context))
         val newCal = Calendar.getInstance().apply { timeInMillis = boundary }
         val oldCal = Calendar.getInstance().apply { timeInMillis = boundary - 1 }
         if (hourChanged) {
@@ -165,7 +170,7 @@ object HtcFlipRenderer : StyleRenderer {
      * để TextClock vẽ lại ngay với giờ đúng. Số trên lớp lật và lớp nghỉ giống nhau nên không thấy chuyển.
      */
     internal fun buildEnd(context: Context, hourChanged: Boolean): RemoteViews {
-        val v = RemoteViews(context.packageName, layoutRes)
+        val v = RemoteViews(context.packageName, currentLayout(context))
         val prefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
         for (c in if (hourChanged) listOf(HOUR, MINUTE) else listOf(MINUTE)) {
             val idx = prefs.getInt(c.key, 0)
