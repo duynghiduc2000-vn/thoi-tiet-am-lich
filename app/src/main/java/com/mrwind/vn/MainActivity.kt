@@ -4694,20 +4694,24 @@ private fun HourChipsRow(
                 modifier = Modifier.padding(top = 6.dp)
             ) {
                 chips.chunked(3).forEach { rowChips ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         rowChips.forEach { c ->
-                            Box(modifier = Modifier.glassSurface(palette, accent, 999.dp)) {
-                                Text(
-                                    c,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.textPrimary,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                )
+                            // Mỗi chip chiếm 1/3 hàng; chữ tự thu nhỏ nếu chật
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .glassSurface(palette, accent, 999.dp)
+                                    .padding(horizontal = 6.dp, vertical = 5.dp)
+                            ) {
+                                ChipShrinkText(c, 12f, FontWeight.SemiBold, palette.textPrimary)
                             }
                         }
+                        // Hàng cuối thiếu chip: chừa chỗ trống để các chip vẫn rộng bằng hàng trên
+                        repeat(3 - rowChips.size) { Spacer(modifier = Modifier.weight(1f)) }
                     }
                 }
             }
