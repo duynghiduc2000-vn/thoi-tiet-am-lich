@@ -1,30 +1,12 @@
 package com.mrwind.vn
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.res.Configuration
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
 import java.util.TimeZone
-
-/** Icon thời tiết vector (ic_w_*) dùng chung cho Việt Nam 4 và Clock 2x2. Nắng / dông màu vàng, còn lại sáng; chữ tối thì đổi tông tối. */
-internal object GlassWeatherIcons {
-    private const val SUN = 0xFFF4C95D.toInt()
-    private const val SUN_DARK = 0xFFB7791F.toInt()
-    private const val LIGHT = 0xFFF2F4F5.toInt()
-    private const val INK = 0xFF1C1B1F.toInt()
-
-    fun bind(views: RemoteViews, imgId: Int, emoji: String, dark: Boolean) {
-        val kind = WeatherRenderer.kindOf(emoji)
-        val res = if (kind != null) WeatherRenderer.drawableOf(kind) else R.drawable.ic_w_cloud
-        val tint = when (kind) {
-            WeatherRenderer.Kind.SUN, WeatherRenderer.Kind.THUNDER -> if (dark) SUN_DARK else SUN
-            else -> if (dark) INK else LIGHT
-        }
-        views.setImageViewResource(imgId, res)
-        views.setInt(imgId, "setColorFilter", tint)
-        views.setViewVisibility(imgId, View.VISIBLE)
-    }
-}
 
 // =====================================================================================
 // Kiểu "Việt Nam 4" (4x4): nền kính trong; giờ BOLD, ngày dương, chip âm lịch kính (chữ màu chủ đề), thời tiết hiện tại,
@@ -42,6 +24,20 @@ object Vietnam4Renderer : StyleRenderer {
     private val imgIds = listOf(R.id.w_v4_img_1, R.id.w_v4_img_2, R.id.w_v4_img_3, R.id.w_v4_img_4, R.id.w_v4_img_5, R.id.w_v4_img_6, R.id.w_v4_img_7)
     private val hiIds = listOf(R.id.w_v4_hi_1, R.id.w_v4_hi_2, R.id.w_v4_hi_3, R.id.w_v4_hi_4, R.id.w_v4_hi_5, R.id.w_v4_hi_6, R.id.w_v4_hi_7)
     private val rainIds = listOf(R.id.w_v4_rain_1, R.id.w_v4_rain_2, R.id.w_v4_rain_3, R.id.w_v4_rain_4, R.id.w_v4_rain_5, R.id.w_v4_rain_6, R.id.w_v4_rain_7)
+
+    /** Dưới ngưỡng này (dp) widget được coi là đã kéo về ~4x2 => dùng bản thu gọn (bỏ dự báo + câu châm ngôn). */
+    private const val COMPACT_BELOW_DP = 260
+
+    fun isCompact(context: Context, manager: AppWidgetManager, id: Int): Boolean {
+        val o = try { manager.getAppWidgetOptions(id) } catch (_: Exception) { return false }
+        val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val h = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        return h in 1 until COMPACT_BELOW_DP
+    }
+
+    /** RemoteViews đúng cỡ của một widget đang đặt trên màn hình (đầy đủ 4x4 hoặc thu gọn 4x2). */
+    fun buildFor(context: Context, manager: AppWidgetManager, id: Int): RemoteViews =
+        build(context, if (isCompact(context, manager, id)) R.layout.widget_vietnam4_compact else layoutRes)
 
     private const val CREAM = 0xFFFFF6EA.toInt()
     private const val GREY = 0xFFC3C7D1.toInt()
@@ -67,7 +63,7 @@ object Vietnam4Renderer : StyleRenderer {
         // Địa điểm
         views.setInt(R.id.w_v4_pin, "setColorFilter", accent)
         views.setTextViewText(R.id.w_loc, d.location.substringBefore(",").trim().ifEmpty { "Chưa có vị trí" })
-        views.setTextColor(R.id.w_loc, secondary)
+        views.setTextColor(R.id.w_loc, accent) // địa điểm: đậm + màu chủ đề
 
         // Giờ (TextClock tự chạy, bold trong layout): dấu hai chấm màu chủ đề
         views.setTextColor(R.id.w_clock_hour, primary)
@@ -83,7 +79,7 @@ object Vietnam4Renderer : StyleRenderer {
         views.setInt(R.id.w_lunar_line, "setBackgroundResource", if (dark) R.drawable.bg_w_vn2_pill_dark else R.drawable.bg_w_mrwind_chip)
 
         // Thời tiết hiện tại
-        GlassWeatherIcons.bind(views, R.id.w_v4_icon, d.emoji, dark)
+        views.setTextViewText(R.id.w_v4_icon, d.emoji) // icon hệ thống (emoji)
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextColor(R.id.w_temp, primary)
         views.setTextViewText(R.id.w_desc, d.desc)
@@ -114,11 +110,7 @@ object Vietnam4Renderer : StyleRenderer {
             views.setTextColor(topIds[i], secondary)
 
             val emoji = if (i == 0) d.emoji else parts?.getOrNull(1)?.trim().orEmpty()
-            if (emoji.isNotEmpty()) {
-                GlassWeatherIcons.bind(views, imgIds[i], emoji, dark)
-            } else {
-                views.setViewVisibility(imgIds[i], View.INVISIBLE) // chưa có dữ liệu: giữ chỗ
-            }
+            views.setTextViewText(imgIds[i], emoji.ifEmpty { "–" })
 
             val hiRaw = if (i == 0) d.maxTemp.trim() else parts?.getOrNull(2)?.trim().orEmpty()
             val hiOk = hiRaw.isNotEmpty() && !hiRaw.contains("--")

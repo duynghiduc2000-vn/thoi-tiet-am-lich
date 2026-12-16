@@ -166,6 +166,11 @@ object WidgetStyles {
             val renderer = style.renderer
             val ids = manager.getAppWidgetIds(ComponentName(context, style.providerClass))
             if (ids.isEmpty()) continue
+            // Việt Nam 4: mỗi widget một cỡ (4x4 đầy đủ / 4x2 thu gọn) nên vẽ riêng từng cái
+            if (style == WidgetStyle.VIETNAM4) {
+                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+                continue
+            }
             manager.updateAppWidget(ids, renderer.build(context))
         }
         // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
@@ -226,8 +231,21 @@ class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
 class Vietnam2Widget : StyleWidgetProvider(WidgetStyle.VIETNAM2)
 class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 
-/** Widget "Vietnam4": tự vẽ lại khi đổi ngày / giờ / múi giờ để thứ, ngày, âm lịch (và dự báo) đổi đúng lúc 0h. */
+/**
+ * Widget "Việt Nam 4": kéo thủ công về ~4x2 thì tự đổi sang bản thu gọn (bỏ dự báo 7 ngày + câu châm ngôn, xem
+ * widget_vietnam4_compact.xml). Chọn layout theo chiều cao từng widget; cũng tự vẽ lại khi đổi ngày / giờ / múi giờ.
+ */
 class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+        BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
+    }
+
+    /** Người dùng kéo đổi cỡ => dựng lại đúng layout (đầy đủ / thu gọn). */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {

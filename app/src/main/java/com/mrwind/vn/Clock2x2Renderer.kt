@@ -26,7 +26,7 @@ object Clock2x2Renderer : StyleRenderer {
 
         views.setInt(R.id.w_c22_pin, "setColorFilter", accent)
         views.setTextViewText(R.id.w_loc, d.location.substringBefore(",").trim().ifEmpty { "Chưa có vị trí" })
-        views.setTextColor(R.id.w_loc, secondary)
+        views.setTextColor(R.id.w_loc, accent) // địa điểm: đậm + màu chủ đề
 
         views.setTextColor(R.id.w_clock_hour, primary)
         views.setTextColor(R.id.w_colon, accent)
@@ -40,7 +40,7 @@ object Clock2x2Renderer : StyleRenderer {
         views.setTextColor(R.id.w_lunar_line, accent)
         views.setInt(R.id.w_lunar_line, "setBackgroundResource", if (dark) R.drawable.bg_w_vn2_pill_dark else R.drawable.bg_w_mrwind_chip)
 
-        GlassWeatherIcons.bind(views, R.id.w_c22_icon, d.emoji, dark)
+        views.setTextViewText(R.id.w_c22_icon, d.emoji) // icon hệ thống (emoji)
         views.setTextViewText(R.id.w_temp, d.temp)
         views.setTextColor(R.id.w_temp, primary)
         views.setTextViewText(R.id.w_desc, d.desc)
