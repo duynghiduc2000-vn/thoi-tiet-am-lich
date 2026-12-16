@@ -4619,6 +4619,164 @@ private fun TodayInfoRow(
     }
 }
 
+/** Biểu tượng nhỏ ở góc tiêu đề thẻ: chạm mở menu "Chia sẻ" / "Lưu ảnh". */
+@Composable
+private fun CardShareSaveMenu(
+    enabled: Boolean,
+    accent: Color,
+    onShare: () -> Unit,
+    onSave: () -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { open = true },
+            enabled = enabled,
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                Icons.Default.Share,
+                contentDescription = "Chia sẻ hoặc lưu thẻ",
+                tint = accent,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Chia sẻ thẻ") },
+                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = { open = false; onShare() }
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Lưu thẻ vào ảnh") },
+                leadingIcon = { Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = { open = false; onSave() }
+            )
+        }
+    }
+}
+
+/** Giao diện gọn: Âm lịch + Ngày tốt xấu gộp một khối, câu giải thích dài chỉ hiện 2 dòng kèm "Xem thêm". */
+@Composable
+private fun CompactLunarDayBlock(
+    lunarLine: String,
+    dayLine: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    var expanded by remember(dayLine) { mutableStateOf(false) }
+    var overflow by remember(dayLine) { mutableStateOf(false) }
+    // dayLine dạng "Ngày Hắc Đạo: Nên thận trọng..." -> tách phần nhãn và phần giải thích
+    val colon = dayLine.indexOf(':')
+    val dayHead = if (colon > 0) dayLine.substring(0, colon).trim() else ""
+    val dayBody = if (colon > 0) dayLine.substring(colon + 1).trim() else dayLine
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 2.dp)
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text("🌙", fontSize = 18.sp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (dayHead.isNotEmpty()) "Âm lịch • $dayHead" else "Âm lịch • Ngày tốt xấu",
+                    fontSize = 11.sp,
+                    color = accent,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    lunarLine,
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = palette.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (dayBody.isNotBlank()) {
+                    Text(
+                        dayBody,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        color = palette.textSecondary,
+                        maxLines = if (expanded) 12 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    if (overflow || expanded) {
+                        Text(
+                            if (expanded) "Thu gọn" else "Xem thêm",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { expanded = !expanded }
+                                .padding(vertical = 4.dp, horizontal = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Giờ hoàng đạo thành các chip nhỏ (tối đa 3 chip một hàng, không cần FlowRow). */
+@Composable
+private fun HourChipsRow(
+    hoursLine: String,
+    palette: AdaptivePalette,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    val chips = remember(hoursLine) {
+        hoursLine.split('•', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 2.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🕐", fontSize = 18.sp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Text("Giờ hoàng đạo", fontSize = 11.sp, color = accent, fontWeight = FontWeight.Bold)
+        }
+        if (chips.isEmpty()) {
+            Text(hoursLine, fontSize = 13.sp, color = palette.textPrimary, modifier = Modifier.padding(top = 4.dp))
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(top = 6.dp)
+            ) {
+                chips.chunked(3).forEach { rowChips ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowChips.forEach { c ->
+                            Surface(shape = RoundedCornerShape(999.dp), color = palette.subtleBg) {
+                                Text(
+                                    c,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private enum class ExpandableSection {
     TODAY_INFO,
     COUNTDOWN,
@@ -13821,7 +13979,7 @@ fun ThoiTietAmLichApp() {
                                         .padding(horizontal = 2.dp, vertical = 4.dp)
                                 ) {
                                     Column(
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(if (compactUi) 1.dp else 4.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 2.dp)
@@ -13838,9 +13996,11 @@ fun ThoiTietAmLichApp() {
                                         )
                                         Text(
                                             dailyWarmMessage,
-                                            fontSize = 19.sp,
-                                            lineHeight = 25.sp,
-                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = if (compactUi) 13.sp else 19.sp,
+                                            lineHeight = if (compactUi) 18.sp else 25.sp,
+                                            maxLines = if (compactUi) 2 else Int.MAX_VALUE,
+                                            overflow = TextOverflow.Ellipsis,
+                                            fontWeight = if (compactUi) FontWeight.SemiBold else FontWeight.ExtraBold,
                                             color = Color.White,
                                             style = HeaderTextStyle(
                                                 shadow = HeaderTextShadow(
@@ -14211,32 +14371,87 @@ fun ThoiTietAmLichApp() {
                                     }
 
                                     if (compactUi) {
-                                        // Giao diện gọn: 2 mục luôn mở, nằm ngay dưới thẻ thời tiết
+                                        // Giao diện gọn: 2 mục luôn mở. Bản tin sáng (cần hành động) đặt trên Hôm nay cần biết
+                                        val briefVisible = morningBriefRows.withIndex().filter { !it.value.empty }
+                                        StaticSectionCard(
+                                            title = "Bản tin sáng",
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            titleInside = true,
+                                            headerAction = {
+                                                CardShareSaveMenu(
+                                                    enabled = !isSharingCard,
+                                                    accent = accentCompose,
+                                                    onShare = { shareTodayCard(1) },
+                                                    onSave = { saveTodayCard(1) }
+                                                )
+                                            }
+                                        ) {
+                                            if (briefVisible.isEmpty()) {
+                                                TodayInfoRow("🌿", "Bản tin", "Hôm nay thảnh thơi", palette, accentCompose, null)
+                                            } else {
+                                                briefVisible.forEachIndexed { pos, (idx, row) ->
+                                                    if (pos > 0) SectionHairline(palette)
+                                                    TodayInfoRow(
+                                                        row.emoji, row.label, row.text, palette, accentCompose,
+                                                        when {
+                                                            idx == 1 -> ({
+                                                                expandedSection = ExpandableSection.COUNTDOWN
+                                                                selectedMainTab = MainTab.COUNTDOWN
+                                                            })
+                                                            idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
+                                                            idx >= 4 -> ({
+                                                                expandedSection = ExpandableSection.MEDS
+                                                                selectedMainTab = MainTab.REMINDERS
+                                                            })
+                                                            else -> null
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                            SectionHairline(palette)
+                                            briefNotifySwitch()
+                                        }
                                         StaticSectionCard(
                                             title = "Hôm nay cần biết",
                                             badgeText = lunarInsight.auspiciousStatus,
                                             accentColor = accentCompose,
                                             palette = palette,
                                             titleInside = true,
-                                            modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView)
+                                            modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView),
+                                            headerAction = {
+                                                CardShareSaveMenu(
+                                                    enabled = !isSharingCard,
+                                                    accent = accentCompose,
+                                                    onShare = { shareTodayCard(0) },
+                                                    onSave = { saveTodayCard(0) }
+                                                )
+                                            }
                                         ) {
-                                            todayKnowRows()
+                                            CompactLunarDayBlock(
+                                                lunarLine = todayCardData.lunarLine,
+                                                dayLine = todayCardData.dayLine,
+                                                palette = palette,
+                                                accent = accentCompose
+                                            ) { selectedMainTab = MainTab.CALENDAR }
+                                            SectionHairline(palette)
+                                            HourChipsRow(
+                                                hoursLine = todayCardData.hoursLine,
+                                                palette = palette,
+                                                accent = accentCompose
+                                            ) { selectedMainTab = MainTab.MONTH_GRID }
+                                            todayCardData.birthdayLine?.let { line ->
+                                                SectionHairline(palette)
+                                                TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
+                                                    selectedMainTab = MainTab.REMINDERS
+                                                }
+                                            }
+                                            todayCardData.tipLine?.let { line ->
+                                                SectionHairline(palette)
+                                                TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
+                                            }
                                             SectionHairline(palette)
                                             dailyNotifySwitch()
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            shareSaveRow(0)
-                                        }
-                                        StaticSectionCard(
-                                            title = "Bản tin sáng",
-                                            accentColor = accentCompose,
-                                            palette = palette,
-                                            titleInside = true
-                                        ) {
-                                            morningBriefUiRows()
-                                            SectionHairline(palette)
-                                            briefNotifySwitch()
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            shareSaveRow(1)
                                         }
                                     } else {
                                     CollapsibleSectionCard(
@@ -22021,6 +22236,8 @@ internal fun StaticSectionCard(
     modifier: Modifier = Modifier,
     /** true: tiêu đề (chữ đậm + nhãn nhỏ) nằm chung trong ô nội dung, không có thẻ tên riêng. */
     titleInside: Boolean = false,
+    /** Biểu tượng nhỏ ở góc phải tiêu đề (vd. chia sẻ / lưu thẻ). Chỉ dùng khi titleInside = true. */
+    headerAction: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     if (titleInside) {
@@ -22036,7 +22253,7 @@ internal fun StaticSectionCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    modifier = Modifier.fillMaxWidth().padding(bottom = if (headerAction != null) 6.dp else 12.dp)
                 ) {
                     Text(
                         text = title,
@@ -22060,6 +22277,10 @@ internal fun StaticSectionCard(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
+                    }
+                    if (headerAction != null) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        headerAction()
                     }
                 }
                 content()

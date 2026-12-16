@@ -37,7 +37,13 @@ import java.util.TimeZone
 // =====================================================================================
 
 /** Một dòng của bản tin: [emoji] + [label] + nội dung [text]. */
-data class MorningBriefRow(val emoji: String, val label: String, val text: String)
+data class MorningBriefRow(
+    val emoji: String,
+    val label: String,
+    val text: String,
+    /** true = dòng chỉ là câu "không có gì" (chưa có việc, không có hóa đơn...). Trang chủ giao diện gọn sẽ ẩn dòng này. */
+    val empty: Boolean = false
+)
 
 data class MorningBrief(
     val todoTotal: Int,
@@ -209,12 +215,12 @@ object MorningBriefHelper {
         val events = if (b.events.isEmpty()) "Hôm nay không có sự kiện" else b.events.take(3).joinToString("; ") +
             if (b.events.size > 3) " và ${b.events.size - 3} sự kiện khác" else ""
         return listOf(
-            MorningBriefRow("✅", "Việc cần làm", todo),
-            MorningBriefRow("🧾", "Hóa đơn", billText(b)),
-            MorningBriefRow("📌", "Sự kiện", events),
-            MorningBriefRow("☔", "Mưa hôm nay", rainText(b)),
-            MorningBriefRow("💊", "Thuốc", medText(b)),
-            MorningBriefRow("🌱", "Thói quen", habitText(b))
+            MorningBriefRow("✅", "Việc cần làm", todo, empty = b.todoTotal == 0),
+            MorningBriefRow("🧾", "Hóa đơn", billText(b), empty = b.billsToday.isEmpty() && b.billsOverdue.isEmpty()),
+            MorningBriefRow("📌", "Sự kiện", events, empty = b.events.isEmpty()),
+            MorningBriefRow("☔", "Mưa hôm nay", rainText(b), empty = !b.hasWeather || b.rainHour == null),
+            MorningBriefRow("💊", "Thuốc", medText(b), empty = b.medTotal == 0),
+            MorningBriefRow("🌱", "Thói quen", habitText(b), empty = b.habitTotal == 0)
         )
     }
 
