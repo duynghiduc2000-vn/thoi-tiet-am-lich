@@ -277,7 +277,7 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             ),
             GuideEntry(
                 title = "Nhắc ngày lễ và kỷ niệm",
-                body = "Bật nhắc Rằm và Mùng 1 Âm lịch, hoặc bật nhắc tất cả ngày lễ. Mỗi ngày lễ trong danh sách có thể bật hoặc tắt riêng. App nhắc trước 1 ngày và đúng ngày bằng thông báo và pop-up.",
+                body = "Có hai công tắc riêng: một cho Rằm và Mùng 1 Âm lịch (mặc định bật), một cho tất cả ngày lễ và kỷ niệm mặc định. Mỗi ngày lễ trong danh sách có thể bật hoặc tắt riêng. App nhắc trước 1 ngày và đúng ngày bằng thông báo và pop-up.",
                 jumpLabel = "Nhắc ngày lễ & kỷ niệm"
             ),
             GuideEntry(
