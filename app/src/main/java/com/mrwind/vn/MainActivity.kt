@@ -14446,7 +14446,7 @@ fun ThoiTietAmLichApp() {
 
                         if (contentTab == MainTab.COUNTDOWN) {
                         item(key = "countdown_tab") {
-                            val countdownTabItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents) {
+                            val countdownTabItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents, holidayReminderEnabled, enabledHolidayIds) {
                                 CountdownHelper.items(context)
                             }
                             // Tab này chỉ có ở Giao diện gọn: nền trắng thì chip và dòng gợi ý dùng chữ trắng
@@ -14474,43 +14474,34 @@ fun ThoiTietAmLichApp() {
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                                         )
                                     }
-                                    if (countdownTabItems.any { it.key != "me_bday" }) {
+                                    if (countdownTabItems.any { it.key != "me_bday" && it.kind != 4 }) {
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Text(
-                                            "Ấn nhanh 2 lần vào mục để sửa",
+                                            "Ấn đúp vào mục để sửa (ngoại trừ ngày lễ mặc định của máy và sinh nhật của bạn)",
                                             fontSize = 11.5.sp,
                                             color = if (whiteHeader) Color.White else palette.textSecondary,
                                             style = headerTextStyle(whiteHeader),
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
+                                            softWrap = false,
+                                            overflow = TextOverflow.Clip,
+                                            modifier = Modifier.weight(1f).marqueeLine()
                                         )
                                     }
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = Color.Transparent,
-                                    contentColor = palette.textPrimary,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
-                                ) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
-                                        CountdownCardContent(
-                                            items = countdownTabItems,
-                                            palette = palette,
-                                            accent = accentCompose,
-                                            onChanged = {
-                                                countdownTick++
-                                                manualEventRefresh++
-                                                // Sửa sinh nhật / kỷ niệm Âm lịch: đọc lại để huy hiệu & nhắc nhở cập nhật
-                                                birthdays = AppPrefs.getBirthdays(context)
-                                                lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
-                                                activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
-                                            }
-                                        )
+                                // CountdownCardContent tự chia thành các thẻ kính riêng theo loại
+                                CountdownCardContent(
+                                    items = countdownTabItems,
+                                    palette = palette,
+                                    accent = accentCompose,
+                                    onChanged = {
+                                        countdownTick++
+                                        manualEventRefresh++
+                                        // Sửa sinh nhật / kỷ niệm Âm lịch: đọc lại để huy hiệu & nhắc nhở cập nhật
+                                        birthdays = AppPrefs.getBirthdays(context)
+                                        lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
+                                        activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
                                     }
-                                }
+                                )
                             }
                         }
                         }

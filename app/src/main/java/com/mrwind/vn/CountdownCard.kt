@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,14 +36,15 @@ import java.util.TimeZone
 
 // =====================================================================================
 //  THẺ "ĐẾM NGƯỢC" (Trang chủ)
-//  Gom các mục NGƯỜI DÙNG TỰ THÊM sắp diễn ra trong [CountdownHelper.WINDOW_DAYS] ngày tới:
-//    sự kiện (tab Lịch tháng), sinh nhật, kỷ niệm (Dương + Âm lịch), hóa đơn chưa thanh toán.
-//  Không có lễ mặc định của app. Nhấn đúp vào một mục để mở trang sửa của nó (giống tab Lịch); riêng "Sinh nhật của bạn"
+//  Gom các mục sắp diễn ra trong [CountdownHelper.WINDOW_DAYS] ngày tới, chia thành các THẺ RIÊNG theo thứ tự:
+//    Sự kiện (tab Lịch tháng) > Sinh nhật > Kỷ niệm (Dương + Âm lịch) > Hóa đơn chưa thanh toán > Ngày lễ / kỷ niệm mặc định của app.
+//  Mục NGƯỜI DÙNG TỰ THÊM đứng trên ngày lễ mặc định; trong thẻ Sinh nhật thì "Sinh nhật của bạn" (Thông tin cá nhân) đứng đầu.
+//  Thẻ nào không có mục nào thì không hiện. Ngày lễ mặc định chỉ hiện khi bật nhắc ngày lễ (và ngày lễ đó đang bật). Nhấn đúp vào một mục để mở trang sửa của nó (giống tab Lịch); riêng "Sinh nhật của bạn"
 //  lấy từ Thông tin cá nhân nên không sửa ở đây. Hóa đơn có thêm nút "Đã thanh toán".
 //  Hóa đơn quá hạn chưa thanh toán luôn hiện (đứng đầu danh sách) cho tới khi thanh toán.
 // =====================================================================================
 
-/** [kind]: 0 = sự kiện, 1 = sinh nhật, 2 = kỷ niệm, 3 = hóa đơn. [daysLeft] âm = hóa đơn quá hạn. */
+/** [kind]: 0 = sự kiện, 1 = sinh nhật, 2 = kỷ niệm, 3 = hóa đơn, 4 = ngày lễ / kỷ niệm mặc định của app. [daysLeft] âm = hóa đơn quá hạn. */
 data class CountdownItem(
     val key: String,
     val kind: Int,
@@ -198,8 +201,56 @@ object CountdownHelper {
             )
         }
 
-        // Quá hạn (số âm) lên đầu, rồi gần nhất trước; cùng ngày thì hóa đơn trước
-        return out.sortedWith(compareBy<CountdownItem>({ it.daysLeft }, { if (it.kind == 3) 0 else 1 }, { it.title.lowercase() }))
+        // 4) Ngày lễ / kỷ niệm mặc định của app (theo công tắc "Nhắc ngày lễ & kỷ niệm" và danh sách ngày lễ đang bật)
+        if (AppPrefs.isHolidayReminderEnabled(context)) {
+            val enabledIds = AppPrefs.getEnabledHolidayIds(context) // null = tất cả đang bật
+            for (h in BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS) {
+                if (enabledIds != null && h.id !in enabledIds) continue
+                val s = nextLunar(h, today) ?: continue // dùng được cho cả lễ Dương lẫn Âm
+                val left = daysUntil(s.first, s.second, s.third, todayMs) ?: continue
+                if (left > WINDOW_DAYS) continue
+                val tag = if (h.calendarType == HolidayCalendarType.LUNAR) " · ${h.day}/${h.month} ÂL" else ""
+                out.add(CountdownItem("hol_${h.id}", 4, "🎊", h.title, fmt(s.first, s.second, s.third) + tag, left))
+            }
+            // Rằm & Mùng 1 hằng tháng (Âm lịch)
+            for ((lunarDay, title, emoji) in listOf(Triple(1, "Mùng 1 Âm lịch", "🌙"), Triple(15, "Rằm Âm lịch", "🌕"))) {
+                val c = (today.clone() as Calendar)
+                for (i in 0..WINDOW_DAYS) {
+                    val l = try {
+                        LunarCalendar.convertSolarToLunar(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR))
+                    } catch (_: Exception) { null }
+                    if (l != null && l.day == lunarDay) {
+                        out.add(
+                            CountdownItem(
+                                "rm_lunar_day_$lunarDay", 4, emoji, title,
+                                fmt(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)) + " · $lunarDay/${l.month} ÂL", i
+                            )
+                        )
+                        break
+                    }
+                    c.add(Calendar.DAY_OF_MONTH, 1)
+                }
+            }
+        }
+
+        // Thứ tự thẻ: kind 0,1,2,3,4. Trong thẻ: sinh nhật của bạn đứng đầu; còn lại quá hạn (số âm) lên đầu, rồi gần nhất trước
+        return out.sortedWith(
+            compareBy<CountdownItem>(
+                { it.kind },
+                { if (it.key == "me_bday") 0 else 1 },
+                { it.daysLeft },
+                { it.title.lowercase() }
+            )
+        )
+    }
+
+    /** Tên thẻ theo [CountdownItem.kind]. */
+    fun groupTitle(kind: Int): String = when (kind) {
+        0 -> "Sự kiện"
+        1 -> "Sinh nhật"
+        2 -> "Kỷ niệm"
+        3 -> "Hóa đơn"
+        else -> "Ngày lễ & kỷ niệm mặc định"
     }
 
     fun overdueCount(items: List<CountdownItem>): Int = items.count { it.daysLeft < 0 }
@@ -240,26 +291,53 @@ internal fun CountdownCardContent(
     var paying by remember { mutableStateOf<BillItem?>(null) }
     var editTarget by remember { mutableStateOf<CountdownEditTarget?>(null) }
 
+    val panelShape = RoundedCornerShape(24.dp)
     if (items.isEmpty()) {
-        Text(
-            "Không có mục nào trong ${CountdownHelper.WINDOW_DAYS} ngày tới.\nThêm sự kiện, sinh nhật, kỷ niệm hoặc hóa đơn ở tab Lịch.",
-            color = palette.textSecondary,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
-        )
-    } else {
-        items.forEachIndexed { index, entry ->
-            if (index > 0) {
-                HorizontalDivider(thickness = 1.dp, color = palette.border)
-            }
-            CountdownRow(
-                item = entry,
-                palette = palette,
-                accent = accent,
-                onPay = { b -> paying = b },
-                onEdit = { editTarget = countdownEditTarget(ctx, entry) }
+        Surface(
+            shape = panelShape,
+            color = Color.Transparent,
+            contentColor = palette.textPrimary,
+            modifier = Modifier.fillMaxWidth().glassPanelSurface(palette, accent, panelShape)
+        ) {
+            Text(
+                "Không có mục nào trong ${CountdownHelper.WINDOW_DAYS} ngày tới.\nThêm sự kiện, sinh nhật, kỷ niệm hoặc hóa đơn ở tab Lịch.",
+                color = palette.textSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(16.dp)
             )
+        }
+    } else {
+        // Mỗi loại một thẻ riêng (thứ tự kind 0..4 do CountdownHelper.items sắp sẵn); loại nào trống thì không có thẻ
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            items.groupBy { it.kind }.toSortedMap().forEach { (kind, group) ->
+                Surface(
+                    shape = panelShape,
+                    color = Color.Transparent,
+                    contentColor = palette.textPrimary,
+                    modifier = Modifier.fillMaxWidth().glassPanelSurface(palette, accent, panelShape)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(
+                            CountdownHelper.groupTitle(kind),
+                            color = accent,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                        group.forEachIndexed { index, entry ->
+                            if (index > 0) HorizontalDivider(thickness = 1.dp, color = palette.border)
+                            CountdownRow(
+                                item = entry,
+                                palette = palette,
+                                accent = accent,
+                                onPay = { b -> paying = b },
+                                onEdit = { editTarget = countdownEditTarget(ctx, entry) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
