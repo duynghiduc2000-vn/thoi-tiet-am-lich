@@ -93,6 +93,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -3621,6 +3622,41 @@ private val TOOL_SUBPAGE_SECTIONS = setOf(
     ExpandableSection.LUNAR_LOOKUP, ExpandableSection.AGE_CALC, ExpandableSection.TUVI_CANCHI,
     ExpandableSection.TAROT, ExpandableSection.NATAL_CHART, ExpandableSection.BAT_TU,
     ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY
+)
+
+/** Giao diện gọn: các thẻ ở tab Nhắc nhở mở thành trang phụ. */
+private val REMINDER_SUBPAGE_SECTIONS = setOf(
+    ExpandableSection.TODO, ExpandableSection.LEDGER, ExpandableSection.MEDS, ExpandableSection.HOLIDAY
+)
+
+/** Giao diện gọn: các thẻ ở tab Cài đặt mở thành trang phụ. */
+private val SETTINGS_SUBPAGE_SECTIONS = setOf(
+    ExpandableSection.PERSONAL_INFO, ExpandableSection.ACCENT_COLOR, ExpandableSection.APP_APPEARANCE_AUDIO,
+    ExpandableSection.LOCATION, ExpandableSection.WEATHER_SOURCE, ExpandableSection.PERMISSIONS,
+    ExpandableSection.BACKUP_RESTORE, ExpandableSection.BUG_REPORT
+)
+
+private fun subPageSectionsOf(tab: MainTab): Set<ExpandableSection> = when (tab) {
+    MainTab.CALENDAR -> TOOL_SUBPAGE_SECTIONS
+    MainTab.REMINDERS -> REMINDER_SUBPAGE_SECTIONS
+    MainTab.SETTINGS -> SETTINGS_SUBPAGE_SECTIONS
+    else -> emptySet()
+}
+
+/** Tiêu đề nút quay lại ở trang phụ của từng tab. */
+private fun subPageBackLabel(tab: MainTab): String = when (tab) {
+    MainTab.REMINDERS -> "Nhắc nhở"
+    MainTab.SETTINGS -> "Cài đặt"
+    else -> "Tính năng"
+}
+
+/** Một ô bento: bấm vào mở trang phụ của [section]. [wide] = ô rộng gấp đôi (chiếm cả hàng). */
+private data class BentoTile(
+    val section: ExpandableSection,
+    val title: String,
+    val badge: String?,
+    val emoji: String,
+    val wide: Boolean = false
 )
 
 /** Thứ tự các mục (key trong LazyColumn) của từng tab — dùng để cuộn tới đúng vị trí khi tìm kiếm. */
@@ -11843,7 +11879,12 @@ fun ThoiTietAmLichApp() {
     }
     // Giao diện gọn: thẻ Tính năng đang mở = đang ở "trang phụ" của thẻ đó
     val toolSubPage: ExpandableSection? =
-        if (compactUi && contentTab == MainTab.CALENDAR) expandedSection?.takeIf { it in TOOL_SUBPAGE_SECTIONS } else null
+        if (compactUi) expandedSection?.takeIf { it in subPageSectionsOf(contentTab) } else null
+    // Giao diện gọn: đang ở màn "lưới ô" của Tính năng / Nhắc nhở / Cài đặt (chưa mở trang phụ nào)
+    val bentoMode = compactUi && toolSubPage == null &&
+        (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS || contentTab == MainTab.SETTINGS)
+    // Thẻ [s] có được dựng ra không: giao diện thường = luôn; giao diện gọn = chỉ khi đang ở đúng trang phụ của nó
+    val showSub: (ExpandableSection) -> Boolean = { s -> !bentoMode && (toolSubPage == null || toolSubPage == s) }
     LaunchedEffect(toolSubPage) {
         if (toolSubPage != null) mainListState.scrollToItem(0)
     }
@@ -11862,7 +11903,7 @@ fun ThoiTietAmLichApp() {
         expandedSection = t.section
         if (t.section == ExpandableSection.TUVI_CANCHI) recordBadgeProgress(BadgeTrack.TUVI)
         delay(160)
-        val idx = (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0) +
+        val idx = if (compactUi && t.section != null && t.section in subPageSectionsOf(t.tab)) 0 else (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0) +
             (when {
                 !compactUi -> 0
                 t.tab == MainTab.CALENDAR ->
@@ -13703,10 +13744,11 @@ fun ThoiTietAmLichApp() {
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (compactUi && contentTab in COMPACT_UTIL_GROUP) {
+                        if (compactUi && (contentTab in COMPACT_UTIL_GROUP || toolSubPage != null)) {
                             if (toolSubPage != null) {
                                 item(key = "compact_sub_back") {
                                     CompactSubPageBack(
+                                        label = subPageBackLabel(contentTab),
                                         onBack = { expandedSection = null },
                                         accentColor = accentCompose,
                                         palette = palette
@@ -13727,6 +13769,39 @@ fun ThoiTietAmLichApp() {
                                         SharedBirthBar(accentColor = accentCompose, palette = palette)
                                     }
                                 }
+                            }
+                        }
+                        if (bentoMode && (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS)) {
+                            item(key = "compact_bento") {
+                                val medBadgeBento = remember(countdownTick) { MedHelper.todaySummary(context) }
+                                val tiles = if (contentTab == MainTab.CALENDAR) listOf(
+                                    BentoTile(ExpandableSection.LUNAR_LOOKUP, "Tra cứu ngày", "${lunarHistory.size} lưu", "\uD83D\uDD0D"),
+                                    BentoTile(ExpandableSection.AGE_CALC, "Tính tuổi", "${ageHistory.size} lưu", "\uD83C\uDF82"),
+                                    BentoTile(ExpandableSection.TUVI_CANCHI, "Tử vi · Can chi", null, "\uD83D\uDD2E", wide = true),
+                                    BentoTile(ExpandableSection.TAROT, "Tarot hôm nay", null, "\uD83C\uDCCF"),
+                                    BentoTile(ExpandableSection.NATAL_CHART, "Bản đồ sao", null, "\u2728"),
+                                    BentoTile(ExpandableSection.BAT_TU, "Bát tự", null, "\uD83E\uDDE7"),
+                                    BentoTile(ExpandableSection.CUNG_PHI, "Cung phi", null, "\uD83E\uDDED"),
+                                    BentoTile(ExpandableSection.NUMEROLOGY, "Thần số học", null, "\uD83D\uDD22", wide = true)
+                                ) else listOf(
+                                    BentoTile(ExpandableSection.TODO, "Việc cần làm", "${todoTasks.size}", "\u2705", wide = true),
+                                    BentoTile(ExpandableSection.LEDGER, "Sổ thu chi", null, "\uD83D\uDCB0"),
+                                    BentoTile(ExpandableSection.MEDS, "Thuốc & thói quen", medBadgeBento, "\uD83D\uDC8A"),
+                                    BentoTile(
+                                        ExpandableSection.HOLIDAY, "Nhắc ngày lễ & kỷ niệm",
+                                        if (holidayReminderEnabled) "${enabledHolidayIds.size} bật" else "Tắt",
+                                        "\uD83C\uDF89", wide = true
+                                    )
+                                )
+                                CompactBentoGrid(
+                                    tiles = tiles,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onOpen = { sec ->
+                                        expandedSection = sec
+                                        if (sec == ExpandableSection.TUVI_CANCHI) recordBadgeProgress(BadgeTrack.TUVI)
+                                    }
+                                )
                             }
                         }
                         if (contentTab == MainTab.WEATHER) {
@@ -14251,7 +14326,7 @@ fun ThoiTietAmLichApp() {
                             }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS && toolSubPage == null) {
                         item(key = "compact_ui_beta") {
                             val betaShape = RoundedCornerShape(26.dp)
                             Surface(
@@ -14280,7 +14355,31 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (bentoMode && contentTab == MainTab.SETTINGS) {
+                            item(key = "compact_bento_settings") {
+                                val personalBadge = remember(expandedSection) {
+                                    PersonalInfoStore.load(context)?.firstName?.takeIf { it.isNotBlank() } ?: "Chưa nhập"
+                                }
+                                val themeLabelsBento = listOf("Hệ thống", "Sáng", "Tối", "Amoled")
+                                CompactBentoGrid(
+                                    tiles = listOf(
+                                        BentoTile(ExpandableSection.PERSONAL_INFO, "Thông tin cá nhân", personalBadge, "\uD83D\uDC64", wide = true),
+                                        BentoTile(ExpandableSection.ACCENT_COLOR, "Màu chủ đề", selectedAccentName, "\uD83C\uDFA8"),
+                                        BentoTile(ExpandableSection.APP_APPEARANCE_AUDIO, "Giao diện & Nhạc nền", themeLabelsBento.getOrElse(appThemeMode) { "Hệ thống" }, "\uD83C\uDFB6"),
+                                        BentoTile(ExpandableSection.LOCATION, "Vị trí thời tiết", if (autoLocation) "GPS" else "Tùy chọn", "\uD83D\uDCCD"),
+                                        BentoTile(ExpandableSection.WEATHER_SOURCE, "Nguồn thời tiết", WeatherModel.fromId(weatherModelId).shortLabel, "\u26C5"),
+                                        BentoTile(ExpandableSection.PERMISSIONS, "Quyền", "Cho phép", "\uD83D\uDD10"),
+                                        BentoTile(ExpandableSection.BACKUP_RESTORE, "Sao lưu & khôi phục", "File", "\uD83D\uDCBE"),
+                                        BentoTile(ExpandableSection.BUG_REPORT, "Báo cáo lỗi & đề xuất", "Email", "\uD83D\uDC1E", wide = true)
+                                    ),
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onOpen = { sec -> expandedSection = sec }
+                                )
+                            }
+                        }
+
+                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.PERSONAL_INFO)) {
                         item(key = "personal_info_section") {
                             PersonalInfoSection(
                                 expanded = expandedSection == ExpandableSection.PERSONAL_INFO,
@@ -14293,7 +14392,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.ACCENT_COLOR)) {
                         item(key = "accent_color_section") {
                             CollapsibleSectionCard(
                                 title = "Màu chủ đề (Áp dụng App & Widget)",
@@ -14343,7 +14442,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.APP_APPEARANCE_AUDIO)) {
                         item(key = "app_and_widget_appearance_row_section") {
                             val themeLabels = listOf("Hệ thống", "Sáng", "Tối", "Amoled")
                             val currentThemeLabel = themeLabels.getOrElse(appThemeMode) { "Hệ thống" }
@@ -14690,7 +14789,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.LOCATION)) {
                         item(key = "location_and_signature_section") {
                             CollapsibleSectionCard(
                                 title = "Vị trí cập nhật thời tiết",
@@ -14852,7 +14951,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.WEATHER_SOURCE)) {
                         item(key = "weather_source_section") {
                             CollapsibleSectionCard(
                                 title = "Nguồn thời tiết",
@@ -14909,7 +15008,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.REMINDERS) {
+                        if (contentTab == MainTab.REMINDERS && showSub(ExpandableSection.TODO)) {
                         item(key = "todo_section") {
                             Column(
                                 modifier = Modifier
@@ -15276,7 +15375,7 @@ fun ThoiTietAmLichApp() {
                         }
 
                         if (contentTab == MainTab.REMINDERS) {
-                        item(key = "ledger_section") {
+                        if (showSub(ExpandableSection.LEDGER)) item(key = "ledger_section") {
                             CollapsibleSectionCard(
                                 title = "Sổ thu chi",
                                 accentColor = accentCompose,
@@ -15288,7 +15387,7 @@ fun ThoiTietAmLichApp() {
                                 LedgerCardContent(accent = accentCompose, palette = palette)
                             }
                         }
-                        item(key = "meds_section") {
+                        if (showSub(ExpandableSection.MEDS)) item(key = "meds_section") {
                             var medTick by remember { mutableIntStateOf(0) }
                             val medBadge = remember(medTick, countdownTick) { MedHelper.todaySummary(context) }
                             CollapsibleSectionCard(
@@ -15309,7 +15408,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.CALENDAR) {
+                        if (contentTab == MainTab.CALENDAR && !bentoMode) {
                         item(key = "lunar_and_age_row_section") {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -15910,7 +16009,7 @@ fun ThoiTietAmLichApp() {
 
 
                         if (contentTab == MainTab.CALENDAR) {
-                        if (toolSubPage == null || toolSubPage == ExpandableSection.TUVI_CANCHI) item(key = "tuvi_canchi_section") {
+                        if (showSub(ExpandableSection.TUVI_CANCHI)) item(key = "tuvi_canchi_section") {
                             TuViCanChiSection(
                                 expanded = expandedSection == ExpandableSection.TUVI_CANCHI,
                                 onToggle = {
@@ -15924,7 +16023,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        if (toolSubPage == null || toolSubPage == ExpandableSection.TAROT) item(key = "tarot_section") {
+                        if (showSub(ExpandableSection.TAROT)) item(key = "tarot_section") {
                             TarotSection(
                                 expanded = expandedSection == ExpandableSection.TAROT,
                                 onToggle = { toggleSection(ExpandableSection.TAROT) },
@@ -15933,7 +16032,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        if (toolSubPage == null || toolSubPage == ExpandableSection.NATAL_CHART) item(key = "natal_chart_section") {
+                        if (showSub(ExpandableSection.NATAL_CHART)) item(key = "natal_chart_section") {
                             NatalChartSection(
                                 expanded = expandedSection == ExpandableSection.NATAL_CHART,
                                 onToggle = { toggleSection(ExpandableSection.NATAL_CHART) },
@@ -15942,7 +16041,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        if (toolSubPage == null || toolSubPage == ExpandableSection.BAT_TU) item(key = "bat_tu_section") {
+                        if (showSub(ExpandableSection.BAT_TU)) item(key = "bat_tu_section") {
                             BatTuSection(
                                 expanded = expandedSection == ExpandableSection.BAT_TU,
                                 onToggle = { toggleSection(ExpandableSection.BAT_TU) },
@@ -15951,7 +16050,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        if (toolSubPage == null || toolSubPage == ExpandableSection.CUNG_PHI) item(key = "cung_phi_section") {
+                        if (showSub(ExpandableSection.CUNG_PHI)) item(key = "cung_phi_section") {
                             CungPhiSection(
                                 expanded = expandedSection == ExpandableSection.CUNG_PHI,
                                 onToggle = { toggleSection(ExpandableSection.CUNG_PHI) },
@@ -15960,7 +16059,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        if (toolSubPage == null || toolSubPage == ExpandableSection.NUMEROLOGY) item(key = "numerology_section") {
+                        if (showSub(ExpandableSection.NUMEROLOGY)) item(key = "numerology_section") {
                             NumerologySection(
                                 expanded = expandedSection == ExpandableSection.NUMEROLOGY,
                                 onToggle = { toggleSection(ExpandableSection.NUMEROLOGY) },
@@ -15971,7 +16070,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.REMINDERS) {
+                        if (contentTab == MainTab.REMINDERS && showSub(ExpandableSection.HOLIDAY)) {
                         item(key = "birthday_and_holiday_row_section") {
                             val activeHolidayCount = if (holidayReminderEnabled) enabledHolidayIds.size else 0
 
@@ -16118,7 +16217,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.REMINDERS) {
+                        if (contentTab == MainTab.REMINDERS && toolSubPage == null) {
                         item(key = "weather_alert_section") {
                             val onWeatherAlertToggle: (Boolean) -> Unit = { checked ->
                                 weatherAlertEnabled = checked
@@ -16235,7 +16334,7 @@ fun ThoiTietAmLichApp() {
                         }
 
                         if (contentTab == MainTab.SETTINGS) {
-                        item(key = "permissions_section") {
+                        if (showSub(ExpandableSection.PERMISSIONS)) item(key = "permissions_section") {
                             CollapsibleSectionCard(
                                 title = "Quyền",
                                 badgeText = "Cho phép",
@@ -16252,7 +16351,7 @@ fun ThoiTietAmLichApp() {
                             }
                         }
 
-                        item(key = "backup_restore_section") {
+                        if (showSub(ExpandableSection.BACKUP_RESTORE)) item(key = "backup_restore_section") {
                             CollapsibleSectionCard(
                                 title = "Sao lưu và khôi phục",
                                 badgeText = "File",
@@ -16528,7 +16627,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.BUG_REPORT)) {
                         item(key = "bug_report_section") {
                             Column(
                                 modifier = Modifier
@@ -16654,7 +16753,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS) {
+                        if (contentTab == MainTab.SETTINGS && toolSubPage == null) {
                         item(key = "bottom_contact_button_row") {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -23317,9 +23416,146 @@ private fun CompactInfoPill(text: String, highlight: Boolean, accentColor: Color
     )
 }
 
-/** Nút quay lại ở đầu "trang phụ" của một thẻ Tính năng. */
+
+/**
+ * Giao diện gọn: lưới ô "bento" thay cho các thẻ dài. Ô thường chiếm nửa hàng, ô [BentoTile.wide] chiếm cả hàng.
+ * Bấm vào ô để mở trang phụ của thẻ đó.
+ */
 @Composable
-private fun CompactSubPageBack(onBack: () -> Unit, accentColor: Color, palette: AdaptivePalette) {
+private fun CompactBentoGrid(
+    tiles: List<BentoTile>,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onOpen: (ExpandableSection) -> Unit
+) {
+    // Gom ô thành từng hàng: ô rộng đứng một mình, ô thường ghép đôi (ô lẻ cuối cùng được kéo rộng ra)
+    val rows = remember(tiles) {
+        val out = mutableListOf<List<BentoTile>>()
+        var pending: BentoTile? = null
+        for (t in tiles) {
+            if (t.wide) {
+                pending?.let { out.add(listOf(it)); pending = null }
+                out.add(listOf(t))
+            } else if (pending == null) {
+                pending = t
+            } else {
+                out.add(listOf(pending!!, t)); pending = null
+            }
+        }
+        pending?.let { out.add(listOf(it)) }
+        out.toList()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEach { tile ->
+                    CompactBentoTile(
+                        tile = tile,
+                        horizontal = tile.wide || row.size == 1,
+                        accentColor = accentColor,
+                        palette = palette,
+                        onClick = { onOpen(tile.section) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactBentoTile(
+    tile: BentoTile,
+    horizontal: Boolean,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val iconBubble: @Composable () -> Unit = {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(accentColor.copy(alpha = if (palette.isDark) 0.18f else 0.16f))
+        ) {
+            Text(tile.emoji, fontSize = 17.sp)
+        }
+    }
+    val badge: @Composable () -> Unit = {
+        if (!tile.badge.isNullOrBlank()) {
+            Text(
+                tile.badge,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .widthIn(max = 96.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.4f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            )
+        }
+    }
+    Surface(
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = palette.textPrimary,
+        modifier = modifier
+            .height(if (horizontal) 64.dp else 92.dp)
+            .glassHeaderSurface(palette, accentColor, false, shape)
+            .clickable(onClick = onClick)
+    ) {
+        if (horizontal) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)
+            ) {
+                iconBubble()
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    tile.title,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                badge()
+            }
+        } else {
+            Column(
+                verticalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 11.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    iconBubble()
+                    Spacer(Modifier.weight(1f))
+                    badge()
+                }
+                Text(
+                    tile.title,
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/** Nút quay lại ở đầu "trang phụ" của một thẻ (Tính năng / Nhắc nhở / Cài đặt). */
+@Composable
+private fun CompactSubPageBack(label: String, onBack: () -> Unit, accentColor: Color, palette: AdaptivePalette) {
     Row(modifier = Modifier.fillMaxWidth()) {
         GlassPillButton(
             onClick = onBack,
@@ -23330,7 +23566,7 @@ private fun CompactSubPageBack(onBack: () -> Unit, accentColor: Color, palette: 
             contentPadding = PaddingValues(horizontal = 16.dp),
             modifier = Modifier.height(40.dp)
         ) {
-            Text("‹  Tính năng", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("‹  $label", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
