@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bí danh layout theo mức độ trong của nền cho Việt Nam 4 và Clock 2x2 (xem layout_aliases.xml + GlassLayouts.kt). -->
+<resources>
+    <item name="widget_vietnam4_g0" type="layout">@layout/widget_vietnam4</item>
+    <item name="widget_vietnam4_g1" type="layout">@layout/widget_vietnam4</item>
+    <item name="widget_vietnam4_g3" type="layout">@layout/widget_vietnam4</item>
+    <item name="widget_vietnam4_g4" type="layout">@layout/widget_vietnam4</item>
+    <item name="widget_clock2x2_g0" type="layout">@layout/widget_clock2x2</item>
+    <item name="widget_clock2x2_g1" type="layout">@layout/widget_clock2x2</item>
+    <item name="widget_clock2x2_g3" type="layout">@layout/widget_clock2x2</item>
+    <item name="widget_clock2x2_g4" type="layout">@layout/widget_clock2x2</item>
+</resources>
