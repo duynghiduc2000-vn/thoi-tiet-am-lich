@@ -339,6 +339,22 @@
                 android:resource="@xml/widget_vietnam3_info" />
         </receiver>
 
+        <!-- Widget kiểu "Việt Nam 4" (4x4) -->
+        <receiver
+            android:name=".Vietnam4Widget"
+            android:label="Việt Nam 4"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_vietnam4_info" />
+        </receiver>
+
         <!-- Widget kiểu "Trống đồng" -->
         <receiver
             android:name=".TrongDongWidget"
@@ -582,6 +598,22 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_clock2x1_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Clock 2x2" (2x2) -->
+        <receiver
+            android:name=".Clock2x2Widget"
+            android:label="Clock 2x2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clock2x2_info" />
         </receiver>
 
         <receiver
