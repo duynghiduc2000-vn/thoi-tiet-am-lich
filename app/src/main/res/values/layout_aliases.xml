@@ -151,10 +151,6 @@
     <item name="widget_trongdong_g1" type="layout">@layout/widget_trongdong</item>
     <item name="widget_trongdong_g3" type="layout">@layout/widget_trongdong</item>
     <item name="widget_trongdong_g4" type="layout">@layout/widget_trongdong</item>
-    <item name="widget_rongviet_g0" type="layout">@layout/widget_rongviet</item>
-    <item name="widget_rongviet_g1" type="layout">@layout/widget_rongviet</item>
-    <item name="widget_rongviet_g3" type="layout">@layout/widget_rongviet</item>
-    <item name="widget_rongviet_g4" type="layout">@layout/widget_rongviet</item>
     <item name="widget_trongdong2_g0" type="layout">@layout/widget_trongdong2</item>
     <item name="widget_trongdong2_g1" type="layout">@layout/widget_trongdong2</item>
     <item name="widget_trongdong2_g3" type="layout">@layout/widget_trongdong2</item>
