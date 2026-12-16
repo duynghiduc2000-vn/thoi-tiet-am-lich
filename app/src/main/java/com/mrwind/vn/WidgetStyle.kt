@@ -166,7 +166,7 @@ object WidgetStyles {
             val renderer = style.renderer
             val ids = manager.getAppWidgetIds(ComponentName(context, style.providerClass))
             if (ids.isEmpty()) continue
-            // Việt Nam 4: mỗi widget một cỡ (4x4 đầy đủ / 4x2 thu gọn) nên vẽ riêng từng cái
+            // Việt Nam 4: mỗi widget một cỡ (4x4 / 4x3 / 4x2) nên vẽ riêng từng cái
             if (style == WidgetStyle.VIETNAM4) {
                 for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
                 continue
@@ -242,7 +242,7 @@ class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
-    /** Người dùng kéo đổi cỡ => dựng lại đúng layout (đầy đủ / thu gọn). */
+    /** Người dùng kéo đổi cỡ => dựng lại đúng layout (4x4 / 4x3 / 4x2). */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
         manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
     }

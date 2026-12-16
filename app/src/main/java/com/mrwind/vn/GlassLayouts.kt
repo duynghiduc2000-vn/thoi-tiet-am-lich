@@ -52,6 +52,8 @@ object GlassLayouts {
             R.layout.widget_vietnam2 to intArrayOf(R.layout.widget_vietnam2_g0, R.layout.widget_vietnam2_g1, R.layout.widget_vietnam2_g3, R.layout.widget_vietnam2_g4),
             R.layout.widget_vietnam3 to intArrayOf(R.layout.widget_vietnam3_g0, R.layout.widget_vietnam3_g1, R.layout.widget_vietnam3_g3, R.layout.widget_vietnam3_g4),
             R.layout.widget_vietnam4 to intArrayOf(R.layout.widget_vietnam4_g0, R.layout.widget_vietnam4_g1, R.layout.widget_vietnam4_g3, R.layout.widget_vietnam4_g4),
+            R.layout.widget_vietnam4_medium to intArrayOf(R.layout.widget_vietnam4_medium_g0, R.layout.widget_vietnam4_medium_g1, R.layout.widget_vietnam4_medium_g3, R.layout.widget_vietnam4_medium_g4),
+            R.layout.widget_vietnam4_map to intArrayOf(R.layout.widget_vietnam4_map_g0, R.layout.widget_vietnam4_map_g1, R.layout.widget_vietnam4_map_g3, R.layout.widget_vietnam4_map_g4),
             R.layout.widget_vietnam4_compact to intArrayOf(R.layout.widget_vietnam4_compact_g0, R.layout.widget_vietnam4_compact_g1, R.layout.widget_vietnam4_compact_g3, R.layout.widget_vietnam4_compact_g4),
             R.layout.widget_clock2x2 to intArrayOf(R.layout.widget_clock2x2_g0, R.layout.widget_clock2x2_g1, R.layout.widget_clock2x2_g3, R.layout.widget_clock2x2_g4),
             R.layout.widget_weather to intArrayOf(R.layout.widget_weather_g0, R.layout.widget_weather_g1, R.layout.widget_weather_g3, R.layout.widget_weather_g4),

@@ -25,19 +25,30 @@ object Vietnam4Renderer : StyleRenderer {
     private val hiIds = listOf(R.id.w_v4_hi_1, R.id.w_v4_hi_2, R.id.w_v4_hi_3, R.id.w_v4_hi_4, R.id.w_v4_hi_5, R.id.w_v4_hi_6, R.id.w_v4_hi_7)
     private val rainIds = listOf(R.id.w_v4_rain_1, R.id.w_v4_rain_2, R.id.w_v4_rain_3, R.id.w_v4_rain_4, R.id.w_v4_rain_5, R.id.w_v4_rain_6, R.id.w_v4_rain_7)
 
-    /** Dưới ngưỡng này (dp) widget được coi là đã kéo về ~4x2 => dùng bản thu gọn (bỏ dự báo + câu châm ngôn). */
-    private const val COMPACT_BELOW_DP = 260
+    /** Chiều cao widget (dp): dưới COMPACT = ~4x2 (bản thu gọn), dưới MEDIUM = ~4x3 (bỏ % mưa + câu châm ngôn), còn lại = 4x4 đầy đủ. */
+    private const val COMPACT_BELOW_DP = 200
+    private const val MEDIUM_BELOW_DP = 285
+    /** Bề ngang (dp) dưới mức này = ~2x2 => chỉ còn bản đồ. */
+    private const val MAP_ONLY_BELOW_DP = 200
 
-    fun isCompact(context: Context, manager: AppWidgetManager, id: Int): Boolean {
-        val o = try { manager.getAppWidgetOptions(id) } catch (_: Exception) { return false }
+    /** Layout hợp với cỡ hiện tại của một widget đang đặt trên màn hình. */
+    fun layoutFor(context: Context, manager: AppWidgetManager, id: Int): Int {
+        val o = try { manager.getAppWidgetOptions(id) } catch (_: Exception) { return layoutRes }
         val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
         val h = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-        return h in 1 until COMPACT_BELOW_DP
+        val w = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        return when {
+            w in 1 until MAP_ONLY_BELOW_DP -> R.layout.widget_vietnam4_map
+            h <= 0 -> layoutRes
+            h < COMPACT_BELOW_DP -> R.layout.widget_vietnam4_compact
+            h < MEDIUM_BELOW_DP -> R.layout.widget_vietnam4_medium
+            else -> layoutRes
+        }
     }
 
-    /** RemoteViews đúng cỡ của một widget đang đặt trên màn hình (đầy đủ 4x4 hoặc thu gọn 4x2). */
+    /** RemoteViews đúng cỡ của một widget đang đặt trên màn hình (4x4 đầy đủ / 4x3 vừa / 4x2 thu gọn / 2x2 chỉ bản đồ). */
     fun buildFor(context: Context, manager: AppWidgetManager, id: Int): RemoteViews =
-        build(context, if (isCompact(context, manager, id)) R.layout.widget_vietnam4_compact else layoutRes)
+        build(context, layoutFor(context, manager, id))
 
     private const val CREAM = 0xFFFFF6EA.toInt()
     private const val GREY = 0xFFC3C7D1.toInt()
