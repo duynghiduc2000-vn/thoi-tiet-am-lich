@@ -480,17 +480,39 @@ private fun NumTile(label: String, number: Int, caption: String, accentColor: Co
             .border(1.dp, numBorder(palette, accentColor), shape)
             .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
-        Text(label, color = palette.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(number.toString(), color = tint, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Text(
-            caption,
-            color = palette.textPrimary,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
+        // Mọi ô cao bằng nhau: nhãn / caption nằm trong khung cao cố định, chữ tự thu nhỏ cho vừa khung
+        Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
+            NumFitText(label, palette.textSecondary, 11.5f, 8f, FontWeight.SemiBold, 1)
+        }
+        Text(number.toString(), color = tint, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 36.sp)
+        Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+            NumFitText(caption, palette.textPrimary, 11.5f, 8f, FontWeight.SemiBold, 2)
+        }
     }
+}
+
+/** Chữ tự thu nhỏ (từng 0,5sp, không nhỏ hơn minSp) cho đến khi vừa khung chứa: đủ số dòng, không tràn ngang / dọc. */
+@Composable
+private fun NumFitText(
+    text: String, color: Color, maxSp: Float, minSp: Float,
+    weight: FontWeight, maxLines: Int
+) {
+    var size by remember(text, maxSp) { mutableStateOf(maxSp) }
+    Text(
+        text,
+        color = color,
+        fontSize = size.sp,
+        lineHeight = (size * 1.25f).sp,
+        fontWeight = weight,
+        textAlign = TextAlign.Center,
+        maxLines = maxLines,
+        softWrap = maxLines > 1,
+        onTextLayout = { r ->
+            if ((r.hasVisualOverflow || r.didOverflowWidth || r.didOverflowHeight) && size > minSp) {
+                size = maxOf(minSp, size - 0.5f)
+            }
+        }
+    )
 }
 
 @Composable
