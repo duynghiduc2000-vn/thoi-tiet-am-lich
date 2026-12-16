@@ -3616,7 +3616,6 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
     MainTab.REMINDERS to listOf("todo_section", "ledger_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
     MainTab.SETTINGS to listOf(
-        "compact_ui_beta",
         "personal_info_section",
         "accent_color_section",
         "app_and_widget_appearance_row_section",
@@ -11825,16 +11824,11 @@ fun ThoiTietAmLichApp() {
     var selectedMainTab by rememberSaveable { mutableStateOf(MainTab.WEATHER) }
     val mainListState = rememberLazyListState()
 
-    // ----- Giao diện gọn (beta) -----
-    var compactUi by remember { mutableStateOf(AppPrefs.isCompactUiEnabled(context)) }
+    // ----- Giao diện bento (duy nhất) -----
     var homeSub by rememberSaveable { mutableStateOf(0) } // Trang chủ gọn: 0 = Hôm nay, 1 = Widget
     var lastUtilTab by rememberSaveable { mutableStateOf(MainTab.CALENDAR) }
     LaunchedEffect(selectedMainTab) {
         if (selectedMainTab in COMPACT_UTIL_GROUP) lastUtilTab = selectedMainTab
-    }
-    // Tab Đếm ngược chỉ có ở Giao diện gọn: nếu giao diện cũ mà đang trỏ tới nó thì về Trang chủ
-    LaunchedEffect(compactUi, selectedMainTab) {
-        if (!compactUi && selectedMainTab == MainTab.COUNTDOWN) selectedMainTab = MainTab.WEATHER
     }
 
     // ----- Hiệu ứng chuyển tab -----
@@ -12018,9 +12012,9 @@ fun ThoiTietAmLichApp() {
     }
     // Giao diện gọn: thẻ Tính năng đang mở = đang ở "trang phụ" của thẻ đó
     val toolSubPage: ExpandableSection? =
-        if (compactUi) expandedSection?.takeIf { it in subPageSectionsOf(contentTab) } else null
+        expandedSection?.takeIf { it in subPageSectionsOf(contentTab) }
     // Giao diện gọn: đang ở màn "lưới ô" của Tính năng / Nhắc nhở / Cài đặt (chưa mở trang phụ nào)
-    val bentoMode = compactUi && toolSubPage == null &&
+    val bentoMode = toolSubPage == null &&
         (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS || contentTab == MainTab.SETTINGS)
     // Thẻ [s] có được dựng ra không: giao diện thường = luôn; giao diện gọn = chỉ khi đang ở đúng trang phụ của nó
     val showSub: (ExpandableSection) -> Boolean = { s -> !bentoMode && (toolSubPage == null || toolSubPage == s) }
@@ -12038,14 +12032,13 @@ fun ThoiTietAmLichApp() {
             homeSub = if (t.section == null && t.itemKey == "top_bento_editorial") 1 else 0
         }
         // Giao diện gọn: "Đếm ngược" là tab riêng
-        selectedMainTab = if (compactUi && t.section == ExpandableSection.COUNTDOWN) MainTab.COUNTDOWN else t.tab
+        selectedMainTab = if (t.section == ExpandableSection.COUNTDOWN) MainTab.COUNTDOWN else t.tab
         delay(140)
         expandedSection = t.section
         if (t.section == ExpandableSection.TUVI_CANCHI) recordBadgeProgress(BadgeTrack.TUVI)
         delay(160)
-        val idx = if (compactUi && t.section != null && t.section in subPageSectionsOf(t.tab)) 0 else (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0) +
+        val idx = if (t.section != null && t.section in subPageSectionsOf(t.tab)) 0 else (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0) +
             (when {
-                !compactUi -> 0
                 t.tab == MainTab.CALENDAR ->
                     if (t.section?.let { it in TOOL_SUBPAGE_SECTIONS } == true) 0 else 2 // trang phụ: không có hàng đầu; còn lại: hàng chuyển trang + thanh ngày sinh
                 t.tab in COMPACT_UTIL_GROUP -> 1
@@ -13469,8 +13462,7 @@ fun ThoiTietAmLichApp() {
                                     if (change.isConsumed) break // vùng con đã nhận cử chỉ này
                                     if (!change.pressed) {
                                         if (horizontal && abs(dx) > commitDistance) {
-                                            // Vuốt chuyển tab: giao diện cũ không có tab Đếm ngược
-                                            val swipeTabs = if (compactUi) MainTab.entries.toList() else MainTab.entries.filter { it != MainTab.COUNTDOWN }
+                                            val swipeTabs = MainTab.entries.toList()
                                             val next = swipeTabs.indexOf(selectedMainTab) + if (dx < 0) 1 else -1
                                             swipeTabs.getOrNull(next)?.let { selectedMainTab = it }
                                         }
@@ -13579,9 +13571,7 @@ fun ThoiTietAmLichApp() {
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        if (compactUi) {
-                                            if (selectedMainTab in COMPACT_UTIL_GROUP) "Tiện ích" else selectedMainTab.label
-                                        } else "Thời tiết, âm lịch và tiện ích",
+                                        if (selectedMainTab in COMPACT_UTIL_GROUP) "Tiện ích" else selectedMainTab.label,
                                         color = Color.White,
                                         style = HeaderTextStyle(
                                             shadow = HeaderTextShadow(
@@ -13866,7 +13856,7 @@ fun ThoiTietAmLichApp() {
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalLockSectionHeader provides (compactUi && toolSubPage != null)) {
+                    CompositionLocalProvider(LocalLockSectionHeader provides (toolSubPage != null)) {
                     LazyColumn(
                         state = mainListState,
                         modifier = Modifier
@@ -13894,12 +13884,12 @@ fun ThoiTietAmLichApp() {
                             start = 16.dp,
                             end = 16.dp,
                             top = 8.dp,
-                            bottom = 112.dp + (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 58.dp else 0.dp) +
+                            bottom = 112.dp + (if (contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 58.dp else 0.dp) +
                                 WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (compactUi && (contentTab in COMPACT_UTIL_GROUP || toolSubPage != null)) {
+                        if (contentTab in COMPACT_UTIL_GROUP || toolSubPage != null) {
                             if (toolSubPage != null) {
                                 item(key = "compact_sub_back") {
                                     CompactSubPageBack(
@@ -13955,7 +13945,7 @@ fun ThoiTietAmLichApp() {
                                         .padding(horizontal = 2.dp, vertical = 4.dp)
                                 ) {
                                     Column(
-                                        verticalArrangement = Arrangement.spacedBy(if (compactUi) 1.dp else 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 2.dp)
@@ -13972,11 +13962,11 @@ fun ThoiTietAmLichApp() {
                                         )
                                         Text(
                                             dailyWarmMessage,
-                                            fontSize = if (compactUi) 15.sp else 19.sp,
-                                            lineHeight = if (compactUi) 21.sp else 25.sp,
-                                            maxLines = if (compactUi) 2 else Int.MAX_VALUE,
+                                            fontSize = 15.sp,
+                                            lineHeight = 21.sp,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
-                                            fontWeight = if (compactUi) FontWeight.SemiBold else FontWeight.ExtraBold,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = Color.White,
                                             style = HeaderTextStyle(
                                                 shadow = HeaderTextShadow(
@@ -13988,7 +13978,6 @@ fun ThoiTietAmLichApp() {
                                         )
                                     }
 
-                                    if (compactUi) {
                                         CompactSegmentRow(
                                             labels = listOf("Hôm nay", "Widget"),
                                             selectedIndex = homeSub,
@@ -14005,12 +13994,11 @@ fun ThoiTietAmLichApp() {
                                                 onRefresh = { triggerManualWeatherSync() }
                                             )
                                         }
-                                    }
 
                                     val previewFrameShape = RoundedCornerShape(34.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
 
-                                    if (!compactUi || homeSub == 1) {
+                                    if (homeSub == 1) {
                                     Surface(
                                         shape = previewFrameShape,
                                         color = Color.Transparent,
@@ -14213,7 +14201,7 @@ fun ThoiTietAmLichApp() {
 
                                     } // hết khối Widget (preview + Cập nhật/Ghim)
 
-                                    if (!compactUi || homeSub == 0) {
+                                    if (homeSub == 0) {
                                     // ----- Nội dung dùng chung: giao diện cũ gộp 1 thẻ, giao diện gọn tách 2 mục -----
                                     val todayKnowRows: @Composable () -> Unit = {
                                         TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
@@ -14247,7 +14235,7 @@ fun ThoiTietAmLichApp() {
                                                     idx == 1 -> ({
                                                         // Hóa đơn: mở thẻ "Đếm ngược" (nơi có nút "Đã thanh toán")
                                                         expandedSection = ExpandableSection.COUNTDOWN
-                                                        selectedMainTab = if (compactUi) MainTab.COUNTDOWN else MainTab.WEATHER
+                                                        selectedMainTab = MainTab.COUNTDOWN
                                                     })
                                                     idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
                                                     idx >= 4 -> ({
@@ -14346,7 +14334,6 @@ fun ThoiTietAmLichApp() {
                                         }
                                     }
 
-                                    if (compactUi) {
                                         // Giao diện gọn: 2 mục luôn mở. Bản tin sáng (cần hành động) đặt trên Hôm nay cần biết
                                         val briefVisible = morningBriefRows.withIndex().filter { !it.value.empty }
                                         StaticSectionCard(
@@ -14431,44 +14418,6 @@ fun ThoiTietAmLichApp() {
                                             SectionHairline(palette)
                                             dailyNotifySwitch()
                                         }
-                                    } else {
-                                    CollapsibleSectionCard(
-                                        title = "Hôm nay cần biết và Bản tin sáng",
-                                        badgeText = lunarInsight.auspiciousStatus,
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
-                                        expanded = expandedSection == ExpandableSection.TODAY_INFO,
-                                        onToggle = { toggleSection(ExpandableSection.TODAY_INFO) },
-                                        modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView)
-                                    ) {
-                                        Text(
-                                            "HÔM NAY CẦN BIẾT",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.textSecondary,
-                                            modifier = Modifier.padding(start = 2.dp)
-                                        )
-                                        todayKnowRows()
-
-                                        // ----- Bản tin sáng -----
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        Text(
-                                            "BẢN TIN SÁNG",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.textSecondary,
-                                            modifier = Modifier.padding(start = 2.dp)
-                                        )
-                                        morningBriefUiRows()
-                                        SectionHairline(palette)
-                                        dailyNotifySwitch()
-                                        SectionHairline(palette)
-                                        briefNotifySwitch()
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        shareSaveRow(null)
-                                    }
-                                    }
 
                                     // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu
                                     todayCardPickAction?.let { action ->
@@ -14485,36 +14434,6 @@ fun ThoiTietAmLichApp() {
                                     }
 
                                     // Thẻ "Đếm ngược": sự kiện / sinh nhật / kỷ niệm / hóa đơn tự thêm, trong vòng 30 ngày tới (nhấn đúp để sửa)
-                                    // Giao diện gọn: Đếm ngược là tab riêng nên không hiện ở Trang chủ
-                                    if (!compactUi) {
-                                    val countdownItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents) {
-                                        CountdownHelper.items(context)
-                                    }
-                                    CollapsibleSectionCard(
-                                        title = "Đếm ngược",
-                                        badgeText = CountdownHelper.badgeText(countdownItems),
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
-                                        expanded = expandedSection == ExpandableSection.COUNTDOWN,
-                                        onToggle = { toggleSection(ExpandableSection.COUNTDOWN) },
-                                        modifier = Modifier.bringIntoViewRequester(countdownBringIntoView)
-                                    ) {
-                                        CountdownCardContent(
-                                            items = countdownItems,
-                                            palette = palette,
-                                            accent = accentCompose,
-                                            onChanged = {
-                                                countdownTick++
-                                                manualEventRefresh++
-                                                // Sửa sinh nhật / kỷ niệm Âm lịch: đọc lại để huy hiệu & nhắc nhở cập nhật
-                                                birthdays = AppPrefs.getBirthdays(context)
-                                                lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
-                                                activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
-                                            }
-                                        )
-                                    }
-                                    }
                                     } // hết khối Hôm nay (cần biết + đếm ngược)
                                 }
                             }
@@ -14632,38 +14551,9 @@ fun ThoiTietAmLichApp() {
                                     palette = palette,
                                     accent = accentCompose,
                                     // Giao diện gọn + nền trắng: tiêu đề và dòng gợi ý màu trắng
-                                    whiteHeader = compactUi && !palette.isDark
+                                    whiteHeader = !palette.isDark
                                 )
                             }
-                        }
-
-                        if (contentTab == MainTab.SETTINGS && toolSubPage == null) {
-                        item(key = "compact_ui_beta") {
-                            val betaShape = RoundedCornerShape(26.dp)
-                            Surface(
-                                shape = betaShape,
-                                color = Color.Transparent,
-                                contentColor = palette.textPrimary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .glassHeaderSurface(palette, accentCompose, false, betaShape)
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                                    FlatSwitchRow(
-                                        title = "Giao diện gọn (beta)",
-                                        subtitle = "Thanh tab 4 mục, Trang chủ tách Hôm nay / Widget, Tính năng + Nhắc nhở + Nhật kí gom vào Tiện ích. Giữ nguyên mọi tính năng, tắt lại bất cứ lúc nào.",
-                                        checked = compactUi,
-                                        accentColor = accentCompose,
-                                        palette = palette,
-                                        onCheckedChange = { checked ->
-                                            compactUi = checked
-                                            AppPrefs.setCompactUiEnabled(context, checked)
-                                            homeSub = 0
-                                        }
-                                    )
-                                }
-                            }
-                        }
                         }
 
                         if (bentoMode && contentTab == MainTab.SETTINGS) {
@@ -17175,17 +17065,16 @@ fun ThoiTietAmLichApp() {
                 // Thanh tab nổi kiểu Liquid Glass (bấm hoặc kéo để chọn)
                 var mainTabBarHeightPx by remember { mutableIntStateOf(0) }
                 MainBottomTabBar(
-                    selected = if (compactUi && selectedMainTab in COMPACT_UTIL_GROUP) MainTab.CALENDAR else selectedMainTab,
+                    selected = if (selectedMainTab in COMPACT_UTIL_GROUP) MainTab.CALENDAR else selectedMainTab,
                     onSelect = { picked ->
                         selectedMainTab = when {
-                            !compactUi -> picked
                             picked == MainTab.CALENDAR && selectedMainTab in COMPACT_UTIL_GROUP -> selectedMainTab
                             picked == MainTab.CALENDAR -> lastUtilTab
                             else -> picked
                         }
                     },
-                    tabs = if (compactUi) COMPACT_MAIN_TABS else MainTab.entries.filter { it != MainTab.COUNTDOWN },
-                    labelOf = { if (compactUi && it == MainTab.CALENDAR) "Tiện ích" else it.label },
+                    tabs = COMPACT_MAIN_TABS,
+                    labelOf = { if (it == MainTab.CALENDAR) "Tiện ích" else it.label },
                     accentColor = accentCompose,
                     palette = palette,
                     animateIcons = canAnimateVisuals,
@@ -17197,7 +17086,7 @@ fun ThoiTietAmLichApp() {
                 )
 
                 // Giao diện gọn: 3 chip Tính năng / Nhắc nhở / Nhật kí ghim ngay trên thanh tab (dễ bấm một tay), nội dung bên trên tự cuộn
-                if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) {
+                if (contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) {
                     val dockShape = RoundedCornerShape(16.dp)
                     Box(
                         modifier = Modifier
@@ -17237,7 +17126,7 @@ fun ThoiTietAmLichApp() {
                         .navigationBarsPadding()
                         .padding(
                             bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp +
-                                (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 54.dp else 0.dp)
+                                (if (contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 54.dp else 0.dp)
                         )
                 )
 

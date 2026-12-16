@@ -129,14 +129,6 @@ object AppPrefs {
         writeBoolean(context, "card_bounce_enabled", enabled)
     }
 
-    // Giao diện gọn (beta) — mặc định tắt, giữ giao diện cũ
-    fun isCompactUiEnabled(context: Context): Boolean =
-        prefs(context).getBoolean("compact_ui_enabled", false)
-
-    fun setCompactUiEnabled(context: Context, enabled: Boolean) {
-        writeBoolean(context, "compact_ui_enabled", enabled)
-    }
-
     // Hiệu ứng thời tiết trong nền ứng dụng (mặc định tắt)
     fun isTopWeatherBgEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_TOP_WEATHER_BG, false)
