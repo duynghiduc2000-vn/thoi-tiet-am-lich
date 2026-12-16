@@ -11770,6 +11770,7 @@ fun ThoiTietAmLichApp() {
     var bdayError by remember { mutableStateOf<String?>(null) }
 
     var holidayReminderEnabled by remember { mutableStateOf(AppPrefs.isHolidayReminderEnabled(context)) }
+    var countdownShowHolidays by remember { mutableStateOf(AppPrefs.isCountdownShowHolidays(context)) }
     var enabledHolidayIds by remember {
         mutableStateOf(AppPrefs.getEnabledHolidayIds(context) ?: allDefaultHolidayIds)
     }
@@ -14446,7 +14447,7 @@ fun ThoiTietAmLichApp() {
 
                         if (contentTab == MainTab.COUNTDOWN) {
                         item(key = "countdown_tab") {
-                            val countdownTabItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents, holidayReminderEnabled, enabledHolidayIds) {
+                            val countdownTabItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents, countdownShowHolidays, enabledHolidayIds) {
                                 CountdownHelper.items(context)
                             }
                             // Tab này chỉ có ở Giao diện gọn: nền trắng thì chip và dòng gợi ý dùng chữ trắng
@@ -14474,7 +14475,7 @@ fun ThoiTietAmLichApp() {
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                                         )
                                     }
-                                    if (countdownTabItems.any { it.key != "me_bday" && it.kind != 4 }) {
+                                    if (countdownTabItems.any { it.key != "me_bday" && it.kind < 4 }) {
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Text(
                                             "Ấn đúp vào mục để sửa (ngoại trừ ngày lễ mặc định của máy và sinh nhật của bạn)",
@@ -16323,6 +16324,25 @@ fun ThoiTietAmLichApp() {
                                                     if (checked) BirthdayHelper.notifyTodayRamMung1OncePerDay(context)
                                                     activeRamMung1Alerts = BirthdayHelper.getActiveRamMung1AlertsForToday(context)
                                                     if (checked && activeRamMung1Alerts.isNotEmpty()) showRamMung1Popup = true
+                                                }
+                                            )
+
+                                            SectionHairline(palette)
+                                            Spacer(modifier = Modifier.height(10.dp))
+
+                                            FlatSwitchRow(
+                                                title = "Hiện trong đếm ngược",
+                                                subtitle = if (countdownShowHolidays)
+                                                    "Ngày lễ & kỷ niệm mặc định đang hiện ở tab Đếm ngược (Rằm & Mùng 1 luôn có thẻ riêng)"
+                                                else
+                                                    "Gạt bật để ngày lễ & kỷ niệm mặc định hiện ở tab Đếm ngược (Rằm & Mùng 1 luôn có thẻ riêng)",
+                                                checked = countdownShowHolidays,
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                onCheckedChange = { checked ->
+                                                    countdownShowHolidays = checked
+                                                    AppPrefs.setCountdownShowHolidays(context, checked)
+                                                    countdownTick++
                                                 }
                                             )
 

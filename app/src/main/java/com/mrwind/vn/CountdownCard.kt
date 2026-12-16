@@ -37,14 +37,14 @@ import java.util.TimeZone
 // =====================================================================================
 //  THẺ "ĐẾM NGƯỢC" (Trang chủ)
 //  Gom các mục sắp diễn ra trong [CountdownHelper.WINDOW_DAYS] ngày tới, chia thành các THẺ RIÊNG theo thứ tự:
-//    Sự kiện (tab Lịch tháng) > Sinh nhật > Kỷ niệm (Dương + Âm lịch) > Hóa đơn chưa thanh toán > Ngày lễ / kỷ niệm mặc định của app.
+//    Sự kiện (tab Lịch tháng) > Sinh nhật > Kỷ niệm (Dương + Âm lịch) > Hóa đơn chưa thanh toán > Mùng 1 & Rằm > Ngày lễ / kỷ niệm mặc định của app (chỉ khi bật "Hiện trong đếm ngược").
 //  Mục NGƯỜI DÙNG TỰ THÊM đứng trên ngày lễ mặc định; trong thẻ Sinh nhật thì "Sinh nhật của bạn" (Thông tin cá nhân) đứng đầu.
-//  Thẻ nào không có mục nào thì không hiện. Ngày lễ mặc định chỉ hiện khi bật nhắc ngày lễ (và ngày lễ đó đang bật). Nhấn đúp vào một mục để mở trang sửa của nó (giống tab Lịch); riêng "Sinh nhật của bạn"
+//  Thẻ nào không có mục nào thì không hiện. Ngày lễ mặc định chỉ hiện khi bật công tắc "Hiện trong đếm ngược" (và ngày lễ đó đang bật). Nhấn đúp vào một mục để mở trang sửa của nó (giống tab Lịch); riêng "Sinh nhật của bạn"
 //  lấy từ Thông tin cá nhân nên không sửa ở đây. Hóa đơn có thêm nút "Đã thanh toán".
 //  Hóa đơn quá hạn chưa thanh toán luôn hiện (đứng đầu danh sách) cho tới khi thanh toán.
 // =====================================================================================
 
-/** [kind]: 0 = sự kiện, 1 = sinh nhật, 2 = kỷ niệm, 3 = hóa đơn, 4 = ngày lễ / kỷ niệm mặc định của app. [daysLeft] âm = hóa đơn quá hạn. */
+/** [kind]: 0 = sự kiện, 1 = sinh nhật, 2 = kỷ niệm, 3 = hóa đơn, 4 = Mùng 1 & Rằm hằng tháng, 5 = ngày lễ / kỷ niệm mặc định của app. [daysLeft] âm = hóa đơn quá hạn. */
 data class CountdownItem(
     val key: String,
     val kind: Int,
@@ -201,8 +201,28 @@ object CountdownHelper {
             )
         }
 
-        // 4) Ngày lễ / kỷ niệm mặc định của app (theo công tắc "Nhắc ngày lễ & kỷ niệm" và danh sách ngày lễ đang bật)
-        if (AppPrefs.isHolidayReminderEnabled(context)) {
+        // 4) Rằm & Mùng 1 hằng tháng (Âm lịch): luôn hiện, thẻ riêng
+        for ((lunarDay, title, emoji) in listOf(Triple(1, "Mùng 1 Âm lịch", "🌙"), Triple(15, "Rằm Âm lịch", "🌕"))) {
+            val c = (today.clone() as Calendar)
+            for (i in 0..WINDOW_DAYS) {
+                val l = try {
+                    LunarCalendar.convertSolarToLunar(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR))
+                } catch (_: Exception) { null }
+                if (l != null && l.day == lunarDay) {
+                    out.add(
+                        CountdownItem(
+                            "rm_lunar_day_$lunarDay", 4, emoji, title,
+                            fmt(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)) + " · $lunarDay/${l.month} ÂL", i
+                        )
+                    )
+                    break
+                }
+                c.add(Calendar.DAY_OF_MONTH, 1)
+            }
+        }
+
+        // 5) Ngày lễ / kỷ niệm mặc định của app: chỉ khi bật công tắc "Hiện trong đếm ngược" (Tiện ích > Nhắc ngày lễ & kỷ niệm)
+        if (AppPrefs.isCountdownShowHolidays(context)) {
             val enabledIds = AppPrefs.getEnabledHolidayIds(context) // null = tất cả đang bật
             for (h in BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS) {
                 if (enabledIds != null && h.id !in enabledIds) continue
@@ -210,30 +230,11 @@ object CountdownHelper {
                 val left = daysUntil(s.first, s.second, s.third, todayMs) ?: continue
                 if (left > WINDOW_DAYS) continue
                 val tag = if (h.calendarType == HolidayCalendarType.LUNAR) " · ${h.day}/${h.month} ÂL" else ""
-                out.add(CountdownItem("hol_${h.id}", 4, "🎊", h.title, fmt(s.first, s.second, s.third) + tag, left))
-            }
-            // Rằm & Mùng 1 hằng tháng (Âm lịch)
-            for ((lunarDay, title, emoji) in listOf(Triple(1, "Mùng 1 Âm lịch", "🌙"), Triple(15, "Rằm Âm lịch", "🌕"))) {
-                val c = (today.clone() as Calendar)
-                for (i in 0..WINDOW_DAYS) {
-                    val l = try {
-                        LunarCalendar.convertSolarToLunar(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR))
-                    } catch (_: Exception) { null }
-                    if (l != null && l.day == lunarDay) {
-                        out.add(
-                            CountdownItem(
-                                "rm_lunar_day_$lunarDay", 4, emoji, title,
-                                fmt(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)) + " · $lunarDay/${l.month} ÂL", i
-                            )
-                        )
-                        break
-                    }
-                    c.add(Calendar.DAY_OF_MONTH, 1)
-                }
+                out.add(CountdownItem("hol_${h.id}", 5, "🎊", h.title, fmt(s.first, s.second, s.third) + tag, left))
             }
         }
 
-        // Thứ tự thẻ: kind 0,1,2,3,4. Trong thẻ: sinh nhật của bạn đứng đầu; còn lại quá hạn (số âm) lên đầu, rồi gần nhất trước
+        // Thứ tự thẻ: kind 0..5. Trong thẻ: sinh nhật của bạn đứng đầu; còn lại quá hạn (số âm) lên đầu, rồi gần nhất trước
         return out.sortedWith(
             compareBy<CountdownItem>(
                 { it.kind },
@@ -250,6 +251,7 @@ object CountdownHelper {
         1 -> "Sinh nhật"
         2 -> "Kỷ niệm"
         3 -> "Hóa đơn"
+        4 -> "Mùng 1 & Rằm hằng tháng"
         else -> "Ngày lễ & kỷ niệm mặc định"
     }
 
@@ -308,7 +310,7 @@ internal fun CountdownCardContent(
             )
         }
     } else {
-        // Mỗi loại một thẻ riêng (thứ tự kind 0..4 do CountdownHelper.items sắp sẵn); loại nào trống thì không có thẻ
+        // Mỗi loại một thẻ riêng (thứ tự kind 0..5 do CountdownHelper.items sắp sẵn); loại nào trống thì không có thẻ
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             items.groupBy { it.kind }.toSortedMap().forEach { (kind, group) ->
                 Surface(
