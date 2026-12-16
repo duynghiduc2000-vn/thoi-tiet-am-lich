@@ -22,6 +22,38 @@
         android:paddingVertical="6dp"
         android:scaleType="fitEnd" />
 
+    <!-- CREDIT: Hoa văn rồng trong widget này là ảnh của "Hoa Văn Đại Việt" (đã tách nền).
+         Ảnh by Hoa Văn Đại Việt. Logo đặt ở góc trên bên phải, không bị nhuộm màu chủ đề. -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        android:gravity="end"
+        android:orientation="vertical">
+        <ImageView
+            android:id="@+id/w_rv_logo"
+            android:layout_width="22dp"
+            android:layout_height="27dp"
+            android:contentDescription="Hoa Văn Đại Việt"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_w_rongviet_logo" />
+        <TextView
+            android:id="@+id/w_rv_credit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowRadius="2"
+            android:text="Ảnh by Hoa Văn Đại Việt"
+            android:textColor="#CCFFFFFF"
+            android:textSize="8dp" />
+    </LinearLayout>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
