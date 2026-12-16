@@ -443,76 +443,11 @@ private data class FoodChoiceResult(
     val wishText: String
 )
 
-private val DAILY_WARM_MESSAGES = listOf(
-    "Chúc bạn hôm nay thật nhẹ nhàng, bình yên và gặp nhiều điều dễ thương",
-    "Mỗi ngày mới là một cơ hội nhỏ để mỉm cười nhiều hơn một chút",
-    "Mong rằng hôm nay mọi việc của bạn đều trôi chảy, êm ái và như ý",
-    "Nhớ hít thở sâu, làm chậm lại một nhịp và thương bản thân thêm chút nhé",
-    "Chúc bạn một ngày tràn đầy năng lượng lành và những tin vui nho nhỏ",
-    "Dù bận rộn đến đâu cũng đừng quên dành cho mình một khoảng nghỉ dịu dàng",
-    "Hy vọng hôm nay có ai đó hoặc điều gì đó khiến lòng bạn ấm lên",
-    "Chúc bạn bước ra đường gặp gió mát, về nhà thấy lòng nhẹ tênh",
-    "Những cố gắng thầm lặng của bạn rồi sẽ nở hoa vào đúng lúc đẹp nhất",
-    "Hôm nay hãy cho phép bản thân vui vẻ mà không cần lý do gì cả",
-    "Chúc bạn một ngày nhiều tiếng cười, ít âu lo và đủ đầy sự an yên",
-    "Từng bước nhỏ vững vàng hôm nay chính là nền móng cho ngày mai rực rỡ",
-    "Mong hôm nay của bạn ngọt ngào như một ly trà ấm giữa chiều se lạnh",
-    "Chúc bạn giữ được sự lạc quan trong trẻo dù ngày hôm nay có ra sao",
-    "Mỗi nụ cười của bạn đều có sức mạnh làm ngày hôm nay đẹp hơn",
-    "Chúc bạn làm việc hiệu quả mà vẫn giữ được tinh thần thư thái",
-    "Nếu hôm nay hơi mệt, hãy nghỉ ngơi một chút rồi đi tiếp thật nhẹ nhàng",
-    "Chúc bạn luôn được bao quanh bởi những người tử tế và chân thành",
-    "Ngày mới bắt đầu rồi, chúc bạn đón nhận mọi điều bằng tâm thế thật vui",
-    "Mong rằng hôm nay bạn sẽ tìm thấy niềm vui từ những điều giản dị nhất",
-    "Chúc bạn sức khỏe dồi dào, tâm hồn sáng trong và nhiều niềm tin",
-    "Đừng khắt khe với chính mình quá nhé, hôm nay bạn đã cố gắng rất tốt rồi",
-    "Chúc bạn có một ngày thật suôn sẻ, gặp đúng người và làm đúng việc",
-    "Ánh nắng dịu dàng đang chờ bạn, chúc một ngày mới thật nhiều hứng khởi",
-    "Chúc bạn mọi dự định hôm nay đều thuận buồm xuôi gió",
-    "Một ngày bình thường cũng có thể trở nên đặc biệt nếu lòng mình đủ vui",
-    "Chúc bạn luôn giữ được nụ cười rạng rỡ trên môi suốt cả ngày dài",
-    "Mong hôm nay mang đến cho bạn thật nhiều bình an và sự nhẹ nhõm",
-    "Chúc bạn đi đến đâu cũng gặp may mắn và những cái gật đầu thiện cảm",
-    "Hãy tận hưởng từng khoảnh khắc nhỏ xinh của ngày hôm nay bạn nhé",
-    "Chúc bạn có những phút giây thư giãn thật trọn vẹn sau giờ làm việc",
-    "Mọi chuyện rồi sẽ ổn thôi, chúc bạn giữ vững niềm tin và sự bình tĩnh",
-    "Chúc bạn hôm nay ăn ngon, ngủ sâu và có thật nhiều năng lượng tích cực",
-    "Một lời chúc ấm áp gửi tới bạn cho một ngày mới tràn ngập yêu thương",
-    "Chúc bạn biến những điều nhỏ bé hôm nay thành kỷ niệm đáng nhớ",
-    "Chúc bạn luôn tự tin, vững vàng và tỏa sáng theo cách riêng của mình",
-    "Ngày hôm nay là món quà đẹp, chúc bạn mở ra thật nhiều điều bất ngờ vui",
-    "Chúc bạn gác lại muộn phiền và đón nhận ngày mới với trái tim rộng mở",
-    "Mong rằng mọi nỗ lực của bạn hôm nay đều được đền đáp xứng đáng",
-    "Chúc bạn một ngày thật êm đềm, nhẹ bước và nhiều niềm vui bất chợt",
-    "Hãy tin rằng điều tốt đẹp luôn đang trên đường tìm đến với bạn",
-    "Chúc bạn hôm nay có thật nhiều khoảnh khắc đáng yêu và ấm áp",
-    "Dù hôm nay trôi qua thế nào, bạn vẫn xứng đáng được yêu thương và trân trọng",
-    "Chúc bạn khởi đầu ngày mới thật tươi tắn và khép lại thật bình yên",
-    "Mong hôm nay của bạn nhẹ như mây trôi và sáng như nắng sớm",
-    "Chúc bạn luôn giữ được sự ấm áp trong tim để sưởi ấm cả ngày dài",
-    "Một ngày mới với thật nhiều hy vọng tốt lành đang chờ bạn phía trước",
-    "Chúc bạn hôm nay chạm tay vào đâu cũng thấy thuận lợi và vui vẻ",
-    "Cảm ơn bạn vì đã bước qua ngày hôm nay thật kiên cường và dịu dàng",
-    "Chúc bạn một ngày tràn ngập niềm vui, may mắn và những cái ôm ấm áp"
-)
-
 private val CHEERFUL_END_ICONS = listOf(
     "🌸", "☀️", "🌻", "✨", "🍀",
     "🌈", "🌼", "🌷", "☀️", "💛",
     "🦋", "🌿", "🎉", "🌟", "🍃"
 )
-
-private fun dailyWarmMessageForToday(calendar: Calendar): String {
-    val year = calendar.get(Calendar.YEAR)
-    val dayOfYear = calendar.get(Calendar.DAY_OF_YEAR)
-    val daySeed = year * 1000 + dayOfYear
-    val msgRng = Random(daySeed * 31 + 7)
-    val iconRng = Random(daySeed * 97 + 19)
-
-    val message = DAILY_WARM_MESSAGES[msgRng.nextInt(DAILY_WARM_MESSAGES.size)]
-    val icon = CHEERFUL_END_ICONS[iconRng.nextInt(CHEERFUL_END_ICONS.size)]
-    return "$message $icon"
-}
 
 private data class DailyLuckyData(
     val dateKey: String,
@@ -3704,8 +3639,7 @@ private enum class QuickToolAction(val inMenu: Boolean, val emoji: String? = nul
     LIXI(true, "🧧"),
     XAM(true, "🎋"),
     CHECKIN(true, "📅"),
-    MOOD(false, "😊"),
-    GREETING(false, "🌤️")
+    MOOD(false, "😊")
 }
 
 private data class FeatureSearchTarget(
@@ -3889,11 +3823,6 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         "Cảm xúc hiện tại", MainTab.WEATHER, null, "",
         listOf("cảm xúc", "tâm trạng", "nhật ký tâm trạng", "biểu đồ tâm trạng", "đánh giá cảm xúc", "emoji", "mood", "vui", "buồn"),
         QuickToolAction.MOOD
-    ),
-    FeatureSearchTarget(
-        "Chào ngày mới", MainTab.WEATHER, null, "",
-        listOf("chào", "lời chào", "lời chúc", "chúc", "chào buổi sáng", "chào buổi tối", "ngày mới", "ngủ ngon"),
-        QuickToolAction.GREETING
     ),
     FeatureSearchTarget(
         "Lắc lì xì", MainTab.WEATHER, null, "",
@@ -4768,7 +4697,7 @@ private fun HourChipsRow(
                 chips.chunked(3).forEach { rowChips ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         rowChips.forEach { c ->
-                            Surface(shape = RoundedCornerShape(999.dp), color = palette.subtleBg) {
+                            Box(modifier = Modifier.glassSurface(palette, accent, 999.dp)) {
                                 Text(
                                     c,
                                     fontSize = 12.sp,
@@ -4776,7 +4705,7 @@ private fun HourChipsRow(
                                     color = palette.textPrimary,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -5570,18 +5499,43 @@ private val GREETINGS_NIGHT = listOf(
     "Xía, bạn không ngủ, thì mình ngủ đây. Bye bye 👋👋👋!"
 )
 
-/** Chọn ngẫu nhiên 1 câu chúc theo khung giờ hiện tại (giờ Việt Nam). */
-private fun pickRandomGreetingForNow(): String {
+/** Câu chào đã chọn cho từng khung giờ, giữ trong bộ nhớ của tiến trình: thoát hẳn app rồi mở lại thì chọn câu mới. */
+private val homeGreetingBySlot = HashMap<Int, String>()
+
+private fun endsWithEmoji(text: String): Boolean {
+    val t = text.trimEnd()
+    if (t.isEmpty()) return false
+    var cp = t.codePointBefore(t.length)
+    if (cp == 0xFE0F) cp = t.codePointBefore(t.length - 1)
+    return cp >= 0x1F000 || cp in 0x2600..0x27BF
+}
+
+/**
+ * Câu chào ở đầu Trang chủ: random theo khung giờ hiện tại (giờ Việt Nam), kèm 1 icon ở cuối câu.
+ * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại; trong lúc app còn sống, mỗi khung giờ giữ một câu.
+ */
+private fun homeGreetingForNow(): String {
     val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
     val minutesOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-    val pool = when {
-        minutesOfDay in (6 * 60) until (11 * 60) -> GREETINGS_MORNING          // 06:00 - 10:59
-        minutesOfDay in (11 * 60) until (14 * 60) -> GREETINGS_NOON            // 11:00 - 13:59
-        minutesOfDay in (14 * 60) until (18 * 60) -> GREETINGS_AFTERNOON       // 14:00 - 17:59
-        minutesOfDay in (18 * 60) until (21 * 60 + 30) -> GREETINGS_EVENING    // 18:00 - 21:29
-        else -> GREETINGS_NIGHT                                                // 21:30 - 05:59
+    val slot = when {
+        minutesOfDay in (6 * 60) until (11 * 60) -> 0                // 06:00 - 10:59
+        minutesOfDay in (11 * 60) until (14 * 60) -> 1               // 11:00 - 13:59
+        minutesOfDay in (14 * 60) until (18 * 60) -> 2               // 14:00 - 17:59
+        minutesOfDay in (18 * 60) until (21 * 60 + 30) -> 3          // 18:00 - 21:29
+        else -> 4                                                    // 21:30 - 05:59
     }
-    return pool.random()
+    return homeGreetingBySlot.getOrPut(slot) {
+        val pool = when (slot) {
+            0 -> GREETINGS_MORNING
+            1 -> GREETINGS_NOON
+            2 -> GREETINGS_AFTERNOON
+            3 -> GREETINGS_EVENING
+            else -> GREETINGS_NIGHT
+        }
+        val msg = pool.random()
+        // Câu đã kết thúc bằng emoji (vd. 😁, 👋) thì không thêm icon nữa cho khỏi lặp
+        if (endsWithEmoji(msg)) msg else "$msg ${CHEERFUL_END_ICONS.random()}"
+    }
 }
 
 /** Lưu ảnh mã QR ủng hộ vào thư viện ảnh của máy (Pictures/ThoiTietAmLich). Trả về true nếu thành công. */
@@ -11543,8 +11497,6 @@ fun ThoiTietAmLichApp() {
     var showGuidePrompt by remember { mutableStateOf(false) }
     var guideOpenAfterJump by remember { mutableStateOf(false) }
     var showDownloadPopup by remember { mutableStateOf(false) }
-    var showGreetingPopup by remember { mutableStateOf(false) }
-    var greetingPopupText by remember { mutableStateOf("") }
 
     var isTossingCoin by remember { mutableStateOf(false) }
     var coinOutcomePopup by remember { mutableStateOf<CoinTossOutcome?>(null) }
@@ -12451,7 +12403,6 @@ fun ThoiTietAmLichApp() {
         showGuidePrompt,
         showDownloadPopup,
         updateInfo,
-        showGreetingPopup,
         isTossingCoin,
         coinOutcomePopup,
         liXiStage,
@@ -12499,7 +12450,6 @@ fun ThoiTietAmLichApp() {
             showDonateQrPopup ||
             showDownloadPopup ||
             updateInfo != null ||
-            showGreetingPopup ||
             isTossingCoin ||
             coinOutcomePopup != null ||
             liXiStage != 0 ||
@@ -12854,10 +12804,6 @@ fun ThoiTietAmLichApp() {
             QuickToolAction.MOOD -> {
                 dailyMoodState = DailyMoodHelper.loadOrResetToday(context)
                 showMoodPickerPopup = true
-            }
-            QuickToolAction.GREETING -> {
-                greetingPopupText = pickRandomGreetingForNow()
-                showGreetingPopup = true
             }
             QuickToolAction.LIXI -> {
                 if (liXiSeason && liXiStage == 0 && xamStage == 0) liXiStage = 1
@@ -13336,7 +13282,7 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    val dailyWarmMessage = remember(nowCal) { dailyWarmMessageForToday(nowCal) }
+    val dailyWarmMessage = remember { homeGreetingForNow() }
 
     fun performLunarLookup(day: Int, month: Int, year: Int) {
         val summary = convertSolarToLunarSummary(day, month, year)
@@ -13879,12 +13825,7 @@ fun ThoiTietAmLichApp() {
                                         palette = palette,
                                         accentColor = accentCompose,
                                         isActive = canAnimateVisuals,
-                                        tooltipText = "Chào ngày mới",
-                                        onClick = {
-                                            showQuickToolsMenu = false
-                                            greetingPopupText = pickRandomGreetingForNow()
-                                            showGreetingPopup = true
-                                        }
+                                        tooltipText = "Chào ngày mới"
                                     )
                                 }
                             }
@@ -17617,47 +17558,6 @@ fun ThoiTietAmLichApp() {
                                     .height(48.dp)
                             ) {
                                 Text("Ok", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-
-                // Pop-up câu chúc ngẫu nhiên theo khung giờ + nút Ok
-                AnimatedPopupOverlay(
-                    visible = showGreetingPopup,
-                    onDismiss = {},
-                    onBack = { showGreetingPopup = false },
-                    dismissOnBackdropClick = false
-                ) {
-                    LiquidGlassPopupSurface(palette = palette) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(24.dp)
-                        ) {
-                            Text(
-                                text = greetingPopupText,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.popupTextPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            GlassPopupFilledButton(
-                                palette = palette,
-                                onClick = { showGreetingPopup = false },
-                                cornerRadius = 16.dp,
-                                containerColor = accentCompose,
-                                contentColor = palette.onAccentText,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                            ) {
-                                Text(
-                                    text = "Ok",
-                                    fontWeight = FontWeight.Bold
-                                )
                             }
                         }
                     }
@@ -22305,15 +22205,15 @@ internal fun StaticSectionCard(
                     )
                     if (!badgeText.isNullOrBlank()) {
                         Spacer(modifier = Modifier.width(8.dp))
-                        Surface(shape = RoundedCornerShape(999.dp), color = palette.subtleBg) {
+                        Box(modifier = Modifier.glassSurface(palette, accentColor, 999.dp)) {
                             Text(
                                 badgeText,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = palette.textSecondary,
+                                color = palette.textPrimary,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                             )
                         }
                     }
