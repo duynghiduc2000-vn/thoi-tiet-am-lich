@@ -68,6 +68,9 @@ object RongVietRenderer : StyleRenderer {
         views.setInt(R.id.w_rv_dragon, "setImageAlpha", DRAGON_ALPHA)
         views.setInt(R.id.w_vn_divider, "setBackgroundColor", if (dark) 0x33000000 else 0x33FFFFFF)
 
+        // Credit Hoa Văn Đại Việt: chữ tối + bỏ bóng khi nền sáng, chữ trắng mờ khi nền tối
+        views.setTextColor(R.id.w_rv_credit, if (dark) 0xCC3A2A24.toInt() else 0xCCFFFFFF.toInt())
+
         val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
         val lat = weather?.latitude.asDouble()
         val lon = weather?.longitude.asDouble()
