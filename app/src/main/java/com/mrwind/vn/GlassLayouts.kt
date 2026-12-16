@@ -21,6 +21,7 @@ object GlassLayouts {
         mapOf(
             R.layout.widget_arch to intArrayOf(R.layout.widget_arch_g0, R.layout.widget_arch_g1, R.layout.widget_arch_g3, R.layout.widget_arch_g4),
             R.layout.widget_cal4x1 to intArrayOf(R.layout.widget_cal4x1_g0, R.layout.widget_cal4x1_g1, R.layout.widget_cal4x1_g3, R.layout.widget_cal4x1_g4),
+            R.layout.widget_cal4x1_tt to intArrayOf(R.layout.widget_cal4x1_tt_g0, R.layout.widget_cal4x1_tt_g1, R.layout.widget_cal4x1_tt_g3, R.layout.widget_cal4x1_tt_g4),
             R.layout.widget_chimlac to intArrayOf(R.layout.widget_chimlac_g0, R.layout.widget_chimlac_g1, R.layout.widget_chimlac_g3, R.layout.widget_chimlac_g4),
             R.layout.widget_event2 to intArrayOf(R.layout.widget_event2_g0, R.layout.widget_event2_g1, R.layout.widget_event2_g3, R.layout.widget_event2_g4),
             R.layout.widget_hpbd to intArrayOf(R.layout.widget_hpbd_g0, R.layout.widget_hpbd_g1, R.layout.widget_hpbd_g3, R.layout.widget_hpbd_g4),

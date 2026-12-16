@@ -270,6 +270,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MR_WIND -> "Nền"
     WidgetStyle.HPBD -> "Nền"
     WidgetStyle.CAL_4X1 -> "Nền"
+    WidgetStyle.CAL_4X1_TT -> "Nền"
     WidgetStyle.QUOTE_4X1 -> "Nền"
     WidgetStyle.EVENT2 -> "Nền"
     WidgetStyle.CLOCK_2X1 -> "Nền"
@@ -280,11 +281,10 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
 
 /**
  * Tên nút bật / tắt THỨ BA cạnh Nền | Trong suốt. null = không có nút.
- * Cổ điển: "12h AM/PM". Lịch 4x1: "Thời tiết", Quote 4x1: "Cá nhân" (dùng chung ô lưu của nút thứ ba, xem Cal4x1Renderer.isWeatherMode / Quote4x1Prefs.isPersonal).
+ * Cổ điển: "12h AM/PM". Quote 4x1: "Cá nhân" (dùng chung ô lưu của nút thứ ba, xem Quote4x1Prefs.isPersonal).
  */
 internal fun WidgetStyle.toggleOptionLabel(): String? = when (this) {
     WidgetStyle.CLASSIC -> "12h AM/PM"
-    WidgetStyle.CAL_4X1 -> "Thời tiết"
     WidgetStyle.QUOTE_4X1 -> "Cá nhân"
     WidgetStyle.QR_CODE -> "2x2"
     else -> null
@@ -691,7 +691,7 @@ private fun describeError(t: Throwable): String {
 internal fun WidgetStyle.sizeLabel(): String = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1 -> "2x1"
     WidgetStyle.EVENT2 -> "2x2"
-    WidgetStyle.CAL_4X1, WidgetStyle.QUOTE_4X1 -> "4x1"
+    WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1 -> "4x1"
     WidgetStyle.CHIM_LAC, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.CALENDAR, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD -> "4x2"
     WidgetStyle.VIETNAM, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE -> "4x3"
 }
@@ -703,7 +703,7 @@ internal fun WidgetStyle.category(): String = when (this) {
     WidgetStyle.VIETNAM, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CHIM_LAC -> "Việt Nam"
     WidgetStyle.CLOCK, WidgetStyle.CLOCK2, WidgetStyle.CLASSIC, WidgetStyle.HTC_FLIP, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLOCK_2X1 -> "Đồng hồ"
     WidgetStyle.LUNAR_HERO, WidgetStyle.LUNAR_BG, WidgetStyle.CALENDAR, WidgetStyle.CALENDAR2, WidgetStyle.MONTH_CAL, WidgetStyle.MONTH_CAL2, WidgetStyle.CAL_4X1, WidgetStyle.DATE_2X1 -> "Lịch"
-    WidgetStyle.WEATHER, WidgetStyle.LOCATION_2X1 -> "Thời tiết"
+    WidgetStyle.WEATHER, WidgetStyle.CAL_4X1_TT, WidgetStyle.LOCATION_2X1 -> "Thời tiết"
     WidgetStyle.WINDOW, WidgetStyle.ARCH, WidgetStyle.PAINTING, WidgetStyle.NEON -> "Phong cảnh"
     WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"
     WidgetStyle.EVENT, WidgetStyle.EVENT2, WidgetStyle.HPBD -> "Sự kiện"
