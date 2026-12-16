@@ -12819,7 +12819,11 @@ fun ThoiTietAmLichApp() {
     }
 
     // ----- Thẻ "Hôm nay cần biết" (Trang chủ) -----
-    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight) {
+    // Mốc giờ hiện tại: qua giờ mới thì "Gợi ý hôm nay" được tính lại (cùng cách với dải dự báo theo giờ)
+    val tipHourKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
+        .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
+        .format(Date())
+    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight, tipHourKey) {
         val vn = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
 
         val pending = todoTasks.filter { !it.isDone }
@@ -12857,11 +12861,40 @@ fun ThoiTietAmLichApp() {
         val hasWeather = weather.lastUpdated != 0L
         val temp = Regex("-?\\d+").find(weather.currentTemp)?.value?.toIntOrNull()
         val code = weather.weatherCode
+        // Gợi ý theo giờ: xét hiện tại + 4 giờ kế tiếp (đúng các ô đang thấy ở dải dự báo theo giờ)
+        val nextHours = if (!hasWeather) emptyList() else WeatherAlertHelper.parseHourly(context)
+            .filter { "%sT%02d:00".format(Locale.US, it.dateKey, it.hour) > tipHourKey }
+            .take(4)
+        val nowTipHour = tipHourKey.substring(11, 13).toIntOrNull() ?: 12
+        // Ban ngày (5h - 17h) và buổi tối dùng câu khác nhau, để tối không nhắc "trời nắng"
+        val isDayTime = nowTipHour in 5..17
+        val isThunder = { c: Int -> c in 95..99 }
+        val isRain = { c: Int -> c in 61..67 || c in 80..82 }
+        val isDrizzle = { c: Int -> c in 51..57 }
+        // Giờ đầu tiên sắp tới có hiện tượng cần nhắc (null = không có)
+        val thunderAt = nextHours.firstOrNull { isThunder(it.weatherCode) }?.hour
+        val rainAt = nextHours.firstOrNull { isRain(it.weatherCode) }?.hour
+        val drizzleAt = nextHours.firstOrNull { isDrizzle(it.weatherCode) }?.hour
+        val hotAt = nextHours.firstOrNull { !it.temp.isNaN() && it.temp.roundToInt() >= 35 }?.hour
+        val coldAt = nextHours.firstOrNull { !it.temp.isNaN() && it.temp.roundToInt() <= 17 }?.hour
         val tipLine = if (!hasWeather) null else when {
-            code in 95..99 -> "Có dông, hạn chế ra ngoài và tránh gốc cây ⚡"
-            code in 51..67 || code in 80..82 -> "Có mưa, nhớ mang ô hoặc áo mưa ☔"
-            temp != null && temp >= 35 -> "Trời nóng, uống đủ nước và che chắn khi ra đường"
-            temp != null && temp <= 17 -> "Trời lạnh, nhớ mặc ấm khi ra ngoài"
+            isThunder(code) -> "Đang có dông, hạn chế ra ngoài và tránh gốc cây ⚡"
+            thunderAt != null -> "Khoảng ${thunderAt}h có dông, nên sắp xếp về sớm ⚡"
+            isRain(code) -> "Đang có mưa, nhớ mang ô hoặc áo mưa ☔"
+            rainAt != null -> "Khoảng ${rainAt}h có mưa, ra ngoài nhớ mang ô hoặc áo mưa ☔"
+            isDrizzle(code) -> "Đang mưa phùn nhẹ, ra ngoài nhớ mang áo mưa cho chắc 🌦️"
+            drizzleAt != null -> "Khoảng ${drizzleAt}h có mưa phùn, nhớ mang áo mưa cho chắc 🌦️"
+            temp != null && temp >= 35 -> "Trời đang nóng, uống đủ nước và che chắn khi ra đường"
+            hotAt != null -> "Khoảng ${hotAt}h trời nóng, nhớ uống đủ nước và che chắn"
+            temp != null && temp <= 17 -> "Trời đang lạnh, nhớ mặc ấm khi ra ngoài"
+            coldAt != null -> "Khoảng ${coldAt}h trời trở lạnh, nhớ mang theo áo ấm"
+            code == 45 || code == 48 -> "Có sương mù, đi đường chậm lại và bật đèn xe 🌫️"
+            code == 0 || code == 1 ->
+                if (isDayTime) "Trời nắng đẹp, ra ngoài nhớ đội nón và uống đủ nước ☀️"
+                else "Trời quang, chúc bạn buổi tối thư thái 🌙"
+            code == 2 || code == 3 ->
+                if (isDayTime) "Trời nhiều mây, khá thuận tiện để ra ngoài ⛅"
+                else "Trời nhiều mây, chúc bạn buổi tối thư thái ☁️"
             else -> null
         }
 
