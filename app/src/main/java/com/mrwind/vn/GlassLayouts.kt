@@ -48,7 +48,6 @@ object GlassLayouts {
             R.layout.widget_aurora to intArrayOf(R.layout.widget_aurora_g0, R.layout.widget_aurora_g1, R.layout.widget_aurora_g3, R.layout.widget_aurora_g4),
             R.layout.widget_monthcal to intArrayOf(R.layout.widget_monthcal_g0, R.layout.widget_monthcal_g1, R.layout.widget_monthcal_g3, R.layout.widget_monthcal_g4),
             R.layout.widget_window to intArrayOf(R.layout.widget_window_g0, R.layout.widget_window_g1, R.layout.widget_window_g3, R.layout.widget_window_g4),
-            R.layout.widget_vietnam to intArrayOf(R.layout.widget_vietnam_g0, R.layout.widget_vietnam_g1, R.layout.widget_vietnam_g3, R.layout.widget_vietnam_g4),
             R.layout.widget_vietnam2 to intArrayOf(R.layout.widget_vietnam2_g0, R.layout.widget_vietnam2_g1, R.layout.widget_vietnam2_g3, R.layout.widget_vietnam2_g4),
             R.layout.widget_vietnam3 to intArrayOf(R.layout.widget_vietnam3_g0, R.layout.widget_vietnam3_g1, R.layout.widget_vietnam3_g3, R.layout.widget_vietnam3_g4),
             R.layout.widget_vietnam4 to intArrayOf(R.layout.widget_vietnam4_g0, R.layout.widget_vietnam4_g1, R.layout.widget_vietnam4_g3, R.layout.widget_vietnam4_g4),

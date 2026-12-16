@@ -23,10 +23,9 @@ enum class WidgetStyle(
     /** Chiều cao khung xem trước trong app (dp). Chiều rộng luôn là full chiều ngang khung. */
     val previewHeightDp: Int
 ) {
-    VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, 250),
+    VIETNAM4("Việt Nam", "Kính 4x4: bản đồ Việt Nam định vị, giờ bold, chip âm lịch kính, thời tiết, dự báo 7 ngày từ hôm nay (% mưa), câu châm ngôn", Vietnam4Widget::class.java, 330),
     VIETNAM2("Việt Nam 2", "Hải đồ đêm: bản đồ cát chuyển san hô, sóng đồng mức, chấm GPS, giờ serif đậm", Vietnam2Widget::class.java, 250),
     VIETNAM3("Việt Nam 3", "Bản đồ nhiệt độ cả nước: vùng màu loang theo nhiệt độ thật, ghim vị trí, chú giải 15°–35°", Vietnam3Widget::class.java, 250),
-    VIETNAM4("Việt Nam 4", "Kính 4x4: bản đồ Việt Nam định vị, giờ bold, chip âm lịch kính, thời tiết, dự báo 7 ngày từ hôm nay (% mưa), câu châm ngôn", Vietnam4Widget::class.java, 330),
     TRONG_DONG("Trống đồng", "Mặt trống đồng nhạt theo màu chủ đề sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", TrongDongWidget::class.java, 250),
     TRONG_DONG2("Trống Đồng 2", "Bản đồ có chip địa danh, mặt trống đồng làm đồng hồ kim, ngày lớn, chip âm lịch theo màu chủ đề, dự báo 3 ngày, nền kính", TrongDong2Widget::class.java, 250),
     CHIM_LAC("Chim Lạc", "Kính 4x2: lời chào theo buổi, giờ serif, chim Lạc theo màu chủ đề, tục ngữ", ChimLacWidget::class.java, 176),
@@ -85,7 +84,6 @@ enum class WidgetStyle(
             MONTH_CAL2 -> MonthCalendar2Renderer
             WINDOW -> WindowRenderer
             ARCH -> ArchRenderer
-            VIETNAM -> VietnamRenderer
             VIETNAM2 -> Vietnam2Renderer
             VIETNAM3 -> Vietnam3Renderer
             VIETNAM4 -> Vietnam4Renderer
@@ -117,7 +115,7 @@ enum class WidgetStyle(
 object WidgetStyles {
 
     fun fromName(name: String?): WidgetStyle =
-        WidgetStyle.values().firstOrNull { it.name == name } ?: WidgetStyle.VIETNAM
+        WidgetStyle.values().firstOrNull { it.name == name } ?: WidgetStyle.VIETNAM4
 
     private const val PREF_FILE = "ui_prefs"
     private const val KEY_LAST_PINNED = "last_pinned_widget_style"
@@ -227,7 +225,6 @@ class MonthCalendar2Widget : StyleWidgetProvider(WidgetStyle.MONTH_CAL2) {
         MonthCal2Nav.reset(context)
     }
 }
-class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
 class Vietnam2Widget : StyleWidgetProvider(WidgetStyle.VIETNAM2)
 class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 

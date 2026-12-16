@@ -254,7 +254,6 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.MONTH_CAL2 -> "Nền"
     WidgetStyle.WINDOW -> "Nền"
     WidgetStyle.ARCH -> "Nền"
-    WidgetStyle.VIETNAM -> "Nền"
     WidgetStyle.VIETNAM2 -> "Nền"
     WidgetStyle.VIETNAM3 -> "Nền"
     WidgetStyle.VIETNAM4 -> "Nền"
@@ -696,14 +695,14 @@ internal fun WidgetStyle.sizeLabel(): String = when (this) {
     WidgetStyle.VIETNAM4 -> "4x4"
     WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1 -> "4x1"
     WidgetStyle.CHIM_LAC, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.CALENDAR, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD -> "4x2"
-    WidgetStyle.VIETNAM, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE -> "4x3"
+    WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE -> "4x3"
 }
 
 /**
  * Chủ đề (nhóm) của từng kiểu, dùng cho ô lọc "Chủ đề". Cũng không có else, thêm kiểu mới phải xếp nhóm.
  */
 internal fun WidgetStyle.category(): String = when (this) {
-    WidgetStyle.VIETNAM, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.VIETNAM4, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CHIM_LAC -> "Việt Nam"
+    WidgetStyle.VIETNAM4, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CHIM_LAC -> "Việt Nam"
     WidgetStyle.CLOCK, WidgetStyle.CLOCK2, WidgetStyle.CLASSIC, WidgetStyle.HTC_FLIP, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLOCK_2X1, WidgetStyle.CLOCK_2X2 -> "Đồng hồ"
     WidgetStyle.LUNAR_HERO, WidgetStyle.LUNAR_BG, WidgetStyle.CALENDAR, WidgetStyle.CALENDAR2, WidgetStyle.MONTH_CAL, WidgetStyle.MONTH_CAL2, WidgetStyle.CAL_4X1, WidgetStyle.DATE_2X1 -> "Lịch"
     WidgetStyle.WEATHER, WidgetStyle.CAL_4X1_TT, WidgetStyle.LOCATION_2X1 -> "Thời tiết"

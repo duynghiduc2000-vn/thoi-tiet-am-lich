@@ -44,7 +44,6 @@ object WidgetGlass {
             R.drawable.bg_w_monthcal_card to intArrayOf(R.drawable.bg_w_monthcal_card_t0, R.drawable.bg_w_monthcal_card_t1, R.drawable.bg_w_monthcal_card_t3, R.drawable.bg_w_monthcal_card_t4),
             R.drawable.bg_w_pine_card to intArrayOf(R.drawable.bg_w_pine_card_t0, R.drawable.bg_w_pine_card_t1, R.drawable.bg_w_pine_card_t3, R.drawable.bg_w_pine_card_t4),
             R.drawable.bg_w_vietnam2_card to intArrayOf(R.drawable.bg_w_vietnam2_card_t0, R.drawable.bg_w_vietnam2_card_t1, R.drawable.bg_w_vietnam2_card_t3, R.drawable.bg_w_vietnam2_card_t4),
-            R.drawable.bg_w_vietnam_card to intArrayOf(R.drawable.bg_w_vietnam_card_t0, R.drawable.bg_w_vietnam_card_t1, R.drawable.bg_w_vietnam_card_t3, R.drawable.bg_w_vietnam_card_t4),
             R.drawable.bg_w_window_card to intArrayOf(R.drawable.bg_w_window_card_t0, R.drawable.bg_w_window_card_t1, R.drawable.bg_w_window_card_t3, R.drawable.bg_w_window_card_t4),
             R.drawable.bg_w_xmas2_card to intArrayOf(R.drawable.bg_w_xmas2_card_t0, R.drawable.bg_w_xmas2_card_t1, R.drawable.bg_w_xmas2_card_t3, R.drawable.bg_w_xmas2_card_t4),
             R.drawable.bg_w_snowman_card to intArrayOf(R.drawable.bg_w_snowman_card_t0, R.drawable.bg_w_snowman_card_t1, R.drawable.bg_w_snowman_card_t3, R.drawable.bg_w_snowman_card_t4),
