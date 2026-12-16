@@ -4623,6 +4623,7 @@ private fun TodayInfoRow(
 @Composable
 private fun CardShareSaveMenu(
     enabled: Boolean,
+    palette: AdaptivePalette,
     accent: Color,
     onShare: () -> Unit,
     onSave: () -> Unit
@@ -4641,15 +4642,24 @@ private fun CardShareSaveMenu(
                 modifier = Modifier.size(18.dp)
             )
         }
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        val menuShape = RoundedCornerShape(18.dp)
+        androidx.compose.material3.DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = menuShape,
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            modifier = Modifier.glassPanelSurface(palette, accent, menuShape)
+        ) {
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Chia sẻ thẻ") },
-                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                text = { Text("Chia sẻ thẻ", color = palette.textPrimary, fontWeight = FontWeight.SemiBold) },
+                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
                 onClick = { open = false; onShare() }
             )
             androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Lưu thẻ vào ảnh") },
-                leadingIcon = { Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                text = { Text("Lưu thẻ vào ảnh", color = palette.textPrimary, fontWeight = FontWeight.SemiBold) },
+                leadingIcon = { Icon(Icons.Default.Download, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp)) },
                 onClick = { open = false; onSave() }
             )
         }
@@ -13996,8 +14006,8 @@ fun ThoiTietAmLichApp() {
                                         )
                                         Text(
                                             dailyWarmMessage,
-                                            fontSize = if (compactUi) 13.sp else 19.sp,
-                                            lineHeight = if (compactUi) 18.sp else 25.sp,
+                                            fontSize = if (compactUi) 15.sp else 19.sp,
+                                            lineHeight = if (compactUi) 21.sp else 25.sp,
                                             maxLines = if (compactUi) 2 else Int.MAX_VALUE,
                                             overflow = TextOverflow.Ellipsis,
                                             fontWeight = if (compactUi) FontWeight.SemiBold else FontWeight.ExtraBold,
@@ -14381,6 +14391,7 @@ fun ThoiTietAmLichApp() {
                                             headerAction = {
                                                 CardShareSaveMenu(
                                                     enabled = !isSharingCard,
+                                                    palette = palette,
                                                     accent = accentCompose,
                                                     onShare = { shareTodayCard(1) },
                                                     onSave = { saveTodayCard(1) }
@@ -14422,6 +14433,7 @@ fun ThoiTietAmLichApp() {
                                             headerAction = {
                                                 CardShareSaveMenu(
                                                     enabled = !isSharingCard,
+                                                    palette = palette,
                                                     accent = accentCompose,
                                                     onShare = { shareTodayCard(0) },
                                                     onSave = { saveTodayCard(0) }
