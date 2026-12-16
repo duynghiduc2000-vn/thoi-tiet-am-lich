@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kiểu "4x1 TT": dự báo thời tiết tuần CN..T.7, chỉ chip hôm nay có nền kính.
+<!-- Kiểu "4x1 TT": dự báo 7 ngày từ hôm nay, chip hôm nay đứng đầu và có nền kính.
      Mỗi cột: thứ / icon / nhiệt độ cao/thấp / % mưa. Màu chữ và nền chip do Cal4x1TtRenderer đặt.
      Id chung: w_root (mở app). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
