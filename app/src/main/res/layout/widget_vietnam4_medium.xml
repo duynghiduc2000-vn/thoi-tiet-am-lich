@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kiểu "Việt Nam 4" bản VỪA (kéo về ~4x3): giống 4x4 nhưng bỏ % mưa, đường kẻ và câu châm ngôn. Dùng chung id với widget_vietnam4.xml.
+<!-- Kiểu "Việt Nam 4" bản VỪA (kéo về ~4x3): giống 4x4 nhưng bỏ nhiệt độ + % mưa dưới dự báo, đường kẻ và câu châm ngôn (chỉ còn thứ + icon) để phần trên đủ chỗ. Dùng chung id với widget_vietnam4.xml.
      (gốc: Kiểu "Việt Nam 4" (4x4): nền kính trong (bg_w_glass_soft, kéo được độ trong như các kiểu khác).
      Hàng trên: cột trái = địa điểm, giờ BOLD (dấu hai chấm màu chủ đề), ngày dương, chip âm lịch kính (chữ màu chủ đề),
      thẻ thời tiết hiện tại; cột phải = bản đồ Việt Nam (VietnamMap.render, cùng logic widget Việt Nam: chấm định vị theo vị trí).
@@ -83,7 +83,7 @@
                             android:includeFontPadding="false"
                             android:letterSpacing="-0.03"
                             android:textColor="#FFF6EA"
-                            android:textSize="42dp"
+                            android:textSize="40dp"
                             android:textStyle="bold" />
                         <TextView
                             android:id="@+id/w_colon"
@@ -94,7 +94,7 @@
                             android:includeFontPadding="false"
                             android:text=":"
                             android:textColor="#F4C95D"
-                            android:textSize="42dp"
+                            android:textSize="40dp"
                             android:textStyle="bold" />
                         <TextClock
                             android:id="@+id/w_clock_min"
@@ -106,7 +106,7 @@
                             android:includeFontPadding="false"
                             android:letterSpacing="-0.03"
                             android:textColor="#FFF6EA"
-                            android:textSize="42dp"
+                            android:textSize="40dp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -226,7 +226,7 @@
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="4dp">
             <TextView
                 android:id="@+id/w_v4_top_1"
                 android:layout_width="wrap_content"
@@ -246,18 +246,6 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="20dp" />
-            <TextView
-                android:id="@+id/w_v4_hi_1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="34°"
-                android:textColor="#FFF6EA"
-                android:textSize="15dp"
-                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/w_v4_col_2"
@@ -267,7 +255,7 @@
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="4dp">
             <TextView
                 android:id="@+id/w_v4_top_2"
                 android:layout_width="wrap_content"
@@ -287,18 +275,6 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="20dp" />
-            <TextView
-                android:id="@+id/w_v4_hi_2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="34°"
-                android:textColor="#FFF6EA"
-                android:textSize="15dp"
-                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/w_v4_col_3"
@@ -308,7 +284,7 @@
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="4dp">
             <TextView
                 android:id="@+id/w_v4_top_3"
                 android:layout_width="wrap_content"
@@ -328,18 +304,6 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="20dp" />
-            <TextView
-                android:id="@+id/w_v4_hi_3"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="34°"
-                android:textColor="#FFF6EA"
-                android:textSize="15dp"
-                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/w_v4_col_4"
@@ -349,7 +313,7 @@
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="4dp">
             <TextView
                 android:id="@+id/w_v4_top_4"
                 android:layout_width="wrap_content"
@@ -369,18 +333,6 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="20dp" />
-            <TextView
-                android:id="@+id/w_v4_hi_4"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="34°"
-                android:textColor="#FFF6EA"
-                android:textSize="15dp"
-                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/w_v4_col_5"
@@ -390,7 +342,7 @@
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="4dp">
             <TextView
                 android:id="@+id/w_v4_top_5"
                 android:layout_width="wrap_content"
@@ -410,18 +362,6 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="20dp" />
-            <TextView
-                android:id="@+id/w_v4_hi_5"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="34°"
-                android:textColor="#FFF6EA"
-                android:textSize="15dp"
-                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/w_v4_col_6"
@@ -431,7 +371,7 @@
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="4dp">
             <TextView
                 android:id="@+id/w_v4_top_6"
                 android:layout_width="wrap_content"
@@ -451,18 +391,6 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="20dp" />
-            <TextView
-                android:id="@+id/w_v4_hi_6"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="34°"
-                android:textColor="#FFF6EA"
-                android:textSize="15dp"
-                android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/w_v4_col_7"
@@ -472,7 +400,7 @@
             android:layout_weight="1"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingVertical="6dp">
+            android:paddingVertical="4dp">
             <TextView
                 android:id="@+id/w_v4_top_7"
                 android:layout_width="wrap_content"
@@ -492,18 +420,6 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="20dp" />
-            <TextView
-                android:id="@+id/w_v4_hi_7"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="34°"
-                android:textColor="#FFF6EA"
-                android:textSize="15dp"
-                android:textStyle="bold" />
         </LinearLayout>
         </LinearLayout>
 
