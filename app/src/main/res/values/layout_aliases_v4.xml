@@ -13,4 +13,12 @@
     <item name="widget_vietnam4_compact_g1" type="layout">@layout/widget_vietnam4_compact</item>
     <item name="widget_vietnam4_compact_g3" type="layout">@layout/widget_vietnam4_compact</item>
     <item name="widget_vietnam4_compact_g4" type="layout">@layout/widget_vietnam4_compact</item>
+    <item name="widget_vietnam4_medium_g0" type="layout">@layout/widget_vietnam4_medium</item>
+    <item name="widget_vietnam4_medium_g1" type="layout">@layout/widget_vietnam4_medium</item>
+    <item name="widget_vietnam4_medium_g3" type="layout">@layout/widget_vietnam4_medium</item>
+    <item name="widget_vietnam4_medium_g4" type="layout">@layout/widget_vietnam4_medium</item>
+    <item name="widget_vietnam4_map_g0" type="layout">@layout/widget_vietnam4_map</item>
+    <item name="widget_vietnam4_map_g1" type="layout">@layout/widget_vietnam4_map</item>
+    <item name="widget_vietnam4_map_g3" type="layout">@layout/widget_vietnam4_map</item>
+    <item name="widget_vietnam4_map_g4" type="layout">@layout/widget_vietnam4_map</item>
 </resources>
