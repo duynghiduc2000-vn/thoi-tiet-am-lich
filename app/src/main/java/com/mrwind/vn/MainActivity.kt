@@ -14256,6 +14256,7 @@ fun ThoiTietAmLichApp() {
                                             badgeText = lunarInsight.auspiciousStatus,
                                             accentColor = accentCompose,
                                             palette = palette,
+                                            titleInside = true,
                                             modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView)
                                         ) {
                                             todayKnowRows()
@@ -14267,7 +14268,8 @@ fun ThoiTietAmLichApp() {
                                         StaticSectionCard(
                                             title = "Bản tin sáng",
                                             accentColor = accentCompose,
-                                            palette = palette
+                                            palette = palette,
+                                            titleInside = true
                                         ) {
                                             morningBriefUiRows()
                                             SectionHairline(palette)
@@ -14363,19 +14365,44 @@ fun ThoiTietAmLichApp() {
                             val countdownTabItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents) {
                                 CountdownHelper.items(context)
                             }
-                            StaticSectionCard(
-                                title = "Đếm ngược",
-                                badgeText = CountdownHelper.badgeText(countdownTabItems),
-                                accentColor = accentCompose,
-                                palette = palette,
-                                modifier = Modifier.bringIntoViewRequester(countdownBringIntoView)
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bringIntoViewRequester(countdownBringIntoView)
                             ) {
-                                CountdownCardContent(
-                                    items = countdownTabItems,
-                                    palette = palette,
-                                    accent = accentCompose,
-                                    onChanged = { countdownTick++ }
-                                )
+                                // Chip phủ kính nhỏ ở bên trái: số mục (thay cho thẻ tên "Đếm ngược")
+                                Box(
+                                    modifier = Modifier
+                                        .glassSurface(palette, accentCompose, 999.dp)
+                                ) {
+                                    Text(
+                                        CountdownHelper.badgeText(countdownTabItems),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(24.dp),
+                                    color = Color.Transparent,
+                                    contentColor = palette.textPrimary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .glassPanelSurface(palette, accentCompose, RoundedCornerShape(24.dp))
+                                ) {
+                                    Column(modifier = Modifier.padding(16.dp)) {
+                                        CountdownCardContent(
+                                            items = countdownTabItems,
+                                            palette = palette,
+                                            accent = accentCompose,
+                                            onChanged = { countdownTick++ }
+                                        )
+                                    }
+                                }
                             }
                         }
                         }
@@ -22027,8 +22054,54 @@ internal fun StaticSectionCard(
     accentColor: Color,
     palette: AdaptivePalette,
     modifier: Modifier = Modifier,
+    /** true: tiêu đề (chữ đậm + nhãn nhỏ) nằm chung trong ô nội dung, không có thẻ tên riêng. */
+    titleInside: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    if (titleInside) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = Color.Transparent,
+            contentColor = palette.textPrimary,
+            modifier = modifier
+                .fillMaxWidth()
+                .glassPanelSurface(palette, accentColor, RoundedCornerShape(24.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (!badgeText.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(shape = RoundedCornerShape(999.dp), color = palette.subtleBg) {
+                            Text(
+                                badgeText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+                content()
+            }
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth()) {
         Surface(
             shape = RoundedCornerShape(20.dp),
