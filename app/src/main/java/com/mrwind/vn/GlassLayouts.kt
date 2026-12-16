@@ -21,6 +21,7 @@ object GlassLayouts {
         mapOf(
             R.layout.widget_arch to intArrayOf(R.layout.widget_arch_g0, R.layout.widget_arch_g1, R.layout.widget_arch_g3, R.layout.widget_arch_g4),
             R.layout.widget_cal4x1 to intArrayOf(R.layout.widget_cal4x1_g0, R.layout.widget_cal4x1_g1, R.layout.widget_cal4x1_g3, R.layout.widget_cal4x1_g4),
+            R.layout.widget_cal4x1_tt to intArrayOf(R.layout.widget_cal4x1_tt_g0, R.layout.widget_cal4x1_tt_g1, R.layout.widget_cal4x1_tt_g3, R.layout.widget_cal4x1_tt_g4),
             R.layout.widget_chimlac to intArrayOf(R.layout.widget_chimlac_g0, R.layout.widget_chimlac_g1, R.layout.widget_chimlac_g3, R.layout.widget_chimlac_g4),
             R.layout.widget_event2 to intArrayOf(R.layout.widget_event2_g0, R.layout.widget_event2_g1, R.layout.widget_event2_g3, R.layout.widget_event2_g4),
             R.layout.widget_hpbd to intArrayOf(R.layout.widget_hpbd_g0, R.layout.widget_hpbd_g1, R.layout.widget_hpbd_g3, R.layout.widget_hpbd_g4),
@@ -55,6 +56,7 @@ object GlassLayouts {
             R.layout.widget_xmas to intArrayOf(R.layout.widget_xmas_g0, R.layout.widget_xmas_g1, R.layout.widget_xmas_g3, R.layout.widget_xmas_g4),
             R.layout.widget_xmas2 to intArrayOf(R.layout.widget_xmas2_g0, R.layout.widget_xmas2_g1, R.layout.widget_xmas2_g3, R.layout.widget_xmas2_g4),
             R.layout.widget_trongdong to intArrayOf(R.layout.widget_trongdong_g0, R.layout.widget_trongdong_g1, R.layout.widget_trongdong_g3, R.layout.widget_trongdong_g4),
+            R.layout.widget_rongviet to intArrayOf(R.layout.widget_rongviet_g0, R.layout.widget_rongviet_g1, R.layout.widget_rongviet_g3, R.layout.widget_rongviet_g4),
             R.layout.widget_trongdong2 to intArrayOf(R.layout.widget_trongdong2_g0, R.layout.widget_trongdong2_g1, R.layout.widget_trongdong2_g3, R.layout.widget_trongdong2_g4),
             R.layout.widget_htc_flip to intArrayOf(R.layout.widget_htc_flip_g0, R.layout.widget_htc_flip_g1, R.layout.widget_htc_flip_g3, R.layout.widget_htc_flip_g4)
         )

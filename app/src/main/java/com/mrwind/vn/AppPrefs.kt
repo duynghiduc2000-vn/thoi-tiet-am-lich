@@ -440,6 +440,14 @@ object AppPrefs {
         writeBoolean(context, "holiday_reminder_enabled", enabled)
     }
 
+    /** Công tắc "Hiện trong đếm ngược": bật thì ngày lễ / kỷ niệm mặc định (trừ Rằm & Mùng 1) mới hiện ở tab Đếm ngược. Mặc định tắt. */
+    fun isCountdownShowHolidays(context: Context): Boolean =
+        prefs(context).getBoolean("countdown_show_holidays", false)
+
+    fun setCountdownShowHolidays(context: Context, enabled: Boolean) {
+        writeBoolean(context, "countdown_show_holidays", enabled)
+    }
+
     fun getEnabledHolidayIds(context: Context): Set<String>? {
         if (!prefs(context).contains("enabled_holiday_ids_json")) return null
         val raw = prefs(context).getString("enabled_holiday_ids_json", "[]") ?: "[]"

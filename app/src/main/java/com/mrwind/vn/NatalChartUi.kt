@@ -642,10 +642,12 @@ private fun NatalProfileForm(
     onCancel: () -> Unit,
     onSave: (NatalProfile) -> Unit
 ) {
-    var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
-    var dayText by remember(initial) { mutableStateOf(initial?.day?.toString() ?: "") }
-    var monthText by remember(initial) { mutableStateOf(initial?.month?.toString() ?: "") }
-    var yearText by remember(initial) { mutableStateOf(initial?.year?.toString() ?: "") }
+    val sharedCtx = LocalContext.current
+    val sharedBirth = remember { SharedBirthStore.load(sharedCtx) }
+    var name by remember(initial) { mutableStateOf(initial?.name ?: sharedBirth?.firstName?.take(20) ?: "") }
+    var dayText by remember(initial) { mutableStateOf(initial?.day?.toString() ?: sharedBirth?.day?.toString() ?: "") }
+    var monthText by remember(initial) { mutableStateOf(initial?.month?.toString() ?: sharedBirth?.month?.toString() ?: "") }
+    var yearText by remember(initial) { mutableStateOf(initial?.year?.toString() ?: sharedBirth?.year?.toString() ?: "") }
     var timeKnown by remember(initial) { mutableStateOf(initial?.timeKnown ?: true) }
     var hourText by remember(initial) {
         mutableStateOf(if (initial != null && initial.timeKnown) initial.hour.toString() else "")

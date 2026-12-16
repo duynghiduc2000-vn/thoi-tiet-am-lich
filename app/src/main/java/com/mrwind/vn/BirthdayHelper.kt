@@ -675,7 +675,8 @@ object BirthdayHelper {
     }
 
     fun getActiveRamMung1AlertsForToday(context: Context): List<ActiveRamMung1Alert> {
-        if (!AppPrefs.isRamMung1ReminderEnabled(context)) return emptyList()
+        // Rằm & Mùng 1 nằm trong danh sách ngày lễ / kỷ niệm: bật / tắt theo công tắc chung của ngày lễ
+        if (!AppPrefs.isHolidayReminderEnabled(context)) return emptyList()
 
         val todayCal = vietnamCalendarAtOffset(0)
         val tomorrowCal = vietnamCalendarAtOffset(1)

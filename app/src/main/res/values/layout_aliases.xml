@@ -11,6 +11,10 @@
     <item name="widget_cal4x1_g1" type="layout">@layout/widget_cal4x1</item>
     <item name="widget_cal4x1_g3" type="layout">@layout/widget_cal4x1</item>
     <item name="widget_cal4x1_g4" type="layout">@layout/widget_cal4x1</item>
+    <item name="widget_cal4x1_tt_g0" type="layout">@layout/widget_cal4x1_tt</item>
+    <item name="widget_cal4x1_tt_g1" type="layout">@layout/widget_cal4x1_tt</item>
+    <item name="widget_cal4x1_tt_g3" type="layout">@layout/widget_cal4x1_tt</item>
+    <item name="widget_cal4x1_tt_g4" type="layout">@layout/widget_cal4x1_tt</item>
     <item name="widget_chimlac_g0" type="layout">@layout/widget_chimlac</item>
     <item name="widget_chimlac_g1" type="layout">@layout/widget_chimlac</item>
     <item name="widget_chimlac_g3" type="layout">@layout/widget_chimlac</item>
@@ -147,6 +151,10 @@
     <item name="widget_trongdong_g1" type="layout">@layout/widget_trongdong</item>
     <item name="widget_trongdong_g3" type="layout">@layout/widget_trongdong</item>
     <item name="widget_trongdong_g4" type="layout">@layout/widget_trongdong</item>
+    <item name="widget_rongviet_g0" type="layout">@layout/widget_rongviet</item>
+    <item name="widget_rongviet_g1" type="layout">@layout/widget_rongviet</item>
+    <item name="widget_rongviet_g3" type="layout">@layout/widget_rongviet</item>
+    <item name="widget_rongviet_g4" type="layout">@layout/widget_rongviet</item>
     <item name="widget_trongdong2_g0" type="layout">@layout/widget_trongdong2</item>
     <item name="widget_trongdong2_g1" type="layout">@layout/widget_trongdong2</item>
     <item name="widget_trongdong2_g3" type="layout">@layout/widget_trongdong2</item>

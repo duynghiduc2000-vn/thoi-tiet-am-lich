@@ -352,6 +352,19 @@
                 android:resource="@xml/widget_trongdong_info" />
         </receiver>
 
+        <!-- Widget kiểu "Rồng Việt" -->
+        <receiver
+            android:name=".RongVietWidget"
+            android:label="Rồng Việt"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_rongviet_info" />
+        </receiver>
+
         <!-- Widget kiểu "Trống Đồng 2" -->
         <receiver
             android:name=".TrongDong2Widget"
@@ -521,6 +534,22 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_cal4x1_info" />
+        </receiver>
+
+        <!-- Widget kiểu "4x1 TT" (dự báo 7 ngày). Nhận thêm đổi ngày / giờ / múi giờ để chip hôm nay dời đúng lúc nửa đêm. -->
+        <receiver
+            android:name=".Cal4x1TtWidget"
+            android:label="Dự báo 4x1 TT"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cal4x1_tt_info" />
         </receiver>
 
         <!-- Widget kiểu "Quote 4x1" (câu Daily Quote). Nhận thêm đổi ngày / giờ / múi giờ để câu đổi đúng lúc 0h. -->

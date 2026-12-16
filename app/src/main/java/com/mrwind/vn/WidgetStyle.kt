@@ -28,6 +28,7 @@ enum class WidgetStyle(
     VIETNAM3("Việt Nam 3", "Bản đồ nhiệt độ cả nước: vùng màu loang theo nhiệt độ thật, ghim vị trí, chú giải 15°–35°", Vietnam3Widget::class.java, 250),
     TRONG_DONG("Trống đồng", "Mặt trống đồng nhạt theo màu chủ đề sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", TrongDongWidget::class.java, 250),
     TRONG_DONG2("Trống Đồng 2", "Bản đồ có chip địa danh, mặt trống đồng làm đồng hồ kim, ngày lớn, chip âm lịch theo màu chủ đề, dự báo 3 ngày, nền kính", TrongDong2Widget::class.java, 250),
+    RONG_VIET("Rồng Việt", "Rồng vàng Việt Nam sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", RongVietWidget::class.java, 250),
     CHIM_LAC("Chim Lạc", "Kính 4x2: lời chào theo buổi, giờ serif, chim Lạc theo màu chủ đề, tục ngữ", ChimLacWidget::class.java, 176),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
@@ -57,7 +58,8 @@ enum class WidgetStyle(
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
     MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176),
     HPBD("HPBD", "Kính 4x2: ngày sinh nhật chúc mừng theo Thông tin cá nhân, ngày thường là câu Daily Quote, đếm ngược sinh nhật", HpbdWidget::class.java, 176),
-    CAL_4X1("4x1", "Lịch 4x1: 7 chip kính CN → T.7, chip hôm nay đậm hơn, thứ, ngày dương, ngày âm (mùng 1 / rằm màu vàng); nút Thời tiết đổi sang dự báo 7 ngày", Cal4x1Widget::class.java, 76),
+    CAL_4X1("4x1", "Lịch 4x1: 7 chip kính CN → T.7, chip hôm nay đậm hơn, thứ, ngày dương, ngày âm (mùng 1 / rằm màu vàng)", Cal4x1Widget::class.java, 76),
+    CAL_4X1_TT("4x1 TT", "4x1 TT: dự báo thời tiết 7 ngày từ hôm nay: thứ, icon, nhiệt độ cao / thấp, % mưa; chip hôm nay đậm hơn", Cal4x1TtWidget::class.java, 76),
     QUOTE_4X1("Quote 4x1", "Quote 4x1: chip kính câu Daily Quote của ngày, kèm dòng ngày dương + âm", Quote4x1Widget::class.java, 76),
     CLOCK_2X1("Đồng hồ 2x1", "Đồng hồ 2x1: chỉ có giờ trên nền kính", Clock2x1Widget::class.java, 76),
     LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),
@@ -87,6 +89,7 @@ enum class WidgetStyle(
             VIETNAM3 -> Vietnam3Renderer
             TRONG_DONG -> TrongDongRenderer
             TRONG_DONG2 -> TrongDong2Renderer
+            RONG_VIET -> RongVietRenderer
             CHIM_LAC -> ChimLacRenderer
             WEATHER -> WeatherRenderer
             PAINTING -> PaintingRenderer
@@ -101,6 +104,7 @@ enum class WidgetStyle(
             MR_WIND -> MrWindRenderer
             HPBD -> HpbdRenderer
             CAL_4X1 -> Cal4x1Renderer
+            CAL_4X1_TT -> Cal4x1TtRenderer
             QUOTE_4X1 -> Quote4x1Renderer
             CLOCK_2X1 -> Clock2x1Renderer
             LOCATION_2X1 -> Location2x1Renderer
@@ -264,6 +268,23 @@ class Cal4x1Widget : StyleWidgetProvider(WidgetStyle.CAL_4X1) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, Cal4x1Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "4x1 TT" (dự báo 7 ngày): tự vẽ lại khi đổi ngày / giờ / múi giờ để chip hôm nay dời đúng lúc 0h. */
+class Cal4x1TtWidget : StyleWidgetProvider(WidgetStyle.CAL_4X1_TT) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Cal4x1TtWidget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)

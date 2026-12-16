@@ -483,6 +483,50 @@ private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
 private fun remindText(days: Int, minuteOfDay: Int): String =
     "Nhắc: ${ManualEventHelper.remindDaysLabel(days)} lúc ${ManualEventHelper.timeLabel(minuteOfDay)}"
 
+/** Sinh nhật (lưu riêng trong AppPrefs) được "bọc" thành ManualEvent để mở lại đúng pop-up sửa. */
+private fun birthdayAsEvent(b: BirthdayItem): ManualEvent = ManualEvent(
+    id = "bday:${b.id}:0", title = b.name, description = "", allDay = true,
+    startMillis = 0L, endMillis = 0L, reminderMinutes = b.remindDays * 1440,
+    repeat = EventRepeat.NEVER, kind = "birthday", remindAtMin = b.remindHour * 60 + b.remindMinute,
+    srcId = b.id, srcDay = b.day, srcMonth = b.month
+)
+
+/** Kỷ niệm Âm lịch được "bọc" thành ManualEvent để mở lại đúng pop-up sửa. */
+private fun lunarAsEvent(l: LunarCustomEventItem): ManualEvent = ManualEvent(
+    id = "lunar:${l.id}:0", title = l.title, description = "", allDay = true,
+    startMillis = 0L, endMillis = 0L, reminderMinutes = l.remindDays * 1440,
+    repeat = EventRepeat.NEVER, kind = "lunar", remindAtMin = l.remindHour * 60 + l.remindMinute,
+    srcId = l.id, srcDay = l.lunarDay, srcMonth = l.lunarMonth, srcLeap = l.isLeapMonth
+)
+
+/** Trang sửa tương ứng với một dòng Đếm ngược: [event] mở ManualEventDialog, [bill] mở BillDialog. */
+internal data class CountdownEditTarget(val event: ManualEvent? = null, val bill: BillItem? = null)
+
+/**
+ * Tìm trang sửa cho một dòng Đếm ngược. Trả null nếu dòng không được sửa
+ * (sinh nhật của chính người dùng lấy từ Thông tin cá nhân) hoặc dữ liệu gốc đã bị xóa.
+ */
+internal fun countdownEditTarget(ctx: Context, item: CountdownItem): CountdownEditTarget? {
+    val key = item.key
+    return when {
+        key == "me_bday" -> null
+        key.startsWith("bill_") -> item.bill?.let { CountdownEditTarget(bill = it) }
+        key.startsWith("bday_") -> {
+            val id = key.removePrefix("bday_")
+            AppPrefs.getBirthdays(ctx).firstOrNull { it.id == id }?.let { CountdownEditTarget(event = birthdayAsEvent(it)) }
+        }
+        key.startsWith("lunar_") -> {
+            val id = key.removePrefix("lunar_")
+            AppPrefs.getLunarCustomEvents(ctx).firstOrNull { it.id == id }?.let { CountdownEditTarget(event = lunarAsEvent(it)) }
+        }
+        key.startsWith("ann_") || key.startsWith("ev_") -> {
+            val id = key.substringAfter('_')
+            ManualEventHelper.loadAll(ctx).firstOrNull { it.id == id }?.let { CountdownEditTarget(event = it) }
+        }
+        else -> null
+    }
+}
+
 private fun buildRows(ctx: Context, kind: Int): List<AddedRow> = when (kind) {
     0 -> {
         val now = System.currentTimeMillis()
@@ -505,12 +549,7 @@ private fun buildRows(ctx: Context, kind: Int): List<AddedRow> = when (kind) {
     }
 
     1 -> AppPrefs.getBirthdays(ctx).sortedWith(compareBy<BirthdayItem>({ it.month }, { it.day })).map { b ->
-        val ev = ManualEvent(
-            id = "bday:${b.id}:0", title = b.name, description = "", allDay = true,
-            startMillis = 0L, endMillis = 0L, reminderMinutes = b.remindDays * 1440,
-            repeat = EventRepeat.NEVER, kind = "birthday", remindAtMin = b.remindHour * 60 + b.remindMinute,
-            srcId = b.id, srcDay = b.day, srcMonth = b.month
-        )
+        val ev = birthdayAsEvent(b)
         AddedRow(
             key = "b_${b.id}",
             title = "🎂 ${b.name}",
@@ -535,12 +574,7 @@ private fun buildRows(ctx: Context, kind: Int): List<AddedRow> = when (kind) {
             )
         }
         val lunar = AppPrefs.getLunarCustomEvents(ctx).sortedWith(compareBy<LunarCustomEventItem>({ it.lunarMonth }, { it.lunarDay })).map { l ->
-            val ev = ManualEvent(
-                id = "lunar:${l.id}:0", title = l.title, description = "", allDay = true,
-                startMillis = 0L, endMillis = 0L, reminderMinutes = l.remindDays * 1440,
-                repeat = EventRepeat.NEVER, kind = "lunar", remindAtMin = l.remindHour * 60 + l.remindMinute,
-                srcId = l.id, srcDay = l.lunarDay, srcMonth = l.lunarMonth, srcLeap = l.isLeapMonth
-            )
+            val ev = lunarAsEvent(l)
             AddedRow(
                 key = "l_${l.id}",
                 title = "🎉 ${l.title}",

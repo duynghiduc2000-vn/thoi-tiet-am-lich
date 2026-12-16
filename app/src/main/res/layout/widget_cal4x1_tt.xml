@@ -1,0 +1,505 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "4x1 TT": dự báo 7 ngày từ hôm nay, chip hôm nay đứng đầu và có nền kính.
+     Mỗi cột: thứ / icon / nhiệt độ cao/thấp / % mưa. Màu chữ và nền chip do Cal4x1TtRenderer đặt.
+     Id chung: w_root (mở app). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft"
+    android:orientation="horizontal"
+    android:paddingBottom="6dp"
+    android:paddingEnd="8dp"
+    android:paddingStart="8dp"
+    android:paddingTop="6dp">
+
+        <!-- Cột 1: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_c4_1_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T.2"
+                android:textColor="#FBF3EE"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_1_mid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textColor="#FBF3EE"
+                android:textSize="14.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_1_bot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32°/24°"
+                android:textColor="#E8DDD9"
+                android:textSize="9.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_1_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Cột 2: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_c4_2_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T.2"
+                android:textColor="#FBF3EE"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_2_mid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textColor="#FBF3EE"
+                android:textSize="14.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_2_bot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32°/24°"
+                android:textColor="#E8DDD9"
+                android:textSize="9.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_2_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Cột 3: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_c4_3_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T.2"
+                android:textColor="#FBF3EE"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_3_mid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textColor="#FBF3EE"
+                android:textSize="14.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_3_bot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32°/24°"
+                android:textColor="#E8DDD9"
+                android:textSize="9.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_3_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Cột 4: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_c4_4_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T.2"
+                android:textColor="#FBF3EE"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_4_mid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textColor="#FBF3EE"
+                android:textSize="14.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_4_bot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32°/24°"
+                android:textColor="#E8DDD9"
+                android:textSize="9.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_4_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Cột 5: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_c4_5_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T.2"
+                android:textColor="#FBF3EE"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_5_mid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textColor="#FBF3EE"
+                android:textSize="14.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_5_bot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32°/24°"
+                android:textColor="#E8DDD9"
+                android:textSize="9.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_5_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Cột 6: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_c4_6_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T.2"
+                android:textColor="#FBF3EE"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_6_mid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textColor="#FBF3EE"
+                android:textSize="14.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_6_bot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32°/24°"
+                android:textColor="#E8DDD9"
+                android:textSize="9.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_6_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- Cột 7: chip kính (nền do renderer đặt: chỉ chip hôm nay có nền) -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="0dp"
+            android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/w_c4_col_7"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_c4_7_top"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="T.2"
+                android:textColor="#FBF3EE"
+                android:textSize="8dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_7_mid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⛅"
+                android:textColor="#FBF3EE"
+                android:textSize="14.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_7_bot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="32°/24°"
+                android:textColor="#E8DDD9"
+                android:textSize="9.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_c4_7_rain"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="💧0%"
+                android:textColor="#E8DDD9"
+                android:textSize="8.5dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <!-- Loang nhẹ màu chủ đề của chip hôm nay: Cal4x1Renderer nhuộm (setColorFilter) + hiện đúng 1 chip, các chip khác ẩn -->
+        <ImageView
+            android:id="@+id/w_c4_tint_7"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_cal4x1_today_tint"
+            android:visibility="gone" />
+        </FrameLayout>
+</LinearLayout>

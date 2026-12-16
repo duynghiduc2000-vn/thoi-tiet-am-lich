@@ -85,10 +85,13 @@ internal fun NumerologySection(
     val tint = numTint(palette, accentColor)
 
     val saved = remember { AppPrefs.getNumerologyInput(context) }
-    var nameText by remember { mutableStateOf(saved[0]) }
-    var dayText by remember { mutableStateOf(saved[1]) }
-    var monthText by remember { mutableStateOf(saved[2]) }
-    var yearText by remember { mutableStateOf(saved[3]) }
+    // Chưa từng nhập ở đây thì điền sẵn từ Cài đặt > Thông tin cá nhân (vẫn sửa được)
+    val personal = remember { SharedBirthStore.load(context) }
+    var nameText by remember { mutableStateOf(saved[0].ifBlank { personal?.nameFor(60) ?: "" }) }
+    val sharedBirth = remember { if (saved[1].isBlank() && saved[2].isBlank() && saved[3].isBlank()) personal else null }
+    var dayText by remember { mutableStateOf(sharedBirth?.day?.toString() ?: saved[1]) }
+    var monthText by remember { mutableStateOf(sharedBirth?.month?.toString() ?: saved[2]) }
+    var yearText by remember { mutableStateOf(sharedBirth?.year?.toString() ?: saved[3]) }
     var stage by remember { mutableStateOf(NumStage.FORM) }
     var loadingMs by remember { mutableStateOf(3000L) }
     var result by remember { mutableStateOf<NumerologyResult?>(null) }
@@ -477,17 +480,39 @@ private fun NumTile(label: String, number: Int, caption: String, accentColor: Co
             .border(1.dp, numBorder(palette, accentColor), shape)
             .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
-        Text(label, color = palette.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(number.toString(), color = tint, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Text(
-            caption,
-            color = palette.textPrimary,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
+        // Mọi ô cao bằng nhau: nhãn / caption nằm trong khung cao cố định, chữ tự thu nhỏ cho vừa khung
+        Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
+            NumFitText(label, palette.textSecondary, 11.5f, 8f, FontWeight.SemiBold, 1)
+        }
+        Text(number.toString(), color = tint, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 36.sp)
+        Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+            NumFitText(caption, palette.textPrimary, 11.5f, 8f, FontWeight.SemiBold, 2)
+        }
     }
+}
+
+/** Chữ tự thu nhỏ (từng 0,5sp, không nhỏ hơn minSp) cho đến khi vừa khung chứa: đủ số dòng, không tràn ngang / dọc. */
+@Composable
+private fun NumFitText(
+    text: String, color: Color, maxSp: Float, minSp: Float,
+    weight: FontWeight, maxLines: Int
+) {
+    var size by remember(text, maxSp) { mutableStateOf(maxSp) }
+    Text(
+        text,
+        color = color,
+        fontSize = size.sp,
+        lineHeight = (size * 1.25f).sp,
+        fontWeight = weight,
+        textAlign = TextAlign.Center,
+        maxLines = maxLines,
+        softWrap = maxLines > 1,
+        onTextLayout = { r ->
+            if ((r.hasVisualOverflow || r.didOverflowWidth || r.didOverflowHeight) && size > minSp) {
+                size = maxOf(minSp, size - 0.5f)
+            }
+        }
+    )
 }
 
 @Composable
