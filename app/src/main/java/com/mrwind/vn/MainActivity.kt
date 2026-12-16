@@ -14518,7 +14518,7 @@ fun ThoiTietAmLichApp() {
                                         )
                                     }
 
-                                    // Thẻ "Đếm ngược": sự kiện / sinh nhật / kỷ niệm / hóa đơn tự thêm, trong vòng 30 ngày tới (chỉ xem)
+                                    // Thẻ "Đếm ngược": sự kiện / sinh nhật / kỷ niệm / hóa đơn tự thêm, trong vòng 30 ngày tới (nhấn đúp để sửa)
                                     // Giao diện gọn: Đếm ngược là tab riêng nên không hiện ở Trang chủ
                                     if (!compactUi) {
                                     val countdownItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents) {
@@ -14538,7 +14538,14 @@ fun ThoiTietAmLichApp() {
                                             items = countdownItems,
                                             palette = palette,
                                             accent = accentCompose,
-                                            onChanged = { countdownTick++ }
+                                            onChanged = {
+                                                countdownTick++
+                                                manualEventRefresh++
+                                                // Sửa sinh nhật / kỷ niệm Âm lịch: đọc lại để huy hiệu & nhắc nhở cập nhật
+                                                birthdays = AppPrefs.getBirthdays(context)
+                                                lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
+                                                activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
+                                            }
                                         )
                                     }
                                     }
@@ -14559,20 +14566,33 @@ fun ThoiTietAmLichApp() {
                                     .fillMaxWidth()
                                     .bringIntoViewRequester(countdownBringIntoView)
                             ) {
-                                // Chip phủ kính nhỏ ở bên trái: số mục (thay cho thẻ tên "Đếm ngược")
-                                Box(
-                                    modifier = Modifier
-                                        .glassSurface(palette, accentCompose, 999.dp)
-                                ) {
-                                    Text(
-                                        CountdownHelper.badgeText(countdownTabItems),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = palette.textPrimary,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                    )
+                                // Chip phủ kính nhỏ ở bên trái: số mục (thay cho thẻ tên "Đếm ngược"), kèm dòng gợi ý nhỏ bên cạnh
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .glassSurface(palette, accentCompose, 999.dp)
+                                    ) {
+                                        Text(
+                                            CountdownHelper.badgeText(countdownTabItems),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textPrimary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                    if (countdownTabItems.any { it.key != "me_bday" }) {
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            "Ấn nhanh 2 lần vào mục để sửa",
+                                            fontSize = 11.5.sp,
+                                            color = palette.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(24.dp),
@@ -14587,7 +14607,14 @@ fun ThoiTietAmLichApp() {
                                             items = countdownTabItems,
                                             palette = palette,
                                             accent = accentCompose,
-                                            onChanged = { countdownTick++ }
+                                            onChanged = {
+                                                countdownTick++
+                                                manualEventRefresh++
+                                                // Sửa sinh nhật / kỷ niệm Âm lịch: đọc lại để huy hiệu & nhắc nhở cập nhật
+                                                birthdays = AppPrefs.getBirthdays(context)
+                                                lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
+                                                activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
+                                            }
                                         )
                                     }
                                 }

@@ -1,6 +1,7 @@
 package com.mrwind.vn
 
 import android.content.Context
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,7 +36,8 @@ import java.util.TimeZone
 //  THẺ "ĐẾM NGƯỢC" (Trang chủ)
 //  Gom các mục NGƯỜI DÙNG TỰ THÊM sắp diễn ra trong [CountdownHelper.WINDOW_DAYS] ngày tới:
 //    sự kiện (tab Lịch tháng), sinh nhật, kỷ niệm (Dương + Âm lịch), hóa đơn chưa thanh toán.
-//  Không có lễ mặc định của app. Mọi mục chỉ để xem (sửa ở tab Lịch); hóa đơn có thêm nút "Đã thanh toán".
+//  Không có lễ mặc định của app. Nhấn đúp vào một mục để mở trang sửa của nó (giống tab Lịch); riêng "Sinh nhật của bạn"
+//  lấy từ Thông tin cá nhân nên không sửa ở đây. Hóa đơn có thêm nút "Đã thanh toán".
 //  Hóa đơn quá hạn chưa thanh toán luôn hiện (đứng đầu danh sách) cho tới khi thanh toán.
 // =====================================================================================
 
@@ -221,8 +225,9 @@ private val CdDanger = Color(0xFFFF6B6B)
 private val CdWarn = Color(0xFFFFB84D)
 
 /**
- * Nội dung thẻ Đếm ngược (đặt trong [CollapsibleSectionCard]). Chỉ xem: bấm dòng không mở sửa.
- * Hóa đơn có nút ✓ mở hộp xác nhận "Đã thanh toán", xong gọi [onChanged] để thẻ tải lại.
+ * Nội dung thẻ Đếm ngược (đặt trong [CollapsibleSectionCard]). Nhấn đúp vào dòng để mở trang sửa
+ * (sự kiện, sinh nhật, kỷ niệm, hóa đơn); "Sinh nhật của bạn" không sửa được.
+ * Hóa đơn có nút ✓ mở hộp xác nhận "Đã thanh toán". Sau khi sửa / thanh toán gọi [onChanged] để thẻ tải lại.
  */
 @Composable
 internal fun CountdownCardContent(
@@ -231,7 +236,9 @@ internal fun CountdownCardContent(
     accent: Color,
     onChanged: () -> Unit
 ) {
+    val ctx = LocalContext.current
     var paying by remember { mutableStateOf<BillItem?>(null) }
+    var editTarget by remember { mutableStateOf<CountdownEditTarget?>(null) }
 
     if (items.isEmpty()) {
         Text(
@@ -246,7 +253,37 @@ internal fun CountdownCardContent(
             if (index > 0) {
                 HorizontalDivider(thickness = 1.dp, color = palette.border)
             }
-            CountdownRow(entry, palette, accent) { b -> paying = b }
+            CountdownRow(
+                item = entry,
+                palette = palette,
+                accent = accent,
+                onPay = { b -> paying = b },
+                onEdit = { editTarget = countdownEditTarget(ctx, entry) }
+            )
+        }
+    }
+
+    editTarget?.let { target ->
+        val done = { editTarget = null; onChanged() }
+        if (target.bill != null) {
+            BillDialog(
+                palette = palette,
+                accent = accent,
+                initialDateMillis = System.currentTimeMillis(),
+                initialTitle = "",
+                editing = target.bill,
+                onDismiss = { editTarget = null },
+                onSaved = done,
+                onDataChanged = {}
+            )
+        } else if (target.event != null) {
+            ManualEventDialog(
+                palette = palette,
+                accent = accent,
+                editing = target.event,
+                onDismiss = { editTarget = null },
+                onSaved = done
+            )
         }
     }
 
@@ -269,7 +306,8 @@ private fun CountdownRow(
     item: CountdownItem,
     palette: AdaptivePalette,
     accent: Color,
-    onPay: (BillItem) -> Unit
+    onPay: (BillItem) -> Unit,
+    onEdit: () -> Unit
 ) {
     val labelColor = when {
         item.daysLeft < 0 -> CdDanger
@@ -280,6 +318,8 @@ private fun CountdownRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            // Nhấn nhanh 2 lần mới mở trang sửa (nhấn 1 lần không làm gì, tránh chạm nhầm)
+            .pointerInput(item.key) { detectTapGestures(onDoubleTap = { onEdit() }) }
             .padding(vertical = 8.dp)
     ) {
         Text(item.emoji, fontSize = 20.sp, modifier = Modifier.padding(end = 10.dp))
