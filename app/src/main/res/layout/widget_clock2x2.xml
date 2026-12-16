@@ -100,7 +100,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="Thứ Tư, 16 tháng 12"
-            android:textColor="#C3C7D1"
+            android:textColor="#FFFFFF"
             android:textSize="12dp" />
 
         <!-- Chip âm lịch: kính, chữ màu chủ đề -->
