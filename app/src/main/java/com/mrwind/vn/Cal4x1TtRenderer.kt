@@ -98,9 +98,8 @@ object Cal4x1TtRenderer : StyleRenderer {
                 if (i == todayIdx) R.drawable.bg_w_cal4x1_today else 0
             )
 
-            // Loang nhẹ màu chủ đề chỉ ở chip hôm nay; đặt rõ cả hai chiều vì launcher giữ view cũ khi cập nhật
-            views.setViewVisibility(tintIds[i], if (i == todayIdx) View.VISIBLE else View.GONE)
-            if (i == todayIdx) views.setInt(tintIds[i], "setColorFilter", accent)
+            // Không còn loang màu chủ đề trong chip hôm nay: luôn ẩn (đặt rõ vì launcher giữ view cũ khi cập nhật)
+            views.setViewVisibility(tintIds[i], View.GONE)
 
             // Trên cùng: thứ (Chủ nhật màu chủ đề)
             views.setTextViewText(topIds[i], WEEKDAYS[dow])
