@@ -56,7 +56,6 @@ object GlassLayouts {
             R.layout.widget_xmas to intArrayOf(R.layout.widget_xmas_g0, R.layout.widget_xmas_g1, R.layout.widget_xmas_g3, R.layout.widget_xmas_g4),
             R.layout.widget_xmas2 to intArrayOf(R.layout.widget_xmas2_g0, R.layout.widget_xmas2_g1, R.layout.widget_xmas2_g3, R.layout.widget_xmas2_g4),
             R.layout.widget_trongdong to intArrayOf(R.layout.widget_trongdong_g0, R.layout.widget_trongdong_g1, R.layout.widget_trongdong_g3, R.layout.widget_trongdong_g4),
-            R.layout.widget_rongviet to intArrayOf(R.layout.widget_rongviet_g0, R.layout.widget_rongviet_g1, R.layout.widget_rongviet_g3, R.layout.widget_rongviet_g4),
             R.layout.widget_trongdong2 to intArrayOf(R.layout.widget_trongdong2_g0, R.layout.widget_trongdong2_g1, R.layout.widget_trongdong2_g3, R.layout.widget_trongdong2_g4),
             R.layout.widget_htc_flip to intArrayOf(R.layout.widget_htc_flip_g0, R.layout.widget_htc_flip_g1, R.layout.widget_htc_flip_g3, R.layout.widget_htc_flip_g4)
         )
