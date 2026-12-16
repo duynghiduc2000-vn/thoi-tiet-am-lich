@@ -83,7 +83,7 @@ object Vietnam4Renderer : StyleRenderer {
 
         // Ngày dương + chip âm lịch (kính, chữ màu chủ đề). Đặt rõ cả hai chiều vì launcher giữ view cũ.
         views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
-        views.setTextColor(R.id.w_solar, secondary)
+        views.setTextColor(R.id.w_solar, if (dark) primary else 0xFFFFFFFF.toInt()) // ngày tháng: trắng
         val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
         views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
         views.setTextColor(R.id.w_lunar_line, accent)

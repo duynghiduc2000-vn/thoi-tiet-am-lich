@@ -33,7 +33,7 @@ object Clock2x2Renderer : StyleRenderer {
         views.setTextColor(R.id.w_clock_min, primary)
 
         views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, ${d.dayOfMonth} tháng ${d.monthNum}")
-        views.setTextColor(R.id.w_solar, secondary)
+        views.setTextColor(R.id.w_solar, if (dark) primary else 0xFFFFFFFF.toInt()) // ngày tháng: trắng
 
         val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
         views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay}/${d.lunarMonth} Âm lịch$lunarYear")
