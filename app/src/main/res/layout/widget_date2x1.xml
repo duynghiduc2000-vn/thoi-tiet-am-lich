@@ -5,15 +5,16 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_w_glass_soft"
-    android:gravity="center_vertical|start"
+    android:gravity="center"
     android:orientation="vertical"
     android:paddingEnd="12dp"
-    android:paddingStart="16dp">
+    android:paddingStart="12dp">
 
     <TextView
         android:id="@+id/w_d2_solar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
         android:includeFontPadding="false"
@@ -27,6 +28,7 @@
         android:id="@+id/w_d2_lunar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:layout_marginTop="3dp"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
