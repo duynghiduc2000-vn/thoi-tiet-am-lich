@@ -4373,7 +4373,7 @@ private fun MainBottomTabBar(
             .fillMaxWidth()
             .shadow(elevation = 12.dp, shape = capsule)
             .clip(capsule)
-            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.78f else 0.82f))
+            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.94f))
             .background(palette.liquidGlassBrush)
             .background(
                 Brush.verticalGradient(
@@ -14493,6 +14493,8 @@ fun ThoiTietAmLichApp() {
                             val countdownTabItems = remember(countdownTick, manualEventRefresh, birthdays, lunarCustomEvents) {
                                 CountdownHelper.items(context)
                             }
+                            // Tab này chỉ có ở Giao diện gọn: nền trắng thì chip và dòng gợi ý dùng chữ trắng
+                            val whiteHeader = !palette.isDark
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier
@@ -14509,7 +14511,8 @@ fun ThoiTietAmLichApp() {
                                             CountdownHelper.badgeText(countdownTabItems),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = palette.textPrimary,
+                                            color = if (whiteHeader) Color.White else palette.textPrimary,
+                                            style = headerTextStyle(whiteHeader),
                                             maxLines = 1,
                                             softWrap = false,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -14520,7 +14523,8 @@ fun ThoiTietAmLichApp() {
                                         Text(
                                             "Ấn nhanh 2 lần vào mục để sửa",
                                             fontSize = 11.5.sp,
-                                            color = palette.textSecondary,
+                                            color = if (whiteHeader) Color.White else palette.textSecondary,
+                                            style = headerTextStyle(whiteHeader),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -14593,7 +14597,9 @@ fun ThoiTietAmLichApp() {
                                 DiaryTabContent(
                                     state = diaryState,
                                     palette = palette,
-                                    accent = accentCompose
+                                    accent = accentCompose,
+                                    // Giao diện gọn + nền trắng: tiêu đề và dòng gợi ý màu trắng
+                                    whiteHeader = compactUi && !palette.isDark
                                 )
                             }
                         }
@@ -17172,7 +17178,7 @@ fun ThoiTietAmLichApp() {
                             .fillMaxWidth()
                             .shadow(elevation = 8.dp, shape = dockShape)
                             .clip(dockShape)
-                            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.78f else 0.82f))
+                            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.94f))
                             .background(palette.liquidGlassBrush)
                             .border(1.dp, palette.liquidGlassBorder, dockShape)
                             .padding(5.dp)

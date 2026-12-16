@@ -389,13 +389,26 @@ private fun DiaryGlassButton(
     }
 }
 
+/** Chữ trắng trên nền sáng (giao diện gọn): thêm bóng mờ giống tiêu đề trên cùng để dễ đọc. */
+@Composable
+internal fun headerTextStyle(white: Boolean): androidx.compose.ui.text.TextStyle {
+    val base = androidx.compose.material3.LocalTextStyle.current
+    return if (!white) base else base.copy(
+        shadow = androidx.compose.ui.graphics.Shadow(
+            color = Color.Black.copy(alpha = 0.35f),
+            offset = androidx.compose.ui.geometry.Offset(0f, 2f),
+            blurRadius = 6f
+        )
+    )
+}
+
 // =====================================================================
 //  NỘI DUNG TAB NHẬT KÍ
 // =====================================================================
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, accent: Color) {
+internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, accent: Color, whiteHeader: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { if (!state.loaded) state.load() }
@@ -443,7 +456,8 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
                 "Nhật kí",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = palette.textPrimary
+                color = if (whiteHeader) Color.White else palette.textPrimary,
+                style = headerTextStyle(whiteHeader)
             )
             // Gợi ý thao tác: chữ nhỏ, mảnh. Không đủ chỗ thì chữ tự chạy ngang (không cắt bằng dấu ...)
             if (state.isOpen) {
@@ -451,7 +465,8 @@ internal fun DiaryTabContent(state: DiaryUiState, palette: AdaptivePalette, acce
                     "Ấn giữ thẻ để đổi tên tiêu đề, kéo thẻ sang trái để xóa",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Light,
-                    color = palette.textSecondary,
+                    color = if (whiteHeader) Color.White else palette.textSecondary,
+                    style = headerTextStyle(whiteHeader),
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
