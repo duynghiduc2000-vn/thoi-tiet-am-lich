@@ -3650,6 +3650,9 @@ private fun subPageBackLabel(tab: MainTab): String = when (tab) {
     else -> "Tính năng"
 }
 
+/** Giá trị đặc biệt của [BentoTile.emoji]: vẽ mặt sau lá bài thay vì emoji. */
+private const val BENTO_CARD_BACK = "card_back"
+
 /** Một ô bento: bấm vào mở trang phụ của [section]. [wide] = ô rộng gấp đôi (chiếm cả hàng). */
 private data class BentoTile(
     val section: ExpandableSection,
@@ -4458,7 +4461,7 @@ private fun MainBottomTabBar(
                     .align(Alignment.CenterStart)
                     .offset { IntOffset((pos.value * tabWidthPx).roundToInt(), 0) }
                     .width(with(density) { tabWidthPx.toDp() })
-                    .height(36.dp)
+                    .height(42.dp)
                     .padding(horizontal = 2.dp)
                     .clip(capsule)
                     .background(
@@ -4481,8 +4484,9 @@ private fun MainBottomTabBar(
                         accentColor,
                         prox
                     )
-                    Box(
-                        contentAlignment = Alignment.Center,
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -4492,12 +4496,24 @@ private fun MainBottomTabBar(
                             tint = tint,
                             active = animateIcons && userInteracted && tab == selected,
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(21.dp)
                                 .graphicsLayer {
-                                    val sc = 1f + 0.14f * prox
+                                    val sc = 1f + 0.12f * prox
                                     scaleX = sc
                                     scaleY = sc
                                 }
+                        )
+                        // Tên tab: chữ nhỏ, khóa theo dp để cỡ chữ hệ thống lớn không làm vỡ viên thuốc
+                        Text(
+                            text = labelOf(tab),
+                            fontSize = with(density) { 9.dp.toSp() },
+                            lineHeight = with(density) { 11.dp.toSp() },
+                            fontWeight = FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier.padding(top = 1.dp)
                         )
                     }
                 }
@@ -13777,21 +13793,21 @@ fun ThoiTietAmLichApp() {
                                 val tiles = if (contentTab == MainTab.CALENDAR) listOf(
                                     BentoTile(ExpandableSection.LUNAR_LOOKUP, "Tra cứu ngày", "${lunarHistory.size} lưu", "\uD83D\uDD0D"),
                                     BentoTile(ExpandableSection.AGE_CALC, "Tính tuổi", "${ageHistory.size} lưu", "\uD83C\uDF82"),
-                                    BentoTile(ExpandableSection.TUVI_CANCHI, "Tử vi · Can chi", null, "\uD83D\uDD2E", wide = true),
-                                    BentoTile(ExpandableSection.TAROT, "Tarot hôm nay", null, "\uD83C\uDCCF"),
+                                    BentoTile(ExpandableSection.TUVI_CANCHI, "Tử vi hôm nay", null, "\uD83D\uDD2E"),
+                                    BentoTile(ExpandableSection.TAROT, "Tarot hôm nay", null, BENTO_CARD_BACK),
                                     BentoTile(ExpandableSection.NATAL_CHART, "Bản đồ sao", null, "\u2728"),
-                                    BentoTile(ExpandableSection.BAT_TU, "Bát tự", null, "\uD83E\uDDE7"),
+                                    BentoTile(ExpandableSection.BAT_TU, "Bát tự", null, "\u262F\uFE0F"),
                                     BentoTile(ExpandableSection.CUNG_PHI, "Cung phi", null, "\uD83E\uDDED"),
-                                    BentoTile(ExpandableSection.NUMEROLOGY, "Thần số học", null, "\uD83D\uDD22", wide = true)
+                                    BentoTile(ExpandableSection.NUMEROLOGY, "Thần số học", null, "\uD83D\uDD22")
                                 ) else listOf(
-                                    BentoTile(ExpandableSection.TODO, "Việc cần làm", "${todoTasks.size}", "\u2705", wide = true),
-                                    BentoTile(ExpandableSection.LEDGER, "Sổ thu chi", null, "\uD83D\uDCB0"),
-                                    BentoTile(ExpandableSection.MEDS, "Thuốc & thói quen", medBadgeBento, "\uD83D\uDC8A"),
+                                    BentoTile(ExpandableSection.TODO, "Việc cần làm", "${todoTasks.size}", "\u2705"),
                                     BentoTile(
                                         ExpandableSection.HOLIDAY, "Nhắc ngày lễ & kỷ niệm",
                                         if (holidayReminderEnabled) "${enabledHolidayIds.size} bật" else "Tắt",
-                                        "\uD83C\uDF89", wide = true
-                                    )
+                                        "\uD83C\uDF89"
+                                    ),
+                                    BentoTile(ExpandableSection.LEDGER, "Sổ thu chi", null, "\uD83D\uDCB0"),
+                                    BentoTile(ExpandableSection.MEDS, "Thuốc & thói quen", medBadgeBento, "\uD83D\uDC8A")
                                 )
                                 CompactBentoGrid(
                                     tiles = tiles,
@@ -14363,14 +14379,14 @@ fun ThoiTietAmLichApp() {
                                 val themeLabelsBento = listOf("Hệ thống", "Sáng", "Tối", "Amoled")
                                 CompactBentoGrid(
                                     tiles = listOf(
-                                        BentoTile(ExpandableSection.PERSONAL_INFO, "Thông tin cá nhân", personalBadge, "\uD83D\uDC64", wide = true),
+                                        BentoTile(ExpandableSection.PERSONAL_INFO, "Thông tin cá nhân", personalBadge, "\uD83D\uDC64"),
                                         BentoTile(ExpandableSection.ACCENT_COLOR, "Màu chủ đề", selectedAccentName, "\uD83C\uDFA8"),
                                         BentoTile(ExpandableSection.APP_APPEARANCE_AUDIO, "Giao diện & Nhạc nền", themeLabelsBento.getOrElse(appThemeMode) { "Hệ thống" }, "\uD83C\uDFB6"),
                                         BentoTile(ExpandableSection.LOCATION, "Vị trí thời tiết", if (autoLocation) "GPS" else "Tùy chọn", "\uD83D\uDCCD"),
                                         BentoTile(ExpandableSection.WEATHER_SOURCE, "Nguồn thời tiết", WeatherModel.fromId(weatherModelId).shortLabel, "\u26C5"),
                                         BentoTile(ExpandableSection.PERMISSIONS, "Quyền", "Cho phép", "\uD83D\uDD10"),
                                         BentoTile(ExpandableSection.BACKUP_RESTORE, "Sao lưu & khôi phục", "File", "\uD83D\uDCBE"),
-                                        BentoTile(ExpandableSection.BUG_REPORT, "Báo cáo lỗi & đề xuất", "Email", "\uD83D\uDC1E", wide = true)
+                                        BentoTile(ExpandableSection.BUG_REPORT, "Báo cáo lỗi & đề xuất", "Email", "\uD83D\uDC1E")
                                     ),
                                     accentColor = accentCompose,
                                     palette = palette,
@@ -23481,7 +23497,22 @@ private fun CompactBentoTile(
                 .clip(CircleShape)
                 .background(accentColor.copy(alpha = if (palette.isDark) 0.18f else 0.16f))
         ) {
-            Text(tile.emoji, fontSize = 17.sp)
+            if (tile.emoji == BENTO_CARD_BACK) {
+                val cardEdge = RoundedCornerShape(3.dp)
+                val gold = Color(0xFFE8D9A8)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(width = 15.dp, height = 21.dp)
+                        .clip(cardEdge)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF4B3A8F), Color(0xFF241B52))))
+                        .border(1.dp, gold.copy(alpha = 0.9f), cardEdge)
+                ) {
+                    Text("\u2726", fontSize = 9.sp, color = gold)
+                }
+            } else {
+                Text(tile.emoji, fontSize = 17.sp)
+            }
         }
     }
     val badge: @Composable () -> Unit = {
