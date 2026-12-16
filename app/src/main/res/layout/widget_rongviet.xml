@@ -23,7 +23,7 @@
         android:scaleType="fitEnd" />
 
     <!-- CREDIT: Hoa văn rồng trong widget này là ảnh của "Hoa Văn Đại Việt" (đã tách nền).
-         Ảnh by Hoa Văn Đại Việt. Logo đặt ở góc trên bên phải, không bị nhuộm màu chủ đề. -->
+         by Hoa Văn Đại Việt. Logo đặt ở góc trên bên phải, không bị nhuộm màu chủ đề. -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -49,9 +49,9 @@
             android:maxLines="1"
             android:shadowColor="#99000000"
             android:shadowRadius="2"
-            android:text="Ảnh by Hoa Văn Đại Việt"
+            android:text="by Hoa Văn Đại Việt"
             android:textColor="#CCFFFFFF"
-            android:textSize="8dp" />
+            android:textSize="7dp" />
     </LinearLayout>
 
     <LinearLayout
