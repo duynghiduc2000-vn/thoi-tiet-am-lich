@@ -8571,8 +8571,8 @@ private fun BatTuSection(
     var stage by remember { mutableStateOf(if (history.isNotEmpty()) BatTuStage.RESULT else BatTuStage.FORM) }
     var loadingMs by remember { mutableStateOf(3000L) }
 
-    var nameText by remember { mutableStateOf("") }
     val sharedBirth = remember { SharedBirthStore.load(context) }
+    var nameText by remember { mutableStateOf(sharedBirth?.firstName?.take(20) ?: "") }
     var dayText by remember { mutableStateOf(sharedBirth?.day?.toString() ?: "") }
     var monthText by remember { mutableStateOf(sharedBirth?.month?.toString() ?: "") }
     var yearText by remember { mutableStateOf(sharedBirth?.year?.toString() ?: "") }
@@ -10064,8 +10064,8 @@ private fun CungPhiSection(
     var stage by remember { mutableStateOf(if (history.isNotEmpty()) BatTuStage.RESULT else BatTuStage.FORM) }
     var loadingMs by remember { mutableStateOf(3000L) }
 
-    var nameText by remember { mutableStateOf("") }
     val sharedBirth = remember { SharedBirthStore.load(context) }
+    var nameText by remember { mutableStateOf(sharedBirth?.firstName?.take(20) ?: "") }
     var dayText by remember { mutableStateOf(sharedBirth?.day?.toString() ?: "") }
     var monthText by remember { mutableStateOf(sharedBirth?.month?.toString() ?: "") }
     var yearText by remember { mutableStateOf(sharedBirth?.year?.toString() ?: "") }
@@ -13830,11 +13830,6 @@ fun ThoiTietAmLichApp() {
                                         accentColor = accentCompose,
                                         palette = palette
                                     )
-                                }
-                                if (contentTab == MainTab.CALENDAR) {
-                                    item(key = "compact_shared_birth") {
-                                        SharedBirthBar(accentColor = accentCompose, palette = palette)
-                                    }
                                 }
                             }
                         }
@@ -23862,207 +23857,3 @@ private fun CompactSubPageBack(label: String, onBack: () -> Unit, accentColor: C
     }
 }
 
-/**
- * Dòng ngày sinh + giới tính dùng chung ở đầu trang Tính năng (giao diện gọn).
- * Lưu vào [SharedBirthStore] và đồng bộ sang Tử vi; các thẻ Bản đồ sao, Bát tự, Cung phi, Thần số học
- * tự điền sẵn vào form khi tạo hồ sơ mới.
- */
-@Composable
-private fun SharedBirthBar(accentColor: Color, palette: AdaptivePalette) {
-    val context = LocalContext.current
-    var saved by remember { mutableStateOf(SharedBirthStore.load(context)) }
-    var editing by remember { mutableStateOf(saved == null) }
-    var dayText by remember { mutableStateOf(saved?.day?.toString() ?: "") }
-    var monthText by remember { mutableStateOf(saved?.month?.toString() ?: "") }
-    var yearText by remember { mutableStateOf(saved?.year?.toString() ?: "") }
-    var gender by remember {
-        mutableStateOf<AuspiciousGender?>(saved?.let { if (it.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE })
-    }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        saved?.let {
-            if (TuViCanChiStore.load(context) == null) {
-                TuViCanChiStore.save(context, TuViBirth(it.day, it.month, it.year, it.isMale))
-            }
-        }
-    }
-
-    fun trySave() {
-        val d = dayText.toIntOrNull() ?: 0
-        val m = monthText.toIntOrNull() ?: 0
-        val y = yearText.toIntOrNull() ?: 0
-        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
-        val curYear = trueCalendar(tz).get(Calendar.YEAR)
-        if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
-            error = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
-            return
-        }
-        val g = gender
-        if (g == null) {
-            error = "Vui lòng chọn giới tính."
-            return
-        }
-        try {
-            val cal = trueCalendar(tz).apply {
-                isLenient = false
-                set(Calendar.YEAR, y)
-                set(Calendar.MONTH, m - 1)
-                set(Calendar.DAY_OF_MONTH, d)
-            }
-            if (cal.timeInMillis > TrueTime.now()) {
-                error = "Ngày sinh không thể ở tương lai."
-                return
-            }
-        } catch (_: Exception) {
-            error = "Ngày tháng năm sinh không tồn tại."
-            return
-        }
-        val isMale = g == AuspiciousGender.MALE
-        val b = SharedBirth(d, m, y, isMale)
-        SharedBirthStore.save(context, b)
-        TuViCanChiStore.save(context, TuViBirth(d, m, y, isMale))
-        saved = b
-        editing = false
-        error = null
-        Toast.makeText(
-            context,
-            "Đã lưu. Tử vi dùng ngay; Bản đồ sao, Bát tự, Cung phi, Thần số học sẽ tự điền khi tạo hồ sơ mới",
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
-    val shape = RoundedCornerShape(26.dp)
-    Surface(
-        shape = shape,
-        color = Color.Transparent,
-        contentColor = palette.textPrimary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassHeaderSurface(palette, accentColor, false, shape)
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            val s = saved
-            if (!editing && s != null) {
-                val now = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
-                val nowMonth = now.get(Calendar.MONTH) + 1
-                var age = now.get(Calendar.YEAR) - s.year
-                if (nowMonth < s.month || (nowMonth == s.month && now.get(Calendar.DAY_OF_MONTH) < s.day)) age--
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GenderSymbolIcon(
-                        gender = if (s.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
-                        tint = accentColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "${s.day.toString().padStart(2, '0')}/${s.month.toString().padStart(2, '0')}/${s.year} • $age tuổi",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.textPrimary,
-                            maxLines = 1
-                        )
-                        Text(
-                            "Dùng chung cho Tử vi, Bản đồ sao, Bát tự, Cung phi, Thần số học",
-                            fontSize = 11.sp,
-                            color = palette.textSecondary,
-                            maxLines = 2
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    GlassPillButton(
-                        onClick = { editing = true },
-                        accentColor = accentColor,
-                        palette = palette,
-                        style = GlassPillStyle.GLASS,
-                        cornerRadius = 14.dp,
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        modifier = Modifier.height(36.dp)
-                    ) {
-                        Text("Sửa", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
-                }
-            } else {
-                Text(
-                    "Ngày sinh & giới tính (dùng chung cho 5 thẻ tử vi)",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textSecondary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    ModernTextField(
-                        value = dayText,
-                        onValueChange = { dayText = it.filter { ch -> ch.isDigit() }.take(2); error = null },
-                        label = "Ngày",
-                        accentColor = accentColor,
-                        palette = palette,
-                        marqueeLabel = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernTextField(
-                        value = monthText,
-                        onValueChange = { monthText = it.filter { ch -> ch.isDigit() }.take(2); error = null },
-                        label = "Tháng",
-                        accentColor = accentColor,
-                        palette = palette,
-                        marqueeLabel = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernTextField(
-                        value = yearText,
-                        onValueChange = { yearText = it.filter { ch -> ch.isDigit() }.take(4); error = null },
-                        label = "Năm",
-                        accentColor = accentColor,
-                        palette = palette,
-                        marqueeLabel = true,
-                        modifier = Modifier.weight(1.3f)
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
-                        val isSel = gender == g
-                        GlassPillButton(
-                            onClick = { gender = g; error = null },
-                            accentColor = accentColor,
-                            palette = palette,
-                            style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-                            cornerRadius = 14.dp,
-                            contentPadding = PaddingValues(0.dp),
-                            labelTextStyle = false,
-                            modifier = Modifier.size(46.dp)
-                        ) {
-                            GenderSymbolIcon(
-                                gender = g,
-                                tint = if (isSel) palette.onAccentText else accentColor,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    GlassPillButton(
-                        onClick = { trySave() },
-                        accentColor = accentColor,
-                        palette = palette,
-                        style = GlassPillStyle.SOLID,
-                        cornerRadius = 16.dp,
-                        contentPadding = PaddingValues(horizontal = 22.dp),
-                        modifier = Modifier.height(46.dp)
-                    ) {
-                        Text("Lưu", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    }
-                }
-                if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-    }
-}

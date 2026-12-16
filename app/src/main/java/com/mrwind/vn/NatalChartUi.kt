@@ -644,7 +644,7 @@ private fun NatalProfileForm(
 ) {
     val sharedCtx = LocalContext.current
     val sharedBirth = remember { SharedBirthStore.load(sharedCtx) }
-    var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
+    var name by remember(initial) { mutableStateOf(initial?.name ?: sharedBirth?.firstName?.take(20) ?: "") }
     var dayText by remember(initial) { mutableStateOf(initial?.day?.toString() ?: sharedBirth?.day?.toString() ?: "") }
     var monthText by remember(initial) { mutableStateOf(initial?.month?.toString() ?: sharedBirth?.month?.toString() ?: "") }
     var yearText by remember(initial) { mutableStateOf(initial?.year?.toString() ?: sharedBirth?.year?.toString() ?: "") }

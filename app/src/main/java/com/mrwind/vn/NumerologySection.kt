@@ -85,9 +85,10 @@ internal fun NumerologySection(
     val tint = numTint(palette, accentColor)
 
     val saved = remember { AppPrefs.getNumerologyInput(context) }
-    var nameText by remember { mutableStateOf(saved[0]) }
-    // Chưa từng nhập ngày sinh ở đây thì lấy ngày sinh dùng chung (Tính năng > dòng ngày sinh)
-    val sharedBirth = remember { if (saved[1].isBlank() && saved[2].isBlank() && saved[3].isBlank()) SharedBirthStore.load(context) else null }
+    // Chưa từng nhập ở đây thì điền sẵn từ Cài đặt > Thông tin cá nhân (vẫn sửa được)
+    val personal = remember { SharedBirthStore.load(context) }
+    var nameText by remember { mutableStateOf(saved[0].ifBlank { personal?.nameFor(60) ?: "" }) }
+    val sharedBirth = remember { if (saved[1].isBlank() && saved[2].isBlank() && saved[3].isBlank()) personal else null }
     var dayText by remember { mutableStateOf(sharedBirth?.day?.toString() ?: saved[1]) }
     var monthText by remember { mutableStateOf(sharedBirth?.month?.toString() ?: saved[2]) }
     var yearText by remember { mutableStateOf(sharedBirth?.year?.toString() ?: saved[3]) }
