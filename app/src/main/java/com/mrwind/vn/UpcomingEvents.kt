@@ -20,7 +20,7 @@ data class UpcomingEvent(
  * Gom sự kiện rồi chọn [limit] sự kiện gần nhất (kể cả hôm nay):
  *   1) Sinh nhật + sự kiện riêng / nhắc giỗ (âm lịch)  -> AppPrefs
  *   2) Sự kiện nhập ở tab Lịch tháng                   -> ManualEventHelper
- *   3) TẤT CẢ lễ mặc định của app (Tết, Giáng sinh, 22/12...), luôn hiện, không phụ thuộc công tắc nhắc lễ
+ *   3) TẤT CẢ lễ mặc định của app (Tết, Giáng sinh, 22/12...) + Mùng 1 & Rằm hằng tháng, luôn hiện, không phụ thuộc công tắc nhắc lễ
  * Bỏ qua sự kiện nhập tay lặp HÀNG NGÀY (lúc nào cũng "hôm nay", chiếm chỗ vô ích).
  * ƯU TIÊN: sự kiện tự thêm (1, 2) trong vòng PRIORITY_DAYS (30) ngày tới luôn đứng trước lễ (3);
  * phần còn lại (sự kiện tự thêm xa hơn 30 ngày + lễ) xếp chung theo ngày gần nhất.
@@ -174,6 +174,27 @@ object UpcomingEvents {
             val name = SHORT_NAMES[h.id]
                 ?: if (h.calendarType == HolidayCalendarType.LUNAR) h.title.replace(Regex("\\s*\\(.*\\)\\s*$"), "") else h.title
             if (h.calendarType == HolidayCalendarType.LUNAR) addLunar(name, h) else addSolar(name, h.day, h.month)
+        }
+
+        // 3b) Mùng 1 & Rằm hằng tháng (Âm lịch): luôn hiện như lễ mặc định, không phụ thuộc công tắc nhắc lễ
+        for ((lunarDay, title) in listOf(1 to "Mùng 1 Âm lịch", 15 to "Rằm Âm lịch")) {
+            val c = today.clone() as Calendar
+            for (i in 0..31) {
+                val l = try {
+                    LunarCalendar.convertSolarToLunar(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR))
+                } catch (_: Exception) { null }
+                if (l != null && l.day == lunarDay) {
+                    out.add(
+                        UpcomingEvent(
+                            title,
+                            "${fmt(c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR))} · $lunarDay/${l.month} ÂL",
+                            i
+                        )
+                    )
+                    break
+                }
+                c.add(Calendar.DAY_OF_MONTH, 1)
+            }
         }
 
         return (userNear + out.sortedBy { it.daysLeft }).take(limit)
