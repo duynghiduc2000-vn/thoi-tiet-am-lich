@@ -1,36 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chip kính ĐẬM HƠN cho ngày hôm nay (Lịch 4x1): cùng chất kính nhưng thân đặc hơn, viền sáng hơn. KHÔNG nhuộm màu chủ đề.
-     Lớp: 1 thân kính trắng, 2 vệt sáng mép trên, 3 ánh sáng mép dưới, 4 viền ngoài, 5 ánh sáng mềm sát mép trong. Không nhuộm màu chủ đề.
-     Đậm / nhạt: sửa alpha lớp 1 (#58 / #38). Viền rõ hơn: tăng alpha lớp 4 (#8C). -->
+<!-- Chip hôm nay (Lịch 4x1 và 4x1 TT): kính TRONG nhưng vẫn tách khỏi nền widget ở MỌI mức "Rất trong → Rất đục" và cả khi Trong suốt.
+     Nền widget là kính tối (đen + một lớp trắng mỏng) nên chip dùng ánh sáng TRẮNG (thân sáng hơn nền widget + viền sáng + vệt sáng),
+     KHÔNG dùng lớp đen làm tối chip (sẽ chìm ở mức Đục / Rất đục). KHÔNG nhuộm màu chủ đề (loang màu nằm ở bg_w_cal4x1_today_tint).
+     Lớp: 1 thân kính trong, sáng hơn ở trên; 2 ánh sáng mềm sát mép trong; 3 viền ngoài; 4 vệt sáng chéo từ góc trên trái;
+     5 vệt sáng mép trên; 6 ánh sáng mép dưới.
+     Trong hơn: giảm alpha lớp 1 (#2A / #0E). Đặc hơn: tăng. Viền rõ hơn: tăng alpha lớp 3 (#C0). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Thân kính trong, sáng hơn ở trên -->
     <item>
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:endColor="#38FFFFFF" android:startColor="#58FFFFFF" />
+            <gradient android:angle="270" android:endColor="#0EFFFFFF" android:startColor="#2AFFFFFF" />
             <corners android:radius="16dp" />
         </shape>
     </item>
-    <item>
-        <shape android:shape="rectangle">
-            <gradient android:angle="270" android:centerColor="#00FFFFFF" android:centerY="0.18" android:endColor="#00FFFFFF" android:startColor="#66FFFFFF" />
-            <corners android:radius="16dp" />
-        </shape>
-    </item>
-    <item>
-        <shape android:shape="rectangle">
-            <gradient android:angle="90" android:centerColor="#00FFFFFF" android:centerY="0.14" android:endColor="#00FFFFFF" android:startColor="#40FFFFFF" />
-            <corners android:radius="16dp" />
-        </shape>
-    </item>
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="16dp" />
-            <stroke android:width="1dp" android:color="#8CFFFFFF" />
-        </shape>
-    </item>
+
+    <!-- 2. Ánh sáng mềm sát mép trong -->
     <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
         <shape android:shape="rectangle">
             <corners android:radius="15dp" />
-            <stroke android:width="1dp" android:color="#2EFFFFFF" />
+            <stroke android:width="2dp" android:color="#16FFFFFF" />
+        </shape>
+    </item>
+
+    <!-- 3. Viền ngoài -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="16dp" />
+            <stroke android:width="1dp" android:color="#C0FFFFFF" />
+        </shape>
+    </item>
+
+    <!-- 4. Vệt sáng chéo từ góc trên trái -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:centerColor="#00FFFFFF"
+                android:centerX="0.5"
+                android:endColor="#00FFFFFF"
+                android:startColor="#50FFFFFF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+
+    <!-- 5. Vệt sáng mép trên -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.16"
+                android:endColor="#00FFFFFF"
+                android:startColor="#70FFFFFF" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+
+    <!-- 6. Ánh sáng mép dưới -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="90"
+                android:centerColor="#00FFFFFF"
+                android:centerY="0.10"
+                android:endColor="#00FFFFFF"
+                android:startColor="#38FFFFFF" />
+            <corners android:radius="16dp" />
         </shape>
     </item>
 </layer-list>
