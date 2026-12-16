@@ -4412,8 +4412,6 @@ private fun MainBottomTabBar(
     var dragging by remember { mutableStateOf(false) }
     var userInteracted by remember { mutableStateOf(false) }
     var areaWidthPx by remember { mutableFloatStateOf(0f) }
-    // Tab đang hiện nhãn tên (khi nhấn giữ biểu tượng)
-    var labelIndex by remember { mutableStateOf<Int?>(null) }
     // Tab gần nhất lần rung gần đây khi kéo (để chỉ rung khi kéo sang tab khác)
     var lastTickIndex by remember { mutableStateOf(-1) }
     val tabWidthPx = if (areaWidthPx > 0f) areaWidthPx / tabs.size else 1f
@@ -4427,14 +4425,6 @@ private fun MainBottomTabBar(
 
     LaunchedEffect(selected, tabs.size) {
         if (!dragging) pos.animateTo(tabs.indexOf(selected).coerceAtLeast(0).toFloat(), snapSpec)
-    }
-
-    // Nhãn tên tự ẩn sau một lúc
-    LaunchedEffect(labelIndex) {
-        if (labelIndex != null) {
-            delay(1600L)
-            labelIndex = null
-        }
     }
 
     fun posFromX(x: Float): Float =
@@ -4473,16 +4463,10 @@ private fun MainBottomTabBar(
                     detectTapGestures(
                         onTap = { offset ->
                             val idx = (offset.x / tabWidthPx).toInt().coerceIn(0, lastIndex)
-                            labelIndex = null
                             userInteracted = true
                             tick()
                             scope.launch { pos.animateTo(idx.toFloat(), snapSpec) }
                             onSelect(tabs[idx])
-                        },
-                        onLongPress = { offset ->
-                            val idx = (offset.x / tabWidthPx).toInt().coerceIn(0, lastIndex)
-                            if (hapticEnabled) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            labelIndex = idx
                         }
                     )
                 }
@@ -4490,7 +4474,6 @@ private fun MainBottomTabBar(
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
                             dragging = true
-                            labelIndex = null
                             lastTickIndex = posFromX(offset.x).roundToInt()
                             tick()
                             scope.launch { pos.snapTo(posFromX(offset.x)) }
@@ -4530,7 +4513,7 @@ private fun MainBottomTabBar(
                     .border(0.8.dp, Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.55f), capsule)
             )
 
-            // Chỉ còn biểu tượng; nhấn giữ để xem tên tab
+            // Biểu tượng kèm tên tab
             Row(modifier = Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { i, tab ->
                     val prox = (1f - abs(pos.value - i)).coerceIn(0f, 1f)
@@ -4569,45 +4552,6 @@ private fun MainBottomTabBar(
                             softWrap = false,
                             overflow = TextOverflow.Clip,
                             modifier = Modifier.padding(top = 1.dp)
-                        )
-                    }
-                }
-            }
-
-            // Nhãn tên nổi phía trên tab khi nhấn giữ
-            val li = labelIndex
-            if (li != null) {
-                val gapPx = with(density) { 12.dp.roundToPx() }
-                Popup(
-                    popupPositionProvider = object : PopupPositionProvider {
-                        override fun calculatePosition(
-                            anchorBounds: IntRect,
-                            windowSize: IntSize,
-                            layoutDirection: LayoutDirection,
-                            popupContentSize: IntSize
-                        ): IntOffset {
-                            val cx = anchorBounds.left + ((li + 0.5f) * tabWidthPx).roundToInt()
-                            val x = (cx - popupContentSize.width / 2)
-                                .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                            val y = anchorBounds.top - popupContentSize.height - gapPx
-                            return IntOffset(x, y)
-                        }
-                    },
-                    properties = PopupProperties(focusable = false)
-                ) {
-                    LiquidGlassPopupSurface(
-                        palette = palette,
-                        cornerRadius = 18.dp,
-                        fillWidth = false,
-                        shadowElevation = 10.dp
-                    ) {
-                        Text(
-                            labelOf(tabs[li]),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.popupTextPrimary,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -13954,24 +13898,6 @@ fun ThoiTietAmLichApp() {
                                                     letterSpacing = 0.8.sp,
                                                     color = palette.textSecondary,
                                                     fontWeight = FontWeight.Bold
-                                                )
-                                                // Địa chỉ chi tiết (thôn, xã/phường...); dài quá thì chữ tự chạy
-                                                Text(
-                                                    AppPrefs.getLocationDetail(context, weather.locationName),
-                                                    fontSize = 11.sp,
-                                                    color = accentCompose,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    textAlign = TextAlign.End,
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .padding(start = 12.dp)
-                                                        .basicMarquee(
-                                                            iterations = Int.MAX_VALUE,
-                                                            initialDelayMillis = 1000,
-                                                            velocity = 28.dp
-                                                        )
                                                 )
                                             }
 
@@ -23547,6 +23473,7 @@ private fun CompactSegmentRow(
 }
 
 /** Thẻ "Hôm nay" ở Trang chủ gọn: thời tiết hiện tại, dự báo vài giờ tới và âm lịch. Chạm để cập nhật. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompactWeatherHero(
     weather: WeatherCache,
@@ -23558,44 +23485,53 @@ private fun CompactWeatherHero(
     val shape = RoundedCornerShape(30.dp)
     val panelBg = Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.38f)
     val ctx = LocalContext.current
-    // Mã thời tiết từng giờ lấy từ dự báo theo giờ đã lưu (cùng nguồn với 4 mốc giờ bên dưới)
-    val hours = remember(weather.hour1, weather.hour2, weather.hour3, weather.hour4, weather.lastUpdated) {
-        val codeByTime = mutableListOf<Pair<String, Int>>() // "yyyy-MM-ddTHH:mm" -> weather_code
+    // Dự báo 24 giờ liên tiếp: ô đầu là "Bây giờ" (giờ hiện tại), các ô sau là từng giờ kế tiếp.
+    // Lấy từ dự báo theo giờ đã lưu (cùng nguồn Open-Meteo, có sẵn nhiệt độ + mã thời tiết từng giờ).
+    val nowHourKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
+        .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
+        .format(Date())
+    val hours = remember(weather.lastUpdated, weather.currentTemp, weather.weatherCode, weather.hour1, nowHourKey) {
+        fun iconFor(code: Int, hour: Int): String {
+            val night = hour >= 18 || hour < 5
+            return when {
+                night && code == 0 -> "🌙"
+                night && (code == 1 || code == 2) -> "☁️"
+                else -> forecastEmojiForCode(code)
+            }
+        }
+        val nowHour = nowHourKey.substring(11, 13).toIntOrNull() ?: 12
+        val nowTemp = weather.currentTemp.replace("C", "").trim().ifEmpty { "--°" }
+        val out = mutableListOf(Triple("Bây giờ", iconFor(weather.weatherCode, nowHour), nowTemp))
         try {
             val arr = org.json.JSONArray(AppPrefs.getHourlyForecastJson(ctx))
             for (i in 0 until arr.length()) {
+                if (out.size >= 24) break
                 val o = arr.optJSONObject(i) ?: continue
-                codeByTime.add(o.optString("t", "") to o.optInt("code", weather.weatherCode))
+                val t = o.optString("t", "")
+                if (t.length < 16 || t <= nowHourKey) continue
+                val temp = o.optDouble("temp", Double.NaN)
+                out.add(
+                    Triple(
+                        t.substring(11, 16),
+                        iconFor(o.optInt("code", weather.weatherCode), t.substring(11, 13).toIntOrNull() ?: 12),
+                        if (temp.isNaN()) "--°" else "${temp.roundToInt()}°"
+                    )
+                )
             }
         } catch (_: Exception) {
         }
-        val nowKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
-            .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
-            .format(Date())
-        var cursor = codeByTime.indexOfFirst { it.first >= nowKey }.coerceAtLeast(0)
-        listOf(weather.hour1, weather.hour2, weather.hour3, weather.hour4).mapNotNull { raw ->
-            val t = raw.trim()
-            val sp = t.indexOf(' ')
-            if (t.isEmpty() || t.startsWith("--") || sp <= 0) {
-                null
-            } else {
-                val hhmm = t.substring(0, sp)
-                var found = (cursor until codeByTime.size).firstOrNull { codeByTime[it].first.endsWith(hhmm) }
-                if (found == null) found = codeByTime.indexOfFirst { it.first.endsWith(hhmm) }.takeIf { it >= 0 }
-                val code = if (found != null) {
-                    cursor = found + 1
-                    codeByTime[found].second
-                } else weather.weatherCode
-                val hour = hhmm.substringBefore(':').toIntOrNull() ?: 12
-                val night = hour >= 18 || hour < 5
-                val icon = when {
-                    night && (code == 0) -> "🌙"
-                    night && (code == 1 || code == 2) -> "☁️"
-                    else -> forecastEmojiForCode(code)
+        if (out.size <= 1) {
+            // Chưa có dự báo theo giờ đã lưu: dùng tạm 4 mốc cũ (cách nhau 2 giờ)
+            listOf(weather.hour1, weather.hour2, weather.hour3, weather.hour4).forEach { raw ->
+                val t = raw.trim()
+                val sp = t.indexOf(' ')
+                if (t.isNotEmpty() && !t.startsWith("--") && sp > 0) {
+                    val hhmm = t.substring(0, sp)
+                    out.add(Triple(hhmm, iconFor(weather.weatherCode, hhmm.substringBefore(':').toIntOrNull() ?: 12), t.substring(sp + 1).trim()))
                 }
-                Triple(hhmm, icon, t.substring(sp + 1).trim())
             }
         }
+        out.toList()
     }
     Surface(
         shape = shape,
@@ -23608,13 +23544,23 @@ private fun CompactWeatherHero(
             .clickable(enabled = !syncing) { onRefresh() }
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+            // Địa chỉ chi tiết (thôn, xã/phường...) nếu có, không thì tên ngắn; dài quá thì chữ tự chạy ngang
             Text(
-                "📍 ${weather.locationName}",
+                "📍 ${AppPrefs.getLocationDetail(ctx, weather.locationName)}",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipToBounds()
+                    .basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        initialDelayMillis = 1000,
+                        velocity = 28.dp
+                    )
             )
             Spacer(modifier = Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -23645,20 +23591,33 @@ private fun CompactWeatherHero(
             }
             if (hours.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                // Kéo ngang để xem đủ 24 giờ; mặc định thấy 5 ô liên tiếp, ô đầu là "Bây giờ"
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(panelBg)
                         .padding(vertical = 7.dp)
                 ) {
-                    hours.forEach { (time, icon, temp) ->
-                        // 3 hàng: giờ / icon thời tiết / nhiệt độ
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(time, fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
-                            Text(icon, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1)
-                            Text(temp, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
+                    val itemW = maxWidth / minOf(5, hours.size)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        hours.forEachIndexed { idx, (time, icon, temp) ->
+                            // 3 hàng: giờ / icon thời tiết / nhiệt độ
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.width(itemW)
+                            ) {
+                                Text(
+                                    time,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (idx == 0) accentColor else palette.textSecondary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(icon, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1)
+                                Text(temp, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
+                            }
                         }
                     }
                 }
