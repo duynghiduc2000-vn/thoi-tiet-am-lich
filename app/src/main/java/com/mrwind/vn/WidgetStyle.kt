@@ -58,7 +58,7 @@ enum class WidgetStyle(
     MR_WIND("Mr.Wind", "Kính trong 4x2: giờ serif đậm, chip âm lịch và nhiệt độ theo màu chủ đề, 7 ngày", MrWindWidget::class.java, 176),
     HPBD("HPBD", "Kính 4x2: ngày sinh nhật chúc mừng theo Thông tin cá nhân, ngày thường là câu Daily Quote, đếm ngược sinh nhật", HpbdWidget::class.java, 176),
     CAL_4X1("4x1", "Lịch 4x1: 7 chip kính CN → T.7, chip hôm nay đậm hơn, thứ, ngày dương, ngày âm (mùng 1 / rằm màu vàng)", Cal4x1Widget::class.java, 76),
-    CAL_4X1_TT("4x1 TT", "4x1 TT: dự báo thời tiết 7 ngày CN → T.7: thứ, icon, nhiệt độ cao / thấp, % mưa; chip hôm nay đậm hơn", Cal4x1TtWidget::class.java, 76),
+    CAL_4X1_TT("4x1 TT", "4x1 TT: dự báo thời tiết 7 ngày từ hôm nay: thứ, icon, nhiệt độ cao / thấp, % mưa; chip hôm nay đậm hơn", Cal4x1TtWidget::class.java, 76),
     QUOTE_4X1("Quote 4x1", "Quote 4x1: chip kính câu Daily Quote của ngày, kèm dòng ngày dương + âm", Quote4x1Widget::class.java, 76),
     CLOCK_2X1("Đồng hồ 2x1", "Đồng hồ 2x1: chỉ có giờ trên nền kính", Clock2x1Widget::class.java, 76),
     LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),

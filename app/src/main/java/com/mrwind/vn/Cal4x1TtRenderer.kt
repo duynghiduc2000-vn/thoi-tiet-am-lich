@@ -11,8 +11,8 @@ import java.util.Calendar
 import java.util.TimeZone
 
 // =====================================================================================
-// Kiểu "4x1 TT" (khung 4x1): dự báo thời tiết của tuần hiện tại CN..T.7, chỉ chip hôm nay có nền kính.
-// Mỗi cột: thứ / icon / nhiệt độ cao (màu chủ đề) / thấp / % mưa. Ngày đã qua trong tuần hiện dấu "–".
+// Kiểu "4x1 TT" (khung 4x1): dự báo thời tiết 7 ngày tính từ HÔM NAY; chip hôm nay đứng đầu, có nền kính.
+// Mỗi cột: thứ / icon / nhiệt độ cao (màu chủ đề) / thấp / % mưa. Ngày chưa có dữ liệu hiện dấu "–".
 // Nền / Trong suốt / độ trong nền: như các kiểu kính khác. Trong suốt + "Chữ tối" thì chữ đổi sang tối.
 // Chỉ dùng dữ liệu có sẵn (WidgetSnapshot + AppPrefs.getNextSevenDaysForecast).
 // =====================================================================================
@@ -72,11 +72,8 @@ object Cal4x1TtRenderer : StyleRenderer {
 
         val today = trueCalendar(VN_TZ)
 
-        // Hiển thị tuần CN..T.7 chứa hôm nay (CN là ngày đầu tuần).
-        // Các ngày đã qua trong tuần không có dự báo nên chỉ hiện dấu "–".
-        val todayDow = today.get(Calendar.DAY_OF_WEEK) - 1 // 0 = CN
-        val first = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -todayDow) }
-        val todayIdx = todayDow
+        // 7 ngày liên tiếp bắt đầu từ hôm nay: cột 0 luôn là hôm nay
+        val todayIdx = 0
 
         // Dự báo đã lưu dạng "dd/MM|icon|cao", tra theo ngày để khớp đúng cột trong tuần
         val saved = try { AppPrefs.getNextSevenDaysForecast(context) } catch (_: Exception) { emptyList() }
@@ -90,7 +87,7 @@ object Cal4x1TtRenderer : StyleRenderer {
         }
 
         for (i in 0..6) {
-            val c = (first.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, i) }
+            val c = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, i) }
             val dow = c.get(Calendar.DAY_OF_WEEK) - 1
             val isSunday = dow == 0
 
@@ -110,26 +107,23 @@ object Cal4x1TtRenderer : StyleRenderer {
             views.setTextColor(topIds[i], if (isSunday) accent else primary)
 
             // Giữa: icon thời tiết (hôm nay theo thời tiết hiện tại, các ngày sau theo dự báo đã lưu)
-            val isPast = i < todayIdx
-            val parts = if (i <= todayIdx) null
+            val parts = if (i == todayIdx) null
             else forecastByDate[(c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)]
-            val icon = if (isPast) "–"
-            else parts?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: d.emoji
+            val icon = if (i == todayIdx) d.emoji
+            else parts?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() } ?: "–"
             // Thu nhỏ thứ / icon / nhiệt độ một chút để thêm dòng % mưa
             views.setTextViewTextSize(topIds[i], TypedValue.COMPLEX_UNIT_DIP, 8f)
             views.setTextViewTextSize(botIds[i], TypedValue.COMPLEX_UNIT_DIP, 9.5f)
             setMidSize(views, midIds[i], 14.5f)
             views.setTextViewText(midIds[i], icon)
-            views.setTextColor(midIds[i], if (isPast) secondary else primary)
+            views.setTextColor(midIds[i], primary)
 
-            // Dưới: nhiệt độ "cao/thấp" kiểu 33°/21° (cao màu chủ đề, thấp màu phụ). Ngày đã qua / chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
+            // Dưới: nhiệt độ "cao/thấp" kiểu 33°/21° (cao màu chủ đề, thấp màu phụ). Chưa có dữ liệu thì để trống nhưng vẫn giữ chỗ.
             val hiRaw = when {
-                isPast -> ""
                 i == todayIdx -> d.maxTemp.trim()
                 else -> parts?.getOrNull(2)?.trim().orEmpty()
             }
             val loRaw = when {
-                isPast -> ""
                 i == todayIdx -> d.minTemp.trim()
                 else -> parts?.getOrNull(3)?.trim().orEmpty()
             }
@@ -157,7 +151,6 @@ object Cal4x1TtRenderer : StyleRenderer {
 
             // Dòng cuối: xác suất mưa. Không có dữ liệu thì ẩn (INVISIBLE) nhưng vẫn giữ chỗ để chip không co lại.
             val rain = when {
-                isPast -> -1
                 i == todayIdx -> AppPrefs.getTodayRainChance(context)
                 else -> parts?.getOrNull(4)?.trim()?.toIntOrNull() ?: -1
             }
