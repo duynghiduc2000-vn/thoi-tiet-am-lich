@@ -23746,7 +23746,7 @@ private fun CompactSegmentRow(
     }
 }
 
-/** Thẻ "Hôm nay" ở Trang chủ gọn: thời tiết hiện tại, dự báo vài giờ tới và âm lịch. Chạm để cập nhật. */
+/** Thẻ "Hôm nay" ở Trang chủ gọn: thời tiết hiện tại, dự báo vài giờ tới và âm lịch. Chỉ chip "Lúc HH:mm" mới cập nhật. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompactWeatherHero(
@@ -23757,7 +23757,6 @@ private fun CompactWeatherHero(
     onRefresh: () -> Unit
 ) {
     val shape = RoundedCornerShape(30.dp)
-    val panelBg = Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.38f)
     val ctx = LocalContext.current
     // Dự báo 24 giờ liên tiếp: ô đầu là "Bây giờ" (giờ hiện tại), các ô sau là từng giờ kế tiếp.
     // Lấy từ dự báo theo giờ đã lưu (cùng nguồn Open-Meteo, có sẵn nhiệt độ + mã thời tiết từng giờ).
@@ -23815,7 +23814,6 @@ private fun CompactWeatherHero(
             .fillMaxWidth()
             .glassHeaderSurface(palette, accentColor, false, shape)
             .clip(shape)
-            .clickable(enabled = !syncing) { onRefresh() }
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)) {
             // Địa chỉ chi tiết (thôn, xã/phường...) nếu có, không thì tên ngắn; dài quá thì chữ tự chạy ngang
@@ -23858,10 +23856,20 @@ private fun CompactWeatherHero(
                 Text(forecastEmojiForCode(weather.weatherCode), fontSize = 36.sp)
             }
             Spacer(modifier = Modifier.height(5.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactInfoPill("↑ ${weather.maxTemp}  ↓ ${weather.minTemp}", true, accentColor, palette)
-                CompactInfoPill("💧 ${weather.humidity}", false, accentColor, palette)
-                CompactInfoPill("🌬️ ${weather.windSpeed}", false, accentColor, palette)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                CompactInfoPill("↑ ${weather.maxTemp}  ↓ ${weather.minTemp}", true, accentColor, palette, Modifier.weight(1f))
+                CompactInfoPill("💧 ${weather.humidity}", false, accentColor, palette, Modifier.weight(1f))
+                CompactInfoPill("🌬️ ${weather.windSpeed}", false, accentColor, palette, Modifier.weight(1f))
+                CompactRefreshChip(
+                    modifier = Modifier.weight(1f),
+                    timeText = weather.lastUpdated.takeIf { it > 0L }
+                        ?.let { "Lúc " + SimpleDateFormat("HH:mm", Locale.US).format(Date(it)) }
+                        ?: "Cập nhật",
+                    syncing = syncing,
+                    accentColor = accentColor,
+                    palette = palette,
+                    onClick = onRefresh
+                )
             }
             if (hours.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(7.dp))
@@ -23869,8 +23877,7 @@ private fun CompactWeatherHero(
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(panelBg)
+                        .glassSurface(palette, accentColor, 16.dp)
                         .padding(vertical = 5.dp)
                 ) {
                     val itemW = maxWidth / minOf(5, hours.size)
@@ -23896,39 +23903,88 @@ private fun CompactWeatherHero(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                if (syncing) "Đang tải..." else
-                    (weather.lastUpdated.takeIf { it > 0L }
-                        ?.let { "Cập nhật lúc " + SimpleDateFormat("HH:mm", Locale.US).format(Date(it)) + " • chạm để làm mới" }
-                        ?: "Chạm để cập nhật"),
-                fontSize = 10.sp,
-                color = palette.textSecondary,
-                maxLines = 1,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
 
+/** Chữ 1 dòng, tự thu nhỏ nhẹ nếu chip quá chật (máy nhỏ / chữ hệ thống lớn). */
 @Composable
-private fun CompactInfoPill(text: String, highlight: Boolean, accentColor: Color, palette: AdaptivePalette) {
+private fun ChipShrinkText(text: String, baseSp: Float, weight: FontWeight, color: Color, modifier: Modifier = Modifier) {
+    var scale by remember(text) { mutableStateOf(1f) }
     Text(
         text,
-        fontSize = 11.sp,
-        fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
-        color = if (highlight) accentColor else palette.textPrimary,
+        fontSize = (baseSp * scale).sp,
+        fontWeight = weight,
+        color = color,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (highlight) accentColor.copy(alpha = 0.15f)
-                else Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.4f)
-            )
-            .padding(horizontal = 9.dp, vertical = 4.dp)
+        textAlign = TextAlign.Center,
+        onTextLayout = { if (it.didOverflowWidth && scale > 0.6f) scale *= 0.94f },
+        modifier = modifier
     )
+}
+
+@Composable
+private fun CompactInfoPill(
+    text: String,
+    highlight: Boolean,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .glassSurface(palette, accentColor, 50.dp)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+    ) {
+        ChipShrinkText(
+            text,
+            11f,
+            if (highlight) FontWeight.Bold else FontWeight.Medium,
+            if (highlight) accentColor else palette.textPrimary
+        )
+    }
+}
+
+/** Chip cập nhật dạng kính: icon xoay khi đang tải + "Lúc HH:mm". Chỉ chip này mới kích hoạt cập nhật thời tiết. */
+@Composable
+private fun CompactRefreshChip(
+    modifier: Modifier = Modifier,
+    timeText: String,
+    syncing: Boolean,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onClick: () -> Unit
+) {
+    val spin = rememberInfiniteTransition(label = "refresh_chip_spin")
+    val angle by spin.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(900, easing = LinearEasing)
+        ),
+        label = "refresh_chip_angle"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .glassSurface(palette, accentColor, 50.dp)
+            .clickable(enabled = !syncing, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = Icons.Filled.Refresh,
+            contentDescription = "Cập nhật thời tiết",
+            tint = accentColor,
+            modifier = Modifier
+                .size(13.dp)
+                .rotate(if (syncing) angle else 0f)
+        )
+        Spacer(Modifier.width(4.dp))
+        ChipShrinkText(timeText, 11f, FontWeight.Medium, palette.textPrimary)
+    }
 }
 
 
