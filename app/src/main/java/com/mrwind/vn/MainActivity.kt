@@ -13780,6 +13780,7 @@ fun ThoiTietAmLichApp() {
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalLockSectionHeader provides (compactUi && toolSubPage != null)) {
                     LazyColumn(
                         state = mainListState,
                         modifier = Modifier
@@ -16974,6 +16975,7 @@ fun ThoiTietAmLichApp() {
                             }
                         }
                         }
+                    }
                     }
                 
                         // Điểm gốc của hiệu ứng = vị trí nút kính lúp (tính theo bề rộng thẻ)
@@ -21996,6 +21998,7 @@ private fun CompactDualCard(
         label = "compact_chevron_rotation"
     )
 
+    val headerLocked = LocalLockSectionHeader.current
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
@@ -22008,7 +22011,7 @@ private fun CompactDualCard(
                 scaleY = cardScale
             }
             .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(20.dp))
-            .clickable(onClick = onToggle)
+            .clickable(enabled = !headerLocked, onClick = onToggle)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -22067,13 +22070,15 @@ private fun CompactDualCard(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    tint = if (expanded) accentColor else palette.textSecondary,
-                    modifier = Modifier.rotate(chevronAngle)
-                )
+                if (!headerLocked) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = if (expanded) accentColor else palette.textSecondary,
+                        modifier = Modifier.rotate(chevronAngle)
+                    )
+                }
             }
         }
     }
@@ -22191,6 +22196,9 @@ internal fun StaticSectionCard(
     }
 }
 
+/** true: đang ở trang phụ của một tính năng (Giao diện gọn): thẻ tên không gập được, không có mũi tên. */
+internal val LocalLockSectionHeader = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 internal fun CollapsibleSectionCard(
     title: String,
@@ -22203,6 +22211,7 @@ internal fun CollapsibleSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val headerLocked = LocalLockSectionHeader.current
     val cardScale = rememberCardBounceScale(
         bounceEnabled = bounceEnabled,
         pulseKey = expanded,
@@ -22231,7 +22240,7 @@ internal fun CollapsibleSectionCard(
                 .fillMaxWidth()
                 .height(60.dp)
                 .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(20.dp))
-                .clickable(onClick = onToggle)
+                .clickable(enabled = !headerLocked, onClick = onToggle)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -22291,14 +22300,16 @@ internal fun CollapsibleSectionCard(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(4.dp))
+                        if (!headerLocked) Spacer(modifier = Modifier.width(4.dp))
                     }
-                    Icon(
-                        imageVector = Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        tint = if (expanded) accentColor else palette.textSecondary,
-                        modifier = Modifier.rotate(chevronAngle)
-                    )
+                    if (!headerLocked) {
+                        Icon(
+                            imageVector = Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = if (expanded) accentColor else palette.textSecondary,
+                            modifier = Modifier.rotate(chevronAngle)
+                        )
+                    }
                 }
             }
         }
