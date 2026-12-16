@@ -23803,11 +23803,11 @@ private fun CompactWeatherHero(
             .clip(shape)
             .clickable(enabled = !syncing) { onRefresh() }
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)) {
             // Địa chỉ chi tiết (thôn, xã/phường...) nếu có, không thì tên ngắn; dài quá thì chữ tự chạy ngang
             Text(
                 "📍 ${AppPrefs.getLocationDetail(ctx, weather.locationName)}",
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
                 maxLines = 1,
@@ -23822,42 +23822,42 @@ private fun CompactWeatherHero(
                         velocity = 28.dp
                     )
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(0.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         weather.currentTemp,
-                        fontSize = 42.sp,
-                        lineHeight = 46.sp,
+                        fontSize = 34.sp,
+                        lineHeight = 38.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = palette.textPrimary,
                         maxLines = 1
                     )
                     Text(
                         weather.description,
-                        fontSize = 14.sp,
+                        fontSize = 12.5.sp,
                         color = palette.textPrimary.copy(alpha = 0.85f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(forecastEmojiForCode(weather.weatherCode), fontSize = 44.sp)
+                Text(forecastEmojiForCode(weather.weatherCode), fontSize = 36.sp)
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(modifier = Modifier.height(5.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CompactInfoPill("↑ ${weather.maxTemp}  ↓ ${weather.minTemp}", true, accentColor, palette)
                 CompactInfoPill("💧 ${weather.humidity}", false, accentColor, palette)
                 CompactInfoPill("🌬️ ${weather.windSpeed}", false, accentColor, palette)
             }
             if (hours.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(7.dp))
                 // Kéo ngang để xem đủ 24 giờ; mặc định thấy 5 ô liên tiếp, ô đầu là "Bây giờ"
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(panelBg)
-                        .padding(vertical = 7.dp)
+                        .padding(vertical = 5.dp)
                 ) {
                     val itemW = maxWidth / minOf(5, hours.size)
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -23869,26 +23869,26 @@ private fun CompactWeatherHero(
                             ) {
                                 Text(
                                     time,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
                                     color = if (idx == 0) accentColor else palette.textSecondary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
-                                Text(icon, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1)
-                                Text(temp, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
+                                Text(icon, fontSize = 15.sp, lineHeight = 19.sp, maxLines = 1)
+                                Text(temp, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
                             }
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 if (syncing) "Đang tải..." else
                     (weather.lastUpdated.takeIf { it > 0L }
                         ?.let { "Cập nhật lúc " + SimpleDateFormat("HH:mm", Locale.US).format(Date(it)) + " • chạm để làm mới" }
                         ?: "Chạm để cập nhật"),
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = palette.textSecondary,
                 maxLines = 1,
                 textAlign = TextAlign.End,
@@ -23902,7 +23902,7 @@ private fun CompactWeatherHero(
 private fun CompactInfoPill(text: String, highlight: Boolean, accentColor: Color, palette: AdaptivePalette) {
     Text(
         text,
-        fontSize = 12.sp,
+        fontSize = 11.sp,
         fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
         color = if (highlight) accentColor else palette.textPrimary,
         maxLines = 1,
@@ -23913,7 +23913,7 @@ private fun CompactInfoPill(text: String, highlight: Boolean, accentColor: Color
                 if (highlight) accentColor.copy(alpha = 0.15f)
                 else Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.4f)
             )
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
     )
 }
 
