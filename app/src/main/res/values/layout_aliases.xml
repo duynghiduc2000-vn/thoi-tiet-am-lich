@@ -119,10 +119,6 @@
     <item name="widget_window_g1" type="layout">@layout/widget_window</item>
     <item name="widget_window_g3" type="layout">@layout/widget_window</item>
     <item name="widget_window_g4" type="layout">@layout/widget_window</item>
-    <item name="widget_vietnam_g0" type="layout">@layout/widget_vietnam</item>
-    <item name="widget_vietnam_g1" type="layout">@layout/widget_vietnam</item>
-    <item name="widget_vietnam_g3" type="layout">@layout/widget_vietnam</item>
-    <item name="widget_vietnam_g4" type="layout">@layout/widget_vietnam</item>
     <item name="widget_vietnam2_g0" type="layout">@layout/widget_vietnam2</item>
     <item name="widget_vietnam2_g1" type="layout">@layout/widget_vietnam2</item>
     <item name="widget_vietnam2_g3" type="layout">@layout/widget_vietnam2</item>
