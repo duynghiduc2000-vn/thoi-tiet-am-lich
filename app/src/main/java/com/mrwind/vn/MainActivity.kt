@@ -3616,6 +3616,13 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
 private val COMPACT_MAIN_TABS = listOf(MainTab.WEATHER, MainTab.MONTH_GRID, MainTab.CALENDAR, MainTab.SETTINGS)
 private val COMPACT_UTIL_GROUP = listOf(MainTab.CALENDAR, MainTab.REMINDERS, MainTab.JOURNAL)
 
+/** Giao diện gọn: các thẻ ở trang Tính năng mở thành "trang phụ" (chỉ hiện thẻ đó + nút quay lại). */
+private val TOOL_SUBPAGE_SECTIONS = setOf(
+    ExpandableSection.LUNAR_LOOKUP, ExpandableSection.AGE_CALC, ExpandableSection.TUVI_CANCHI,
+    ExpandableSection.TAROT, ExpandableSection.NATAL_CHART, ExpandableSection.BAT_TU,
+    ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY
+)
+
 /** Thứ tự các mục (key trong LazyColumn) của từng tab — dùng để cuộn tới đúng vị trí khi tìm kiếm. */
 private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
     MainTab.WEATHER to listOf("top_bento_editorial"),
@@ -7504,10 +7511,11 @@ private fun TuViCanChiSection(
 ) {
     val context = LocalContext.current
     var birth by remember { mutableStateOf(TuViCanChiStore.load(context)) }
-    var dayText by remember { mutableStateOf("") }
-    var monthText by remember { mutableStateOf("") }
-    var yearText by remember { mutableStateOf("") }
-    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
+    val sharedBirth = remember { SharedBirthStore.load(context) }
+    var dayText by remember { mutableStateOf(sharedBirth?.day?.toString() ?: "") }
+    var monthText by remember { mutableStateOf(sharedBirth?.month?.toString() ?: "") }
+    var yearText by remember { mutableStateOf(sharedBirth?.year?.toString() ?: "") }
+    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(sharedBirth?.let { if (it.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE }) }
     var formError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var isSavingCard by remember { mutableStateOf(false) }
@@ -8457,15 +8465,16 @@ private fun BatTuSection(
     var loadingMs by remember { mutableStateOf(3000L) }
 
     var nameText by remember { mutableStateOf("") }
-    var dayText by remember { mutableStateOf("") }
-    var monthText by remember { mutableStateOf("") }
-    var yearText by remember { mutableStateOf("") }
+    val sharedBirth = remember { SharedBirthStore.load(context) }
+    var dayText by remember { mutableStateOf(sharedBirth?.day?.toString() ?: "") }
+    var monthText by remember { mutableStateOf(sharedBirth?.month?.toString() ?: "") }
+    var yearText by remember { mutableStateOf(sharedBirth?.year?.toString() ?: "") }
     var hourText by remember { mutableStateOf("") }
     var minuteText by remember { mutableStateOf("") }
     var unknownHour by remember { mutableStateOf(false) }
     var isLunarInput by remember { mutableStateOf(false) }
     var leapMonth by remember { mutableStateOf(false) }
-    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
+    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(sharedBirth?.let { if (it.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE }) }
     var showAdvanced by remember { mutableStateOf(false) }
     var lateTy by remember { mutableStateOf(true) }
     var trueSolar by remember { mutableStateOf(false) }
@@ -9949,12 +9958,13 @@ private fun CungPhiSection(
     var loadingMs by remember { mutableStateOf(3000L) }
 
     var nameText by remember { mutableStateOf("") }
-    var dayText by remember { mutableStateOf("") }
-    var monthText by remember { mutableStateOf("") }
-    var yearText by remember { mutableStateOf("") }
+    val sharedBirth = remember { SharedBirthStore.load(context) }
+    var dayText by remember { mutableStateOf(sharedBirth?.day?.toString() ?: "") }
+    var monthText by remember { mutableStateOf(sharedBirth?.month?.toString() ?: "") }
+    var yearText by remember { mutableStateOf(sharedBirth?.year?.toString() ?: "") }
     var isLunarInput by remember { mutableStateOf(false) }
     var leapMonth by remember { mutableStateOf(false) }
-    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(null) }
+    var genderChoice by remember { mutableStateOf<AuspiciousGender?>(sharedBirth?.let { if (it.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE }) }
     var withPartner by remember { mutableStateOf(false) }
     var pDayText by remember { mutableStateOf("") }
     var pMonthText by remember { mutableStateOf("") }
@@ -11831,11 +11841,11 @@ fun ThoiTietAmLichApp() {
             mainListState.scrollToItem(0)
         }
     }
-    // Giao diện gọn: vào Trang chủ > Hôm nay thì mở sẵn thẻ "Hôm nay cần biết"
-    LaunchedEffect(contentTab, compactUi, homeSub) {
-        if (compactUi && contentTab == MainTab.WEATHER && homeSub == 0 && pendingSearchTarget == null) {
-            expandedSection = ExpandableSection.TODAY_INFO
-        }
+    // Giao diện gọn: thẻ Tính năng đang mở = đang ở "trang phụ" của thẻ đó
+    val toolSubPage: ExpandableSection? =
+        if (compactUi && contentTab == MainTab.CALENDAR) expandedSection?.takeIf { it in TOOL_SUBPAGE_SECTIONS } else null
+    LaunchedEffect(toolSubPage) {
+        if (toolSubPage != null) mainListState.scrollToItem(0)
     }
     LaunchedEffect(pendingSearchTarget) {
         val t = pendingSearchTarget ?: return@LaunchedEffect
@@ -11853,7 +11863,13 @@ fun ThoiTietAmLichApp() {
         if (t.section == ExpandableSection.TUVI_CANCHI) recordBadgeProgress(BadgeTrack.TUVI)
         delay(160)
         val idx = (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0) +
-            (if (compactUi && t.tab in COMPACT_UTIL_GROUP) 1 else 0) // +1: hàng chuyển trang Tính năng/Nhắc nhở/Nhật kí
+            (when {
+                !compactUi -> 0
+                t.tab == MainTab.CALENDAR ->
+                    if (t.section?.let { it in TOOL_SUBPAGE_SECTIONS } == true) 0 else 2 // trang phụ: không có hàng đầu; còn lại: hàng chuyển trang + thanh ngày sinh
+                t.tab in COMPACT_UTIL_GROUP -> 1
+                else -> 0
+            })
         mainListState.animateScrollToItem(idx)
         if (t.widgetStyle != null) {
             // Khung "Xem trước widget" nằm sâu trong một mục của danh sách: kéo nó (hàng chip ở đầu khung) vào màn hình
@@ -13688,14 +13704,29 @@ fun ThoiTietAmLichApp() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (compactUi && contentTab in COMPACT_UTIL_GROUP) {
-                            item(key = "compact_util_segment") {
-                                CompactSegmentRow(
-                                    labels = listOf("Tính năng", "Nhắc nhở", "Nhật kí"),
-                                    selectedIndex = COMPACT_UTIL_GROUP.indexOf(selectedMainTab).coerceAtLeast(0),
-                                    onSelect = { selectedMainTab = COMPACT_UTIL_GROUP[it] },
-                                    accentColor = accentCompose,
-                                    palette = palette
-                                )
+                            if (toolSubPage != null) {
+                                item(key = "compact_sub_back") {
+                                    CompactSubPageBack(
+                                        onBack = { expandedSection = null },
+                                        accentColor = accentCompose,
+                                        palette = palette
+                                    )
+                                }
+                            } else {
+                                item(key = "compact_util_segment") {
+                                    CompactSegmentRow(
+                                        labels = listOf("Tính năng", "Nhắc nhở", "Nhật kí"),
+                                        selectedIndex = COMPACT_UTIL_GROUP.indexOf(selectedMainTab).coerceAtLeast(0),
+                                        onSelect = { selectedMainTab = COMPACT_UTIL_GROUP[it] },
+                                        accentColor = accentCompose,
+                                        palette = palette
+                                    )
+                                }
+                                if (contentTab == MainTab.CALENDAR) {
+                                    item(key = "compact_shared_birth") {
+                                        SharedBirthBar(accentColor = accentCompose, palette = palette)
+                                    }
+                                }
                             }
                         }
                         if (contentTab == MainTab.WEATHER) {
@@ -13750,7 +13781,8 @@ fun ThoiTietAmLichApp() {
                                         if (homeSub == 0) {
                                             CompactWeatherHero(
                                                 weather = weather,
-                                                lunarLine = todayCardData.lunarLine,
+                                                lunarDate = lunarInsight.lunarDateLabel,
+                                                dayStatus = lunarInsight.auspiciousStatus,
                                                 syncing = isSyncing,
                                                 accentColor = accentCompose,
                                                 palette = palette,
@@ -13985,7 +14017,7 @@ fun ThoiTietAmLichApp() {
 
                                     if (!compactUi || homeSub == 0) {
                                     CollapsibleSectionCard(
-                                        title = "Hôm nay cần biết và Bản tin sáng",
+                                        title = if (compactUi) "Bản tin hôm nay" else "Hôm nay cần biết và Bản tin sáng",
                                         badgeText = lunarInsight.auspiciousStatus,
                                         accentColor = accentCompose,
                                         palette = palette,
@@ -15283,7 +15315,7 @@ fun ThoiTietAmLichApp() {
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                CompactDualCard(
+                                if (toolSubPage == null || toolSubPage == ExpandableSection.LUNAR_LOOKUP) CompactDualCard(
                                         title = "Tra cứu ngày",
                                         badgeText = "${lunarHistory.size} lưu",
                                         accentColor = accentCompose,
@@ -15614,7 +15646,7 @@ fun ThoiTietAmLichApp() {
                                     }
                                 }
 
-                                CompactDualCard(
+                                if (toolSubPage == null || toolSubPage == ExpandableSection.AGE_CALC) CompactDualCard(
                                         title = "Tính tuổi",
                                         badgeText = "${ageHistory.size} lưu",
                                         accentColor = accentCompose,
@@ -15878,7 +15910,7 @@ fun ThoiTietAmLichApp() {
 
 
                         if (contentTab == MainTab.CALENDAR) {
-                        item(key = "tuvi_canchi_section") {
+                        if (toolSubPage == null || toolSubPage == ExpandableSection.TUVI_CANCHI) item(key = "tuvi_canchi_section") {
                             TuViCanChiSection(
                                 expanded = expandedSection == ExpandableSection.TUVI_CANCHI,
                                 onToggle = {
@@ -15892,7 +15924,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        item(key = "tarot_section") {
+                        if (toolSubPage == null || toolSubPage == ExpandableSection.TAROT) item(key = "tarot_section") {
                             TarotSection(
                                 expanded = expandedSection == ExpandableSection.TAROT,
                                 onToggle = { toggleSection(ExpandableSection.TAROT) },
@@ -15901,7 +15933,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        item(key = "natal_chart_section") {
+                        if (toolSubPage == null || toolSubPage == ExpandableSection.NATAL_CHART) item(key = "natal_chart_section") {
                             NatalChartSection(
                                 expanded = expandedSection == ExpandableSection.NATAL_CHART,
                                 onToggle = { toggleSection(ExpandableSection.NATAL_CHART) },
@@ -15910,7 +15942,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        item(key = "bat_tu_section") {
+                        if (toolSubPage == null || toolSubPage == ExpandableSection.BAT_TU) item(key = "bat_tu_section") {
                             BatTuSection(
                                 expanded = expandedSection == ExpandableSection.BAT_TU,
                                 onToggle = { toggleSection(ExpandableSection.BAT_TU) },
@@ -15919,7 +15951,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        item(key = "cung_phi_section") {
+                        if (toolSubPage == null || toolSubPage == ExpandableSection.CUNG_PHI) item(key = "cung_phi_section") {
                             CungPhiSection(
                                 expanded = expandedSection == ExpandableSection.CUNG_PHI,
                                 onToggle = { toggleSection(ExpandableSection.CUNG_PHI) },
@@ -15928,7 +15960,7 @@ fun ThoiTietAmLichApp() {
                                 bounceEnabled = cardBounceEnabled
                             )
                         }
-                        item(key = "numerology_section") {
+                        if (toolSubPage == null || toolSubPage == ExpandableSection.NUMEROLOGY) item(key = "numerology_section") {
                             NumerologySection(
                                 expanded = expandedSection == ExpandableSection.NUMEROLOGY,
                                 onToggle = { toggleSection(ExpandableSection.NUMEROLOGY) },
@@ -23135,17 +23167,24 @@ private fun CompactSegmentRow(
     }
 }
 
-/** Thẻ tóm tắt hôm nay ở Trang chủ gọn: thời tiết hiện tại + âm lịch. Chạm để cập nhật thời tiết. */
+/** Thẻ "Hôm nay" ở Trang chủ gọn: thời tiết hiện tại, dự báo vài giờ tới và âm lịch. Chạm để cập nhật. */
 @Composable
 private fun CompactWeatherHero(
     weather: WeatherCache,
-    lunarLine: String,
+    lunarDate: String,
+    dayStatus: String,
     syncing: Boolean,
     accentColor: Color,
     palette: AdaptivePalette,
     onRefresh: () -> Unit
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(30.dp)
+    val panelBg = Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.38f)
+    val hours = listOf(weather.hour1, weather.hour2, weather.hour3, weather.hour4).mapNotNull { raw ->
+        val t = raw.trim()
+        val sp = t.indexOf(' ')
+        if (t.isEmpty() || t.startsWith("--") || sp <= 0) null else t.substring(0, sp) to t.substring(sp + 1).trim()
+    }
     Surface(
         shape = shape,
         color = Color.Transparent,
@@ -23156,62 +23195,346 @@ private fun CompactWeatherHero(
             .clip(shape)
             .clickable(enabled = !syncing) { onRefresh() }
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+            Text(
+                "📍 ${weather.locationName}",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = accentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(forecastEmojiForCode(weather.weatherCode), fontSize = 42.sp)
-                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         weather.currentTemp,
-                        fontSize = 32.sp,
+                        fontSize = 56.sp,
+                        lineHeight = 60.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = palette.textPrimary,
                         maxLines = 1
                     )
                     Text(
                         weather.description,
-                        fontSize = 13.sp,
-                        color = palette.textSecondary,
+                        fontSize = 15.sp,
+                        color = palette.textPrimary.copy(alpha = 0.85f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Text(forecastEmojiForCode(weather.weatherCode), fontSize = 64.sp)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactInfoPill("↑ ${weather.maxTemp}  ↓ ${weather.minTemp}", true, accentColor, palette)
+                CompactInfoPill("💧 ${weather.humidity}", false, accentColor, palette)
+                CompactInfoPill("🌬️ ${weather.windSpeed}", false, accentColor, palette)
+            }
+            if (hours.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(panelBg)
+                        .padding(vertical = 10.dp)
+                ) {
+                    hours.forEach { (time, temp) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(time, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1)
+                            Text(temp, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(accentColor.copy(alpha = 0.13f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text("🌙", fontSize = 22.sp)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Âm lịch", fontSize = 11.sp, color = palette.textSecondary)
                     Text(
-                        "${weather.maxTemp} / ${weather.minTemp}",
-                        fontSize = 15.sp,
+                        lunarDate.removePrefix("Âm:").trim(),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (dayStatus.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        dayStatus,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = accentColor,
                         maxLines = 1
                     )
-                    Text(
-                        if (syncing) "Đang tải..." else
-                            weather.lastUpdated.takeIf { it > 0L }
-                                ?.let { "Lúc " + SimpleDateFormat("HH:mm", Locale.US).format(Date(it)) }
-                                ?: "Chạm để cập nhật",
-                        fontSize = 11.sp,
-                        color = palette.textSecondary,
-                        maxLines = 1
-                    )
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                "📍 ${weather.locationName}   💧 ${weather.humidity}   🌬️ ${weather.windSpeed}",
-                fontSize = 12.sp,
+                if (syncing) "Đang tải..." else
+                    (weather.lastUpdated.takeIf { it > 0L }
+                        ?.let { "Cập nhật lúc " + SimpleDateFormat("HH:mm", Locale.US).format(Date(it)) + " • chạm để làm mới" }
+                        ?: "Chạm để cập nhật"),
+                fontSize = 11.sp,
                 color = palette.textSecondary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
             )
-            if (lunarLine.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun CompactInfoPill(text: String, highlight: Boolean, accentColor: Color, palette: AdaptivePalette) {
+    Text(
+        text,
+        fontSize = 12.sp,
+        fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
+        color = if (highlight) accentColor else palette.textPrimary,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (highlight) accentColor.copy(alpha = 0.15f)
+                else Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.4f)
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    )
+}
+
+/** Nút quay lại ở đầu "trang phụ" của một thẻ Tính năng. */
+@Composable
+private fun CompactSubPageBack(onBack: () -> Unit, accentColor: Color, palette: AdaptivePalette) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        GlassPillButton(
+            onClick = onBack,
+            accentColor = accentColor,
+            palette = palette,
+            style = GlassPillStyle.GLASS,
+            cornerRadius = 16.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.height(40.dp)
+        ) {
+            Text("‹  Tính năng", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * Dòng ngày sinh + giới tính dùng chung ở đầu trang Tính năng (giao diện gọn).
+ * Lưu vào [SharedBirthStore] và đồng bộ sang Tử vi; các thẻ Bản đồ sao, Bát tự, Cung phi, Thần số học
+ * tự điền sẵn vào form khi tạo hồ sơ mới.
+ */
+@Composable
+private fun SharedBirthBar(accentColor: Color, palette: AdaptivePalette) {
+    val context = LocalContext.current
+    var saved by remember { mutableStateOf(SharedBirthStore.load(context)) }
+    var editing by remember { mutableStateOf(saved == null) }
+    var dayText by remember { mutableStateOf(saved?.day?.toString() ?: "") }
+    var monthText by remember { mutableStateOf(saved?.month?.toString() ?: "") }
+    var yearText by remember { mutableStateOf(saved?.year?.toString() ?: "") }
+    var gender by remember {
+        mutableStateOf<AuspiciousGender?>(saved?.let { if (it.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE })
+    }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        saved?.let {
+            if (TuViCanChiStore.load(context) == null) {
+                TuViCanChiStore.save(context, TuViBirth(it.day, it.month, it.year, it.isMale))
+            }
+        }
+    }
+
+    fun trySave() {
+        val d = dayText.toIntOrNull() ?: 0
+        val m = monthText.toIntOrNull() ?: 0
+        val y = yearText.toIntOrNull() ?: 0
+        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val curYear = trueCalendar(tz).get(Calendar.YEAR)
+        if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
+            error = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
+            return
+        }
+        val g = gender
+        if (g == null) {
+            error = "Vui lòng chọn giới tính."
+            return
+        }
+        try {
+            val cal = trueCalendar(tz).apply {
+                isLenient = false
+                set(Calendar.YEAR, y)
+                set(Calendar.MONTH, m - 1)
+                set(Calendar.DAY_OF_MONTH, d)
+            }
+            if (cal.timeInMillis > TrueTime.now()) {
+                error = "Ngày sinh không thể ở tương lai."
+                return
+            }
+        } catch (_: Exception) {
+            error = "Ngày tháng năm sinh không tồn tại."
+            return
+        }
+        val isMale = g == AuspiciousGender.MALE
+        val b = SharedBirth(d, m, y, isMale)
+        SharedBirthStore.save(context, b)
+        TuViCanChiStore.save(context, TuViBirth(d, m, y, isMale))
+        saved = b
+        editing = false
+        error = null
+        Toast.makeText(
+            context,
+            "Đã lưu. Tử vi dùng ngay; Bản đồ sao, Bát tự, Cung phi, Thần số học sẽ tự điền khi tạo hồ sơ mới",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    val shape = RoundedCornerShape(26.dp)
+    Surface(
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = palette.textPrimary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassHeaderSurface(palette, accentColor, false, shape)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            val s = saved
+            if (!editing && s != null) {
+                val now = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                val nowMonth = now.get(Calendar.MONTH) + 1
+                var age = now.get(Calendar.YEAR) - s.year
+                if (nowMonth < s.month || (nowMonth == s.month && now.get(Calendar.DAY_OF_MONTH) < s.day)) age--
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GenderSymbolIcon(
+                        gender = if (s.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
+                        tint = accentColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "${s.day.toString().padStart(2, '0')}/${s.month.toString().padStart(2, '0')}/${s.year} • $age tuổi",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                            maxLines = 1
+                        )
+                        Text(
+                            "Dùng chung cho Tử vi, Bản đồ sao, Bát tự, Cung phi, Thần số học",
+                            fontSize = 11.sp,
+                            color = palette.textSecondary,
+                            maxLines = 2
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    GlassPillButton(
+                        onClick = { editing = true },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.GLASS,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Text("Sửa", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            } else {
                 Text(
-                    "🌙 $lunarLine",
+                    "Ngày sinh & giới tính (dùng chung cho 5 thẻ tử vi)",
                     fontSize = 12.sp,
-                    color = palette.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textSecondary
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ModernTextField(
+                        value = dayText,
+                        onValueChange = { dayText = it.filter { ch -> ch.isDigit() }.take(2); error = null },
+                        label = "Ngày",
+                        accentColor = accentColor,
+                        palette = palette,
+                        marqueeLabel = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernTextField(
+                        value = monthText,
+                        onValueChange = { monthText = it.filter { ch -> ch.isDigit() }.take(2); error = null },
+                        label = "Tháng",
+                        accentColor = accentColor,
+                        palette = palette,
+                        marqueeLabel = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernTextField(
+                        value = yearText,
+                        onValueChange = { yearText = it.filter { ch -> ch.isDigit() }.take(4); error = null },
+                        label = "Năm",
+                        accentColor = accentColor,
+                        palette = palette,
+                        marqueeLabel = true,
+                        modifier = Modifier.weight(1.3f)
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(AuspiciousGender.MALE, AuspiciousGender.FEMALE).forEach { g ->
+                        val isSel = gender == g
+                        GlassPillButton(
+                            onClick = { gender = g; error = null },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = if (isSel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                            cornerRadius = 14.dp,
+                            contentPadding = PaddingValues(0.dp),
+                            labelTextStyle = false,
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            GenderSymbolIcon(
+                                gender = g,
+                                tint = if (isSel) palette.onAccentText else accentColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    GlassPillButton(
+                        onClick = { trySave() },
+                        accentColor = accentColor,
+                        palette = palette,
+                        style = GlassPillStyle.SOLID,
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(horizontal = 22.dp),
+                        modifier = Modifier.height(46.dp)
+                    ) {
+                        Text("Lưu", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
+                }
+                if (error != null) {
+                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
