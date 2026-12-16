@@ -4373,7 +4373,7 @@ private fun MainBottomTabBar(
             .fillMaxWidth()
             .shadow(elevation = 12.dp, shape = capsule)
             .clip(capsule)
-            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.60f else 0.40f))
+            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.78f else 0.82f))
             .background(palette.liquidGlassBrush)
             .background(
                 Brush.verticalGradient(
@@ -13861,7 +13861,8 @@ fun ThoiTietAmLichApp() {
                             start = 16.dp,
                             end = 16.dp,
                             top = 8.dp,
-                            bottom = 112.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                            bottom = 112.dp + (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 62.dp else 0.dp) +
+                                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -13875,17 +13876,8 @@ fun ThoiTietAmLichApp() {
                                         palette = palette
                                     )
                                 }
-                            } else {
-                                item(key = "compact_util_segment") {
-                                    CompactSegmentRow(
-                                        labels = listOf("Tính năng", "Nhắc nhở", "Nhật kí"),
-                                        selectedIndex = COMPACT_UTIL_GROUP.indexOf(selectedMainTab).coerceAtLeast(0),
-                                        onSelect = { selectedMainTab = COMPACT_UTIL_GROUP[it] },
-                                        accentColor = accentCompose,
-                                        palette = palette
-                                    )
-                                }
                             }
+                            // 3 chip Tính năng / Nhắc nhở / Nhật kí không nằm trong danh sách nữa: chúng được ghim ngay trên thanh tab (xem bên dưới)
                         }
                         if (bentoMode && (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS)) {
                             item(key = "compact_bento") {
@@ -17165,6 +17157,36 @@ fun ThoiTietAmLichApp() {
                         .onGloballyPositioned { mainTabBarHeightPx = it.size.height }
                 )
 
+                // Giao diện gọn: 3 chip Tính năng / Nhắc nhở / Nhật kí ghim ngay trên thanh tab (dễ bấm một tay), nội dung bên trên tự cuộn
+                if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) {
+                    val dockShape = RoundedCornerShape(22.dp)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(
+                                start = 14.dp,
+                                end = 14.dp,
+                                bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 8.dp
+                            )
+                            .fillMaxWidth()
+                            .shadow(elevation = 8.dp, shape = dockShape)
+                            .clip(dockShape)
+                            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.78f else 0.82f))
+                            .background(palette.liquidGlassBrush)
+                            .border(1.dp, palette.liquidGlassBorder, dockShape)
+                            .padding(5.dp)
+                    ) {
+                        CompactSegmentRow(
+                            labels = listOf("Tính năng", "Nhắc nhở", "Nhật kí"),
+                            selectedIndex = COMPACT_UTIL_GROUP.indexOf(selectedMainTab).coerceAtLeast(0),
+                            onSelect = { selectedMainTab = COMPACT_UTIL_GROUP[it] },
+                            accentColor = accentCompose,
+                            palette = palette
+                        )
+                    }
+                }
+
                 // Nút + viết nhật kí: cố định ở cuối tab Nhật kí, ngay trên thanh tab, không bị cuộn đi
                 DiaryAddButton(
                     state = diaryState,
@@ -17174,7 +17196,10 @@ fun ThoiTietAmLichApp() {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp)
+                        .padding(
+                            bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp +
+                                (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 58.dp else 0.dp)
+                        )
                 )
 
                 }
