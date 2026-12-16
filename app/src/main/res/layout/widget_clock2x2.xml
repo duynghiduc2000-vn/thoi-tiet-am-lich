@@ -35,12 +35,13 @@
                 android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Nghị Đức"
-                android:textColor="#C3C7D1"
-                android:textSize="12dp" />
+                android:textColor="#F4C95D"
+                android:textSize="12dp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Giờ : phút — sans-serif BOLD. Chạm mở app đồng hồ -->
@@ -134,12 +135,14 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
-            <ImageView
+            <TextView
                 android:id="@+id/w_c22_icon"
-                android:layout_width="26dp"
-                android:layout_height="26dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_w_sun" />
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="☀️"
+                android:textSize="24dp" />
             <TextView
                 android:id="@+id/w_temp"
                 android:layout_width="wrap_content"
