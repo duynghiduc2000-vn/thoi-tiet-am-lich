@@ -16277,7 +16277,7 @@ fun ThoiTietAmLichApp() {
 
                         if (contentTab == MainTab.REMINDERS && showSub(ExpandableSection.HOLIDAY)) {
                         item(key = "birthday_and_holiday_row_section") {
-                            val activeHolidayCount = if (holidayReminderEnabled) enabledHolidayIds.size else 0
+                            val activeHolidayCount = if (holidayReminderEnabled) enabledHolidayIds.size + 2 else 0 // +2: Rằm & Mùng 1 hằng tháng
 
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -16308,34 +16308,9 @@ fun ThoiTietAmLichApp() {
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp)) {
                                             FlatSwitchRow(
-                                                title = "Nhắc ngày Rằm & Mùng 1",
-                                                subtitle = if (ramMung1ReminderEnabled)
-                                                    "Đang bật nhắc ngày Rằm (15) & Mùng 1 Âm lịch (trước 1 ngày & đúng ngày)"
-                                                else
-                                                    "Gạt bật để nhận thông báo & Pop-up trước 1 ngày và đúng ngày Rằm, Mùng 1",
-                                                checked = ramMung1ReminderEnabled,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onCheckedChange = { checked ->
-                                                    ramMung1ReminderEnabled = checked
-                                                    AppPrefs.setRamMung1ReminderEnabled(context, checked)
-                                                    if (checked) {
-                                                        BirthdayHelper.notifyTodayRamMung1OncePerDay(context)
-                                                    }
-                                                    activeRamMung1Alerts = BirthdayHelper.getActiveRamMung1AlertsForToday(context)
-                                                    if (checked && activeRamMung1Alerts.isNotEmpty()) {
-                                                        showRamMung1Popup = true
-                                                    }
-                                                }
-                                            )
-
-                                            SectionHairline(palette)
-                                            Spacer(modifier = Modifier.height(10.dp))
-
-                                            FlatSwitchRow(
                                                 title = "Bật nhắc tất cả ngày lễ / kỷ niệm",
                                                 subtitle = if (holidayReminderEnabled)
-                                                    "Đang bật nhắc toàn bộ ${enabledHolidayIds.size} ngày lễ đã lưu (trước 1 ngày & đúng ngày)"
+                                                    "Đang bật nhắc ${enabledHolidayIds.size} ngày lễ đã lưu + Rằm & Mùng 1 hằng tháng (trước 1 ngày & đúng ngày)"
                                                 else
                                                     "Gạt bật để bật nhắc hết tất cả các ngày lễ đã lưu",
                                                 checked = holidayReminderEnabled,
@@ -16353,21 +16328,109 @@ fun ThoiTietAmLichApp() {
                                                         BirthdayHelper.notifyTodayHolidaysOncePerDay(context)
                                                     }
                                                     activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
+                                                    // Rằm & Mùng 1 đi theo công tắc chung này
+                                                    if (checked) BirthdayHelper.notifyTodayRamMung1OncePerDay(context)
+                                                    activeRamMung1Alerts = BirthdayHelper.getActiveRamMung1AlertsForToday(context)
+                                                    if (checked && activeRamMung1Alerts.isNotEmpty()) showRamMung1Popup = true
                                                 }
                                             )
 
                                             SectionHairline(palette)
-                                            Spacer(modifier = Modifier.height(10.dp))
 
-                                            Text(
-                                                "Danh sách ngày lễ sẽ được nhắc (tính theo năm $currentSolarYear):",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = palette.textSecondary
+                                            // Danh sách ngày lễ: mặc định thu gọn, bấm vào tiêu đề để xổ ra / thu lại
+                                            var holidayListExpanded by rememberSaveable { mutableStateOf(false) }
+                                            val holidayChevronRotation by animateFloatAsState(
+                                                targetValue = if (holidayListExpanded) 180f else 0f,
+                                                label = "holidayListChevron"
                                             )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable { holidayListExpanded = !holidayListExpanded }
+                                                    .padding(vertical = 12.dp)
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        "Danh sách ngày lễ mặc định",
+                                                        color = palette.textPrimary,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        style = MaterialTheme.typography.bodyMedium
+                                                    )
+                                                    Text(
+                                                        "${BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.size + 2} ngày (tính theo năm $currentSolarYear) • bấm để ${if (holidayListExpanded) "thu gọn" else "xem"}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = palette.textSecondary,
+                                                        modifier = Modifier.padding(top = 2.dp)
+                                                    )
+                                                }
+                                                Icon(
+                                                    Icons.Default.ExpandMore,
+                                                    contentDescription = null,
+                                                    tint = accentCompose,
+                                                    modifier = Modifier.rotate(holidayChevronRotation)
+                                                )
+                                            }
 
-                                            Spacer(modifier = Modifier.height(6.dp))
-
+                                            AnimatedVisibility(visible = holidayListExpanded) {
                                             Column {
+                                                // Rằm & Mùng 1 hằng tháng (nhắc trước 1 ngày & đúng ngày) - luôn nằm đầu danh sách
+                                                val ramMung1Next = remember(currentSolarYear) {
+                                                    fun nextLunarDay(target: Int): String {
+                                                        val c = Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                                                        repeat(40) {
+                                                            val l = try {
+                                                                LunarCalendar.convertSolarToLunar(
+                                                                    c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)
+                                                                )
+                                                            } catch (_: Exception) { null }
+                                                            if (l != null && l.day == target) {
+                                                                return "%02d/%02d/%d".format(
+                                                                    c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)
+                                                                )
+                                                            }
+                                                            c.add(Calendar.DAY_OF_MONTH, 1)
+                                                        }
+                                                        return ""
+                                                    }
+                                                    listOf(
+                                                        Triple("Mùng 1 hằng tháng (Âm lịch)", "Âm 01 hằng tháng", nextLunarDay(1)),
+                                                        Triple("Rằm hằng tháng (15 Âm lịch)", "Âm 15 hằng tháng", nextLunarDay(15))
+                                                    )
+                                                }
+                                                ramMung1Next.forEach { (rTitle, rTag, rNext) ->
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(vertical = 8.dp)
+                                                    ) {
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                rTitle,
+                                                                color = if (holidayReminderEnabled) palette.textPrimary else palette.textSecondary,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                style = MaterialTheme.typography.bodyMedium
+                                                            )
+                                                            Text(
+                                                                if (rNext.isNotEmpty()) "$rTag • Sắp tới: $rNext" else rTag,
+                                                                color = if (holidayReminderEnabled) accentCompose else palette.textSecondary,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                modifier = Modifier.padding(top = 2.dp)
+                                                            )
+                                                        }
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Text(
+                                                            if (holidayReminderEnabled) "Đang nhắc" else "Tắt",
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = if (holidayReminderEnabled) accentCompose else palette.textSecondary,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
+                                                    SectionHairline(palette)
+                                                }
                                                 BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.forEachIndexed { idx, holiday ->
                                                     if (idx > 0) SectionHairline(palette)
                                                     val isReminded = holidayReminderEnabled && (holiday.id in enabledHolidayIds)
@@ -16413,6 +16476,7 @@ fun ThoiTietAmLichApp() {
                                                         )
                                                     }
                                                 }
+                                            }
                                             }
                                         }
                                     }
