@@ -3965,6 +3965,40 @@ private fun searchFeatures(query: String, includeLiXi: Boolean = false): List<Fe
 }
 
 @Composable
+private fun TopBarVersionChip(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val ctx = LocalContext.current
+    // Đọc thẳng versionName trong build.gradle: đổi số phiên bản là chip tự đổi theo
+    val version = remember { UpdateHelper.installedVersionName(ctx).trim() }
+    if (version.isBlank()) return
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(35.dp)
+            .glassSurface(
+                opaqueBase = true,
+                palette = palette,
+                accentColor = accentColor,
+                cornerRadius = 12.dp,
+                borderColor = accentColor.copy(alpha = 0.45f)
+            )
+            .padding(horizontal = 10.dp)
+    ) {
+        Text(
+            "v$version",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = accentColor,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
 private fun TopBarSearchButton(
     palette: AdaptivePalette,
     accentColor: Color,
@@ -13494,6 +13528,11 @@ fun ThoiTietAmLichApp() {
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.padding(end = 8.dp)
                                 ) {
+                                    TopBarVersionChip(
+                                        palette = palette,
+                                        accentColor = accentCompose
+                                    )
+
                                     TopBarSearchButton(
                                         palette = palette,
                                         accentColor = accentCompose,
@@ -23512,10 +23551,45 @@ private fun CompactWeatherHero(
 ) {
     val shape = RoundedCornerShape(30.dp)
     val panelBg = Color.White.copy(alpha = if (palette.isDark) 0.07f else 0.38f)
-    val hours = listOf(weather.hour1, weather.hour2, weather.hour3, weather.hour4).mapNotNull { raw ->
-        val t = raw.trim()
-        val sp = t.indexOf(' ')
-        if (t.isEmpty() || t.startsWith("--") || sp <= 0) null else t.substring(0, sp) to t.substring(sp + 1).trim()
+    val ctx = LocalContext.current
+    // Mã thời tiết từng giờ lấy từ dự báo theo giờ đã lưu (cùng nguồn với 4 mốc giờ bên dưới)
+    val hours = remember(weather.hour1, weather.hour2, weather.hour3, weather.hour4, weather.lastUpdated) {
+        val codeByTime = mutableListOf<Pair<String, Int>>() // "yyyy-MM-ddTHH:mm" -> weather_code
+        try {
+            val arr = org.json.JSONArray(AppPrefs.getHourlyForecastJson(ctx))
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                codeByTime.add(o.optString("t", "") to o.optInt("code", weather.weatherCode))
+            }
+        } catch (_: Exception) {
+        }
+        val nowKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
+            .format(Date())
+        var cursor = codeByTime.indexOfFirst { it.first >= nowKey }.coerceAtLeast(0)
+        listOf(weather.hour1, weather.hour2, weather.hour3, weather.hour4).mapNotNull { raw ->
+            val t = raw.trim()
+            val sp = t.indexOf(' ')
+            if (t.isEmpty() || t.startsWith("--") || sp <= 0) {
+                null
+            } else {
+                val hhmm = t.substring(0, sp)
+                var found = (cursor until codeByTime.size).firstOrNull { codeByTime[it].first.endsWith(hhmm) }
+                if (found == null) found = codeByTime.indexOfFirst { it.first.endsWith(hhmm) }.takeIf { it >= 0 }
+                val code = if (found != null) {
+                    cursor = found + 1
+                    codeByTime[found].second
+                } else weather.weatherCode
+                val hour = hhmm.substringBefore(':').toIntOrNull() ?: 12
+                val night = hour >= 18 || hour < 5
+                val icon = when {
+                    night && (code == 0) -> "🌙"
+                    night && (code == 1 || code == 2) -> "☁️"
+                    else -> forecastEmojiForCode(code)
+                }
+                Triple(hhmm, icon, t.substring(sp + 1).trim())
+            }
+        }
     }
     Surface(
         shape = shape,
@@ -23527,7 +23601,7 @@ private fun CompactWeatherHero(
             .clip(shape)
             .clickable(enabled = !syncing) { onRefresh() }
     ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
             Text(
                 "📍 ${weather.locationName}",
                 fontSize = 12.sp,
@@ -23536,52 +23610,54 @@ private fun CompactWeatherHero(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         weather.currentTemp,
-                        fontSize = 56.sp,
-                        lineHeight = 60.sp,
+                        fontSize = 42.sp,
+                        lineHeight = 46.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = palette.textPrimary,
                         maxLines = 1
                     )
                     Text(
                         weather.description,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         color = palette.textPrimary.copy(alpha = 0.85f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(forecastEmojiForCode(weather.weatherCode), fontSize = 64.sp)
+                Text(forecastEmojiForCode(weather.weatherCode), fontSize = 44.sp)
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactInfoPill("↑ ${weather.maxTemp}  ↓ ${weather.minTemp}", true, accentColor, palette)
                 CompactInfoPill("💧 ${weather.humidity}", false, accentColor, palette)
                 CompactInfoPill("🌬️ ${weather.windSpeed}", false, accentColor, palette)
             }
             if (hours.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(panelBg)
-                        .padding(vertical = 10.dp)
+                        .padding(vertical = 7.dp)
                 ) {
-                    hours.forEach { (time, temp) ->
+                    hours.forEach { (time, icon, temp) ->
+                        // 3 hàng: giờ / icon thời tiết / nhiệt độ
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(time, fontSize = 11.sp, color = palette.textSecondary, maxLines = 1)
-                            Text(temp, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
+                            Text(time, fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
+                            Text(icon, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1)
+                            Text(temp, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, maxLines = 1)
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 if (syncing) "Đang tải..." else
                     (weather.lastUpdated.takeIf { it > 0L }
