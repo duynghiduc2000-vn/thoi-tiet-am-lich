@@ -9,4 +9,8 @@
     <item name="widget_clock2x2_g1" type="layout">@layout/widget_clock2x2</item>
     <item name="widget_clock2x2_g3" type="layout">@layout/widget_clock2x2</item>
     <item name="widget_clock2x2_g4" type="layout">@layout/widget_clock2x2</item>
+    <item name="widget_vietnam4_compact_g0" type="layout">@layout/widget_vietnam4_compact</item>
+    <item name="widget_vietnam4_compact_g1" type="layout">@layout/widget_vietnam4_compact</item>
+    <item name="widget_vietnam4_compact_g3" type="layout">@layout/widget_vietnam4_compact</item>
+    <item name="widget_vietnam4_compact_g4" type="layout">@layout/widget_vietnam4_compact</item>
 </resources>
