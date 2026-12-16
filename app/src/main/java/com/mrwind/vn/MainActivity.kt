@@ -13861,7 +13861,7 @@ fun ThoiTietAmLichApp() {
                             start = 16.dp,
                             end = 16.dp,
                             top = 8.dp,
-                            bottom = 112.dp + (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 62.dp else 0.dp) +
+                            bottom = 112.dp + (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 58.dp else 0.dp) +
                                 WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -17159,7 +17159,7 @@ fun ThoiTietAmLichApp() {
 
                 // Giao diện gọn: 3 chip Tính năng / Nhắc nhở / Nhật kí ghim ngay trên thanh tab (dễ bấm một tay), nội dung bên trên tự cuộn
                 if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) {
-                    val dockShape = RoundedCornerShape(22.dp)
+                    val dockShape = RoundedCornerShape(16.dp)
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -17177,7 +17177,7 @@ fun ThoiTietAmLichApp() {
                             .border(1.dp, palette.liquidGlassBorder, dockShape)
                             .padding(5.dp)
                     ) {
-                        CompactSegmentRow(
+                        DockedSegmentLabels(
                             labels = listOf("Tính năng", "Nhắc nhở", "Nhật kí"),
                             selectedIndex = COMPACT_UTIL_GROUP.indexOf(selectedMainTab).coerceAtLeast(0),
                             onSelect = { selectedMainTab = COMPACT_UTIL_GROUP[it] },
@@ -17198,7 +17198,7 @@ fun ThoiTietAmLichApp() {
                         .navigationBarsPadding()
                         .padding(
                             bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp +
-                                (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 58.dp else 0.dp)
+                                (if (compactUi && contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 54.dp else 0.dp)
                         )
                 )
 
@@ -23618,6 +23618,56 @@ private fun LunarCustomEventsManagerCard(
 
 
 // ======================= GIAO DIỆN GỌN (BETA) =======================
+
+/**
+ * Thanh chuyển trang ghim trên thanh tab: chỉ 1 viên lớn bên ngoài, bên trong là chữ phẳng,
+ * mục đang chọn có viên kính nhỏ làm nổi (cùng kiểu với thanh tab bên dưới).
+ */
+@Composable
+private fun DockedSegmentLabels(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    accentColor: Color,
+    palette: AdaptivePalette
+) {
+    val pill = RoundedCornerShape(10.dp)
+    Row(modifier = Modifier.fillMaxWidth()) {
+        labels.forEachIndexed { i, label ->
+            val sel = i == selectedIndex
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .padding(horizontal = 2.dp)
+                    .clip(pill)
+                    .then(
+                        if (sel) Modifier
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.55f),
+                                        accentColor.copy(alpha = 0.18f)
+                                    )
+                                )
+                            )
+                            .border(0.8.dp, Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.55f), pill)
+                        else Modifier
+                    )
+                    .clickable { onSelect(i) }
+            ) {
+                Text(
+                    label,
+                    fontSize = 13.5.sp,
+                    maxLines = 1,
+                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                    color = if (sel) accentColor else palette.textPrimary.copy(alpha = 0.8f)
+                )
+            }
+        }
+    }
+}
 
 /** Hàng nút chuyển trang nhỏ (phân đoạn): dùng cho Hôm nay/Widget và Tính năng/Nhắc nhở/Nhật kí. */
 @Composable
