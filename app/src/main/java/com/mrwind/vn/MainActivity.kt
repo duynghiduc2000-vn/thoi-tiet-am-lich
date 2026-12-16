@@ -14451,7 +14451,7 @@ fun ThoiTietAmLichApp() {
                                         BentoTile(ExpandableSection.PERSONAL_INFO, "Thông tin cá nhân", personalBadge, "\uD83D\uDC64"),
                                         BentoTile(ExpandableSection.ACCENT_COLOR, "Màu chủ đề", selectedAccentName, "\uD83C\uDFA8"),
                                         BentoTile(ExpandableSection.APP_APPEARANCE_AUDIO, "Giao diện & Nhạc nền", themeLabelsBento.getOrElse(appThemeMode) { "Hệ thống" }, "\uD83C\uDFB6"),
-                                        BentoTile(ExpandableSection.LOCATION, "Vị trí thời tiết", if (autoLocation) "GPS" else "Tùy chọn", "\uD83D\uDCCD"),
+                                        BentoTile(ExpandableSection.LOCATION, "Vị trí", if (autoLocation) "GPS" else "Tùy chọn", "\uD83D\uDCCD"),
                                         BentoTile(ExpandableSection.WEATHER_SOURCE, "Nguồn thời tiết", WeatherModel.fromId(weatherModelId).shortLabel, "\u26C5"),
                                         BentoTile(ExpandableSection.PERMISSIONS, "Quyền", "Cho phép", "\uD83D\uDD10"),
                                         BentoTile(ExpandableSection.BACKUP_RESTORE, "Sao lưu & khôi phục", "File", "\uD83D\uDCBE"),
