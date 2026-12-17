@@ -155,4 +155,12 @@
     <item name="widget_htc_flip_g1" type="layout">@layout/widget_htc_flip</item>
     <item name="widget_htc_flip_g3" type="layout">@layout/widget_htc_flip</item>
     <item name="widget_htc_flip_g4" type="layout">@layout/widget_htc_flip</item>
+    <item name="widget_trongdong_compact_g0" type="layout">@layout/widget_trongdong_compact</item>
+    <item name="widget_trongdong_compact_g1" type="layout">@layout/widget_trongdong_compact</item>
+    <item name="widget_trongdong_compact_g3" type="layout">@layout/widget_trongdong_compact</item>
+    <item name="widget_trongdong_compact_g4" type="layout">@layout/widget_trongdong_compact</item>
+    <item name="widget_trongdong_map_g0" type="layout">@layout/widget_trongdong_map</item>
+    <item name="widget_trongdong_map_g1" type="layout">@layout/widget_trongdong_map</item>
+    <item name="widget_trongdong_map_g3" type="layout">@layout/widget_trongdong_map</item>
+    <item name="widget_trongdong_map_g4" type="layout">@layout/widget_trongdong_map</item>
 </resources>
