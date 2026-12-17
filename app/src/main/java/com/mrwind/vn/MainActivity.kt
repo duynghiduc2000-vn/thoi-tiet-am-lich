@@ -13887,6 +13887,10 @@ fun ThoiTietAmLichApp() {
                 ) { innerPadding ->
                     Box(modifier = Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalLockSectionHeader provides (toolSubPage != null)) {
+                    val monthState = rememberMonthCalendarState(
+                        active = contentTab == MainTab.MONTH_GRID,
+                        syncRefresh = calendarSyncRefresh
+                    )
                     LazyColumn(
                         state = mainListState,
                         modifier = Modifier
@@ -14520,8 +14524,8 @@ fun ThoiTietAmLichApp() {
                         }
 
                         if (contentTab == MainTab.MONTH_GRID) {
-                        item(key = "month_calendar_section") {
-                            MonthCalendarSection(
+                        monthCalendarItems(
+                                state = monthState,
                                 palette = palette,
                                 accent = accentCompose,
                                 onDayClick = { date ->
@@ -14546,10 +14550,8 @@ fun ThoiTietAmLichApp() {
                                     lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
                                     activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
                                 },
-                                syncRefresh = calendarSyncRefresh,
                                 onOpenSync = { showCalendarSync = true }
-                            )
-                        }
+                        )
                         }
 
                         if (contentTab == MainTab.JOURNAL) {
