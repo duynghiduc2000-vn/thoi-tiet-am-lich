@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Loang màu chủ đề ở nền Việt Nam.
-     Đã TẮT loang màu chủ đề trên nền widget: drawable trong suốt hoàn toàn (renderer vẫn gọi setColorFilter được, không ảnh hưởng). -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#00000000" />
-    <corners android:radius="28dp" />
-</shape>

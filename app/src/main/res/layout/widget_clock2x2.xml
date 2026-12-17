@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Clock 2x2" (2x2): nền kính trong (bg_w_glass_soft, kéo được độ trong).
+     Địa điểm (ghim màu chủ đề) - giờ BOLD (dấu hai chấm màu chủ đề) - ngày dương - chip âm lịch kính (chữ màu chủ đề)
+     - hàng thời tiết (icon, nhiệt độ, mô tả, cao / thấp; chạm để cập nhật). Id chung: w_root, w_weather_block, w_clock. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingBottom="10dp"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="10dp">
+
+        <!-- Ghim + địa điểm -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageView
+                android:id="@+id/w_c22_pin"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_vn_pin" />
+            <TextView
+                android:id="@+id/w_loc"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Nghị Đức"
+                android:textColor="#F4C95D"
+                android:textSize="12dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Giờ : phút — sans-serif BOLD. Chạm mở app đồng hồ -->
+        <LinearLayout
+            android:id="@+id/w_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextClock
+                android:id="@+id/w_clock_hour"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH"
+                android:format24Hour="HH"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:textColor="#FFF6EA"
+                android:textSize="38dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_colon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="1dp"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:text=":"
+                android:textColor="#F4C95D"
+                android:textSize="38dp"
+                android:textStyle="bold" />
+            <TextClock
+                android:id="@+id/w_clock_min"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:format12Hour="mm"
+                android:format24Hour="mm"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:textColor="#FFF6EA"
+                android:textSize="38dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Thứ, ngày tháng -->
+        <TextView
+            android:id="@+id/w_solar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Thứ Tư, 16 tháng 12"
+            android:textColor="#FFFFFF"
+            android:textSize="12dp" />
+
+        <!-- Chip âm lịch: kính, chữ màu chủ đề -->
+        <TextView
+            android:id="@+id/w_lunar_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:background="@drawable/bg_w_mrwind_chip"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="4dp"
+            android:text="8/11 Âm lịch · Bính Ngọ"
+            android:textColor="#F4C95D"
+            android:textSize="10.5dp"
+            android:textStyle="bold" />
+
+        <!-- Đẩy hàng thời tiết xuống đáy (co lại về 0 khi widget thấp) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+
+        <!-- Thời tiết: chạm để cập nhật -->
+        <LinearLayout
+            android:id="@+id/w_weather_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/w_c22_icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="☀️"
+                android:textSize="24dp" />
+            <TextView
+                android:id="@+id/w_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="29°"
+                android:textColor="#FFF6EA"
+                android:textSize="28dp"
+                android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/w_desc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Trời quang"
+                    android:textColor="#C3C7D1"
+                    android:textSize="11dp" />
+                <TextView
+                    android:id="@+id/w_hilo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="34° / 22°"
+                    android:textColor="#C3C7D1"
+                    android:textSize="11dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

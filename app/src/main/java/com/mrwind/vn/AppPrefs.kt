@@ -499,12 +499,13 @@ object AppPrefs {
         writeString(context, "lunar_day_note_$lunarDateKey", note)
     }
 
-    // Nhắc ngày Rằm (15) & Mùng 1 Âm lịch (trước 1 ngày & đúng ngày)
+    // Nhắc ngày Rằm (15) & Mùng 1 Âm lịch (trước 1 ngày & đúng ngày). Công tắc riêng, mặc định BẬT.
+    // Dùng key mới (_v2) để mọi người dùng cũ cũng mặc định bật.
     fun isRamMung1ReminderEnabled(context: Context): Boolean =
-        prefs(context).getBoolean("ram_mung1_reminder_enabled", false)
+        prefs(context).getBoolean("ram_mung1_reminder_v2", true)
 
     fun setRamMung1ReminderEnabled(context: Context, enabled: Boolean) {
-        writeBoolean(context, "ram_mung1_reminder_enabled", enabled)
+        writeBoolean(context, "ram_mung1_reminder_v2", enabled)
     }
 
     fun getLastRamMung1AlertKey(context: Context): String =

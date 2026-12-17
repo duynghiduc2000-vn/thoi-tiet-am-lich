@@ -2,6 +2,7 @@ package com.mrwind.vn
 
 import android.Manifest
 import android.app.Activity
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +60,59 @@ internal object AppPermissionHelper {
     fun isBatteryUnrestricted(c: Context): Boolean {
         val pm = c.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
         return pm.isIgnoringBatteryOptimizations(c.packageName)
+    }
+
+    private fun isXiaomiFamily(): Boolean {
+        val brand = (Build.MANUFACTURER + " " + Build.BRAND).lowercase()
+        return listOf("xiaomi", "redmi", "poco").any { brand.contains(it) }
+    }
+
+    /** Mã AppOps của quyền "Lối tắt trên màn hình chính" (MIUI / HyperOS). */
+    private const val MIUI_OP_SHORTCUT = 10017
+
+    /**
+     * Quyền "Lối tắt trên màn hình chính" (cần để ghim widget). Android gốc không có quyền này nên
+     * chỉ đọc được trên Xiaomi / Redmi / POCO. Trả về null nếu máy khác hãng hoặc không đọc được.
+     */
+    fun hasHomeShortcut(c: Context): Boolean? {
+        if (!isXiaomiFamily()) return null
+        return try {
+            val ops = c.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val m = AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow",
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                String::class.java
+            )
+            val mode = m.invoke(ops, MIUI_OP_SHORTCUT, Process.myUid(), c.packageName) as Int
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** Mở trang quyền của app trong Bảo mật Xiaomi; máy khác hoặc không mở được thì mở thông tin ứng dụng. */
+    fun openHomeShortcutSettings(c: Context) {
+        if (isXiaomiFamily()) {
+            for (cls in listOf(
+                "com.miui.permcenter.permissions.PermissionsEditorActivity",
+                "com.miui.permcenter.permissions.AppPermissionsEditorActivity"
+            )) {
+                val intent = Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .setClassName("com.miui.securitycenter", cls)
+                    .putExtra("extra_pkgname", c.packageName)
+                if (start(c, intent)) {
+                    Toast.makeText(c, "Bật \"Lối tắt trên màn hình chính\" rồi quay lại app", Toast.LENGTH_LONG).show()
+                    return
+                }
+            }
+        }
+        Toast.makeText(
+            c,
+            "Vào Quyền khác và bật \"Lối tắt trên màn hình chính\" (nếu máy có mục này)",
+            Toast.LENGTH_LONG
+        ).show()
+        openAppDetails(c)
     }
 
     private fun start(c: Context, intent: Intent): Boolean = try {
@@ -194,6 +249,7 @@ internal fun PermissionsSectionContent(
     val notifOn = tick.let { AppPermissionHelper.hasNotifications(context) }
     val locationOn = tick.let { AppPermissionHelper.hasLocation(context) }
     val batteryOn = tick.let { AppPermissionHelper.isBatteryUnrestricted(context) }
+    val shortcutOn = tick.let { AppPermissionHelper.hasHomeShortcut(context) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -240,6 +296,23 @@ internal fun PermissionsSectionContent(
             accentColor = accentColor,
             palette = palette
         ) { AppPermissionHelper.requestBatteryUnrestricted(context) }
+
+        PermissionRow(
+            title = "Lối tắt màn hình chính",
+            hint = "Cần để ghim widget ra màn hình chính (máy Xiaomi, Redmi, POCO thường tắt sẵn)",
+            state = when (shortcutOn) {
+                true -> PermState.ON
+                false -> PermState.OFF
+                null -> PermState.UNKNOWN
+            },
+            actionLabel = when (shortcutOn) {
+                true -> "Cài đặt"
+                false -> "Cho phép"
+                null -> "Mở cài đặt"
+            },
+            accentColor = accentColor,
+            palette = palette
+        ) { AppPermissionHelper.openHomeShortcutSettings(context) }
 
         PermissionRow(
             title = "Tự khởi chạy",

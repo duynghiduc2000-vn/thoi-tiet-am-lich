@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Việt Nam 4" bản CHỈ BẢN ĐỒ (kéo về ~2x2): nền kính + bản đồ Việt Nam có chấm định vị, không còn chữ.
+     Dùng chung id w_vn4_map với widget_vietnam4.xml nên Vietnam4Renderer.bind() đổ dữ liệu như cũ (id khác thì tự bỏ qua).
+     Vietnam4Widget chọn bản này khi bề ngang widget < 200dp. Chạm bản đồ mở Google Maps. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft">
+
+    <ImageView
+        android:id="@+id/w_vn4_map"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="8dp"
+        android:scaleType="fitCenter" />
+</FrameLayout>

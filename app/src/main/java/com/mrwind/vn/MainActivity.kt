@@ -16269,7 +16269,8 @@ fun ThoiTietAmLichApp() {
 
                         if (contentTab == MainTab.REMINDERS && showSub(ExpandableSection.HOLIDAY)) {
                         item(key = "birthday_and_holiday_row_section") {
-                            val activeHolidayCount = if (holidayReminderEnabled) enabledHolidayIds.size + 2 else 0 // +2: Rằm & Mùng 1 hằng tháng
+                            val activeHolidayCount = (if (holidayReminderEnabled) enabledHolidayIds.size else 0) +
+                                (if (ramMung1ReminderEnabled) 2 else 0) // +2: Rằm & Mùng 1 hằng tháng (công tắc riêng)
 
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -16277,7 +16278,7 @@ fun ThoiTietAmLichApp() {
                             ) {
                                 CompactDualCard(
                                         title = "Nhắc ngày lễ & kỷ niệm",
-                                        badgeText = if (holidayReminderEnabled) "$activeHolidayCount bật" else "Tắt",
+                                        badgeText = if (activeHolidayCount > 0) "$activeHolidayCount bật" else "Tắt",
                                         accentColor = accentCompose,
                                         palette = palette,
                                         bounceEnabled = cardBounceEnabled,
@@ -16302,7 +16303,7 @@ fun ThoiTietAmLichApp() {
                                             FlatSwitchRow(
                                                 title = "Bật nhắc tất cả ngày lễ / kỷ niệm",
                                                 subtitle = if (holidayReminderEnabled)
-                                                    "Đang bật nhắc ${enabledHolidayIds.size} ngày lễ đã lưu + Rằm & Mùng 1 hằng tháng (trước 1 ngày & đúng ngày)"
+                                                    "Đang bật nhắc ${enabledHolidayIds.size} ngày lễ đã lưu (trước 1 ngày & đúng ngày)"
                                                 else
                                                     "Gạt bật để bật nhắc hết tất cả các ngày lễ đã lưu",
                                                 checked = holidayReminderEnabled,
@@ -16320,7 +16321,24 @@ fun ThoiTietAmLichApp() {
                                                         BirthdayHelper.notifyTodayHolidaysOncePerDay(context)
                                                     }
                                                     activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
-                                                    // Rằm & Mùng 1 đi theo công tắc chung này
+                                                }
+                                            )
+
+                                            SectionHairline(palette)
+                                            Spacer(modifier = Modifier.height(10.dp))
+
+                                            FlatSwitchRow(
+                                                title = "Nhắc Rằm & Mùng 1 hằng tháng",
+                                                subtitle = if (ramMung1ReminderEnabled)
+                                                    "Đang nhắc Rằm & Mùng 1 Âm lịch (trước 1 ngày & đúng ngày), không phụ thuộc nhắc ngày lễ"
+                                                else
+                                                    "Gạt bật để nhắc Rằm & Mùng 1 Âm lịch, không cần bật nhắc ngày lễ khác",
+                                                checked = ramMung1ReminderEnabled,
+                                                accentColor = accentCompose,
+                                                palette = palette,
+                                                onCheckedChange = { checked ->
+                                                    ramMung1ReminderEnabled = checked
+                                                    AppPrefs.setRamMung1ReminderEnabled(context, checked)
                                                     if (checked) BirthdayHelper.notifyTodayRamMung1OncePerDay(context)
                                                     activeRamMung1Alerts = BirthdayHelper.getActiveRamMung1AlertsForToday(context)
                                                     if (checked && activeRamMung1Alerts.isNotEmpty()) showRamMung1Popup = true
@@ -16421,22 +16439,22 @@ fun ThoiTietAmLichApp() {
                                                         Column(modifier = Modifier.weight(1f)) {
                                                             Text(
                                                                 rTitle,
-                                                                color = if (holidayReminderEnabled) palette.textPrimary else palette.textSecondary,
+                                                                color = if (ramMung1ReminderEnabled) palette.textPrimary else palette.textSecondary,
                                                                 fontWeight = FontWeight.SemiBold,
                                                                 style = MaterialTheme.typography.bodyMedium
                                                             )
                                                             Text(
                                                                 if (rNext.isNotEmpty()) "$rTag • Sắp tới: $rNext" else rTag,
-                                                                color = if (holidayReminderEnabled) accentCompose else palette.textSecondary,
+                                                                color = if (ramMung1ReminderEnabled) accentCompose else palette.textSecondary,
                                                                 style = MaterialTheme.typography.bodySmall,
                                                                 modifier = Modifier.padding(top = 2.dp)
                                                             )
                                                         }
                                                         Spacer(modifier = Modifier.width(8.dp))
                                                         Text(
-                                                            if (holidayReminderEnabled) "Đang nhắc" else "Tắt",
+                                                            if (ramMung1ReminderEnabled) "Đang nhắc" else "Tắt",
                                                             style = MaterialTheme.typography.labelMedium,
-                                                            color = if (holidayReminderEnabled) accentCompose else palette.textSecondary,
+                                                            color = if (ramMung1ReminderEnabled) accentCompose else palette.textSecondary,
                                                             fontWeight = FontWeight.Bold
                                                         )
                                                     }

@@ -23,12 +23,11 @@ enum class WidgetStyle(
     /** Chiều cao khung xem trước trong app (dp). Chiều rộng luôn là full chiều ngang khung. */
     val previewHeightDp: Int
 ) {
-    VIETNAM("Việt Nam", "Bản đồ Việt Nam định vị theo địa điểm, giờ, âm lịch, thời tiết", VietnamWidget::class.java, 250),
+    VIETNAM4("Việt Nam", "Kính 4x4: bản đồ Việt Nam định vị, giờ bold, chip âm lịch kính, thời tiết, dự báo 7 ngày từ hôm nay (% mưa), câu châm ngôn", Vietnam4Widget::class.java, 330),
     VIETNAM2("Việt Nam 2", "Hải đồ đêm: bản đồ cát chuyển san hô, sóng đồng mức, chấm GPS, giờ serif đậm", Vietnam2Widget::class.java, 250),
     VIETNAM3("Việt Nam 3", "Bản đồ nhiệt độ cả nước: vùng màu loang theo nhiệt độ thật, ghim vị trí, chú giải 15°–35°", Vietnam3Widget::class.java, 250),
     TRONG_DONG("Trống đồng", "Mặt trống đồng nhạt theo màu chủ đề sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", TrongDongWidget::class.java, 250),
     TRONG_DONG2("Trống Đồng 2", "Bản đồ có chip địa danh, mặt trống đồng làm đồng hồ kim, ngày lớn, chip âm lịch theo màu chủ đề, dự báo 3 ngày, nền kính", TrongDong2Widget::class.java, 250),
-    RONG_VIET("Rồng Việt", "Rồng vàng Việt Nam sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", RongVietWidget::class.java, 250),
     CHIM_LAC("Chim Lạc", "Kính 4x2: lời chào theo buổi, giờ serif, chim Lạc theo màu chủ đề, tục ngữ", ChimLacWidget::class.java, 176),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
@@ -62,6 +61,7 @@ enum class WidgetStyle(
     CAL_4X1_TT("4x1 TT", "4x1 TT: dự báo thời tiết 7 ngày từ hôm nay: thứ, icon, nhiệt độ cao / thấp, % mưa; chip hôm nay đậm hơn", Cal4x1TtWidget::class.java, 76),
     QUOTE_4X1("Quote 4x1", "Quote 4x1: chip kính câu Daily Quote của ngày, kèm dòng ngày dương + âm", Quote4x1Widget::class.java, 76),
     CLOCK_2X1("Đồng hồ 2x1", "Đồng hồ 2x1: chỉ có giờ trên nền kính", Clock2x1Widget::class.java, 76),
+    CLOCK_2X2("Clock 2x2", "Clock 2x2: kính, giờ bold, ngày dương, chip âm lịch kính (chữ màu chủ đề), thời tiết hiện tại", Clock2x2Widget::class.java, 164),
     LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),
     DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76);
 
@@ -84,12 +84,11 @@ enum class WidgetStyle(
             MONTH_CAL2 -> MonthCalendar2Renderer
             WINDOW -> WindowRenderer
             ARCH -> ArchRenderer
-            VIETNAM -> VietnamRenderer
             VIETNAM2 -> Vietnam2Renderer
             VIETNAM3 -> Vietnam3Renderer
+            VIETNAM4 -> Vietnam4Renderer
             TRONG_DONG -> TrongDongRenderer
             TRONG_DONG2 -> TrongDong2Renderer
-            RONG_VIET -> RongVietRenderer
             CHIM_LAC -> ChimLacRenderer
             WEATHER -> WeatherRenderer
             PAINTING -> PaintingRenderer
@@ -107,6 +106,7 @@ enum class WidgetStyle(
             CAL_4X1_TT -> Cal4x1TtRenderer
             QUOTE_4X1 -> Quote4x1Renderer
             CLOCK_2X1 -> Clock2x1Renderer
+            CLOCK_2X2 -> Clock2x2Renderer
             LOCATION_2X1 -> Location2x1Renderer
             DATE_2X1 -> Date2x1Renderer
         }
@@ -115,7 +115,7 @@ enum class WidgetStyle(
 object WidgetStyles {
 
     fun fromName(name: String?): WidgetStyle =
-        WidgetStyle.values().firstOrNull { it.name == name } ?: WidgetStyle.VIETNAM
+        WidgetStyle.values().firstOrNull { it.name == name } ?: WidgetStyle.VIETNAM4
 
     private const val PREF_FILE = "ui_prefs"
     private const val KEY_LAST_PINNED = "last_pinned_widget_style"
@@ -164,6 +164,11 @@ object WidgetStyles {
             val renderer = style.renderer
             val ids = manager.getAppWidgetIds(ComponentName(context, style.providerClass))
             if (ids.isEmpty()) continue
+            // Việt Nam 4: mỗi widget một cỡ (4x4 / 4x3 / 4x2) nên vẽ riêng từng cái
+            if (style == WidgetStyle.VIETNAM4) {
+                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+                continue
+            }
             manager.updateAppWidget(ids, renderer.build(context))
         }
         // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
@@ -220,9 +225,38 @@ class MonthCalendar2Widget : StyleWidgetProvider(WidgetStyle.MONTH_CAL2) {
         MonthCal2Nav.reset(context)
     }
 }
-class VietnamWidget : StyleWidgetProvider(WidgetStyle.VIETNAM)
 class Vietnam2Widget : StyleWidgetProvider(WidgetStyle.VIETNAM2)
 class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
+
+/**
+ * Widget "Việt Nam 4": kéo thủ công về ~4x2 thì tự đổi sang bản thu gọn (bỏ dự báo 7 ngày + câu châm ngôn, xem
+ * widget_vietnam4_compact.xml). Chọn layout theo chiều cao từng widget; cũng tự vẽ lại khi đổi ngày / giờ / múi giờ.
+ */
+class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+        BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
+    }
+
+    /** Người dùng kéo đổi cỡ => dựng lại đúng layout (4x4 / 4x3 / 4x2). */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Vietnam4Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
 class WeatherForecastWidget : StyleWidgetProvider(WidgetStyle.WEATHER)
 class EventWidget : StyleWidgetProvider(WidgetStyle.EVENT)
 
@@ -293,6 +327,23 @@ class Cal4x1TtWidget : StyleWidgetProvider(WidgetStyle.CAL_4X1_TT) {
 }
 
 class Clock2x1Widget : StyleWidgetProvider(WidgetStyle.CLOCK_2X1)
+
+/** Widget "Clock2x2": tự vẽ lại khi đổi ngày / giờ / múi giờ để thứ, ngày, âm lịch (và dự báo) đổi đúng lúc 0h. */
+class Clock2x2Widget : StyleWidgetProvider(WidgetStyle.CLOCK_2X2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Clock2x2Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
 class Location2x1Widget : StyleWidgetProvider(WidgetStyle.LOCATION_2X1)
 
 /** Widget "Ngày tháng 2x1": tự vẽ lại khi đổi ngày / giờ / múi giờ để ngày dương + ngày âm đổi đúng lúc 0h. */
