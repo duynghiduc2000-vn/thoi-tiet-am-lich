@@ -3665,7 +3665,11 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     ),
     FeatureSearchTarget(
         "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "home_today_card",
-        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "việc cần làm", "sinh nhật sắp tới")
+        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "lưu thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "sinh nhật sắp tới", "thông báo mỗi ngày")
+    ),
+    FeatureSearchTarget(
+        "Bản tin sáng", MainTab.WEATHER, null, "home_brief_card",
+        listOf("bản tin", "tin sáng", "buổi sáng", "thông báo bản tin sáng", "chia sẻ thẻ", "lưu thẻ", "việc cần làm", "hóa đơn", "sự kiện", "mưa", "thuốc", "thói quen", "nhắc nhở hôm nay")
     ),
     FeatureSearchTarget(
         "Thêm sự kiện", MainTab.MONTH_GRID, null, "month_calendar_section",

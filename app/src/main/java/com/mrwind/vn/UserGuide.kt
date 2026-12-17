@@ -107,17 +107,20 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             GuideEntry(
                 title = "Hôm nay cần biết",
                 body = "Thẻ tóm tắt trong ngày: Âm lịch, ngày tốt xấu, giờ Hoàng đạo, sinh nhật hôm nay hoặc sắp tới (trong 30 ngày) và gợi ý theo thời tiết (mưa, dông, nóng, lạnh). Chạm vào một dòng để sang tab liên quan.",
+                steps = listOf(
+                    "Công tắc “Thông báo mỗi ngày”: gửi 1 lần mỗi ngày về ngày Âm lịch và ngày Hoàng đạo.",
+                    "Biểu tượng chia sẻ ở góc thẻ: chọn “Chia sẻ thẻ” hoặc “Lưu thẻ vào ảnh”."
+                ),
                 jumpLabel = "Hôm nay cần biết"
             ),
             GuideEntry(
                 title = "Bản tin sáng",
-                body = "Nằm trong cùng thẻ “Hôm nay cần biết”, gom việc cần làm, hóa đơn, sự kiện, mưa, thuốc và thói quen của hôm nay vào một chỗ.",
+                body = "Thẻ riêng nằm phía trên “Hôm nay cần biết”, gom việc cần làm, hóa đơn, sự kiện, mưa, thuốc và thói quen của hôm nay vào một chỗ.",
                 steps = listOf(
-                    "Công tắc “Thông báo mỗi ngày”: gửi 1 lần mỗi ngày về ngày Âm lịch và ngày Hoàng đạo.",
                     "Công tắc “Thông báo Bản tin sáng”: gửi 1 lần mỗi sáng (5h đến 12h), không có gì cần nhắc thì không gửi.",
-                    "“Chia sẻ thẻ” và “Lưu thẻ”: chọn thẻ Hôm nay cần biết hoặc Bản tin sáng rồi chia sẻ hoặc lưu thành ảnh."
+                    "Biểu tượng chia sẻ ở góc thẻ: chọn “Chia sẻ thẻ” hoặc “Lưu thẻ vào ảnh” để gửi hoặc lưu thẻ Bản tin sáng."
                 ),
-                jumpLabel = "Hôm nay cần biết"
+                jumpLabel = "Bản tin sáng"
             ),
             GuideEntry(
                 title = "Đếm ngược",
@@ -450,11 +453,6 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "😊 Cảm xúc hiện tại",
                 body = "Chọn cảm xúc của bạn lúc này trong 12 trạng thái (Vui, Buồn, Muốn khóc, Bệnh, Đang yêu, Tức giận, Thản nhiên, Lo lắng, Mệt mỏi, Ngạc nhiên, Vỡ òa, Căng thẳng). Có thể đổi lại trong ngày. App lưu thành nhật ký tâm trạng, vẽ biểu đồ, đánh giá theo tháng và so sánh tâm trạng của bạn lúc trời mưa với lúc không mưa. Ghi mỗi ngày để tích huy hiệu Cảm xúc.",
                 jumpLabel = "Cảm xúc hiện tại"
-            ),
-            GuideEntry(
-                title = "🌤 Chào ngày mới",
-                body = "Bấm để nhận một lời chào hoặc lời chúc theo buổi trong ngày (sáng, tối...). Mỗi lần bấm ra một câu khác.",
-                jumpLabel = "Chào ngày mới"
             ),
             GuideEntry(
                 title = "Nút Tải xuống",
