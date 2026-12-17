@@ -1085,6 +1085,7 @@ private fun McMonthGrid(
         ManualEventHelper.dayKeysBetween(context, cells.first().key(), cells.last().key(), anniversary = true)
     }
     val infos = remember(year, month) { cells.map { engine.dayInfo(it) } }
+    val cellKeys = remember(year, month) { cells.map { it.key() } }
     val scores = remember(year, month, scorer) {
         if (scorer == null) null else cells.associateWith { scorer.score(it) }
     }
@@ -1103,9 +1104,9 @@ private fun McMonthGrid(
                         isSelected = info.date == selected,
                         isPast = info.date.isBefore(today),
                         hidden = hidden,
-                        hasManual = info.date.key() in manualKeys,
-                        hasAnniv = info.date.key() in annivKeys,
-                        syncSources = syncDays[info.date.key()].orEmpty(),
+                        hasManual = cellKeys[r * 7 + c] in manualKeys,
+                        hasAnniv = cellKeys[r * 7 + c] in annivKeys,
+                        syncSources = syncDays[cellKeys[r * 7 + c]].orEmpty(),
                         score = scores?.get(info.date),
                         palette = palette,
                         accent = accent,
@@ -1203,39 +1204,18 @@ private fun McDayCell(
                     else -> palette.subtleBg.copy(alpha = 0.55f)
                 }
             )
-            // Lớp kính: sáng ở trên, tối dần xuống đáy
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (sel) Color.White.copy(alpha = 0.30f)
-                        else Color.White.copy(alpha = if (palette.isDark) 0.09f else 0.65f),
-                        if (sel) Color.Black.copy(alpha = 0.10f)
-                        else Color.White.copy(alpha = if (palette.isDark) 0.01f else 0.05f)
-                    )
-                )
-            )
+            // Lớp kính gộp thành MỘT lần vẽ (trước đây 3 gradient chồng nhau x 42 ô): sáng ở trên, bóng mỏng ở đáy
             .drawBehind {
-                val h = size.height
-                // Bóng tối mỏng ở đáy ô -> tách các ô khỏi nhau, tạo độ dày
+                val dark = palette.isDark
+                val topA = if (sel) 0.40f else if (dark) 0.14f else 0.75f
+                val midA = if (sel) 0.08f else if (dark) 0.02f else 0.08f
+                val botA = if (dark) 0.22f else 0.07f
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = if (palette.isDark) 0.22f else 0.07f)
-                        ),
-                        startY = h * 0.55f,
-                        endY = h
-                    )
-                )
-                // Vệt sáng phản chiếu mảnh phía trên
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (sel) 0.28f else if (palette.isDark) 0.07f else 0.40f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = h * 0.42f
+                        0f to Color.White.copy(alpha = topA),
+                        0.42f to Color.White.copy(alpha = midA),
+                        0.55f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = botA)
                     )
                 )
             }
@@ -1243,17 +1223,12 @@ private fun McDayCell(
                 if (level > 0) {
                     Modifier.border(if (level == 2) 1.8.dp else 1.dp, MC_GOOD.copy(alpha = if (level == 2) 1f else 0.6f), shape)
                 } else {
+                    // Viền đặc (không gradient) cho nhẹ
                     Modifier.border(
                         width = 0.9.dp,
-                        brush = Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (sel) 0.70f else if (palette.isDark) 0.24f else 0.90f),
-                                Color.White.copy(alpha = 0.03f),
-                                if (sel) accent.copy(alpha = 0.60f)
-                                else if (palette.isDark) Color.White.copy(alpha = 0.08f)
-                                else Color.Black.copy(alpha = 0.07f)
-                            )
-                        ),
+                        color = if (sel) Color.White.copy(alpha = 0.55f)
+                        else if (palette.isDark) Color.White.copy(alpha = 0.14f)
+                        else Color.Black.copy(alpha = 0.07f),
                         shape = shape
                     )
                 }

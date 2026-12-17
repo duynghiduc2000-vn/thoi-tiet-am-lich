@@ -3523,7 +3523,7 @@ private fun Row2MoodButton(
                 if (selectedMood != null) {
                     AnimatedMoodIcon(
                         mood = selectedMood,
-                        isActive = isActive,
+                        isActive = false, // đã chọn cảm xúc -> icon tĩnh
                         fontSize = 16.sp
                     )
                 } else {
@@ -13730,7 +13730,7 @@ fun ThoiTietAmLichApp() {
                                                             TopBarFoodChoiceButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
-                                                                isActive = canAnimateVisuals,
+                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                 tooltipText = "Gợi ý món ăn",
                                                                 onClick = {
                                                                     showQuickToolsMenu = false
@@ -13741,7 +13741,7 @@ fun ThoiTietAmLichApp() {
                                                             TopBarLuckyButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
-                                                                isActive = canAnimateVisuals,
+                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                 isRolling = isRollingLucky,
                                                                 tooltipText = "Số may mắn",
                                                                 onClick = {
@@ -13759,7 +13759,7 @@ fun ThoiTietAmLichApp() {
                                                             Row2CoinTossButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
-                                                                isActive = canAnimateVisuals,
+                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                 tooltipText = "Tung đồng xu",
                                                                 onClick = {
                                                                     showQuickToolsMenu = false
@@ -13780,7 +13780,7 @@ fun ThoiTietAmLichApp() {
                                                             TopBarBatteryOptimizeButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
-                                                                isActive = canAnimateVisuals,
+                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                 isOptimizing = isOptimizingBattery,
                                                                 tooltipText = "Tối ưu hóa ứng dụng",
                                                                 onClick = {
@@ -13796,7 +13796,7 @@ fun ThoiTietAmLichApp() {
                                                             TopBarShareCardButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
-                                                                isActive = canAnimateVisuals,
+                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                 tooltipText = "Chia sẻ thẻ thời tiết",
                                                                 onClick = {
                                                                     showQuickToolsMenu = false
@@ -13807,7 +13807,7 @@ fun ThoiTietAmLichApp() {
                                                             TopBarCheckInButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
-                                                                isActive = canAnimateVisuals,
+                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                 tooltipText = "Điểm danh & huy hiệu",
                                                                 onClick = {
                                                                     showQuickToolsMenu = false
@@ -13826,7 +13826,7 @@ fun ThoiTietAmLichApp() {
                                                                 TopBarLiXiButton(
                                                                     palette = palette,
                                                                     accentColor = accentCompose,
-                                                                    isActive = canAnimateVisuals,
+                                                                    isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                     tooltipText = "Lắc lì xì",
                                                                     onClick = {
                                                                         showQuickToolsMenu = false
@@ -13837,7 +13837,7 @@ fun ThoiTietAmLichApp() {
                                                                 TopBarXamButton(
                                                                     palette = palette,
                                                                     accentColor = accentCompose,
-                                                                    isActive = canAnimateVisuals,
+                                                                    isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                                                     tooltipText = "Rút xăm đầu năm",
                                                                     onClick = {
                                                                         showQuickToolsMenu = false
@@ -13877,7 +13877,7 @@ fun ThoiTietAmLichApp() {
                                     TopBarDayNightIndicator(
                                         palette = palette,
                                         accentColor = accentCompose,
-                                        isActive = canAnimateVisuals,
+                                        isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                         tooltipText = "Chào ngày mới"
                                     )
                                 }
@@ -17043,21 +17043,21 @@ fun ThoiTietAmLichApp() {
                                 BottomGuideCircleButton(
                                     palette = palette,
                                     accentColor = accentCompose,
-                                    isActive = canAnimateVisuals,
+                                    isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                     tooltipText = "Hướng dẫn sử dụng",
                                     onClick = { showGuidePopup = true }
                                 )
                                 BottomDownloadCircleButton(
                                     palette = palette,
                                     accentColor = accentCompose,
-                                    isActive = canAnimateVisuals,
+                                    isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                     tooltipText = "Kiểm tra cập nhật",
                                     onClick = { showDownloadPopup = true }
                                 )
                                 BottomContactCircleButton(
                                     palette = palette,
                                     accentColor = accentCompose,
-                                    isActive = canAnimateVisuals,
+                                    isActive = false, // icon tĩnh (đỡ lag khi cuộn)
                                     tooltipText = "Thông tin",
                                     onClick = { showContactPopup = true }
                                 )
@@ -17124,7 +17124,7 @@ fun ThoiTietAmLichApp() {
                     labelOf = { if (it == MainTab.CALENDAR) "Tiện ích" else it.label },
                     accentColor = accentCompose,
                     palette = palette,
-                    animateIcons = canAnimateVisuals,
+                    animateIcons = false, // icon tab tĩnh (đỡ lag khi cuộn)
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
