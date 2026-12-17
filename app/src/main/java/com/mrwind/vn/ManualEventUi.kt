@@ -425,7 +425,8 @@ private fun ManualEventDialogBody(
         palette = palette,
         onDismissRequest = onDismiss,
         backdropBlur = false,
-        shadowElevation = 8.dp
+        shadowElevation = 8.dp,
+        moreOpaque = true
     ) {
         Column(Modifier.padding(16.dp)) {
             // Thanh tiêu đề: X – Thêm sự kiện – ✓

@@ -11063,12 +11063,16 @@ internal fun LiquidGlassPopupSurface(
     cornerRadius: Dp = 32.dp,
     fillWidth: Boolean = true,
     shadowElevation: Dp = 30.dp,
+    // true: lớp nền đục hơn (ít lộ nội dung phía sau) – dùng cho pop-up nhiều chữ như Thêm sự kiện / hóa đơn.
+    moreOpaque: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val dark = palette.isDark
-    val tintTop = if (dark) Color(0xFF282C39).copy(alpha = 0.82f) else Color(0xFFFFFFFF).copy(alpha = 0.86f)
-    val tintBottom = if (dark) Color(0xFF0E1017).copy(alpha = 0.92f) else Color(0xFFECF0F7).copy(alpha = 0.92f)
+    val tintTop = if (dark) Color(0xFF282C39).copy(alpha = if (moreOpaque) 0.96f else 0.82f)
+        else Color(0xFFFFFFFF).copy(alpha = if (moreOpaque) 0.97f else 0.86f)
+    val tintBottom = if (dark) Color(0xFF0E1017).copy(alpha = if (moreOpaque) 0.98f else 0.92f)
+        else Color(0xFFECF0F7).copy(alpha = if (moreOpaque) 0.98f else 0.92f)
     val glowCorner = Color.White.copy(alpha = if (dark) 0.16f else 0.70f)
     val glowTop = Color.White.copy(alpha = if (dark) 0.10f else 0.60f)
     val shadowColor = Color.Black.copy(alpha = if (dark) 0.80f else 0.38f)
@@ -11124,6 +11128,7 @@ internal fun LiquidGlassDialog(
     backdropBlur: Boolean = true,
     // Bóng đổ của khung kính; pop-up cao/cuộn nên dùng giá trị nhỏ cho mượt.
     shadowElevation: Dp = 30.dp,
+    moreOpaque: Boolean = false,
     content: @Composable () -> Unit
 ) {
     Dialog(
@@ -11157,7 +11162,7 @@ internal fun LiquidGlassDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
         ) {
-            LiquidGlassPopupSurface(palette = palette, shadowElevation = shadowElevation) { content() }
+            LiquidGlassPopupSurface(palette = palette, shadowElevation = shadowElevation, moreOpaque = moreOpaque) { content() }
         }
     }
 }

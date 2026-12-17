@@ -170,7 +170,8 @@ internal fun BillDialog(
         palette = palette,
         onDismissRequest = onDismiss,
         backdropBlur = false,
-        shadowElevation = 8.dp
+        shadowElevation = 8.dp,
+        moreOpaque = true
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
