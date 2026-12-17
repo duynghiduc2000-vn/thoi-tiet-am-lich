@@ -7,7 +7,7 @@
 <TextView android:id="@+id/w_cl_greet" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="13dp" />
 </LinearLayout>
 <LinearLayout android:id="@+id/w_clock" android:layout_width="wrap_content" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
-<TextClock android:id="@+id/w_clock_hour" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="46dp" android:fontFamily="serif" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:timeZone="Asia/Ho_Chi_Minh"/>
+<TextClock android:id="@+id/w_clock_hour" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="46dp" android:fontFamily="sans-serif" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:timeZone="Asia/Ho_Chi_Minh"/>
 </LinearLayout>
 <TextView android:id="@+id/w_solar" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="13dp" />
 <TextView android:id="@+id/w_lunar_line" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold" android:textSize="12dp" android:layout_marginTop="3dp"/>

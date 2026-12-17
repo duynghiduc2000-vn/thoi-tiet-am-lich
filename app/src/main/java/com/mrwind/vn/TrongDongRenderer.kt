@@ -1,6 +1,8 @@
 package com.mrwind.vn
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -28,6 +30,27 @@ object TrongDongRenderer : StyleRenderer {
     private const val MAP_SCALE = 1.0f
     private const val MAP_SHIFT_X = 0.15f
 
+    /** Chiều cao (dp) dưới mức này = 4x2; bề ngang dưới mức này = 2x2 (chỉ bản đồ). Đổi cỡ chưa đúng thì chỉnh hai số này. */
+    private const val COMPACT_BELOW_DP = 200
+    private const val MAP_ONLY_BELOW_DP = 200
+
+    /** Layout hợp với cỡ hiện tại của một widget đang đặt trên màn hình. */
+    private fun layoutFor(context: Context, manager: AppWidgetManager, id: Int): Int {
+        val o = try { manager.getAppWidgetOptions(id) } catch (_: Exception) { return layoutRes }
+        val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val h = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val w = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        return when {
+            w in 1 until MAP_ONLY_BELOW_DP -> R.layout.widget_trongdong_map
+            h in 1 until COMPACT_BELOW_DP -> R.layout.widget_trongdong_compact
+            else -> layoutRes
+        }
+    }
+
+    /** RemoteViews đúng cỡ của một widget (4x3 / 4x2 / 2x2). */
+    fun buildFor(context: Context, manager: AppWidgetManager, id: Int): RemoteViews =
+        build(context, layoutFor(context, manager, id))
+
     private const val WHITE = 0xFFFFFFFF.toInt()
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
     private const val DARK_SECONDARY = 0xFF4B4A52.toInt()
@@ -52,12 +75,12 @@ object TrongDongRenderer : StyleRenderer {
      * Đặt bản đồ vào ảnh vuông cùng cỡ với mặt trống. Cỡ bản đồ chỉnh bằng [MAP_SCALE] (1.0 = giữ nguyên) và đẩy sang phải
      * ([MAP_SHIFT_X], tính theo tỉ lệ cạnh ảnh) để không sát chữ ở cột trái, vẫn nằm gọn trong lòng trống.
      */
-    private fun centeredSquare(map: Bitmap): Bitmap {
+    private fun centeredSquare(map: Bitmap, shiftX: Float): Bitmap {
         val s = maxOf(map.width, map.height)
         val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val w = map.width * MAP_SCALE
         val h = map.height * MAP_SCALE
-        val left = (s - w) / 2f + s * MAP_SHIFT_X
+        val left = (s - w) / 2f + s * shiftX
         val top = (s - h) / 2f
         Canvas(out).drawBitmap(map, null, RectF(left, top, left + w, top + h), Paint(Paint.FILTER_BITMAP_FLAG))
         return out
@@ -128,10 +151,26 @@ object TrongDongRenderer : StyleRenderer {
         views.setTextColor(R.id.w_td_hilo, secondary)
 
         // Bản đồ (chấm định vị theo lat/lon hiện tại) đặt giữa ảnh vuông để trùng tâm trống đồng
-        val map = VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark)
-        views.setImageViewBitmap(R.id.w_td_map, centeredSquare(map))
+        // Bản 2x2: bản đồ nằm chính giữa trống (không đẩy sang phải), nhãn phóng to cho dễ đọc
+        val mapOnly = views.layoutId == GlassLayouts.pick(
+            R.layout.widget_trongdong_map, WidgetBgPrefs.getGlassLevel(context, WidgetStyle.TRONG_DONG)
+        )
+        val map = VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark,
+            if (mapOnly) 1.5f else 1f)
+        views.setImageViewBitmap(R.id.w_td_map, centeredSquare(map, if (mapOnly) 0f else MAP_SHIFT_X))
         attachMapClick(context, views, R.id.w_td_hit, lat, lon, 7014)
     }
 }
 
-class TrongDongWidget : StyleWidgetProvider(WidgetStyle.TRONG_DONG)
+/** Widget "Trống đồng": kéo đổi cỡ thì tự chuyển bố cục 4x3 / 4x2 / 2x2. */
+class TrongDongWidget : StyleWidgetProvider(WidgetStyle.TRONG_DONG) {
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        for (id in appWidgetIds) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
+        BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        manager.updateAppWidget(appWidgetId, TrongDongRenderer.buildFor(context, manager, appWidgetId))
+    }
+}
