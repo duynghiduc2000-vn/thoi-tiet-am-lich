@@ -67,7 +67,6 @@ object BackupHelper {
     // Danh sách cài đặt được phép sao lưu (khoá trong AppPrefs)
     private val SETTINGS = listOf(
         Spec("app_theme_mode", Kind.INT, 0.0, 2.0),
-        Spec("card_bounce_enabled", Kind.BOOL),
         Spec("top_weather_bg_enabled", Kind.BOOL),
         Spec("bg_music_enabled", Kind.BOOL),
         Spec("bg_music_volume_v2", Kind.FLOAT, 0.0, 1.0),

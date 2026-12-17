@@ -200,7 +200,6 @@ internal fun NatalChartSection(
     onToggle: () -> Unit,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -301,7 +300,6 @@ internal fun NatalChartSection(
         badgeText = if (profile == null) "Chưa nhập" else "Bản đồ sao",
         accentColor = accentColor,
         palette = palette,
-        bounceEnabled = bounceEnabled,
         expanded = expanded,
         onToggle = onToggle,
         modifier = modifier
