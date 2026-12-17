@@ -4372,7 +4372,7 @@ private fun MainBottomTabBar(
             .fillMaxWidth()
             .shadow(elevation = 12.dp, shape = capsule)
             .clip(capsule)
-            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.94f))
+            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.72f))
             .background(palette.liquidGlassBrush)
             .background(
                 Brush.verticalGradient(
@@ -4433,12 +4433,16 @@ private fun MainBottomTabBar(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = if (palette.isDark) 0.18f else 0.55f),
-                                accentColor.copy(alpha = 0.18f)
+                                if (palette.isDark) Color.White.copy(alpha = 0.18f) else accentColor.copy(alpha = 0.26f),
+                                accentColor.copy(alpha = if (palette.isDark) 0.18f else 0.16f)
                             )
                         )
                     )
-                    .border(0.8.dp, Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.55f), capsule)
+                    .border(
+                        0.8.dp,
+                        if (palette.isDark) Color.White.copy(alpha = 0.16f) else accentColor.copy(alpha = 0.40f),
+                        capsule
+                    )
             )
 
             // Biểu tượng kèm tên tab
@@ -4447,7 +4451,7 @@ private fun MainBottomTabBar(
                     val prox = (1f - abs(pos.value - i)).coerceIn(0f, 1f)
                     val tint = androidx.compose.ui.graphics.lerp(
                         palette.textPrimary.copy(alpha = 0.72f),
-                        accentColor,
+                        palette.accentText(accentColor),
                         prox
                     )
                     Column(
@@ -4777,6 +4781,10 @@ internal data class AdaptivePalette(
     val isMono: Boolean = false
 )
 
+/** Màu chữ/icon theo màu chủ đề: chế độ sáng pha đậm để đủ tương phản trên nền sáng. */
+internal fun AdaptivePalette.accentText(accent: Color): Color =
+    if (isDark) accent else androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.35f)
+
 private fun buildAdaptivePalette(
     isDark: Boolean,
     accentColor: Color,
@@ -4863,24 +4871,24 @@ private fun buildAdaptivePalette(
             screenBg = screenBg,
             screenBrush = Brush.verticalGradient(
                 listOf(
-                    accentColor.copy(alpha = 0.08f),
-                    Color(0xFFF4F5F7),
-                    Color(0xFFECEEF2)
+                    androidx.compose.ui.graphics.lerp(Color(0xFFF7F2EC), accentColor, 0.10f),
+                    Color(0xFFF6F3F0),
+                    Color(0xFFEFEDEA)
                 )
             ),
             cardBg = Color(0xFFFFFFFF),
             liquidGlassBrush = Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.88f),
-                    accentColor.copy(alpha = 0.10f),
-                    Color(0xFFF3F6FA).copy(alpha = 0.76f)
+                    Color.White.copy(alpha = 0.70f),
+                    accentColor.copy(alpha = 0.14f),
+                    Color(0xFFF3F0EC).copy(alpha = 0.60f)
                 )
             ),
             liquidGlassBorder = Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.90f),
-                    accentColor.copy(alpha = 0.25f),
-                    Color.Black.copy(alpha = 0.08f)
+                    Color.White.copy(alpha = 0.95f),
+                    accentColor.copy(alpha = 0.35f),
+                    Color.Black.copy(alpha = 0.16f)
                 )
             ),
             popupBrush = Brush.verticalGradient(
@@ -13405,6 +13413,32 @@ fun ThoiTietAmLichApp() {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(palette.screenBrush)
+                    .then(
+                        if (!palette.isDark && !palette.isMono) Modifier.drawBehind {
+                            // Mảng màu mờ phía sau để lớp kính có thứ "ăn" màu (chỉ chế độ sáng)
+                            drawRect(
+                                Brush.radialGradient(
+                                    listOf(accentCompose.copy(alpha = 0.34f), Color.Transparent),
+                                    center = Offset(0f, 0f),
+                                    radius = size.width * 0.9f
+                                )
+                            )
+                            drawRect(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFFFF8FAF).copy(alpha = 0.22f), Color.Transparent),
+                                    center = Offset(size.width, size.height * 0.30f),
+                                    radius = size.width * 0.85f
+                                )
+                            )
+                            drawRect(
+                                Brush.radialGradient(
+                                    listOf(Color(0xFF78AAFF).copy(alpha = 0.22f), Color.Transparent),
+                                    center = Offset(size.width * 0.15f, size.height * 0.92f),
+                                    radius = size.width * 1.0f
+                                )
+                            )
+                        } else Modifier
+                    )
                     .pointerInput(showFeatureSearch) {
                         // Chạm ra ngoài ô tìm kiếm (hoặc nút kính lúp) -> tự đóng.
                         // Dùng pass Initial và không consume nên các nút/tính năng khác vẫn nhận cú chạm bình thường.
@@ -21905,7 +21939,7 @@ internal fun Modifier.glassHeaderSurface(
         if (expanded && !mono) sweep.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
     }
     val sheenBase = if (mono) 0f else if (palette.isDark) 0.16f else 0.50f
-    val shadowAlpha = if (mono) 0f else if (palette.isDark) 0.20f else 0.07f
+    val shadowAlpha = if (mono) 0f else if (palette.isDark) 0.20f else 0.11f
     // Amoled: viền trắng rất mảnh, không gradient xám
     val closedBorder: Brush =
         if (mono) SolidColor(Color.White.copy(alpha = 0.32f)) else palette.liquidGlassBorder
@@ -22944,8 +22978,8 @@ internal fun Modifier.glassSurface(
     )
     val fill = Brush.verticalGradient(
         listOf(
-            if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.03f),
-            accentColor.copy(alpha = if (dark) 0.06f else 0.08f)
+            if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.04f),
+            accentColor.copy(alpha = if (dark) 0.06f else 0.12f)
         )
     )
     val glow = Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
