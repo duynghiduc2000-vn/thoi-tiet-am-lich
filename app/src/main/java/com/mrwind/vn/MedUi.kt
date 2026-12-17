@@ -56,8 +56,14 @@ import androidx.compose.ui.unit.sp
 //  - MedDialog, HabitDialog: thêm / sửa. MedStatsDialog: thống kê 7 ngày.
 // =====================================================================================
 
-private val MedDanger = Color(0xFFFF8A7A)
-private val MedGood = Color(0xFF7FE3C0)
+// Nền tối: giữ màu pastel sáng. Nền sáng: dùng bản xanh/đỏ ĐẬM hơn (tương phản ~4,5:1 trở lên) để chữ dễ đọc.
+private val MedDangerDark = Color(0xFFFF8A7A)
+private val MedDangerLight = Color(0xFFC62F1F)
+private val MedGoodDark = Color(0xFF7FE3C0)
+private val MedGoodLight = Color(0xFF0B7A55)
+
+private fun AdaptivePalette.medDanger(): Color = if (isDark) MedDangerDark else MedDangerLight
+private fun AdaptivePalette.medGood(): Color = if (isDark) MedGoodDark else MedGoodLight
 
 private val LOW_DAY_OPTIONS = listOf(0, 1, 2, 3, 5, 7)
 
@@ -148,7 +154,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
         if (needExact) {
             Text(
                 "Chưa cấp quyền báo thức chính xác nên giờ nhắc có thể trễ vài phút. Bấm vào đây để cấp quyền.",
-                color = MedDanger, fontSize = 12.5.sp,
+                color = palette.medDanger(), fontSize = 12.5.sp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
@@ -198,7 +204,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(accent.copy(alpha = 0.06f))
-                                    .border(1.dp, if (low) MedDanger.copy(alpha = 0.7f) else accent.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                                    .border(1.dp, if (low) palette.medDanger().copy(alpha = 0.7f) else accent.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                                     .clickable { editingMed = m; medDialog = true }
                                     .padding(14.dp)
                             ) {
@@ -216,7 +222,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                                 }
                                 Text(extra, color = palette.textSecondary, fontSize = 12.5.sp)
                                 MedHelper.stockText(m)?.let {
-                                    Text(it, color = if (low) MedDanger else MedGood, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(it, color = if (low) palette.medDanger() else palette.medGood(), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -400,7 +406,7 @@ private fun TodayRow(
                 val bad = e.statusText == "Chưa uống" || e.statusText == "Bỏ lỡ"
                 Text(
                     e.statusText,
-                    color = if (bad) MedDanger else if (e.done) MedGood else palette.textSecondary,
+                    color = if (bad) palette.medDanger() else if (e.done) palette.medGood() else palette.textSecondary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold
                 )
             }
@@ -413,7 +419,7 @@ private fun TodayRow(
             )
             Text(
                 if (e.kind == MedHelper.KIND_MED) "Thuốc" else "Thói quen",
-                color = if (e.kind == MedHelper.KIND_MED) accent else MedGood,
+                color = if (e.kind == MedHelper.KIND_MED) accent else palette.medGood(),
                 fontSize = 11.sp, fontWeight = FontWeight.SemiBold
             )
         }
@@ -1076,7 +1082,7 @@ internal fun MedStatsDialog(palette: AdaptivePalette, accent: Color, onDismiss: 
                 }
 
                 if (lows.isNotEmpty()) {
-                    Text("Sắp hết thuốc", color = MedDanger, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Sắp hết thuốc", color = palette.medDanger(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     lows.forEach { m ->
                         Text("${m.name}: ${MedHelper.stockText(m) ?: ""}", color = palette.popupTextPrimary, fontSize = 13.5.sp)
                     }
@@ -1097,9 +1103,9 @@ internal fun MedStatsDialog(palette: AdaptivePalette, accent: Color, onDismiss: 
                             else -> "Bỏ lỡ"
                         }
                         val col = when (l.status) {
-                            MedHelper.STATUS_TAKEN -> MedGood
+                            MedHelper.STATUS_TAKEN -> palette.medGood()
                             MedHelper.STATUS_LATE -> accent
-                            else -> MedDanger
+                            else -> palette.medDanger()
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(
