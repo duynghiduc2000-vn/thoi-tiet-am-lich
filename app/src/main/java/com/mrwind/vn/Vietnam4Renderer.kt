@@ -27,7 +27,7 @@ object Vietnam4Renderer : StyleRenderer {
 
     /** Chiều cao widget (dp): dưới COMPACT = ~4x2 (bản thu gọn), dưới MEDIUM = ~4x3 (bỏ % mưa + câu châm ngôn), còn lại = 4x4 đầy đủ. */
     private const val COMPACT_BELOW_DP = 200
-    private const val MEDIUM_BELOW_DP = 285
+    private const val MEDIUM_BELOW_DP = 325
     /** Bề ngang (dp) dưới mức này = ~2x2 => chỉ còn bản đồ. */
     private const val MAP_ONLY_BELOW_DP = 200
 
