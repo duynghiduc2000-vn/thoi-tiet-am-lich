@@ -169,6 +169,11 @@ object WidgetStyles {
                 for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
                 continue
             }
+            // Trống đồng cũng vậy (4x3 / 4x2 / 2x2)
+            if (style == WidgetStyle.TRONG_DONG) {
+                for (id in ids) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
+                continue
+            }
             manager.updateAppWidget(ids, renderer.build(context))
         }
         // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
