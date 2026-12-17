@@ -299,9 +299,8 @@
         android:layout_gravity="top|center_horizontal"
         android:orientation="horizontal">
 
-        <!-- ===== Thẻ GIỜ: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp, chữ số dùng padding âm 58dp
-             (nửa trên: paddingBottom, nửa dưới: paddingTop) để canh như trong ô cao 116dp. Không dùng view con cao hơn khung
-             vì một số máy vẽ sai (nửa dưới lặp lại nửa trên).
+        <!-- ===== Thẻ GIỜ: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa chữ số cao 116dp
+             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số.
              LỚP NGHỈ (resttop / restbot): TextClock tự cập nhật giờ, luôn đúng giờ thật.
              LỚP LẬT (animtop, flaptop, animbot, botflap): chữ TĨNH do HtcFlipRenderer đặt ngay trước lúc lật, phủ kín lớp nghỉ
              trong suốt thời gian lật nên việc TextClock tự đổi số ở giây 00 không bao giờ lộ ra. Hết lật thì lớp lật về thẻ trống (thẻ 0). ===== -->
@@ -336,8 +335,8 @@
                         android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
                         android:format24Hour="HH"
@@ -354,8 +353,8 @@
                         android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
                         android:format24Hour="HH"
@@ -382,8 +381,8 @@
                     <TextView
                         android:id="@+id/w_htc_h_s_newtop"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -410,8 +409,8 @@
                     <TextView
                         android:id="@+id/w_htc_h_s_old1"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -428,8 +427,8 @@
                     <TextView
                         android:id="@+id/w_htc_h_s_old2"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -462,8 +461,9 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
                         android:format24Hour="HH"
@@ -480,8 +480,9 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:format12Hour="HH"
                         android:format24Hour="HH"
@@ -508,8 +509,9 @@
                     <TextView
                         android:id="@+id/w_htc_h_s_oldbot"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -536,8 +538,9 @@
                     <TextView
                         android:id="@+id/w_htc_h_s_newbot1"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -554,8 +557,9 @@
                     <TextView
                         android:id="@+id/w_htc_h_s_newbot2"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -595,9 +599,8 @@
         </FrameLayout>
 
 
-        <!-- ===== Thẻ PHÚT: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp, chữ số dùng padding âm 58dp
-             (nửa trên: paddingBottom, nửa dưới: paddingTop) để canh như trong ô cao 116dp. Không dùng view con cao hơn khung
-             vì một số máy vẽ sai (nửa dưới lặp lại nửa trên).
+        <!-- ===== Thẻ PHÚT: nửa trên | khe giữa | nửa dưới. Mỗi nửa là một khung cao 58dp chứa chữ số cao 116dp
+             (canh trên / canh dưới) nên chỉ lộ đúng nửa trên / nửa dưới của chữ số.
              LỚP NGHỈ (resttop / restbot): TextClock tự cập nhật giờ, luôn đúng giờ thật.
              LỚP LẬT (animtop, flaptop, animbot, botflap): chữ TĨNH do HtcFlipRenderer đặt ngay trước lúc lật, phủ kín lớp nghỉ
              trong suốt thời gian lật nên việc TextClock tự đổi số ở giây 00 không bao giờ lộ ra. Hết lật thì lớp lật về thẻ trống (thẻ 0). ===== -->
@@ -632,8 +635,8 @@
                         android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
                         android:format24Hour="mm"
@@ -650,8 +653,8 @@
                         android:background="@drawable/bg_w_htc_card_top">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
                         android:format24Hour="mm"
@@ -678,8 +681,8 @@
                     <TextView
                         android:id="@+id/w_htc_m_s_newtop"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -706,8 +709,8 @@
                     <TextView
                         android:id="@+id/w_htc_m_s_old1"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -724,8 +727,8 @@
                     <TextView
                         android:id="@+id/w_htc_m_s_old2"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingBottom="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -758,8 +761,9 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
                         android:format24Hour="mm"
@@ -776,8 +780,9 @@
                         android:background="@drawable/bg_w_htc_card_bottom">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:format12Hour="mm"
                         android:format24Hour="mm"
@@ -804,8 +809,9 @@
                     <TextView
                         android:id="@+id/w_htc_m_s_oldbot"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -832,8 +838,9 @@
                     <TextView
                         android:id="@+id/w_htc_m_s_newbot1"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
@@ -850,8 +857,9 @@
                     <TextView
                         android:id="@+id/w_htc_m_s_newbot2"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:paddingTop="-58dp"
+                        android:layout_height="116dp"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-58dp"
                         android:fontFamily="sans-serif"
                         android:gravity="center"
                         android:includeFontPadding="false"
