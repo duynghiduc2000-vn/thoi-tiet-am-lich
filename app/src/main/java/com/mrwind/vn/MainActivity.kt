@@ -13611,10 +13611,10 @@ fun ThoiTietAmLichApp() {
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         if (selectedMainTab in COMPACT_UTIL_GROUP) "Tiện ích" else selectedMainTab.label,
-                                        color = Color.White,
+                                        color = palette.textPrimary,
                                         style = HeaderTextStyle(
                                             shadow = HeaderTextShadow(
-                                                color = Color.Black.copy(alpha = if (palette.isDark) 0f else 0.35f),
+                                                color = Color.Black.copy(alpha = 0f),
                                                 offset = Offset(0f, 2f),
                                                 blurRadius = 6f
                                             )
@@ -13994,7 +13994,7 @@ fun ThoiTietAmLichApp() {
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.sp,
-                                            color = rawAccentCompose,
+                                            color = palette.accentText(rawAccentCompose),
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
@@ -14006,10 +14006,10 @@ fun ThoiTietAmLichApp() {
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color.White,
+                                            color = palette.textPrimary,
                                             style = HeaderTextStyle(
                                                 shadow = HeaderTextShadow(
-                                                    color = Color.Black.copy(alpha = if (palette.isDark) 0f else 0.35f),
+                                                    color = Color.Black.copy(alpha = 0f),
                                                     offset = Offset(0f, 2f),
                                                     blurRadius = 6f
                                                 )
@@ -14485,7 +14485,7 @@ fun ThoiTietAmLichApp() {
                                 CountdownHelper.items(context)
                             }
                             // Tab này chỉ có ở Giao diện gọn: nền trắng thì chip và dòng gợi ý dùng chữ trắng
-                            val whiteHeader = !palette.isDark
+                            val whiteHeader = false
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier
@@ -14581,7 +14581,7 @@ fun ThoiTietAmLichApp() {
                                     palette = palette,
                                     accent = accentCompose,
                                     // Giao diện gọn + nền trắng: tiêu đề và dòng gợi ý màu trắng
-                                    whiteHeader = !palette.isDark
+                                    whiteHeader = false
                                 )
                             }
                         }
