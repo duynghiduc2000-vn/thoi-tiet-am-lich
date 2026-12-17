@@ -4377,7 +4377,7 @@ private fun MainBottomTabBar(
                 else Modifier.previewSoftShadow(32.dp, 0.05f)
             )
             .clip(capsule)
-            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.72f))
+            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.85f))
             .background(palette.liquidGlassBrush)
             .background(
                 Brush.verticalGradient(

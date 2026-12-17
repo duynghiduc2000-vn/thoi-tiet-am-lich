@@ -276,6 +276,14 @@ object CountdownHelper {
 
 private val CdDanger = Color(0xFFFF6B6B)
 private val CdWarn = Color(0xFFFFB84D)
+private val CdOk = Color(0xFF6FD98B)
+
+/** Mức pha đậm (0..1) cho chữ / dấu tích ở CHẾ ĐỘ SÁNG. Muốn đậm hơn thì tăng số này, nhạt bớt thì giảm. */
+private const val CD_LIGHT_DARKEN = 0.30f
+
+/** Chế độ tối giữ nguyên màu; chế độ sáng pha đậm thêm chút để dễ đọc trên nền sáng. */
+private fun cdReadable(palette: AdaptivePalette, c: Color, amount: Float = CD_LIGHT_DARKEN): Color =
+    if (palette.isDark) c else androidx.compose.ui.graphics.lerp(c, Color.Black, amount)
 
 /**
  * Nội dung thẻ Đếm ngược (đặt trong [CollapsibleSectionCard]). Nhấn đúp vào dòng để mở trang sửa
@@ -322,7 +330,7 @@ internal fun CountdownCardContent(
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Text(
                             CountdownHelper.groupTitle(kind),
-                            color = accent,
+                            color = cdReadable(palette, accent),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(bottom = 2.dp)
@@ -389,11 +397,14 @@ private fun CountdownRow(
     onPay: (BillItem) -> Unit,
     onEdit: () -> Unit
 ) {
-    val labelColor = when {
-        item.daysLeft < 0 -> CdDanger
-        item.daysLeft <= 3 -> CdWarn
-        else -> accent
-    }
+    val labelColor = cdReadable(
+        palette,
+        when {
+            item.daysLeft < 0 -> CdDanger
+            item.daysLeft <= 3 -> CdWarn
+            else -> accent
+        }
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -426,7 +437,7 @@ private fun CountdownRow(
             if (item.note != null) {
                 Text(
                     item.note,
-                    color = Color(0xFF6FD98B),
+                    color = cdReadable(palette, CdOk),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -443,7 +454,7 @@ private fun CountdownRow(
                 Icon(
                     Icons.Default.Check,
                     contentDescription = "Đã thanh toán",
-                    tint = Color(0xFF6FD98B),
+                    tint = cdReadable(palette, CdOk),
                     modifier = Modifier.size(23.dp)
                 )
             }
