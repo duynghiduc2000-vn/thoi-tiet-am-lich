@@ -13496,9 +13496,18 @@ fun ThoiTietAmLichApp() {
                                     if (change.isConsumed) break // vùng con đã nhận cử chỉ này
                                     if (!change.pressed) {
                                         if (horizontal && abs(dx) > commitDistance) {
-                                            val swipeTabs = MainTab.entries.toList()
-                                            val next = swipeTabs.indexOf(selectedMainTab) + if (dx < 0) 1 else -1
-                                            swipeTabs.getOrNull(next)?.let { selectedMainTab = it }
+                                            val dir = if (dx < 0) 1 else -1
+                                            if (selectedMainTab == MainTab.WEATHER && dir > 0 && homeSub == 0) {
+                                                // Trang chủ: Hôm nay -> Widget (vuốt thêm lần nữa mới sang Lịch)
+                                                homeSub = 1
+                                            } else if (selectedMainTab == MainTab.WEATHER && dir < 0 && homeSub == 1) {
+                                                // Trang chủ: Widget -> Hôm nay
+                                                homeSub = 0
+                                            } else {
+                                                val swipeTabs = MainTab.entries.toList()
+                                                val next = swipeTabs.indexOf(selectedMainTab) + dir
+                                                swipeTabs.getOrNull(next)?.let { selectedMainTab = it }
+                                            }
                                         }
                                         break
                                     }
