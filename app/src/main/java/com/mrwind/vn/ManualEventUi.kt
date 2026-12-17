@@ -423,7 +423,9 @@ private fun ManualEventDialogBody(
 
     LiquidGlassDialog(
         palette = palette,
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        backdropBlur = false,
+        shadowElevation = 8.dp
     ) {
         Column(Modifier.padding(16.dp)) {
             // Thanh tiêu đề: X – Thêm sự kiện – ✓

@@ -11120,6 +11120,10 @@ internal fun LiquidGlassDialog(
     onDismissRequest: () -> Unit,
     dismissOnBackPress: Boolean = true,
     dismissOnClickOutside: Boolean = true,
+    // false: không blur nền ở cấp cửa sổ (blur lại mỗi khung hình nên rất nặng với pop-up cao, có cuộn) -> tối nền hơn thay thế.
+    backdropBlur: Boolean = true,
+    // Bóng đổ của khung kính; pop-up cao/cuộn nên dùng giá trị nhỏ cho mượt.
+    shadowElevation: Dp = 30.dp,
     content: @Composable () -> Unit
 ) {
     Dialog(
@@ -11135,7 +11139,7 @@ internal fun LiquidGlassDialog(
             try {
                 val window = (view.parent as? DialogWindowProvider)?.window
                 if (window != null) {
-                    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    val canBlur = backdropBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     window.setDimAmount(if (canBlur) 0.38f else 0.64f)
                     if (canBlur) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -11153,7 +11157,7 @@ internal fun LiquidGlassDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
         ) {
-            LiquidGlassPopupSurface(palette = palette) { content() }
+            LiquidGlassPopupSurface(palette = palette, shadowElevation = shadowElevation) { content() }
         }
     }
 }
@@ -12421,7 +12425,8 @@ fun ThoiTietAmLichApp() {
         showCheckInPopup,
         badgeUnlockQueue,
         bdayCardName,
-        showBdayWishInput
+        showBdayWishInput,
+        showAddManualEvent
     ) {
         isOptimizingBattery ||
             isSearchingFood ||
@@ -12464,7 +12469,9 @@ fun ThoiTietAmLichApp() {
             showCheckInPopup ||
             badgeUnlockQueue.isNotEmpty() ||
             bdayCardName != null ||
-            showBdayWishInput
+            showBdayWishInput ||
+            // Pop-up Thêm sự kiện / hóa đơn: tạm dừng hiệu ứng nền phía sau để vuốt trong pop-up không bị lag
+            showAddManualEvent
     }
 
     val canAnimateVisuals = isAppResumed && !hasBlockingPopup
