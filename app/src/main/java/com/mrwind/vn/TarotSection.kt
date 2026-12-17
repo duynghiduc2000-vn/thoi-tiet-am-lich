@@ -141,7 +141,6 @@ internal fun TarotSection(
     onToggle: () -> Unit,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -375,7 +374,6 @@ internal fun TarotSection(
         badgeText = todayEntry?.let { TarotDeck.card(it.cardId).name } ?: "Chưa rút",
         accentColor = accentColor,
         palette = palette,
-        bounceEnabled = bounceEnabled,
         expanded = expanded,
         onToggle = {
             // Lần đầu trong ngày mở thẻ (khi chưa rút) -> hiện pop-up trước

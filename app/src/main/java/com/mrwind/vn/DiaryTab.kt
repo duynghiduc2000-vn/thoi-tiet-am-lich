@@ -1354,12 +1354,7 @@ internal fun DiaryAddButton(
     visible: Boolean,
     modifier: Modifier = Modifier
 ) {
-    androidx.compose.animation.AnimatedVisibility(
-        visible = visible && state.loaded && state.isOpen && state.editor == null,
-        enter = fadeIn(tween(180)) + scaleIn(tween(200), initialScale = 0.7f),
-        exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.7f),
-        modifier = modifier
-    ) {
+    if (visible && state.loaded && state.isOpen && state.editor == null) Box(modifier = modifier) {
         // Cùng kiểu kính nổi khối với phím số PIN, ngả màu nhấn để nổi bật là nút chính
         PinKey(
             palette = palette,

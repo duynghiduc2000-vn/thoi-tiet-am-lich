@@ -77,7 +77,6 @@ internal fun NumerologySection(
     onToggle: () -> Unit,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -202,7 +201,6 @@ internal fun NumerologySection(
         badgeText = result?.let { "Đường đời ${it.lifePath}" } ?: "Chưa nhập",
         accentColor = accentColor,
         palette = palette,
-        bounceEnabled = bounceEnabled,
         expanded = expanded,
         onToggle = onToggle,
         modifier = modifier

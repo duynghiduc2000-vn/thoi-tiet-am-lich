@@ -121,14 +121,6 @@ object AppPrefs {
         prefs(context).edit().putInt("app_theme_mode", mode).apply()
     }
 
-    // Hiệu ứng nảy khi bấm vào các thẻ (mặc định tắt)
-    fun isCardBounceEnabled(context: Context): Boolean =
-        prefs(context).getBoolean("card_bounce_enabled", false)
-
-    fun setCardBounceEnabled(context: Context, enabled: Boolean) {
-        writeBoolean(context, "card_bounce_enabled", enabled)
-    }
-
     // Hiệu ứng thời tiết trong nền ứng dụng (mặc định tắt)
     fun isTopWeatherBgEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_TOP_WEATHER_BG, false)

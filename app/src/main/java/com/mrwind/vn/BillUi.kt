@@ -166,7 +166,13 @@ internal fun BillDialog(
         onSaved()
     }
 
-    LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
+    LiquidGlassDialog(
+        palette = palette,
+        onDismissRequest = onDismiss,
+        backdropBlur = false,
+        shadowElevation = 8.dp,
+        moreOpaque = true
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) {

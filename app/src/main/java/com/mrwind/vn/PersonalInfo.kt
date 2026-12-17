@@ -432,7 +432,6 @@ internal fun PersonalInfoSection(
     onToggle: () -> Unit,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     /** Gọi sau khi lưu thành công (để hiện pop-up / thông báo ngay nếu hôm nay là sinh nhật). */
     onSaved: () -> Unit,
     modifier: Modifier = Modifier
@@ -473,7 +472,6 @@ internal fun PersonalInfoSection(
         badgeText = saved?.firstName?.takeIf { it.isNotBlank() } ?: "Chưa nhập",
         accentColor = accentColor,
         palette = palette,
-        bounceEnabled = bounceEnabled,
         expanded = expanded,
         onToggle = onToggle,
         modifier = modifier

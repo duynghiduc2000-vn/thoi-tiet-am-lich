@@ -348,7 +348,7 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 body = "Tùy chỉnh cách app hiển thị và âm thanh.",
                 steps = listOf(
                     "Nền ứng dụng: Hệ thống, Sáng, Tối hoặc Amoled.",
-                    "Bật hoặc tắt hiệu ứng nảy khi bấm vào các thẻ và hiệu ứng thời tiết trong nền app. Hiệu ứng có 2 mức: Thường và HD (đẹp hơn nhưng tốn pin hơn).",
+                    "Bật hoặc tắt hiệu ứng thời tiết trong nền app. Hiệu ứng có 2 mức: Thường và HD (đẹp hơn nhưng tốn pin hơn).",
                     "Nhạc nền trong ứng dụng: bật tắt và chỉnh âm lượng.",
                     "Nhắc điểm danh mỗi ngày: chọn giờ nhắc, app chỉ nhắc khi hôm đó bạn chưa mở app."
                 ),

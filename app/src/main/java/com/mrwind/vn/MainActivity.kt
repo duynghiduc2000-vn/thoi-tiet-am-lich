@@ -4757,7 +4757,6 @@ private enum class ExpandableSection {
 private enum class BatteryWarningTarget {
     TOP_WEATHER_BG,
     BG_MUSIC,
-    CARD_BOUNCE,
     GPS_ON_OPEN
 }
 
@@ -7695,7 +7694,6 @@ private fun TuViCanChiSection(
     onToggle: () -> Unit,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -7822,7 +7820,6 @@ private fun TuViCanChiSection(
         badgeText = daily?.let { "${it.stars}/5 ★" } ?: "Chưa nhập",
         accentColor = accentColor,
         palette = palette,
-        bounceEnabled = bounceEnabled,
         expanded = expanded,
         onToggle = onToggle,
         modifier = modifier
@@ -8642,7 +8639,6 @@ private fun BatTuSection(
     onToggle: () -> Unit,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -8846,7 +8842,6 @@ private fun BatTuSection(
         badgeText = chart?.let { "Nhật chủ ${it.dayMasterName}" } ?: "Chưa nhập",
         accentColor = accentColor,
         palette = palette,
-        bounceEnabled = bounceEnabled,
         expanded = expanded,
         onToggle = onToggle,
         modifier = modifier
@@ -10135,7 +10130,6 @@ private fun CungPhiSection(
     onToggle: () -> Unit,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -10373,7 +10367,6 @@ private fun CungPhiSection(
         badgeText = result?.let { "${it.trigramName} • ${if (it.eastGroup) "Đông" else "Tây"}" } ?: "Chưa nhập",
         accentColor = accentColor,
         palette = palette,
-        bounceEnabled = bounceEnabled,
         expanded = expanded,
         onToggle = onToggle,
         modifier = modifier
@@ -11070,12 +11063,16 @@ internal fun LiquidGlassPopupSurface(
     cornerRadius: Dp = 32.dp,
     fillWidth: Boolean = true,
     shadowElevation: Dp = 30.dp,
+    // true: lớp nền đục hơn (ít lộ nội dung phía sau) – dùng cho pop-up nhiều chữ như Thêm sự kiện / hóa đơn.
+    moreOpaque: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val dark = palette.isDark
-    val tintTop = if (dark) Color(0xFF282C39).copy(alpha = 0.82f) else Color(0xFFFFFFFF).copy(alpha = 0.86f)
-    val tintBottom = if (dark) Color(0xFF0E1017).copy(alpha = 0.92f) else Color(0xFFECF0F7).copy(alpha = 0.92f)
+    val tintTop = if (dark) Color(0xFF282C39).copy(alpha = if (moreOpaque) 0.96f else 0.82f)
+        else Color(0xFFFFFFFF).copy(alpha = if (moreOpaque) 0.97f else 0.86f)
+    val tintBottom = if (dark) Color(0xFF0E1017).copy(alpha = if (moreOpaque) 0.98f else 0.92f)
+        else Color(0xFFECF0F7).copy(alpha = if (moreOpaque) 0.98f else 0.92f)
     val glowCorner = Color.White.copy(alpha = if (dark) 0.16f else 0.70f)
     val glowTop = Color.White.copy(alpha = if (dark) 0.10f else 0.60f)
     val shadowColor = Color.Black.copy(alpha = if (dark) 0.80f else 0.38f)
@@ -11127,6 +11124,11 @@ internal fun LiquidGlassDialog(
     onDismissRequest: () -> Unit,
     dismissOnBackPress: Boolean = true,
     dismissOnClickOutside: Boolean = true,
+    // false: không blur nền ở cấp cửa sổ (blur lại mỗi khung hình nên rất nặng với pop-up cao, có cuộn) -> tối nền hơn thay thế.
+    backdropBlur: Boolean = true,
+    // Bóng đổ của khung kính; pop-up cao/cuộn nên dùng giá trị nhỏ cho mượt.
+    shadowElevation: Dp = 30.dp,
+    moreOpaque: Boolean = false,
     content: @Composable () -> Unit
 ) {
     Dialog(
@@ -11142,7 +11144,7 @@ internal fun LiquidGlassDialog(
             try {
                 val window = (view.parent as? DialogWindowProvider)?.window
                 if (window != null) {
-                    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    val canBlur = backdropBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     window.setDimAmount(if (canBlur) 0.38f else 0.64f)
                     if (canBlur) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -11160,7 +11162,7 @@ internal fun LiquidGlassDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
         ) {
-            LiquidGlassPopupSurface(palette = palette) { content() }
+            LiquidGlassPopupSurface(palette = palette, shadowElevation = shadowElevation, moreOpaque = moreOpaque) { content() }
         }
     }
 }
@@ -11569,7 +11571,6 @@ fun ThoiTietAmLichApp() {
     }
 
     var appThemeMode by remember { mutableIntStateOf(AppPrefs.getAppThemeMode(context)) }
-    var cardBounceEnabled by remember { mutableStateOf(AppPrefs.isCardBounceEnabled(context)) }
     var topWeatherBgEnabled by remember {
         mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("top_weather_bg", false))
     }
@@ -11849,27 +11850,8 @@ fun ThoiTietAmLichApp() {
         if (selectedMainTab in COMPACT_UTIL_GROUP) lastUtilTab = selectedMainTab
     }
 
-    // ----- Hiệu ứng chuyển tab -----
-    // selectedMainTab: tab đang được chọn trên thanh tab (đổi ngay khi bấm).
-    // contentTab: tab đang hiển thị nội dung. Khi đổi tab: nội dung cũ trượt ra + mờ dần,
-    // sau đó đổi sang nội dung mới rồi trượt vào theo đúng hướng của tab (trái <-> phải).
-    var contentTab by remember { mutableStateOf(selectedMainTab) }
-    val tabTransition = remember { Animatable(1f) } // 1 = nội dung hiện đầy đủ, 0 = ẩn hoàn toàn
-    var tabSlideDir by remember { mutableIntStateOf(1) } // 1: sang tab bên phải, -1: sang tab bên trái
-    var tabExiting by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedMainTab) {
-        if (contentTab == selectedMainTab) {
-            // Người dùng quay lại đúng tab đang hiển thị (ví dụ kéo thanh tab qua lại): trả nội dung về chỗ cũ
-            if (tabTransition.value < 1f) tabTransition.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
-            return@LaunchedEffect
-        }
-        tabSlideDir = if (selectedMainTab.ordinal > contentTab.ordinal) 1 else -1
-        tabExiting = true
-        tabTransition.animateTo(0f, tween(100, easing = FastOutLinearInEasing))
-        contentTab = selectedMainTab
-        tabExiting = false
-        tabTransition.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
-    }
+    // Đổi tab là hiển thị nội dung mới ngay, không có hiệu ứng chuyển cảnh
+    val contentTab by rememberUpdatedState(selectedMainTab)
 
     // ----- Nhật kí -----
     val diaryState = rememberDiaryUiState()
@@ -12022,11 +12004,12 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    LaunchedEffect(contentTab) {
+    DisposableEffect(contentTab) {
         if (pendingSearchTarget == null) {
             expandedSection = null
-            mainListState.scrollToItem(0)
+            mainListState.requestScrollToItem(0)
         }
+        onDispose { }
     }
     // Giao diện gọn: thẻ Tính năng đang mở = đang ở "trang phụ" của thẻ đó
     val toolSubPage: ExpandableSection? =
@@ -12447,7 +12430,8 @@ fun ThoiTietAmLichApp() {
         showCheckInPopup,
         badgeUnlockQueue,
         bdayCardName,
-        showBdayWishInput
+        showBdayWishInput,
+        showAddManualEvent
     ) {
         isOptimizingBattery ||
             isSearchingFood ||
@@ -12490,7 +12474,9 @@ fun ThoiTietAmLichApp() {
             showCheckInPopup ||
             badgeUnlockQueue.isNotEmpty() ||
             bdayCardName != null ||
-            showBdayWishInput
+            showBdayWishInput ||
+            // Pop-up Thêm sự kiện / hóa đơn: tạm dừng hiệu ứng nền phía sau để vuốt trong pop-up không bị lag
+            showAddManualEvent
     }
 
     val canAnimateVisuals = isAppResumed && !hasBlockingPopup
@@ -13905,17 +13891,6 @@ fun ThoiTietAmLichApp() {
                         state = mainListState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer {
-                                val p = tabTransition.value
-                                val hidden = 1f - p
-                                // Thoát: trượt ngược hướng tab mới; vào: trượt từ phía tab mới về vị trí cũ
-                                val sign = if (tabExiting) -tabSlideDir else tabSlideDir
-                                translationX = hidden * sign * size.width * 0.16f
-                                alpha = p.coerceIn(0f, 1f)
-                                val sc = 0.96f + 0.04f * p.coerceIn(0f, 1f)
-                                scaleX = sc
-                                scaleY = sc
-                            }
                             // Chỉ trừ phần đỉnh/hai bên của Scaffold; KHÔNG trừ phần thanh điều hướng ở đáy
                             // để nội dung cuộn xuyên xuống dưới thanh ngang như iOS (không bị cắt thành 1 dải nền)
                             .padding(
@@ -14207,7 +14182,6 @@ fun ThoiTietAmLichApp() {
                                             subtitle = "Đồng bộ thời tiết",
                                             accentColor = accentCompose,
                                             palette = palette,
-                                            bounceEnabled = cardBounceEnabled,
                                             enabled = !isSyncing,
                                             onClick = { triggerManualWeatherSync() },
                                             modifier = Modifier.weight(1f),
@@ -14224,7 +14198,6 @@ fun ThoiTietAmLichApp() {
                                                 if (widgetStyle == WidgetStyle.QR_CODE && fixedTwelveHour[widgetStyle] == true) " 2x2" else "",
                                             accentColor = accentCompose,
                                             palette = palette,
-                                            bounceEnabled = cardBounceEnabled,
                                             onClick = {
                                                 val pinned = WidgetStyles.requestPin(
                                                     context,
@@ -14622,7 +14595,6 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.PERSONAL_INFO) },
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 onSaved = { triggerPersonalBirthday() }
                             )
                         }
@@ -14635,7 +14607,6 @@ fun ThoiTietAmLichApp() {
                                 badgeText = selectedAccentName,
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 expanded = expandedSection == ExpandableSection.ACCENT_COLOR,
                                 onToggle = { toggleSection(ExpandableSection.ACCENT_COLOR) }
                             ) {
@@ -14692,7 +14663,6 @@ fun ThoiTietAmLichApp() {
                                         badgeText = currentThemeLabel,
                                         accentColor = accentCompose,
                                         palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
                                         expanded = expandedSection == ExpandableSection.APP_APPEARANCE_AUDIO,
                                         onToggle = { toggleSection(ExpandableSection.APP_APPEARANCE_AUDIO) }
                                     )
@@ -14764,48 +14734,6 @@ fun ThoiTietAmLichApp() {
                                                         }
                                                     }
                                                 }
-                                            }
-
-                                            SectionHairline(palette)
-
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(52.dp)
-                                            ) {
-                                                Text(
-                                                    "Hiệu ứng nảy khi bấm vào các thẻ",
-                                                    fontSize = 13.5.sp,
-                                                    color = palette.textPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Clip,
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .clipToBounds()
-                                                        .basicMarquee(
-                                                            iterations = Int.MAX_VALUE,
-                                                            repeatDelayMillis = 1200,
-                                                            velocity = 24.dp
-                                                        )
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                GlassSwitch(
-                                                    checked = cardBounceEnabled,
-                                                    accentColor = accentCompose,
-                                                    palette = palette,
-                                                    onCheckedChange = { checked ->
-                                                        if (checked) {
-                                                            pendingBatteryWarningTarget = BatteryWarningTarget.CARD_BOUNCE
-                                                        } else {
-                                                            cardBounceEnabled = false
-                                                            AppPrefs.setCardBounceEnabled(context, false)
-                                                        }
-                                                    }
-                                                )
                                             }
 
                                             SectionHairline(palette)
@@ -15032,7 +14960,6 @@ fun ThoiTietAmLichApp() {
                                 badgeText = if (autoLocation) "GPS" else "Tùy chọn",
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 expanded = expandedSection == ExpandableSection.LOCATION,
                                 onToggle = { toggleSection(ExpandableSection.LOCATION) }
                             ) {
@@ -15194,7 +15121,6 @@ fun ThoiTietAmLichApp() {
                                 badgeText = WeatherModel.fromId(weatherModelId).shortLabel,
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 expanded = expandedSection == ExpandableSection.WEATHER_SOURCE,
                                 onToggle = { toggleSection(ExpandableSection.WEATHER_SOURCE) }
                             ) {
@@ -15256,7 +15182,6 @@ fun ThoiTietAmLichApp() {
                                     badgeText = "${todoTasks.size}",
                                     accentColor = accentCompose,
                                     palette = palette,
-                                    bounceEnabled = cardBounceEnabled,
                                     expanded = expandedSection == ExpandableSection.TODO,
                                     onToggle = { toggleSection(ExpandableSection.TODO) }
                                 ) {
@@ -15616,7 +15541,6 @@ fun ThoiTietAmLichApp() {
                                 title = "Sổ thu chi",
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 expanded = expandedSection == ExpandableSection.LEDGER,
                                 onToggle = { toggleSection(ExpandableSection.LEDGER) }
                             ) {
@@ -15631,7 +15555,6 @@ fun ThoiTietAmLichApp() {
                                 badgeText = medBadge,
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 expanded = expandedSection == ExpandableSection.MEDS,
                                 onToggle = { toggleSection(ExpandableSection.MEDS) }
                             ) {
@@ -15655,7 +15578,6 @@ fun ThoiTietAmLichApp() {
                                         badgeText = "${lunarHistory.size} lưu",
                                         accentColor = accentCompose,
                                         palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
                                         expanded = expandedSection == ExpandableSection.LUNAR_LOOKUP,
                                         onToggle = { toggleSection(ExpandableSection.LUNAR_LOOKUP) }
                                     )
@@ -15986,7 +15908,6 @@ fun ThoiTietAmLichApp() {
                                         badgeText = "${ageHistory.size} lưu",
                                         accentColor = accentCompose,
                                         palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
                                         expanded = expandedSection == ExpandableSection.AGE_CALC,
                                         onToggle = { toggleSection(ExpandableSection.AGE_CALC) }
                                     )
@@ -16256,7 +16177,6 @@ fun ThoiTietAmLichApp() {
                                 },
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled
                             )
                         }
                         if (showSub(ExpandableSection.TAROT)) item(key = "tarot_section") {
@@ -16265,7 +16185,6 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.TAROT) },
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled
                             )
                         }
                         if (showSub(ExpandableSection.NATAL_CHART)) item(key = "natal_chart_section") {
@@ -16274,7 +16193,6 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.NATAL_CHART) },
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled
                             )
                         }
                         if (showSub(ExpandableSection.BAT_TU)) item(key = "bat_tu_section") {
@@ -16283,7 +16201,6 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.BAT_TU) },
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled
                             )
                         }
                         if (showSub(ExpandableSection.CUNG_PHI)) item(key = "cung_phi_section") {
@@ -16292,7 +16209,6 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.CUNG_PHI) },
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled
                             )
                         }
                         if (showSub(ExpandableSection.NUMEROLOGY)) item(key = "numerology_section") {
@@ -16301,7 +16217,6 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.NUMEROLOGY) },
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled
                             )
                         }
                         }
@@ -16320,7 +16235,6 @@ fun ThoiTietAmLichApp() {
                                         badgeText = if (activeHolidayCount > 0) "$activeHolidayCount bật" else "Tắt",
                                         accentColor = accentCompose,
                                         palette = palette,
-                                        bounceEnabled = cardBounceEnabled,
                                         expanded = expandedSection == ExpandableSection.HOLIDAY,
                                         onToggle = { toggleSection(ExpandableSection.HOLIDAY) }
                                     )
@@ -16677,7 +16591,6 @@ fun ThoiTietAmLichApp() {
                                 badgeText = "Cho phép",
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 expanded = expandedSection == ExpandableSection.PERMISSIONS,
                                 onToggle = { toggleSection(ExpandableSection.PERMISSIONS) }
                             ) {
@@ -16694,7 +16607,6 @@ fun ThoiTietAmLichApp() {
                                 badgeText = "File",
                                 accentColor = accentCompose,
                                 palette = palette,
-                                bounceEnabled = cardBounceEnabled,
                                 expanded = expandedSection == ExpandableSection.BACKUP_RESTORE,
                                 onToggle = { toggleSection(ExpandableSection.BACKUP_RESTORE) }
                             ) {
@@ -16976,7 +16888,6 @@ fun ThoiTietAmLichApp() {
                                     badgeText = "Email",
                                     accentColor = accentCompose,
                                     palette = palette,
-                                    bounceEnabled = cardBounceEnabled,
                                     expanded = expandedSection == ExpandableSection.BUG_REPORT,
                                     onToggle = { toggleSection(ExpandableSection.BUG_REPORT) }
                                 ) {
@@ -21311,10 +21222,6 @@ fun ThoiTietAmLichApp() {
                                                 bgMusicEnabled = true
                                                 AppPrefs.setBgMusicEnabled(context, true)
                                             }
-                                            pendingBatteryWarningTarget == BatteryWarningTarget.CARD_BOUNCE -> {
-                                                cardBounceEnabled = true
-                                                AppPrefs.setCardBounceEnabled(context, true)
-                                            }
                                             pendingBatteryWarningTarget == BatteryWarningTarget.GPS_ON_OPEN -> {
                                                 autoGpsOnOpen = true
                                                 AppPrefs.setAutoGpsOnOpen(context, true)
@@ -21872,47 +21779,6 @@ fun ThoiTietAmLichApp() {
     }
 }
 
-@Composable
-private fun rememberCardBounceScale(
-    bounceEnabled: Boolean,
-    pulseKey: Any?,
-    label: String
-): Float {
-    var pulseToken by remember { mutableIntStateOf(0) }
-    var firstRender by remember { mutableStateOf(true) }
-
-    LaunchedEffect(pulseKey, bounceEnabled) {
-        if (firstRender) {
-            firstRender = false
-            return@LaunchedEffect
-        }
-        if (bounceEnabled) {
-            pulseToken += 1
-        }
-    }
-
-    var targetScale by remember { mutableFloatStateOf(1f) }
-    LaunchedEffect(pulseToken) {
-        if (pulseToken > 0 && bounceEnabled) {
-            targetScale = 1.035f
-            delay(95L)
-            targetScale = 1f
-        } else {
-            targetScale = 1f
-        }
-    }
-
-    val animated by animateFloatAsState(
-        targetValue = if (bounceEnabled) targetScale else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.62f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = label
-    )
-    return if (bounceEnabled) animated else 1f
-}
-
 /**
  * Nền "liquid glass" cho thẻ tên tính năng (cùng phong cách với thanh tab dưới cùng):
  * lớp kính mờ + gradient liquidGlass + vệt sáng phía trên + viền gradient.
@@ -22151,16 +22017,10 @@ private fun CompactDualCard(
     badgeText: String,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardScale = rememberCardBounceScale(
-        bounceEnabled = bounceEnabled,
-        pulseKey = expanded,
-        label = "compact_card_bounce"
-    )
     val chevronAngle by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
@@ -22175,10 +22035,6 @@ private fun CompactDualCard(
         modifier = modifier
             .fillMaxWidth()
             .height(60.dp)
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-            }
             .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(20.dp))
             .clickable(enabled = !headerLocked, onClick = onToggle)
     ) {
@@ -22380,18 +22236,12 @@ internal fun CollapsibleSectionCard(
     badgeText: String? = null,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val headerLocked = LocalLockSectionHeader.current
-    val cardScale = rememberCardBounceScale(
-        bounceEnabled = bounceEnabled,
-        pulseKey = expanded,
-        label = "section_card_bounce"
-    )
     val chevronAngle by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
@@ -22402,10 +22252,6 @@ internal fun CollapsibleSectionCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-            }
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -22512,8 +22358,7 @@ internal fun CollapsibleSectionCard(
 
 /**
  * Nút dạng thẻ (Cập nhật, Ghim Widget) dùng chung phong cách với thẻ "Hôm nay cần biết":
- * nền kính + vệt sáng phía trên + viền gradient, và hiệu ứng nảy nhẹ khi bấm
- * (chỉ chạy khi người dùng bật "Hiệu ứng nảy khi bấm vào thẻ" trong Cài đặt).
+ * nền kính + vệt sáng phía trên + viền gradient.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -22523,18 +22368,11 @@ private fun GlassActionCard(
     subtitle: String,
     accentColor: Color,
     palette: AdaptivePalette,
-    bounceEnabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     iconRowText: String? = null
 ) {
-    var tapCount by remember { mutableIntStateOf(0) }
-    val cardScale = rememberCardBounceScale(
-        bounceEnabled = bounceEnabled,
-        pulseKey = tapCount,
-        label = "glass_action_card_bounce"
-    )
     val shape = RoundedCornerShape(20.dp)
 
     Surface(
@@ -22542,13 +22380,8 @@ private fun GlassActionCard(
         color = Color.Transparent,
         contentColor = palette.textPrimary,
         modifier = modifier
-            .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
-            }
             .glassHeaderSurface(palette, accentColor, false, shape)
             .clickable(enabled = enabled) {
-                tapCount += 1
                 onClick()
             }
     ) {
