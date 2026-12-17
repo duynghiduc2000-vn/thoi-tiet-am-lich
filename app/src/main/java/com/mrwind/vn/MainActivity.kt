@@ -23484,6 +23484,9 @@ private fun CompactSegmentRow(
                 palette = palette,
                 style = if (sel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                 cornerRadius = 16.dp,
+                // Chip chưa chọn: viền dày 1.5dp; nền sáng dùng viền đậm hơn để không lẫn vào nền
+                borderColor = if (sel) null else if (palette.isDark) palette.liquidGlassBorder
+                    else palette.textPrimary.copy(alpha = 0.38f),
                 contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier
                     .weight(1f)
