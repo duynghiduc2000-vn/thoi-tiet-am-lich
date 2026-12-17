@@ -816,10 +816,12 @@ internal fun DiarySearchCard(
         Surface(
             shape = shape,
             color = Color.Transparent,
-            shadowElevation = 14.dp,
+            // Nền sáng: bóng elevation xuyên qua nền kính thành vệt xám bên trong thẻ -> dùng bóng vẽ bên ngoài
+            shadowElevation = if (palette.isDark) 14.dp else 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { state.searchCardBounds = it.boundsInRoot() }
+                .then(if (palette.isDark) Modifier else Modifier.previewSoftShadow(22.dp, 0.045f))
                 .clip(shape)
                 .background(palette.cardBg)
                 .background(palette.liquidGlassBrush)
