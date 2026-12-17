@@ -4009,9 +4009,11 @@ private fun FeatureSearchCard(
         Surface(
             shape = cardShape,
             color = Color.Transparent,
-            shadowElevation = 14.dp,
+            // Nền sáng: bóng elevation xuyên qua nền kính thành vệt xám bên trong thẻ -> dùng bóng vẽ bên ngoài
+            shadowElevation = if (palette.isDark) 14.dp else 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (palette.isDark) Modifier else Modifier.previewSoftShadow(22.dp, 0.045f))
                 .clip(cardShape)
                 .background(palette.cardBg)
                 .background(palette.liquidGlassBrush)
@@ -4370,7 +4372,10 @@ private fun MainBottomTabBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = 12.dp, shape = capsule)
+            .then(
+                if (palette.isDark) Modifier.shadow(elevation = 12.dp, shape = capsule)
+                else Modifier.previewSoftShadow(32.dp, 0.05f)
+            )
             .clip(capsule)
             .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.72f))
             .background(palette.liquidGlassBrush)
@@ -23070,7 +23075,7 @@ internal fun Modifier.glassSurface(
  * xuyên qua nền và hiện thành một ô chữ nhật bên trong widget (ngoài màn hình chính không bị vì không có bóng này).
  * Bóng nằm gọn trong phần lề 8dp mà WidgetStyleSwipePreview chừa quanh widget.
  */
-internal fun Modifier.previewSoftShadow(cornerRadius: Dp = 28.dp): Modifier = this.drawBehind {
+internal fun Modifier.previewSoftShadow(cornerRadius: Dp = 28.dp, alpha: Float = 0.03f): Modifier = this.drawBehind {
     val r = cornerRadius.toPx()
     val inner = Path().apply {
         addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r, r)))
@@ -23082,7 +23087,7 @@ internal fun Modifier.previewSoftShadow(cornerRadius: Dp = 28.dp): Modifier = th
         for (i in 1..layers) {
             val grow = i * step
             drawRoundRect(
-                color = Color.Black.copy(alpha = 0.03f),
+                color = Color.Black.copy(alpha = alpha),
                 topLeft = Offset(-grow, -grow + dy),
                 size = Size(size.width + 2f * grow, size.height + 2f * grow),
                 cornerRadius = CornerRadius(r + grow, r + grow)
