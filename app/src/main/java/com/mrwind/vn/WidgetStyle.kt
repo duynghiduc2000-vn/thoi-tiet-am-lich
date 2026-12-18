@@ -32,8 +32,7 @@ enum class WidgetStyle(
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
     CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, 250),
-    CALENDAR("Lịch tờ", "Tờ lịch ngày lớn, giờ và thời tiết", CalendarPageWidget::class.java, 172),
-    CALENDAR2("Lịch tờ 2", "Tờ lịch kính nổi khối, câu châm ngôn, 7 ngày", CalendarPage2Widget::class.java, 250),
+    CALENDAR2("Lịch xé", "Tờ lịch kính nổi khối, câu châm ngôn, 7 ngày. Kéo đổi cỡ: 4x3 / 4x2 / 2x2", CalendarPage2Widget::class.java, 250),
     MINIMAL("Tối giản", "Chỉ giờ, ngày và thời tiết", MinimalWidget::class.java, 176),
     MINIMAL2("Tối giản 2", "Giờ cỡ rất lớn, nhiệt độ ở góc phải", Minimal2Widget::class.java, 176),
     CLASSIC("Cổ điển", "Hai thẻ giờ phút kiểu đồng hồ lật", ClassicWidget::class.java, 176),
@@ -71,7 +70,6 @@ enum class WidgetStyle(
             LUNAR_HERO -> LunarHeroRenderer
             CLOCK -> ClockHeroRenderer
             CLOCK2 -> Clock2Renderer
-            CALENDAR -> CalendarPageRenderer
             CALENDAR2 -> CalendarPage2Renderer
             MINIMAL -> MinimalRenderer
             MINIMAL2 -> Minimal2Renderer
@@ -169,6 +167,11 @@ object WidgetStyles {
                 for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
                 continue
             }
+            // Lịch xé cũng vậy (4x3 / 4x2 / 2x2)
+            if (style == WidgetStyle.CALENDAR2) {
+                for (id in ids) manager.updateAppWidget(id, CalendarPage2Renderer.buildFor(context, manager, id))
+                continue
+            }
             // Trống đồng cũng vậy (4x3 / 4x2 / 2x2)
             if (style == WidgetStyle.TRONG_DONG) {
                 for (id in ids) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
@@ -201,8 +204,19 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
 class LunarHeroWidget : StyleWidgetProvider(WidgetStyle.LUNAR_HERO)
 class ClockHeroWidget : StyleWidgetProvider(WidgetStyle.CLOCK)
 class Clock2Widget : StyleWidgetProvider(WidgetStyle.CLOCK2)
-class CalendarPageWidget : StyleWidgetProvider(WidgetStyle.CALENDAR)
-class CalendarPage2Widget : StyleWidgetProvider(WidgetStyle.CALENDAR2)
+
+/** Widget "Lịch xé": kéo đổi cỡ thì tự chuyển bố cục 4x3 / 4x2 / 2x2 (xem CalendarPage2Renderer.layoutFor). */
+class CalendarPage2Widget : StyleWidgetProvider(WidgetStyle.CALENDAR2) {
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        for (id in appWidgetIds) manager.updateAppWidget(id, CalendarPage2Renderer.buildFor(context, manager, id))
+        BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        manager.updateAppWidget(appWidgetId, CalendarPage2Renderer.buildFor(context, manager, appWidgetId))
+    }
+}
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
 class Minimal2Widget : StyleWidgetProvider(WidgetStyle.MINIMAL2)
 class AuroraWidget : StyleWidgetProvider(WidgetStyle.AURORA)
