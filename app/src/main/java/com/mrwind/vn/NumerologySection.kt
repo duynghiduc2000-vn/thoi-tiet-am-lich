@@ -63,7 +63,7 @@ import java.util.TimeZone
 private enum class NumStage { FORM, LOADING, RESULT }
 
 private fun numTint(palette: AdaptivePalette, accent: Color): Color =
-    if (palette.isMono) palette.textPrimary else accent
+    if (palette.isMono) palette.textPrimary else palette.accentText(accent)
 
 private fun numBorder(palette: AdaptivePalette, accent: Color): Color =
     if (palette.isMono) Color.White.copy(alpha = 0.35f) else accent.copy(alpha = 0.35f)
@@ -200,6 +200,7 @@ internal fun NumerologySection(
         title = "Thần số học",
         badgeText = result?.let { "Đường đời ${it.lifePath}" } ?: "Chưa nhập",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,

@@ -7824,6 +7824,7 @@ private fun TuViCanChiSection(
         title = "Tử vi hôm nay",
         badgeText = daily?.let { "${it.stars}/5 ★" } ?: "Chưa nhập",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,
@@ -7981,13 +7982,13 @@ private fun TuViCanChiSection(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GenderSymbolIcon(
                             gender = if (currentBirth.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
-                            tint = accentColor,
+                            tint = palette.accentText(accentColor),
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Tuổi ${daily.ownerCanChi} ${daily.ownerZodiac}",
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.titleMedium
                         )
@@ -8039,7 +8040,7 @@ private fun TuViCanChiSection(
                         )
                         Text(
                             "$stars  ${daily.verdict}",
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -8081,7 +8082,7 @@ private fun TuViCanChiSection(
                         )
                         Text(
                             daily.luckyHours,
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -8374,7 +8375,7 @@ private fun BatTuLoadingPanel(
         Text(
             "☯",
             fontSize = 40.sp,
-            color = accentColor,
+            color = palette.accentText(accentColor),
             modifier = Modifier
                 .graphicsLayer {
                     scaleX = pulse
@@ -8521,7 +8522,7 @@ private fun BatTuExtrasContent(
                     Column {
                         Text(
                             "${star.name} — ${star.where}",
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -8551,7 +8552,7 @@ private fun BatTuExtrasContent(
             )
             Text(
                 extras.currentLuckText,
-                color = accentColor,
+                color = palette.accentText(accentColor),
                 fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -8587,7 +8588,7 @@ private fun BatTuExtrasContent(
                         )
                     }
                     if (l.isCurrent) {
-                        Text("hiện tại", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("hiện tại", color = palette.accentText(accentColor), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -8606,7 +8607,7 @@ private fun BatTuExtrasContent(
                 Column {
                     Text(
                         "Năm ${y.year} ${y.canChi} • ${y.stemGod} / ${y.branchGod}",
-                        color = accentColor,
+                        color = palette.accentText(accentColor),
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -8846,6 +8847,7 @@ private fun BatTuSection(
         title = "Bát Tự (Tứ Trụ)",
         badgeText = chart?.let { "Nhật chủ ${it.dayMasterName}" } ?: "Chưa nhập",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,
@@ -9258,13 +9260,13 @@ private fun BatTuSection(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             GenderSymbolIcon(
                                 gender = if (c.input.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
-                                tint = accentColor,
+                                tint = palette.accentText(accentColor),
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 if (name.isNotBlank()) name else "Lá số Bát Tự",
-                                color = accentColor,
+                                color = palette.accentText(accentColor),
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.titleMedium
                             )
@@ -9317,7 +9319,7 @@ private fun BatTuSection(
                                     p.stemGod,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = accentColor,
+                                    color = palette.accentText(accentColor),
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
@@ -9408,7 +9410,7 @@ private fun BatTuSection(
                         palette
                     )
                     BatTuInfoBlock("Sức mạnh Nhật chủ", BatTuEngine.strengthText(c), palette)
-                    BatTuInfoBlock("Dụng thần gợi ý", BatTuEngine.favorableText(c), palette, bodyColor = accentColor)
+                    BatTuInfoBlock("Dụng thần gợi ý", BatTuEngine.favorableText(c), palette, bodyColor = palette.accentText(accentColor))
 
                     // --- Mức C: Đại vận, Lưu niên, Thần sát, Hợp-Xung-Hình-Hại (chỉ hiện trên màn hình, không vào thẻ ảnh) ---
                     GlassPillButton(
@@ -9637,7 +9639,7 @@ private fun CungPhiCompass(
                                 .background(accentColor.copy(alpha = 0.14f))
                                 .border(1.dp, accentColor.copy(alpha = 0.85f), shape)
                         ) {
-                            Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                            Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
                             Text(result.trigramName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                         }
                     } else {
@@ -9764,7 +9766,7 @@ private fun CungPhiLoadingPanel(
                                     han,
                                     fontSize = 28.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (locked) accentColor else palette.textSecondary.copy(alpha = 0.55f)
+                                    color = if (locked) palette.accentText(accentColor) else palette.textSecondary.copy(alpha = 0.55f)
                                 )
                             }
                         } else {
@@ -10083,10 +10085,10 @@ private fun CungPhiRoundCompass(
                 )
                 Text("${az.toInt()}°", fontSize = 12.sp, color = palette.textSecondary)
                 if (frozen) {
-                    Text("Đã giữ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                    Text("Đã giữ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
                 }
             } else {
-                Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
                 Text(result.trigramName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             }
         }
@@ -10371,6 +10373,7 @@ private fun CungPhiSection(
         title = "Cung phi Bát trạch",
         badgeText = result?.let { "${it.trigramName} • ${if (it.eastGroup) "Đông" else "Tây"}" } ?: "Chưa nhập",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,
@@ -10698,13 +10701,13 @@ private fun CungPhiSection(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             GenderSymbolIcon(
                                 gender = if (r.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
-                                tint = accentColor,
+                                tint = palette.accentText(accentColor),
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 if (name.isNotBlank()) name else "Cung phi Bát trạch",
-                                color = accentColor,
+                                color = palette.accentText(accentColor),
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.titleMedium
                             )
@@ -17230,7 +17233,7 @@ fun ThoiTietAmLichApp() {
                             Text(
                                 text = "Kiểm tra cập nhật",
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = accentCompose,
+                                color = palette.accentText(accentCompose),
                                 fontWeight = FontWeight.ExtraBold,
                                 textAlign = TextAlign.Center
                             )
@@ -17299,7 +17302,7 @@ fun ThoiTietAmLichApp() {
                                 Text(
                                     text = "Xem changelogs",
                                     fontSize = 12.sp,
-                                    color = accentCompose,
+                                    color = palette.accentText(accentCompose),
                                     textDecoration = TextDecoration.Underline,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier
@@ -22144,6 +22147,7 @@ internal fun CollapsibleSectionCard(
     palette: AdaptivePalette,
     expanded: Boolean,
     onToggle: () -> Unit,
+    darkAccentText: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -22194,7 +22198,7 @@ internal fun CollapsibleSectionCard(
                         text = title,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = cardTitleColor(palette, accentColor, expanded),
+                        color = if (darkAccentText && expanded) palette.accentText(accentColor) else cardTitleColor(palette, accentColor, expanded),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Clip,
@@ -22221,7 +22225,7 @@ internal fun CollapsibleSectionCard(
                                 badgeText,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (expanded) accentColor else palette.textSecondary,
+                                color = if (expanded) (if (darkAccentText) palette.accentText(accentColor) else accentColor) else palette.textSecondary,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -22233,7 +22237,7 @@ internal fun CollapsibleSectionCard(
                         Icon(
                             imageVector = Icons.Default.ExpandMore,
                             contentDescription = null,
-                            tint = if (expanded) accentColor else palette.textSecondary,
+                            tint = if (expanded) (if (darkAccentText) palette.accentText(accentColor) else accentColor) else palette.textSecondary,
                             modifier = Modifier.rotate(chevronAngle)
                         )
                     }
