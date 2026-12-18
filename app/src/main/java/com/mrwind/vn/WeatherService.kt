@@ -176,6 +176,18 @@ object WeatherService {
             }
         }
 
+        // Tên đang là tọa độ (lần trước tra tên thất bại): thử lại, không cần chờ người dùng bấm cập nhật vị trí
+        if (!(refreshLocation && AppPrefs.isAutoLocation(context)) &&
+            Regex("^-?\\d+\\.\\d+, ?-?\\d+\\.\\d+$").matches(locName.trim())
+        ) {
+            val resolved = resolveLocationName(context, lat, lon)
+            if (resolved != null) {
+                locName = resolved.name
+                locDetail = resolved.detail
+                locDetailChanged = true
+            }
+        }
+
         val payload = fetchCombinedForecast(
             lat = lat,
             lon = lon,
@@ -250,8 +262,49 @@ object WeatherService {
         }
     }
 
+    /**
+     * Geocoder của máy (cần Google backend) hay trả rỗng/lỗi trên máy thiếu dịch vụ Google hoặc mạng chập chờn
+     * -> trước đây ra tên là tọa độ. Giờ thử Geocoder trước, không được thì hỏi OpenStreetMap.
+     */
+    private fun resolveLocationName(context: Context, lat: Double, lon: Double): ResolvedLocation? =
+        resolveViaGeocoder(context, lat, lon) ?: resolveViaOsm(lat, lon)
+
+    private fun resolveViaOsm(lat: Double, lon: Double): ResolvedLocation? {
+        return try {
+            val root = requestNominatim(lat, lon) ?: return null
+            val addr = root.optJSONObject("address") ?: return null
+            val cands = mutableListOf<String>()
+            val keys = addr.keys()
+            while (keys.hasNext()) {
+                addr.optString(keys.next(), "").trim().takeIf { it.isNotEmpty() }?.let { cands.add(it) }
+            }
+            root.optString("display_name", "").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                .let { cands.addAll(it) }
+            val ward = cands.firstNotNullOfOrNull { c ->
+                val m = WARD_REGEX.matchEntire(c) ?: return@firstNotNullOfOrNull null
+                val prefix = when (m.groupValues[1].lowercase()) {
+                    "phường", "p." -> "Phường"
+                    "xã", "x." -> "Xã"
+                    else -> "Đặc khu"
+                }
+                "$prefix ${m.groupValues[2].trim()}"
+            }
+            val area = ward ?: listOf("village", "suburb", "town", "city_district", "municipality", "county")
+                .mapNotNull { addr.optString(it, "").trim().takeIf { v -> v.isNotEmpty() } }
+                .firstOrNull()
+            val province = listOf("city", "state", "province")
+                .mapNotNull { addr.optString(it, "").trim().takeIf { v -> v.isNotEmpty() } }
+                .firstOrNull()
+                ?.replace(Regex("^(Tỉnh|Thành phố)\\s+", RegexOption.IGNORE_CASE), "")
+            val short = listOfNotNull(area, province).distinct().joinToString(", ")
+            if (short.isBlank()) null else ResolvedLocation(short, short)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun resolveLocationName(context: Context, lat: Double, lon: Double): ResolvedLocation? {
+    private fun resolveViaGeocoder(context: Context, lat: Double, lon: Double): ResolvedLocation? {
         return try {
             val geocoder = Geocoder(context, Locale("vi", "VN"))
             val addresses = geocoder.getFromLocation(lat, lon, 5)
