@@ -3559,7 +3559,7 @@ private val COMPACT_UTIL_GROUP = listOf(MainTab.CALENDAR, MainTab.REMINDERS, Mai
 private val TOOL_SUBPAGE_SECTIONS = setOf(
     ExpandableSection.LUNAR_LOOKUP, ExpandableSection.AGE_CALC, ExpandableSection.TUVI_CANCHI,
     ExpandableSection.TAROT, ExpandableSection.NATAL_CHART, ExpandableSection.BAT_TU,
-    ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY
+    ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY, ExpandableSection.MBTI
 )
 
 /** Giao diện gọn: các thẻ ở tab Nhắc nhở mở thành trang phụ. */
@@ -3612,7 +3612,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "natal_chart_section",
         "bat_tu_section",
         "cung_phi_section",
-        "numerology_section"
+        "numerology_section",
+        "mbti_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "ledger_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3727,6 +3728,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Thần số học", MainTab.CALENDAR, ExpandableSection.NUMEROLOGY, "numerology_section",
         listOf("thần số", "số học", "đường đời", "sứ mệnh", "linh hồn", "nhân cách", "pythagoras", "năm cá nhân", "biểu đồ ngày sinh")
+    ),
+    FeatureSearchTarget(
+        "Kiểm tra MBTI", MainTab.CALENDAR, ExpandableSection.MBTI, "mbti_section",
+        listOf("mbti", "tính cách", "trắc nghiệm", "bài test", "kiểm tra tính cách", "hướng ngoại", "hướng nội", "intj", "infp", "enfp", "16 tính cách", "16 personalities")
     ),
     FeatureSearchTarget(
         "Cung phi Bát trạch", MainTab.CALENDAR, ExpandableSection.CUNG_PHI, "cung_phi_section",
@@ -4751,6 +4756,7 @@ private enum class ExpandableSection {
     BAT_TU,
     CUNG_PHI,
     NUMEROLOGY,
+    MBTI,
     AGE_CALC,
     BIRTHDAY,
     HOLIDAY,
@@ -5254,7 +5260,7 @@ private fun TopBarDayNightIndicator(
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,
-                    borderColor = if (isDay) Color(0xFFFFB74D).copy(alpha = 0.45f) else moonGoldColor.copy(alpha = 0.45f)
+                    borderColor = accentColor.copy(alpha = 0.45f)
                 )
         ) {
         Box(
@@ -14009,7 +14015,8 @@ fun ThoiTietAmLichApp() {
                                     BentoTile(ExpandableSection.NATAL_CHART, "Bản đồ sao", null, "\u2728"),
                                     BentoTile(ExpandableSection.BAT_TU, "Bát tự", null, "\u262F\uFE0F"),
                                     BentoTile(ExpandableSection.CUNG_PHI, "Cung phi", null, "\uD83E\uDDED"),
-                                    BentoTile(ExpandableSection.NUMEROLOGY, "Thần số học", null, "\uD83D\uDD22")
+                                    BentoTile(ExpandableSection.NUMEROLOGY, "Thần số học", null, "\uD83D\uDD22"),
+                                    BentoTile(ExpandableSection.MBTI, "Kiểm tra MBTI", null, "\uD83E\uDDE9")
                                 ) else listOf(
                                     BentoTile(ExpandableSection.TODO, "Việc cần làm", "${todoTasks.size}", "\u2705"),
                                     BentoTile(
@@ -16201,6 +16208,14 @@ fun ThoiTietAmLichApp() {
                             NumerologySection(
                                 expanded = expandedSection == ExpandableSection.NUMEROLOGY,
                                 onToggle = { toggleSection(ExpandableSection.NUMEROLOGY) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                            )
+                        }
+                        if (showSub(ExpandableSection.MBTI)) item(key = "mbti_section") {
+                            MbtiSection(
+                                expanded = expandedSection == ExpandableSection.MBTI,
+                                onToggle = { toggleSection(ExpandableSection.MBTI) },
                                 accentColor = accentCompose,
                                 palette = palette,
                             )
