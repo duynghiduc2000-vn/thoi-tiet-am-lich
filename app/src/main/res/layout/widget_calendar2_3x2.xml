@@ -116,17 +116,24 @@
             android:gravity="center_vertical"
             android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/w_loc"
+                <!-- Chạm địa điểm: cập nhật vị trí + thời tiết (LocationRefreshActivity) -->
+                <LinearLayout
+                    android:id="@+id/w_weather_block"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="📍 Nghị Đức"
-                    android:textColor="#B8B0A0"
-                    android:textSize="13dp" />
+                    android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/w_loc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="📍 Nghị Đức"
+                        android:textColor="#B8B0A0"
+                        android:textSize="13dp" />
+                </LinearLayout>
 
                 <!-- Giờ : phút. Chạm mở app đồng hồ -->
                 <LinearLayout
