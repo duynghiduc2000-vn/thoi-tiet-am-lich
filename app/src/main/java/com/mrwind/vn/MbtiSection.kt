@@ -209,7 +209,7 @@ internal object MbtiStore {
 
     fun addHistory(context: Context, type: String, count: Int): List<String> {
         val fmt = SimpleDateFormat("dd/MM/yyyy", Locale("vi", "VN")).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+            timeZone = AppTz.local()
         }
         val entry = fmt.format(Date(TrueTime.now())) + "|" + type + "|" + count
         val list = (listOf(entry) + loadHistory(context)).take(10)

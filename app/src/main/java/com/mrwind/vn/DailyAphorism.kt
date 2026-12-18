@@ -123,7 +123,7 @@ object DailyAphorism {
     @Suppress("UNUSED_PARAMETER")
     fun randomTiny(context: Context): String = pick(TINY_QUOTES, Calendar.getInstance(VN_TZ))
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
 
     /** Câu châm ngôn của hôm nay (giờ VN). */
     fun today(): String {

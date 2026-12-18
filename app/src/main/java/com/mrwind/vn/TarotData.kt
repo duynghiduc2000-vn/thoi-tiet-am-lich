@@ -55,7 +55,7 @@ internal object TarotDeck {
     }
 
     fun todayKey(): Int {
-        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = Calendar.getInstance(AppTz.local())
         return c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)
     }
 

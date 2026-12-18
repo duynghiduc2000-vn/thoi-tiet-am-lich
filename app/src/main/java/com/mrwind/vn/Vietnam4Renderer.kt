@@ -16,7 +16,7 @@ import java.util.TimeZone
 object Vietnam4Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_vietnam4
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
     private val WEEKDAYS = listOf("CN", "T.2", "T.3", "T.4", "T.5", "T.6", "T.7")
 
     private val colIds = listOf(R.id.w_v4_col_1, R.id.w_v4_col_2, R.id.w_v4_col_3, R.id.w_v4_col_4, R.id.w_v4_col_5, R.id.w_v4_col_6, R.id.w_v4_col_7)

@@ -130,7 +130,7 @@ internal object CalendarSyncPrefs {
 // ---------------------------------------------------------------- Helper (đọc sự kiện)
 
 internal object CalendarSyncHelper {
-    private val TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val TZ: TimeZone get() = AppTz.local()
     private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
     private const val ICS_FILE = "synced_calendar.ics"
     private const val MAX_ICS_BYTES = 8 * 1024 * 1024
@@ -421,7 +421,7 @@ internal class IcsEvent(
 )
 
 internal object IcsParser {
-    private val TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val TZ: TimeZone get() = AppTz.local()
     private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
     private const val GUARD = 20000
 

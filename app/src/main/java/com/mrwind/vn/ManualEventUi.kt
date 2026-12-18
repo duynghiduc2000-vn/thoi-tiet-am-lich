@@ -110,7 +110,7 @@ private val EvSub = Color(0xFF9AA0AE)
 private val EvDanger = Color(0xFFFF6B6B)
 private val EvPurple = Color(0xFFB36BFF)
 
-private val VN: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+private val VN: TimeZone get() = AppTz.local()
 
 @Composable
 private fun EventTheme(content: @Composable () -> Unit) {

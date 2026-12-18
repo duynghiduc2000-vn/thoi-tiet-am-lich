@@ -305,10 +305,10 @@ object ShareCardHelper {
         Regex("-?\\d+").find(text)?.value?.toIntOrNull()
 
     private fun vnHour(): Int =
-        Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
+        Calendar.getInstance(AppTz.local()).get(Calendar.HOUR_OF_DAY)
 
     private fun greetingPool(weather: WeatherCache): List<String> {
-        val minutes = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).let {
+        val minutes = Calendar.getInstance(AppTz.local()).let {
             it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE)
         }
         val timePool = when {

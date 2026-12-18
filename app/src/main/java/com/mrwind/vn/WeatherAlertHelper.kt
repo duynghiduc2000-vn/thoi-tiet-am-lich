@@ -57,7 +57,7 @@ object WeatherAlertHelper {
     private const val MORNING_END_HOUR = 12
 
     private fun vnCalendar(): Calendar =
-        Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        Calendar.getInstance(AppTz.vn()) // dữ liệu dự báo theo giờ VN/Bangkok nên phần cảnh báo giữ giờ VN cho khớp
 
     fun parseHourly(context: Context): List<HourlyPoint> {
         val raw = AppPrefs.getHourlyForecastJson(context)
@@ -102,7 +102,7 @@ object WeatherAlertHelper {
 
     /** Danh sách cảnh báo cho phần còn lại của hôm nay (không kiểm tra công tắc bật/tắt). */
     fun getAlertsForToday(context: Context): List<WeatherAlertItem> {
-        val today = BirthdayHelper.todayDateKey()
+        val today = AppTz.vnTodayKey()
         val nowHour = vnCalendar().get(Calendar.HOUR_OF_DAY)
         val points = parseHourly(context).filter { it.dateKey == today }
         if (points.isEmpty()) return emptyList()

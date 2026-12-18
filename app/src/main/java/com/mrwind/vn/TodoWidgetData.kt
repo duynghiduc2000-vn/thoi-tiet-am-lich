@@ -28,7 +28,7 @@ internal fun WidgetStyle.supportsTodoMode(): Boolean =
  * Xong việc hoặc qua giờ việc nào thì việc đó rơi khỏi danh sách => hai việc dưới tự được đẩy lên, việc kế tiếp vào chỗ trống.
  */
 object TodoWidgetData {
-    private val VN: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN: TimeZone get() = AppTz.local()
 
     fun next(context: Context, limit: Int = 3): List<TodoTaskItem> {
         val now = trueCalendar(VN)

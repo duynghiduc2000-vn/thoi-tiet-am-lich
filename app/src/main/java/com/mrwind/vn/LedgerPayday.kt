@@ -34,7 +34,6 @@ internal object LedgerPayday {
     private const val NOTIFY_ID = 1141
     private const val REQUEST_CODE = 2041
     private const val NOTIFY_HOUR = 9
-    private const val TZ_ID = "Asia/Ho_Chi_Minh"
 
     private const val PREFS = "ledger_prefs"
     private const val KEY_LAST_NOTIFIED = "last_payday_notified"
@@ -71,7 +70,7 @@ internal object LedgerPayday {
     }
 
     private fun delayUntilNext(): Long {
-        val tz = TimeZone.getTimeZone(TZ_ID)
+        val tz = AppTz.local()
         val now = Calendar.getInstance(tz)
         val target = Calendar.getInstance(tz).apply {
             set(Calendar.HOUR_OF_DAY, NOTIFY_HOUR)

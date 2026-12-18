@@ -5,14 +5,15 @@ import java.util.Random
 /**
  * Câu tục ngữ / thành ngữ 4 chữ của ngày, dùng cho widget "Đồng hồ 2".
  *
- * - Mỗi ngày (theo giờ Việt Nam) đúng một câu, cả ngày không đổi; sang 0h mới đổi câu khác.
+ * - Mỗi ngày (theo múi giờ của máy) đúng một câu, cả ngày không đổi; sang 0h mới đổi câu khác.
  * - Thứ tự đã xáo trộn cố định (hạt giống 1230) nên nhìn như ngẫu nhiên, nhưng đi hết cả danh sách
  *   rồi mới lặp lại => không bị trùng câu hai ngày liền.
  * - Muốn thêm câu: chỉ cần thêm vào danh sách QUOTES (mỗi câu đúng 4 chữ).
  */
 object DailyQuote {
 
-    private const val VN_OFFSET_MS = 7L * 60 * 60 * 1000   // UTC+7, Việt Nam không có giờ mùa hè
+    /** Độ lệch múi giờ của máy so với UTC (ms) tại thời điểm [nowMs]. */
+    private fun localOffsetMs(nowMs: Long): Long = AppTz.local().getOffset(nowMs).toLong()
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     private val QUOTES = listOf(
@@ -89,7 +90,8 @@ object DailyQuote {
     private val ORDER: List<Int> by lazy { QUOTES.indices.shuffled(Random(1230L)) }
 
     fun today(): String {
-        val dayNumber = (System.currentTimeMillis() + VN_OFFSET_MS) / DAY_MS   // số ngày kể từ 1/1/1970 (giờ VN)
+        val nowMs = TrueTime.now()
+        val dayNumber = Math.floorDiv(nowMs + localOffsetMs(nowMs), DAY_MS)   // số ngày kể từ 1/1/1970 (giờ máy)
         return QUOTES[ORDER[(dayNumber % QUOTES.size).toInt()]]
     }
 }

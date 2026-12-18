@@ -182,7 +182,7 @@ object HtcFlipRenderer : StyleRenderer {
     }
 
     private fun isDaytime(): Boolean =
-        Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY) in 6..17
+        Calendar.getInstance(AppTz.local()).get(Calendar.HOUR_OF_DAY) in 6..17
 
     /** Emoji thời tiết của WidgetSnapshot -> ảnh icon HTC (htc_w_*.png). Ban đêm: trời quang hiện trăng, ít mây hiện trăng + mây, sương mù hiện bản đêm. */
     @DrawableRes

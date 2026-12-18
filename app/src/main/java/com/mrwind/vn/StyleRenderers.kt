@@ -1351,7 +1351,7 @@ object XmasRenderer : StyleRenderer {
     private const val XMAS_MONTH = Calendar.DECEMBER
     private const val XMAS_DAY = 25
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
     private val GOLD = Color.parseColor("#FFC247")
     private val GOLD_DARK = Color.parseColor("#B7791F")
 
@@ -1604,7 +1604,7 @@ object Xmas2Renderer : StyleRenderer {
         views.setImageViewBitmap(R.id.w_xmas2_lights, Xmas2Lights.render(dark))
 
         // Giờ (TextClock tự chạy) + ngày dương
-        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(AppTz.local())
         views.setTextColor(R.id.w_x2_time, primary)
         views.setTextViewText(
             R.id.w_solar,

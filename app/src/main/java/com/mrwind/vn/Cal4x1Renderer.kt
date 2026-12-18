@@ -24,7 +24,7 @@ import java.util.TimeZone
 object Cal4x1Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_cal4x1
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
 
     /** Thứ viết tắt, chỉ số = Calendar.DAY_OF_WEEK - 1 (CN = 0). */
     private val WEEKDAYS = listOf("CN", "T.2", "T.3", "T.4", "T.5", "T.6", "T.7")

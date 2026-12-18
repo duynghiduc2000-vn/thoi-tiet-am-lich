@@ -61,7 +61,7 @@ object CountdownHelper {
     /** Chỉ hiện các mục diễn ra trong vòng số ngày này. */
     const val WINDOW_DAYS = 30
 
-    private val VN: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN: TimeZone get() = AppTz.local()
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     private fun startOfToday(): Calendar = Calendar.getInstance(VN).apply {

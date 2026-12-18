@@ -246,7 +246,7 @@ object PersonalInfoHelper {
     private const val CHANNEL_ID = "personal_birthday_channel"
     private const val NOTIFICATION_ID = 1201
     private const val REQUEST_CODE = 2040
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
 
     fun isBirthdayToday(info: PersonalInfo): Boolean {
         val cal = trueCalendar(VN_TZ)
@@ -858,7 +858,7 @@ internal fun PersonalInfoSection(
 
 /** true nếu ngày sinh nằm sau hôm nay (giờ Việt Nam). */
 private fun isFutureBirth(day: Int, month: Int, year: Int): Boolean {
-    val t = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    val t = trueCalendar(AppTz.local())
     val key = year * 10000 + month * 100 + day
     val todayKey = t.get(Calendar.YEAR) * 10000 + (t.get(Calendar.MONTH) + 1) * 100 + t.get(Calendar.DAY_OF_MONTH)
     return key > todayKey

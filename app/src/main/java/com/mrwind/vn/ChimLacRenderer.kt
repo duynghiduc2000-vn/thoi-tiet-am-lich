@@ -15,7 +15,7 @@ object ChimLacRenderer : StyleRenderer {
         views.setInt(R.id.w_cl_bird, "setColorFilter", accent)
         views.setInt(R.id.w_cl_bird, "setImageAlpha", 115)
 
-        val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val cal = trueCalendar(AppTz.local())
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val greet = when (hour) {
             in 5..10 -> "Chào buổi sáng"

@@ -484,7 +484,7 @@ private data class AddedRow(
     val deleteId: String = ""
 )
 
-private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+private val VN_TZ: TimeZone get() = AppTz.local()
 
 private fun remindText(days: Int, minuteOfDay: Int): String =
     "Nhắc: ${ManualEventHelper.remindDaysLabel(days)} lúc ${ManualEventHelper.timeLabel(minuteOfDay)}"

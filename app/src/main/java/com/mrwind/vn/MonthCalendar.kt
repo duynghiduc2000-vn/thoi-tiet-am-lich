@@ -118,7 +118,7 @@ import kotlin.math.sin
 /** Đổi thành false nếu muốn tuần bắt đầu từ Chủ nhật. */
 private const val MC_WEEK_STARTS_MONDAY = true
 
-private val MC_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+private val MC_TZ: TimeZone get() = AppTz.local()
 
 private val MC_RED = Color(0xFFE53935)
 private val MC_GOLD = Color(0xFFFFA000)

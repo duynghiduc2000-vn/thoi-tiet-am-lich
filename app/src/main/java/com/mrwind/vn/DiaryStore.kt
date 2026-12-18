@@ -114,7 +114,7 @@ object DiaryStore {
         String.format(Locale.US, "%04d-%02d-%02d", year, month, day)
 
     fun todayKey(): String {
-        val c = trueCalendar(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(AppTz.local())
         return keyOf(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     }
 

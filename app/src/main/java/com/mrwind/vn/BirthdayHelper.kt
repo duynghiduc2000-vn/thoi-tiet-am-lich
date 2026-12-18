@@ -214,7 +214,7 @@ object BirthdayHelper {
     )
 
     private fun vietnamCalendarAtOffset(dayOffsetFromToday: Int): Calendar {
-        return trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+        return trueCalendar(AppTz.local()).apply {
             if (dayOffsetFromToday != 0) {
                 add(Calendar.DAY_OF_MONTH, dayOffsetFromToday)
             }

@@ -26,7 +26,7 @@ data class UpcomingEvent(
  * phần còn lại (sự kiện tự thêm xa hơn 30 ngày + lễ) xếp chung theo ngày gần nhất.
  */
 object UpcomingEvents {
-    private val VN: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN: TimeZone get() = AppTz.local()
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     /** Sự kiện tự thêm còn trong vòng số ngày này thì luôn đứng trước lễ. Đổi số này nếu muốn ưu tiên xa / gần hơn. */

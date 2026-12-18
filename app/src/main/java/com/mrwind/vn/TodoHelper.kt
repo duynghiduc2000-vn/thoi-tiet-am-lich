@@ -81,7 +81,7 @@ object TodoHelper {
 
     internal val receiverExecutor = Executors.newSingleThreadExecutor()
 
-    private fun tz(): TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private fun tz(): TimeZone = AppTz.local()
 
     fun todayKey(cal: Calendar = trueCalendar(tz())): String {
         val y = cal.get(Calendar.YEAR)

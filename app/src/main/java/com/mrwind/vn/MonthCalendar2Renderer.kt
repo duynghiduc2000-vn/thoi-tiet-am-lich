@@ -41,7 +41,7 @@ object MonthCalendar2Renderer : StyleRenderer {
     const val ACTION_NEXT = "com.mrwind.vn.ACTION_MC2_NEXT"
     const val ACTION_TODAY = "com.mrwind.vn.ACTION_MC2_TODAY"
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
 
     // Màu chữ (giống bảng màu chung của các widget kiểu cố định)
     private const val LIGHT_PRIMARY = 0xFFF6F0E2.toInt()
