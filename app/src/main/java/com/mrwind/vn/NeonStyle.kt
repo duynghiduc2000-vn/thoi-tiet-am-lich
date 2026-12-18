@@ -414,11 +414,12 @@ internal object NeonScene {
         tp.typeface = Typeface.create("sans-serif", Typeface.BOLD)
         tp.textSize = 0.35f * hf
         tp.style = Paint.Style.FILL
+        tp.textScaleX = 0.87f // chữ số của TextClock hẹp hơn ~13% so với phép đo ban đầu
         val x = 0.058f * W
-        val baseline = 0.475f * hf + tp.textSize * 0.357f // chữ số cao ~0,714 em => nửa chiều cao = 0,357 em
+        val baseline = 0.475f * hf + tp.textSize * 0.357f + 0.08f * hf // đo trên máy thật: quầng đang cao hơn số ~8% chiều cao // chữ số cao ~0,714 em => nửa chiều cao = 0,357 em
 
         tp.color = withAlpha(0xFFFF2D95.toInt(), 0.80f * alpha)
-        tp.maskFilter = BlurMaskFilter(0.075f * hf, BlurMaskFilter.Blur.NORMAL)
+        tp.maskFilter = BlurMaskFilter(0.09f * hf, BlurMaskFilter.Blur.NORMAL)
         c.drawText("00:00", x, baseline, tp)
 
         tp.color = withAlpha(0xFFFF6EC7.toInt(), 0.70f * alpha)
