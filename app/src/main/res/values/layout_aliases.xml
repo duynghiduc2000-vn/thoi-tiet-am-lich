@@ -91,6 +91,10 @@
     <item name="widget_calendar2_small_g1" type="layout">@layout/widget_calendar2_small</item>
     <item name="widget_calendar2_small_g3" type="layout">@layout/widget_calendar2_small</item>
     <item name="widget_calendar2_small_g4" type="layout">@layout/widget_calendar2_small</item>
+    <item name="widget_calendar2_3x2_g0" type="layout">@layout/widget_calendar2_3x2</item>
+    <item name="widget_calendar2_3x2_g1" type="layout">@layout/widget_calendar2_3x2</item>
+    <item name="widget_calendar2_3x2_g3" type="layout">@layout/widget_calendar2_3x2</item>
+    <item name="widget_calendar2_3x2_g4" type="layout">@layout/widget_calendar2_3x2</item>
     <item name="widget_minimal_g0" type="layout">@layout/widget_minimal</item>
     <item name="widget_minimal_g1" type="layout">@layout/widget_minimal</item>
     <item name="widget_minimal_g3" type="layout">@layout/widget_minimal</item>
