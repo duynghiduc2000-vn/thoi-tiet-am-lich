@@ -1,10 +1,14 @@
 package com.mrwind.vn
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -312,7 +316,44 @@ object UpdateHelper {
         }
     }
 
-    fun installApk(context: Context, file: File): Boolean = try {
+    /**
+     * Cài APK bằng PackageInstaller (session). Android 12+ và app là installer của lần cài trước thì
+     * hệ thống có thể cài thẳng không hỏi lại (USER_ACTION_NOT_REQUIRED); nếu không thì hiện hộp thoại như cũ.
+     * Nếu session lỗi ngay từ đầu thì quay về cách cũ (ACTION_VIEW).
+     */
+    fun installApk(context: Context, file: File): Boolean {
+        val installer = context.packageManager.packageInstaller
+        var id = -1
+        return try {
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(context.packageName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+            id = installer.createSession(params)
+            installer.openSession(id).use { session ->
+                file.inputStream().use { input ->
+                    session.openWrite("update.apk", 0, file.length()).use { out ->
+                        input.copyTo(out)
+                        session.fsync(out)
+                    }
+                }
+                val pending = PendingIntent.getBroadcast(
+                    context, id,
+                    Intent(context, InstallResultReceiver::class.java).setPackage(context.packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                )
+                session.commit(pending.intentSender)
+            }
+            true
+        } catch (_: Exception) {
+            if (id >= 0) try { installer.abandonSession(id) } catch (_: Exception) {}
+            installApkLegacy(context, file)
+        }
+    }
+
+    /** Cách cũ: mở trình cài đặt của hệ thống bằng ACTION_VIEW (dự phòng). */
+    fun installApkLegacy(context: Context, file: File): Boolean = try {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updateprovider", file)
         context.startActivity(
             Intent(Intent.ACTION_VIEW)
@@ -322,6 +363,43 @@ object UpdateHelper {
         true
     } catch (_: Exception) {
         false
+    }
+}
+
+/** Nhận kết quả của PackageInstaller: mở hộp thoại xác nhận khi hệ thống yêu cầu, báo lỗi khi cài thất bại. */
+class InstallResultReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirm = if (Build.VERSION.SDK_INT >= 33)
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                try {
+                    confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(context::startActivity)
+                } catch (_: Exception) {
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> Unit
+            // Người dùng tự bấm Hủy: không hiện lại hộp thoại
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
+            // Cách mới bị hệ thống từ chối: thử lại bằng trình cài đặt kiểu cũ với APK còn trong cache
+            PackageInstaller.STATUS_FAILURE,
+            PackageInstaller.STATUS_FAILURE_BLOCKED -> {
+                val apk = File(File(context.cacheDir, "updates"), "update.apk")
+                if (!apk.exists() || !UpdateHelper.installApkLegacy(context, apk)) {
+                    Toast.makeText(
+                        context,
+                        "Cập nhật không thành công, hãy thử lại hoặc tải bản mới từ GitHub",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            else -> Toast.makeText(
+                context,
+                "Cập nhật không thành công, hãy thử lại hoặc tải bản mới từ GitHub",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 }
 
