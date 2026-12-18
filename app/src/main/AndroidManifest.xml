@@ -127,23 +127,10 @@
                 android:resource="@xml/widget_clock2_info" />
         </receiver>
 
-        <!-- Widget kiểu "Lịch tờ" -->
-        <receiver
-            android:name=".CalendarPageWidget"
-            android:label="Lịch tờ"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_calendar_info" />
-        </receiver>
-
-        <!-- Widget kiểu "Lịch tờ 2" -->
+        <!-- Widget kiểu "Lịch xé" (kéo đổi cỡ 4x3 / 4x2 / 2x2) -->
         <receiver
             android:name=".CalendarPage2Widget"
-            android:label="Lịch tờ 2"
+            android:label="Lịch xé"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
