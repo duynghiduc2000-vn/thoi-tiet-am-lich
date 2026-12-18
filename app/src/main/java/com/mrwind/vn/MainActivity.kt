@@ -801,6 +801,7 @@ private fun TopBarQuickMenuButton(
             contentAlignment = Alignment.Center,
             modifier = Modifier.fillMaxSize()
         ) {
+            val barColor = palette.accentText(accentColor)
             Canvas(modifier = Modifier.size(16.dp)) {
                 val w = size.width
                 val h = size.height
@@ -808,7 +809,7 @@ private fun TopBarQuickMenuButton(
                 val ys = listOf(h * 0.24f, h * 0.50f, h * 0.76f)
                 ys.forEach { y ->
                     drawLine(
-                        color = accentColor,
+                        color = barColor,
                         start = Offset(w * 0.14f, y),
                         end = Offset(w * 0.86f, y),
                         strokeWidth = strokeW,
@@ -3923,7 +3924,7 @@ private fun TopBarVersionChip(
             "v$version",
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = accentColor,
+            color = palette.accentText(accentColor),
             maxLines = 1,
             softWrap = false
         )
@@ -3957,7 +3958,7 @@ private fun TopBarSearchButton(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = "Tìm tính năng",
-                tint = accentColor,
+                tint = palette.accentText(accentColor),
                 modifier = Modifier.size(19.dp)
             )
         }
@@ -5372,7 +5373,7 @@ private fun BottomContactCircleButton(
                 Icon(
                     imageVector = Icons.Default.Person,
                     contentDescription = "Thông tin liên hệ",
-                    tint = accentColor,
+                    tint = palette.accentText(accentColor),
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
@@ -5448,7 +5449,7 @@ private fun BottomDownloadCircleButton(
                 Icon(
                     imageVector = Icons.Default.Download,
                     contentDescription = "Tải về phiên bản mới",
-                    tint = accentColor,
+                    tint = palette.accentText(accentColor),
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
@@ -14871,7 +14872,7 @@ fun ThoiTietAmLichApp() {
                                                             "⏰ " + CheckInReminder.timeLabel(reminderHour, reminderMinute),
                                                             fontSize = 14.sp,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = accentCompose
+                                                            color = palette.accentText(accentCompose)
                                                         )
                                                     }
                                                 }
@@ -15087,7 +15088,7 @@ fun ThoiTietAmLichApp() {
                                             Text(
                                                 model.label,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) accentCompose else palette.textPrimary
+                                                color = if (selected) palette.accentText(accentCompose) else palette.textPrimary
                                             )
                                             Text(
                                                 model.desc,
@@ -15097,7 +15098,7 @@ fun ThoiTietAmLichApp() {
                                         }
                                         RadioDot(
                                             selected = selected,
-                                            color = if (selected) accentCompose else palette.textSecondary,
+                                            color = if (selected) palette.accentText(accentCompose) else palette.textSecondary,
                                             size = 20.dp
                                         )
                                     }

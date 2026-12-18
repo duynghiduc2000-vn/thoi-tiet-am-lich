@@ -744,7 +744,7 @@ internal fun BottomGuideCircleButton(
                     text = "?",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = accentColor,
+                    color = palette.accentText(accentColor),
                     modifier = Modifier.graphicsLayer {
                         scaleX = pulse.value
                         scaleY = pulse.value

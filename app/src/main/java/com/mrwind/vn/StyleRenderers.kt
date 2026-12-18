@@ -472,6 +472,8 @@ object CalendarPage2Renderer : StyleRenderer {
         // Tờ lịch
         views.setTextViewText(R.id.w_cal_month, "THÁNG ${d.monthNum}")
         views.setTextViewText(R.id.w_cal_day, d.dayOfMonth)
+        // Ngày âm nhỏ dưới số ngày dương (chỉ có ở bản 3x2 và 2x2, layout khác không có id này nên tự bỏ qua)
+        views.setTextViewText(R.id.w_cal_lunar, "${d.lunarDay}/${d.lunarMonth}")
         views.setTextViewText(R.id.w_cal_weekday, d.weekdayFull)
         views.setTextViewText(R.id.w_cal_term, d.solarTerm)
         views.setTextColor(R.id.w_cal_term, accent)
