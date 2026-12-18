@@ -66,11 +66,12 @@ interface StyleRenderer {
         }
         views.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(context, 7001, open, flags))
 
-        // Bấm vào khối thời tiết: gửi lệnh làm mới cho WeatherRefreshReceiver
-        val refresh = Intent(context, WeatherRefreshReceiver::class.java).apply {
-            action = WidgetHub.ACTION_REFRESH_WEATHER
+        // Bấm vào khối thời tiết: mở màn hình trong suốt lấy GPS mới + tải lại thời tiết (LocationRefreshActivity).
+        // Phải mở Activity (app ở phía trước) vì tiến trình nền không lấy được GPS khi không có quyền vị trí chạy nền.
+        val refresh = Intent(context, LocationRefreshActivity::class.java).apply {
+            this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
         }
-        val refreshPending = PendingIntent.getBroadcast(context, 7002, refresh, flags)
+        val refreshPending = PendingIntent.getActivity(context, 7002, refresh, flags)
         views.setOnClickPendingIntent(R.id.w_weather_block, refreshPending)
         // Vùng thời tiết thứ hai (chỉ kiểu Cổ điển có): RemoteViews tự bỏ qua nếu layout không có id này
         views.setOnClickPendingIntent(R.id.w_weather_block_2, refreshPending)
