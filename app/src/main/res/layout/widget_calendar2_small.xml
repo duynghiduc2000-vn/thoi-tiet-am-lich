@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Lịch xé" bản NHỎ (kéo về ~2x2): chỉ còn tờ lịch bên trái (dải THÁNG đỏ, số ngày lớn, thứ, tiết khí), tờ lịch
+     lấp đầy khung, các nội dung căn giữa. Dùng chung id với widget_calendar2.xml nên CalendarPage2Renderer.bind() đổ dữ liệu
+     như cũ (id không có thì tự bị bỏ qua). CalendarPage2Widget chọn bản này khi bề ngang < 200dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_calpage2_card"
+    android:padding="12dp">
+
+    <!-- Tờ lịch -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_calpage2_sheet">
+
+        <ImageView
+            android:id="@+id/w_cp2_sheet_tint"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_w_calpage2_sheet_tint" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <!-- Dải THÁNG đỏ -->
+            <TextView
+                android:id="@+id/w_cal_month"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:background="@drawable/bg_w_calpage2_month"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.12"
+                android:maxLines="1"
+                android:text="THÁNG 12"
+                android:textColor="#FFF6F0E2"
+                android:textSize="13dp" />
+
+            <!-- Số ngày + thứ + tiết khí -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="4dp">
+                <TextView
+                    android:id="@+id/w_cal_day"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#66000000"
+                    android:shadowDx="0"
+                    android:shadowDy="3"
+                    android:shadowRadius="8"
+                    android:text="3"
+                    android:textColor="#F6F0E2"
+                    android:textSize="54dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_cal_weekday"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Thứ Năm"
+                    android:textColor="#F6F0E2"
+                    android:textSize="15dp" />
+                <TextView
+                    android:id="@+id/w_cal_term"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Tiểu Tuyết"
+                    android:textColor="#E7B84B"
+                    android:textSize="12dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>
