@@ -26,7 +26,7 @@ object Vietnam4Renderer : StyleRenderer {
     private val rainIds = listOf(R.id.w_v4_rain_1, R.id.w_v4_rain_2, R.id.w_v4_rain_3, R.id.w_v4_rain_4, R.id.w_v4_rain_5, R.id.w_v4_rain_6, R.id.w_v4_rain_7)
 
     /** Chiều cao widget (dp): dưới COMPACT = ~4x2 (bản thu gọn), dưới MEDIUM = ~4x3 (bỏ % mưa + câu châm ngôn), còn lại = 4x4 đầy đủ. */
-    private const val COMPACT_BELOW_DP = 200
+    private const val COMPACT_BELOW_DP = 240
     private const val MEDIUM_BELOW_DP = 325
     /** Bề ngang (dp) dưới mức này = ~2x2 => chỉ còn bản đồ. */
     private const val MAP_ONLY_BELOW_DP = 200
