@@ -17,7 +17,6 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -115,7 +114,12 @@ object NeonRenderer : StyleRenderer {
     private const val STORM_YELLOW = 0xFFF4C95D.toInt()
 
     // Giờ: đêm = lớp phát sáng + mặt chữ; ngày = hai lớp "thành" chữ + mặt chữ (tạo khối). Phải đặt rõ CẢ HAI chiều hiện/ẩn.
-    private val NIGHT_TIME_IDS = listOf(R.id.w_neon_t_glow, R.id.w_neon_t_night)
+    private val NIGHT_TIME_IDS = listOf(
+        R.id.w_neon_t_glow,
+        R.id.w_neon_t_h1, R.id.w_neon_t_h2, R.id.w_neon_t_h3, R.id.w_neon_t_h4, R.id.w_neon_t_h5, R.id.w_neon_t_h6,
+        R.id.w_neon_t_h7, R.id.w_neon_t_h8, R.id.w_neon_t_h9, R.id.w_neon_t_h10, R.id.w_neon_t_h11, R.id.w_neon_t_h12,
+        R.id.w_neon_t_night
+    )
     private val DAY_TIME_IDS = listOf(R.id.w_neon_t_ex2, R.id.w_neon_t_ex1, R.id.w_neon_t_day)
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
@@ -402,30 +406,31 @@ internal object NeonScene {
     }
 
     /**
-     * Quầng neon quanh giờ ban đêm. Vẽ chuỗi "00:00" (cỡ chữ tương đương 58dp của TextClock) rồi làm mờ bằng
-     * BlurMaskFilter: hai lớp = quầng rộng hồng đậm + viền sáng hồng nhạt sát chữ. Chữ giờ thật (TextClock) nằm đè lên trên.
-     * Toạ độ theo tỉ lệ ảnh, khớp vị trí đồng hồ trong widget_neon.xml (căn trái, giữa theo chiều dọc ~47,5% chiều cao).
-     * Chỉnh: lệch vị trí => X0 / CY; quầng to nhỏ => bán kính blur (0,075f / 0,03f * H); đậm nhạt => alpha.
+     * Quầng neon quanh giờ ban đêm: một khối chữ nhật bo tròn làm mờ phủ đúng vùng đồng hồ (KHÔNG vẽ chữ số, vì ảnh chỉ
+     * được vẽ lại ~10 phút/lần còn giờ nhảy mỗi phút => quầng hình số sẽ lệch với giờ thật). Chữ giờ (TextClock) nằm đè lên.
+     * Tỉ lệ đo từ màn hình chính: rộng 0,056..0,477 chiều ngang, cao 0,346..0,606 chiều dọc.
+     * Chỉnh: vị trí/cỡ => 4 số trong RectF; quầng to nhỏ => bán kính blur; đậm nhạt => alpha.
      */
     private fun drawClockGlow(c: Canvas, alpha: Float) {
         if (alpha < 0.03f) return
+        val wf = W.toFloat()
         val hf = H.toFloat()
-        val tp = Paint(Paint.ANTI_ALIAS_FLAG)
-        tp.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        tp.textSize = 0.35f * hf
-        tp.style = Paint.Style.FILL
-        tp.textScaleX = 0.87f // chữ số của TextClock hẹp hơn ~13% so với phép đo ban đầu
-        val x = 0.058f * W
-        val baseline = 0.475f * hf + tp.textSize * 0.357f + 0.08f * hf // đo trên máy thật: quầng đang cao hơn số ~8% chiều cao // chữ số cao ~0,714 em => nửa chiều cao = 0,357 em
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.FILL
+        val box = RectF(0.056f * wf, 0.346f * hf, 0.477f * wf, 0.606f * hf)
 
-        tp.color = withAlpha(0xFFFF2D95.toInt(), 0.80f * alpha)
-        tp.maskFilter = BlurMaskFilter(0.09f * hf, BlurMaskFilter.Blur.NORMAL)
-        c.drawText("00:00", x, baseline, tp)
+        // quầng rộng hồng đậm
+        val outer = RectF(box).apply { inset(0.02f * wf, 0.02f * hf) }
+        p.color = withAlpha(0xFFFF2D95.toInt(), 0.45f * alpha)
+        p.maskFilter = BlurMaskFilter(0.10f * hf, BlurMaskFilter.Blur.NORMAL)
+        c.drawRoundRect(outer, 0.08f * hf, 0.08f * hf, p)
 
-        tp.color = withAlpha(0xFFFF6EC7.toInt(), 0.70f * alpha)
-        tp.maskFilter = BlurMaskFilter(0.030f * hf, BlurMaskFilter.Blur.NORMAL)
-        c.drawText("00:00", x, baseline, tp)
-        tp.maskFilter = null
+        // lõi sáng hồng nhạt, nhỏ hơn
+        val inner = RectF(box).apply { inset(0.05f * wf, 0.05f * hf) }
+        p.color = withAlpha(0xFFFF6EC7.toInt(), 0.30f * alpha)
+        p.maskFilter = BlurMaskFilter(0.06f * hf, BlurMaskFilter.Blur.NORMAL)
+        c.drawRoundRect(inner, 0.06f * hf, 0.06f * hf, p)
+        p.maskFilter = null
     }
 
     private fun drawStars(c: Canvas, p: Paint, alpha: Float) {
