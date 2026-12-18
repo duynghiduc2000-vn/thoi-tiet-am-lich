@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,6 +17,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -334,6 +336,10 @@ internal object NeonScene {
             p.shader = null
         }
 
+        // 2b. Quầng neon hồng quanh chữ giờ, vẽ thẳng vào ảnh nền. Không phụ thuộc android:shadowRadius của TextClock
+        //     (một số launcher / bản Android mới không vẽ bóng chữ của RemoteViews trên màn hình chính).
+        drawClockGlow(c, nf)
+
         // 3. Sao (mất dần khi nhiều mây)
         drawStars(c, p, nf * (1f - wx.cover * 0.9f))
 
@@ -393,6 +399,32 @@ internal object NeonScene {
         Canvas(out).drawRoundRect(RectF(0f, 0f, wf, hf), CORNER_PX, CORNER_PX, mask)
         raw.recycle()
         return out
+    }
+
+    /**
+     * Quầng neon quanh giờ ban đêm. Vẽ chuỗi "00:00" (cỡ chữ tương đương 58dp của TextClock) rồi làm mờ bằng
+     * BlurMaskFilter: hai lớp = quầng rộng hồng đậm + viền sáng hồng nhạt sát chữ. Chữ giờ thật (TextClock) nằm đè lên trên.
+     * Toạ độ theo tỉ lệ ảnh, khớp vị trí đồng hồ trong widget_neon.xml (căn trái, giữa theo chiều dọc ~47,5% chiều cao).
+     * Chỉnh: lệch vị trí => X0 / CY; quầng to nhỏ => bán kính blur (0,075f / 0,03f * H); đậm nhạt => alpha.
+     */
+    private fun drawClockGlow(c: Canvas, alpha: Float) {
+        if (alpha < 0.03f) return
+        val hf = H.toFloat()
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+        tp.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        tp.textSize = 0.35f * hf
+        tp.style = Paint.Style.FILL
+        val x = 0.058f * W
+        val baseline = 0.475f * hf + tp.textSize * 0.357f // chữ số cao ~0,714 em => nửa chiều cao = 0,357 em
+
+        tp.color = withAlpha(0xFFFF2D95.toInt(), 0.80f * alpha)
+        tp.maskFilter = BlurMaskFilter(0.075f * hf, BlurMaskFilter.Blur.NORMAL)
+        c.drawText("00:00", x, baseline, tp)
+
+        tp.color = withAlpha(0xFFFF6EC7.toInt(), 0.70f * alpha)
+        tp.maskFilter = BlurMaskFilter(0.030f * hf, BlurMaskFilter.Blur.NORMAL)
+        c.drawText("00:00", x, baseline, tp)
+        tp.maskFilter = null
     }
 
     private fun drawStars(c: Canvas, p: Paint, alpha: Float) {
