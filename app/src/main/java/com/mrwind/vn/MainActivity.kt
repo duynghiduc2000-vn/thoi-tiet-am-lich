@@ -5571,9 +5571,9 @@ private fun endsWithEmoji(text: String): Boolean {
 
 /**
  * Câu chào ở đầu Trang chủ: random theo khung giờ hiện tại (giờ Việt Nam), kèm 1 icon ở cuối câu.
- * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại; trong lúc app còn sống, mỗi khung giờ giữ một câu.
+ * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại và không trùng 4 câu gần nhất của cùng khung giờ; trong lúc app còn sống, mỗi khung giờ giữ một câu.
  */
-private fun homeGreetingForNow(): String {
+private fun homeGreetingForNow(context: Context): String {
     val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
     val minutesOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
     val slot = when {
@@ -5591,7 +5591,14 @@ private fun homeGreetingForNow(): String {
             3 -> GREETINGS_EVENING
             else -> GREETINGS_NIGHT
         }
-        val msg = pool.random()
+        // Nhớ vài câu gần nhất của khung giờ này (lưu bền, qua nhiều lần mở app): các lần mở liên tiếp không trùng câu
+        val prefs = context.getSharedPreferences("home_greeting_history", Context.MODE_PRIVATE)
+        val key = "recent_slot_$slot"
+        val keep = minOf(4, pool.size - 1).coerceAtLeast(0)
+        val recent = prefs.getString(key, "").orEmpty().split('\u001F').filter { it.isNotEmpty() }.takeLast(keep)
+        val candidates = pool.filter { it !in recent }.ifEmpty { pool }
+        val msg = candidates.random()
+        prefs.edit().putString(key, (recent + msg).takeLast(keep.coerceAtLeast(1)).joinToString("\u001F")).apply()
         // Câu đã kết thúc bằng emoji (vd. 😁, 👋) thì không thêm icon nữa cho khỏi lặp
         if (endsWithEmoji(msg)) msg else "$msg ${CHEERFUL_END_ICONS.random()}"
     }
@@ -13359,7 +13366,7 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    val dailyWarmMessage = remember { homeGreetingForNow() }
+    val dailyWarmMessage = remember { homeGreetingForNow(context) }
 
     fun performLunarLookup(day: Int, month: Int, year: Int) {
         val summary = convertSolarToLunarSummary(day, month, year)
