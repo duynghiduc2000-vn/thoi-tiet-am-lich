@@ -83,7 +83,16 @@
             android:taskAffinity=""
             android:turnScreenOn="true" />
 
-        <!-- Nhận lệnh làm mới thời tiết khi bấm vào khối thời tiết trên widget -->
+        <!-- Chạm khối thời tiết trên widget: lấy GPS lúc app ở phía trước (không cần quyền vị trí chạy nền), tải lại thời tiết rồi tự đóng -->
+        <activity
+            android:name=".LocationRefreshActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.ThoiTiet.Transparent" />
+
+        <!-- Nhận lệnh làm mới thời tiết (không còn dùng cho widget, giữ lại để tương thích) -->
         <receiver
             android:name=".WeatherRefreshReceiver"
             android:exported="false" />
