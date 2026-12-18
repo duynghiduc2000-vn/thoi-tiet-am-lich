@@ -299,6 +299,7 @@ internal fun NatalChartSection(
         title = "Giải mã bản đồ sao",
         badgeText = if (profile == null) "Chưa nhập" else "Bản đồ sao",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,
@@ -401,7 +402,7 @@ internal fun NatalChartSection(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     TextButton(onClick = { mode = NatalMode.EDIT }) {
-                        Text("Sửa thông tin", color = accentColor, fontWeight = FontWeight.SemiBold)
+                        Text("Sửa thông tin", color = palette.accentText(accentColor), fontWeight = FontWeight.SemiBold)
                     }
                     TextButton(onClick = {
                         val list = profiles.toMutableList()
@@ -589,7 +590,7 @@ private fun NatalProfileChips(
                 borderColor = accentColor,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
             ) {
-                Text("+ Thêm", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = accentColor)
+                Text("+ Thêm", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.accentText(accentColor))
             }
         }
     }
@@ -768,7 +769,7 @@ private fun NatalProfileForm(
                 Text(
                     "Đã chọn: ${picked!!.name}",
                     fontSize = 12.sp,
-                    color = accentColor
+                    color = palette.accentText(accentColor)
                 )
             }
         } else {
@@ -789,7 +790,7 @@ private fun NatalProfileForm(
         }) {
             Text(
                 if (manual) "Chọn tỉnh / thành trong danh sách" else "Nơi sinh ở nước ngoài: nhập tọa độ",
-                color = accentColor,
+                color = palette.accentText(accentColor),
                 fontSize = 13.sp
             )
         }
@@ -919,7 +920,7 @@ private fun NatalBlock(
         modifier = Modifier.fillMaxWidth()
     ) {
         HorizontalDivider(color = palette.border)
-        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = accentColor)
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
         content()
     }
 }

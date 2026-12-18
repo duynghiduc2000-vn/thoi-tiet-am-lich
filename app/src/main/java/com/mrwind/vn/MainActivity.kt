@@ -5468,6 +5468,13 @@ private val GREETINGS_MORNING = listOf(
     "Chúc bạn một buổi sáng tràn đầy năng lượng và niềm vui!",
     "Mặt trời lên rồi, dậy thôi nào, thế giới đang chờ bạn tỏa sáng!",
     "Hít thở thật sâu, mỉm cười và đón chào buổi sáng rực rỡ.",
+    "Một ly cà phê, một bữa sáng và một tin nhắn quan tâm  – khởi đầu ngày mới nhé.",
+    "Bắt đầu ngày mới với tâm thế nhẹ nhàng và thật nhiều năng lượng nhé.",
+    "Hít thở sâu, mỉm cười và chinh phục mục tiêu hôm nay thôi.",
+    "Báo thức kêu là để nhắc rằng hôm nay bạn vẫn cần kiếm tiền. Dậy thôi!",
+    "Nắng đã lên cao, nhưng tinh thần làm việc thì vẫn đang... kẹt xe. Cố lên nhé!",
+    "Chào buổi sáng, chúc hôm nay thật đẹp.",
+    "Ngày mới tốt lành nhé.",
     "Chúc bạn một ngày bình yên, an lành và nhiều niềm vui nhỏ bé.",
     "Chúc bạn ngày mới không nhầm người, không nhầm đường, không nhầm deadline.",
     "Sáng nay trời đẹp lắm, chỉ thiếu động lực thôi.",
@@ -5480,6 +5487,15 @@ private val GREETINGS_NOON = listOf(
     "Chúc bạn có giờ nghỉ trưa thư giãn, ngủ một giấc thật êm để chiều bứt phá công việc.",
     "Buổi trưa vui vẻ nhé! Chúc bạn ăn ngon và giữ tinh thần thật thoải mái.",
     "Trưa rồi, gác lại việc nào, ăn trưa ngon miệng và nạp pin thôi!",
+    "Nắng trưa hơi gắt, nhớ giữ sức khỏe và đừng bỏ bữa nha.",
+    "Giữa ngày bận rộn, chỉ muốn nhắn rằng bạn đang được nhớ tới.",
+    "Cảnh báo: Cơn buồn ngủ sau bữa trưa đang tiến đến gần. Chúc bạn chống trả thành công!",
+    "Nhớ uống ngụm nước mát và cho mắt nghỉ ngơi một chút giữa trưa nha.",
+    "Trưa nay không cần vội, cứ ăn ngon và thư giãn theo nhịp của riêng mình thôi.",
+    "Chúc buổi trưa thư giãn, gác lại deadline một tiếng nhé.",
+    "Ăn trưa vui vẻ, chiều nay chạy KPI mượt mà nha!",
+    "Bụng biểu tình rồi, chúc bạn ăn trưa ngon miệng trước khi... buồn ngủ.",
+    "Nắng lên đỉnh đầu rồi, chúc bạn tìm được chỗ mát và món ngon.",
     "Bỏ bữa trưa là \"kẻ thù\" của năng lượng và sức khỏe đó, đi ăn ngay thôi!",
     "Chúc bạn buổi trưa ăn ngon, ngủ ngon, chiều làm việc \"nhẹ như lông hồng\"."
 )
@@ -5490,6 +5506,14 @@ private val GREETINGS_AFTERNOON = listOf(
     "Chúc buổi chiều vui vẻ, mạnh khỏe, công việc suôn sẻ và vạn sự bình an.",
     "Cười lên rồi đón buổi chiều nào, mong mọi cố gắng hôm nay đều xứng đáng!",
     "Cố gắng lên, xíu nữa thôi là tan làm rồi!",
+    "Chiều rồi, làm việc vừa sức và nhớ uống thêm nước nhé.",
+    "Gửi bạn chút năng lượng cho buổi chiều bớt mệt mỏi.",
+    "Chúc buổi chiều dịu dàng, mong phần còn lại của ngày thật bình yên với bạn.",
+    "Chúc buổi chiều tập trung, hoàn thành gọn gàng mọi việc để tối còn chill.",
+    "Nạp chút cà phê hoặc trà chiều rồi về đích thôi nào.",
+    "Chúc buổi chiều không sập nguồn và sếp không gọi đột xuất.",
+    "Đồng hồ chạy chậm quá nhỉ? Chúc bạn trụ vững đến giờ tan làm!",
+    "Buổi chiều là lúc tâm trí đi chơi còn cơ thể ở lại bàn làm việc. Cố lên nhé!",
     "Buổi chiều tốt lành! Chúc công việc của bạn diễn ra thật suôn sẻ và hiệu quả.",
     "Chúc bạn buổi chiều làm việc tập trung, nhiều cảm hứng và đạt mục tiêu đề ra."
 )
@@ -5498,6 +5522,14 @@ private val GREETINGS_EVENING = listOf(
     "Chúc bạn có một buổi tối bình yên và gác lại mọi mệt mỏi sau ngày dài.",
     "Buổi tối ấm áp nhé, nhớ ăn uống đầy đủ và nghỉ ngơi sớm.",
     "Mong tối nay của bạn thật nhẹ nhàng, nhiều niềm vui.",
+    "Tối nay chill hết mình, tạm quên deadline đến mai nhé!",
+    "Hôm nay làm tốt lắm rồi, tối nay tự thưởng cho mình một chút nhé.",
+    "Tối nay nhớ sạc pin điện thoại, và đừng quên sạc cả pin cho bản thân nhé!",
+    "Chúc bạn buổi tối ấm áp, quây quần vui vẻ bên những người thân yêu.",
+    "Hy vọng buổi tối nay sẽ xoa dịu hết mọi mệt mỏi của bạn hôm nay.",
+    "Hết giờ rồi, chúc bạn một buổi tối vui hết nấc và không bị ai làm phiền!",
+    "Đèn đã lên, deadline đã tắt (hy vọng thế). Chúc bạn buổi tối tự do!",
+    "Chúc buổi tối thư giãn, ví tiền không hao hụt vì chốt đơn quá tay.",
     "Giờ này không ra đường tìm người yêu đi, còn vào đây làm gì 😁",
     "Có phải bạn không có người yêu nên giờ này mới tìm đến mình, phải không? 😁",
     "Phố lên đèn, lòng xuống nhịp. Chúc buổi tối bình an.",
@@ -5507,11 +5539,18 @@ private val GREETINGS_EVENING = listOf(
 
 private val GREETINGS_NIGHT = listOf(
     "Chúc bạn ngủ ngon!",
+    "Đóng tab suy nghĩ, đi ngủ nào!",
+    "Đêm xuống rồi, chúc bạn một giấc ngủ sâu và những giấc mơ thật đẹp.",
+    "Chúc bạn ngủ ngon, ngày mai dậy sớm (dù biết hơi khó).",
     "Khuya rồi, không ngủ đi còn vào đây làm gì?",
     "Thức khuya làm bạn không còn xinh đẹp nữa đấy, đi ngủ đi!",
     "Cất điện thoại rồi đi ngủ sớm đi nhé, bạn yêu!",
     "Muốn mai trễ làm hay gì mà giờ này còn thức?",
     "Bỏ lại lo âu, ngủ một giấc thật sâu nào.",
+    "Ngủ ngon nhé, mong đêm nay bạn không đột nhiên nhớ lại pha quê độ từ vài năm trước.",
+    "Lên giường ngay đi, đừng để điện thoại rơi vào mặt lần thứ hai.",
+    "Ngủ sớm đi, thức khuya cũng không làm deadline tự biến mất đâu.",
+    "Đếm cừu mệt lắm, ngủ đi để mình tự đếm xem bạn dễ thương cỡ nào.",
     "Chúc bạn đêm an lành và nhiều mơ đẹp.",
     "Ngủ ngon nhé, hẹn gặp lại vào sáng mai.",
     "Người yêu bạn ngủ rồi, bạn cũng ngủ đi thôi? Hay bạn không có người yêu? 😁😁😁",
@@ -5532,9 +5571,9 @@ private fun endsWithEmoji(text: String): Boolean {
 
 /**
  * Câu chào ở đầu Trang chủ: random theo khung giờ hiện tại (giờ Việt Nam), kèm 1 icon ở cuối câu.
- * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại; trong lúc app còn sống, mỗi khung giờ giữ một câu.
+ * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại và không trùng 4 câu gần nhất của cùng khung giờ; trong lúc app còn sống, mỗi khung giờ giữ một câu.
  */
-private fun homeGreetingForNow(): String {
+private fun homeGreetingForNow(context: Context): String {
     val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
     val minutesOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
     val slot = when {
@@ -5552,7 +5591,14 @@ private fun homeGreetingForNow(): String {
             3 -> GREETINGS_EVENING
             else -> GREETINGS_NIGHT
         }
-        val msg = pool.random()
+        // Nhớ vài câu gần nhất của khung giờ này (lưu bền, qua nhiều lần mở app): các lần mở liên tiếp không trùng câu
+        val prefs = context.getSharedPreferences("home_greeting_history", Context.MODE_PRIVATE)
+        val key = "recent_slot_$slot"
+        val keep = minOf(4, pool.size - 1).coerceAtLeast(0)
+        val recent = prefs.getString(key, "").orEmpty().split('\u001F').filter { it.isNotEmpty() }.takeLast(keep)
+        val candidates = pool.filter { it !in recent }.ifEmpty { pool }
+        val msg = candidates.random()
+        prefs.edit().putString(key, (recent + msg).takeLast(keep.coerceAtLeast(1)).joinToString("\u001F")).apply()
         // Câu đã kết thúc bằng emoji (vd. 😁, 👋) thì không thêm icon nữa cho khỏi lặp
         if (endsWithEmoji(msg)) msg else "$msg ${CHEERFUL_END_ICONS.random()}"
     }
@@ -7824,6 +7870,7 @@ private fun TuViCanChiSection(
         title = "Tử vi hôm nay",
         badgeText = daily?.let { "${it.stars}/5 ★" } ?: "Chưa nhập",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,
@@ -7981,13 +8028,13 @@ private fun TuViCanChiSection(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GenderSymbolIcon(
                             gender = if (currentBirth.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
-                            tint = accentColor,
+                            tint = palette.accentText(accentColor),
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Tuổi ${daily.ownerCanChi} ${daily.ownerZodiac}",
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.titleMedium
                         )
@@ -8039,7 +8086,7 @@ private fun TuViCanChiSection(
                         )
                         Text(
                             "$stars  ${daily.verdict}",
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -8081,7 +8128,7 @@ private fun TuViCanChiSection(
                         )
                         Text(
                             daily.luckyHours,
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -8374,7 +8421,7 @@ private fun BatTuLoadingPanel(
         Text(
             "☯",
             fontSize = 40.sp,
-            color = accentColor,
+            color = palette.accentText(accentColor),
             modifier = Modifier
                 .graphicsLayer {
                     scaleX = pulse
@@ -8521,7 +8568,7 @@ private fun BatTuExtrasContent(
                     Column {
                         Text(
                             "${star.name} — ${star.where}",
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -8551,7 +8598,7 @@ private fun BatTuExtrasContent(
             )
             Text(
                 extras.currentLuckText,
-                color = accentColor,
+                color = palette.accentText(accentColor),
                 fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -8587,7 +8634,7 @@ private fun BatTuExtrasContent(
                         )
                     }
                     if (l.isCurrent) {
-                        Text("hiện tại", color = accentColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("hiện tại", color = palette.accentText(accentColor), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -8606,7 +8653,7 @@ private fun BatTuExtrasContent(
                 Column {
                     Text(
                         "Năm ${y.year} ${y.canChi} • ${y.stemGod} / ${y.branchGod}",
-                        color = accentColor,
+                        color = palette.accentText(accentColor),
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -8846,6 +8893,7 @@ private fun BatTuSection(
         title = "Bát Tự (Tứ Trụ)",
         badgeText = chart?.let { "Nhật chủ ${it.dayMasterName}" } ?: "Chưa nhập",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,
@@ -9258,13 +9306,13 @@ private fun BatTuSection(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             GenderSymbolIcon(
                                 gender = if (c.input.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
-                                tint = accentColor,
+                                tint = palette.accentText(accentColor),
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 if (name.isNotBlank()) name else "Lá số Bát Tự",
-                                color = accentColor,
+                                color = palette.accentText(accentColor),
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.titleMedium
                             )
@@ -9317,7 +9365,7 @@ private fun BatTuSection(
                                     p.stemGod,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = accentColor,
+                                    color = palette.accentText(accentColor),
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
@@ -9408,7 +9456,7 @@ private fun BatTuSection(
                         palette
                     )
                     BatTuInfoBlock("Sức mạnh Nhật chủ", BatTuEngine.strengthText(c), palette)
-                    BatTuInfoBlock("Dụng thần gợi ý", BatTuEngine.favorableText(c), palette, bodyColor = accentColor)
+                    BatTuInfoBlock("Dụng thần gợi ý", BatTuEngine.favorableText(c), palette, bodyColor = palette.accentText(accentColor))
 
                     // --- Mức C: Đại vận, Lưu niên, Thần sát, Hợp-Xung-Hình-Hại (chỉ hiện trên màn hình, không vào thẻ ảnh) ---
                     GlassPillButton(
@@ -9637,7 +9685,7 @@ private fun CungPhiCompass(
                                 .background(accentColor.copy(alpha = 0.14f))
                                 .border(1.dp, accentColor.copy(alpha = 0.85f), shape)
                         ) {
-                            Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                            Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
                             Text(result.trigramName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                         }
                     } else {
@@ -9764,7 +9812,7 @@ private fun CungPhiLoadingPanel(
                                     han,
                                     fontSize = 28.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (locked) accentColor else palette.textSecondary.copy(alpha = 0.55f)
+                                    color = if (locked) palette.accentText(accentColor) else palette.textSecondary.copy(alpha = 0.55f)
                                 )
                             }
                         } else {
@@ -10083,10 +10131,10 @@ private fun CungPhiRoundCompass(
                 )
                 Text("${az.toInt()}°", fontSize = 12.sp, color = palette.textSecondary)
                 if (frozen) {
-                    Text("Đã giữ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                    Text("Đã giữ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
                 }
             } else {
-                Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = accentColor)
+                Text(result.trigramHan, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
                 Text(result.trigramName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             }
         }
@@ -10371,6 +10419,7 @@ private fun CungPhiSection(
         title = "Cung phi Bát trạch",
         badgeText = result?.let { "${it.trigramName} • ${if (it.eastGroup) "Đông" else "Tây"}" } ?: "Chưa nhập",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = onToggle,
@@ -10698,13 +10747,13 @@ private fun CungPhiSection(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             GenderSymbolIcon(
                                 gender = if (r.isMale) AuspiciousGender.MALE else AuspiciousGender.FEMALE,
-                                tint = accentColor,
+                                tint = palette.accentText(accentColor),
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 if (name.isNotBlank()) name else "Cung phi Bát trạch",
-                                color = accentColor,
+                                color = palette.accentText(accentColor),
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.titleMedium
                             )
@@ -13317,7 +13366,7 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    val dailyWarmMessage = remember { homeGreetingForNow() }
+    val dailyWarmMessage = remember { homeGreetingForNow(context) }
 
     fun performLunarLookup(day: Int, month: Int, year: Int) {
         val summary = convertSolarToLunarSummary(day, month, year)
@@ -17230,7 +17279,7 @@ fun ThoiTietAmLichApp() {
                             Text(
                                 text = "Kiểm tra cập nhật",
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = accentCompose,
+                                color = palette.accentText(accentCompose),
                                 fontWeight = FontWeight.ExtraBold,
                                 textAlign = TextAlign.Center
                             )
@@ -17299,7 +17348,7 @@ fun ThoiTietAmLichApp() {
                                 Text(
                                     text = "Xem changelogs",
                                     fontSize = 12.sp,
-                                    color = accentCompose,
+                                    color = palette.accentText(accentCompose),
                                     textDecoration = TextDecoration.Underline,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier
@@ -22144,6 +22193,7 @@ internal fun CollapsibleSectionCard(
     palette: AdaptivePalette,
     expanded: Boolean,
     onToggle: () -> Unit,
+    darkAccentText: Boolean = false,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -22194,7 +22244,7 @@ internal fun CollapsibleSectionCard(
                         text = title,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = cardTitleColor(palette, accentColor, expanded),
+                        color = if (darkAccentText && expanded) palette.accentText(accentColor) else cardTitleColor(palette, accentColor, expanded),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Clip,
@@ -22221,7 +22271,7 @@ internal fun CollapsibleSectionCard(
                                 badgeText,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (expanded) accentColor else palette.textSecondary,
+                                color = if (expanded) (if (darkAccentText) palette.accentText(accentColor) else accentColor) else palette.textSecondary,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -22233,7 +22283,7 @@ internal fun CollapsibleSectionCard(
                         Icon(
                             imageVector = Icons.Default.ExpandMore,
                             contentDescription = null,
-                            tint = if (expanded) accentColor else palette.textSecondary,
+                            tint = if (expanded) (if (darkAccentText) palette.accentText(accentColor) else accentColor) else palette.textSecondary,
                             modifier = Modifier.rotate(chevronAngle)
                         )
                     }

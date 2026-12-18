@@ -373,6 +373,7 @@ internal fun TarotSection(
         title = "Tarot hôm nay",
         badgeText = todayEntry?.let { TarotDeck.card(it.cardId).name } ?: "Chưa rút",
         accentColor = accentColor,
+        darkAccentText = true,
         palette = palette,
         expanded = expanded,
         onToggle = {
@@ -458,7 +459,7 @@ internal fun TarotSection(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             (if (rev) "Lá ngược • " else "Lá xuôi • ") + card.keyword.pick(rev),
-                            color = accentColor,
+                            color = palette.accentText(accentColor),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center
@@ -632,7 +633,7 @@ private fun TarotStatus(
 @Composable
 private fun TarotReadingRow(label: String, text: String, accent: Color, palette: AdaptivePalette) {
     Column {
-        Text(label, color = accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+        Text(label, color = palette.accentText(accent), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
         Text(text, color = palette.textPrimary, style = MaterialTheme.typography.bodySmall)
     }
 }
