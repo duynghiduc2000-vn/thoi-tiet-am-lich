@@ -4545,7 +4545,7 @@ private fun TodayInfoRow(
             Text(
                 label,
                 fontSize = 11.sp,
-                color = accent,
+                color = palette.accentText(accent),
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -4579,7 +4579,7 @@ private fun CardShareSaveMenu(
             Icon(
                 Icons.Default.Share,
                 contentDescription = "Chia sẻ hoặc lưu thẻ",
-                tint = accent,
+                tint = palette.accentText(accent),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -4636,7 +4636,7 @@ private fun CompactLunarDayBlock(
                 Text(
                     if (dayHead.isNotEmpty()) "Âm lịch • $dayHead" else "Âm lịch • Ngày tốt xấu",
                     fontSize = 11.sp,
-                    color = accent,
+                    color = palette.accentText(accent),
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -4663,7 +4663,7 @@ private fun CompactLunarDayBlock(
                             if (expanded) "Thu gọn" else "Xem thêm",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = accent,
+                            color = palette.accentText(accent),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { expanded = !expanded }
@@ -4697,7 +4697,7 @@ private fun HourChipsRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🕐", fontSize = 18.sp)
             Spacer(modifier = Modifier.width(10.dp))
-            Text("Giờ hoàng đạo", fontSize = 11.sp, color = accent, fontWeight = FontWeight.Bold)
+            Text("Giờ hoàng đạo", fontSize = 11.sp, color = palette.accentText(accent), fontWeight = FontWeight.Bold)
         }
         if (chips.isEmpty()) {
             Text(hoursLine, fontSize = 13.sp, color = palette.textPrimary, modifier = Modifier.padding(top = 4.dp))
@@ -23587,7 +23587,7 @@ private fun CompactWeatherHero(
                 "📍 ${AppPrefs.getLocationDetail(ctx, weather.locationName)}",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = accentColor,
+                color = palette.accentText(accentColor),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Clip,
@@ -23658,7 +23658,7 @@ private fun CompactWeatherHero(
                                     time,
                                     fontSize = 9.sp,
                                     fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (idx == 0) accentColor else palette.textSecondary,
+                                    color = if (idx == 0) palette.accentText(accentColor) else palette.textSecondary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -23708,7 +23708,7 @@ private fun CompactInfoPill(
             text,
             11f,
             if (highlight) FontWeight.Bold else FontWeight.Medium,
-            if (highlight) accentColor else palette.textPrimary
+            if (highlight) palette.accentText(accentColor) else palette.textPrimary
         )
     }
 }
@@ -23743,7 +23743,7 @@ private fun CompactRefreshChip(
         androidx.compose.material3.Icon(
             imageVector = Icons.Filled.Refresh,
             contentDescription = "Cập nhật thời tiết",
-            tint = accentColor,
+            tint = palette.accentText(accentColor),
             modifier = Modifier
                 .size(13.dp)
                 .rotate(if (syncing) angle else 0f)

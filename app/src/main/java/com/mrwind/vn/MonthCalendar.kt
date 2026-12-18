@@ -741,7 +741,7 @@ internal fun LazyListScope.monthCalendarItems(
                     ) {
                         Text(
                             "Hôm nay",
-                            color = accent,
+                            color = palette.accentText(accent),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -784,7 +784,7 @@ internal fun LazyListScope.monthCalendarItems(
                         lunarRangeLabel,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = accent,
+                        color = palette.accentText(accent),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1783,6 +1783,7 @@ private fun McSyncButton(
     onClick: () -> Unit
 ) {
     val tint = if (active) MC_SYNC else accent
+    val iconTint = if (active) MC_SYNC else palette.accentText(accent)
     GlassPillButton(
         onClick = onClick,
         accentColor = tint,
@@ -1814,11 +1815,11 @@ private fun McSyncButton(
                     lineTo(p.x - n.x * hw, p.y - n.y * hw)
                     close()
                 }
-                drawPath(path, tint)
+                drawPath(path, iconTint)
             }
-            drawArc(tint, startAngle = 200f, sweepAngle = 125f, useCenter = false,
+            drawArc(iconTint, startAngle = 200f, sweepAngle = 125f, useCenter = false,
                 topLeft = arcTopLeft, size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-            drawArc(tint, startAngle = 20f, sweepAngle = 125f, useCenter = false,
+            drawArc(iconTint, startAngle = 20f, sweepAngle = 125f, useCenter = false,
                 topLeft = arcTopLeft, size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
             arrowHead(325f)
             arrowHead(145f)
@@ -1843,6 +1844,7 @@ private fun McAddButton(
         contentPadding = PaddingValues(0.dp),
         labelTextStyle = false
     ) {
+        val plusColor = palette.accentText(accent)
         Canvas(modifier = Modifier.size(16.dp)) {
             val w = size.width
             val h = size.height
@@ -1854,7 +1856,7 @@ private fun McAddButton(
             }
             drawPath(
                 path = path,
-                color = accent,
+                color = plusColor,
                 style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
             )
         }
