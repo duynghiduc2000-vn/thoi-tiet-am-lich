@@ -245,7 +245,6 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.LUNAR_HERO -> "Liquid Glass"
     WidgetStyle.CLOCK -> "Nền"
     WidgetStyle.CLOCK2 -> "Nền"
-    WidgetStyle.CALENDAR -> "Nền"
     WidgetStyle.CALENDAR2 -> "Nền"
     WidgetStyle.AURORA -> "Nền"
     WidgetStyle.LUNAR_BG -> "Nền"
@@ -694,7 +693,7 @@ internal fun WidgetStyle.sizeLabel(): String = when (this) {
     WidgetStyle.EVENT2, WidgetStyle.CLOCK_2X2 -> "2x2"
     WidgetStyle.VIETNAM4 -> "4x4"
     WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1 -> "4x1"
-    WidgetStyle.CHIM_LAC, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.CALENDAR, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD -> "4x2"
+    WidgetStyle.CHIM_LAC, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD -> "4x2"
     WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE -> "4x3"
 }
 
@@ -704,7 +703,7 @@ internal fun WidgetStyle.sizeLabel(): String = when (this) {
 internal fun WidgetStyle.category(): String = when (this) {
     WidgetStyle.VIETNAM4, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CHIM_LAC -> "Việt Nam"
     WidgetStyle.CLOCK, WidgetStyle.CLOCK2, WidgetStyle.CLASSIC, WidgetStyle.HTC_FLIP, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLOCK_2X1, WidgetStyle.CLOCK_2X2 -> "Đồng hồ"
-    WidgetStyle.LUNAR_HERO, WidgetStyle.LUNAR_BG, WidgetStyle.CALENDAR, WidgetStyle.CALENDAR2, WidgetStyle.MONTH_CAL, WidgetStyle.MONTH_CAL2, WidgetStyle.CAL_4X1, WidgetStyle.DATE_2X1 -> "Lịch"
+    WidgetStyle.LUNAR_HERO, WidgetStyle.LUNAR_BG, WidgetStyle.CALENDAR2, WidgetStyle.MONTH_CAL, WidgetStyle.MONTH_CAL2, WidgetStyle.CAL_4X1, WidgetStyle.DATE_2X1 -> "Lịch"
     WidgetStyle.WEATHER, WidgetStyle.CAL_4X1_TT, WidgetStyle.LOCATION_2X1 -> "Thời tiết"
     WidgetStyle.WINDOW, WidgetStyle.ARCH, WidgetStyle.PAINTING, WidgetStyle.NEON -> "Phong cảnh"
     WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"

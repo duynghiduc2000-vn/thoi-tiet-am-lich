@@ -79,14 +79,22 @@
     <item name="widget_clock2_g1" type="layout">@layout/widget_clock2</item>
     <item name="widget_clock2_g3" type="layout">@layout/widget_clock2</item>
     <item name="widget_clock2_g4" type="layout">@layout/widget_clock2</item>
-    <item name="widget_calendar_g0" type="layout">@layout/widget_calendar</item>
-    <item name="widget_calendar_g1" type="layout">@layout/widget_calendar</item>
-    <item name="widget_calendar_g3" type="layout">@layout/widget_calendar</item>
-    <item name="widget_calendar_g4" type="layout">@layout/widget_calendar</item>
     <item name="widget_calendar2_g0" type="layout">@layout/widget_calendar2</item>
     <item name="widget_calendar2_g1" type="layout">@layout/widget_calendar2</item>
     <item name="widget_calendar2_g3" type="layout">@layout/widget_calendar2</item>
     <item name="widget_calendar2_g4" type="layout">@layout/widget_calendar2</item>
+    <item name="widget_calendar2_medium_g0" type="layout">@layout/widget_calendar2_medium</item>
+    <item name="widget_calendar2_medium_g1" type="layout">@layout/widget_calendar2_medium</item>
+    <item name="widget_calendar2_medium_g3" type="layout">@layout/widget_calendar2_medium</item>
+    <item name="widget_calendar2_medium_g4" type="layout">@layout/widget_calendar2_medium</item>
+    <item name="widget_calendar2_small_g0" type="layout">@layout/widget_calendar2_small</item>
+    <item name="widget_calendar2_small_g1" type="layout">@layout/widget_calendar2_small</item>
+    <item name="widget_calendar2_small_g3" type="layout">@layout/widget_calendar2_small</item>
+    <item name="widget_calendar2_small_g4" type="layout">@layout/widget_calendar2_small</item>
+    <item name="widget_calendar2_3x2_g0" type="layout">@layout/widget_calendar2_3x2</item>
+    <item name="widget_calendar2_3x2_g1" type="layout">@layout/widget_calendar2_3x2</item>
+    <item name="widget_calendar2_3x2_g3" type="layout">@layout/widget_calendar2_3x2</item>
+    <item name="widget_calendar2_3x2_g4" type="layout">@layout/widget_calendar2_3x2</item>
     <item name="widget_minimal_g0" type="layout">@layout/widget_minimal</item>
     <item name="widget_minimal_g1" type="layout">@layout/widget_minimal</item>
     <item name="widget_minimal_g3" type="layout">@layout/widget_minimal</item>

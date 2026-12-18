@@ -425,49 +425,37 @@ object Clock2Renderer : StyleRenderer {
 }
 
 // =====================================================================================
-// Kiểu "Lịch tờ" (khung 4x2): bên trái là tờ lịch kính (THÁNG, số ngày lớn, thứ, tiết khí);
-// bên phải là vị trí, giờ lớn (dấu hai chấm màu chủ đề), ngày âm và một hàng thời tiết.
-// Nền widget = kính như Đồng hồ 2 (bg_w_glass_soft); tờ lịch = kính sáng hơn, nổi khối hơn nền.
-// =====================================================================================
-object CalendarPageRenderer : StyleRenderer {
-    override val layoutRes = R.layout.widget_calendar
-
-    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
-        applyWidgetBackground(context, views, WidgetStyle.CALENDAR, R.drawable.bg_w_glass_soft)
-
-        // Loang màu chủ đề trên nền tờ lịch (drawable trắng trong suốt, nhuộm bằng màu chủ đề)
-        views.setInt(R.id.w_cal_tint, "setColorFilter", accent)
-
-        views.setTextViewText(R.id.w_cal_month, "THÁNG ${d.monthNum}")
-        views.setTextViewText(R.id.w_cal_day, d.dayOfMonth)
-        views.setTextViewText(R.id.w_cal_weekday, d.weekdayFull)
-        views.setTextViewText(R.id.w_cal_term, d.solarTerm)
-
-        views.setTextColor(R.id.w_colon, accent)
-        views.setTextViewText(R.id.w_loc, "📍 ${d.location}")
-
-        val lunarYear = if (d.lunarYear.isBlank()) "" else " · ${d.lunarYear}"
-        views.setTextViewText(R.id.w_lunar_line, "${d.lunarDay} tháng ${d.lunarMonth} ÂL$lunarYear")
-
-        views.setTextViewText(R.id.w_emoji, d.emoji)
-        views.setTextViewText(R.id.w_temp, d.temp)
-        views.setTextColor(R.id.w_temp, accent)
-        views.setTextViewText(
-            R.id.w_desc,
-            "${d.desc} · ${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}"
-        )
-    }
-}
-
-// =====================================================================================
-// Kiểu "Lịch tờ 2" (khung 4x3): bên trái là tờ lịch liquid nổi khối loang màu chủ đề, có dải THÁNG liquid nổi khối
+// Kiểu "Lịch xé" (khung 4x3; kéo về ~4x2 bỏ câu châm ngôn + dải 7 ngày, ~2x2 chỉ còn tờ lịch): bên trái là tờ lịch liquid nổi khối loang màu chủ đề, có dải THÁNG liquid nổi khối
 // loang màu đỏ; bên phải là vị trí, giờ lớn (dấu hai chấm màu chủ đề), ngày âm, thời tiết. Phía dưới là câu châm ngôn
 // của ngày (DailyAphorism.kt, mỗi ngày một câu) và dải 7 ngày liquid nổi khối loang màu chủ đề.
 // Nền thẻ = liquid đơn giản. Chỉ dùng dữ liệu có sẵn trong WidgetSnapshot.
 // =====================================================================================
 object CalendarPage2Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_calendar2
+
+    /** Chiều cao (dp) dưới mức này = 4x2; bề ngang dưới mức này = 2x2 (chỉ tờ lịch). Đổi cỡ chưa đúng thì chỉnh hai số này. */
+    private const val COMPACT_BELOW_DP = 200
+    private const val SHEET_ONLY_BELOW_DP = 200
+    /** Bề ngang (dp) từ SHEET_ONLY đến mức này = 3 cột (3x2: tờ lịch + địa điểm + giờ). Trên mức này là 4 cột. */
+    private const val THREE_COL_BELOW_DP = 300
+
+    /** Layout hợp với cỡ hiện tại của một widget đang đặt trên màn hình. */
+    private fun layoutFor(context: Context, manager: android.appwidget.AppWidgetManager, id: Int): Int {
+        val o = try { manager.getAppWidgetOptions(id) } catch (_: Exception) { return layoutRes }
+        val portrait = context.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val h = o.getInt(if (portrait) android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val w = o.getInt(if (portrait) android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        return when {
+            w in 1 until SHEET_ONLY_BELOW_DP -> R.layout.widget_calendar2_small
+            w in 1 until THREE_COL_BELOW_DP -> R.layout.widget_calendar2_3x2
+            h in 1 until COMPACT_BELOW_DP -> R.layout.widget_calendar2_medium
+            else -> layoutRes
+        }
+    }
+
+    /** RemoteViews đúng cỡ của một widget (4x3 / 4x2 / 3x2 / 2x2). */
+    fun buildFor(context: Context, manager: android.appwidget.AppWidgetManager, id: Int): RemoteViews =
+        build(context, layoutFor(context, manager, id))
 
     private val labelIds = listOf(R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label, R.id.w_day_5_label, R.id.w_day_6_label, R.id.w_day_7_label)
     private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
@@ -484,6 +472,8 @@ object CalendarPage2Renderer : StyleRenderer {
         // Tờ lịch
         views.setTextViewText(R.id.w_cal_month, "THÁNG ${d.monthNum}")
         views.setTextViewText(R.id.w_cal_day, d.dayOfMonth)
+        // Ngày âm nhỏ dưới số ngày dương (chỉ có ở bản 3x2 và 2x2, layout khác không có id này nên tự bỏ qua)
+        views.setTextViewText(R.id.w_cal_lunar, "${d.lunarDay}/${d.lunarMonth}")
         views.setTextViewText(R.id.w_cal_weekday, d.weekdayFull)
         views.setTextViewText(R.id.w_cal_term, d.solarTerm)
         views.setTextColor(R.id.w_cal_term, accent)

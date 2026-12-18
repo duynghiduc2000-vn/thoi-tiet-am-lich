@@ -107,17 +107,20 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             GuideEntry(
                 title = "Hôm nay cần biết",
                 body = "Thẻ tóm tắt trong ngày: Âm lịch, ngày tốt xấu, giờ Hoàng đạo, sinh nhật hôm nay hoặc sắp tới (trong 30 ngày) và gợi ý theo thời tiết (mưa, dông, nóng, lạnh). Chạm vào một dòng để sang tab liên quan.",
+                steps = listOf(
+                    "Công tắc “Thông báo mỗi ngày”: gửi 1 lần mỗi ngày về ngày Âm lịch và ngày Hoàng đạo.",
+                    "Biểu tượng chia sẻ ở góc thẻ: chọn “Chia sẻ thẻ” hoặc “Lưu thẻ vào ảnh”."
+                ),
                 jumpLabel = "Hôm nay cần biết"
             ),
             GuideEntry(
                 title = "Bản tin sáng",
-                body = "Nằm trong cùng thẻ “Hôm nay cần biết”, gom việc cần làm, hóa đơn, sự kiện, mưa, thuốc và thói quen của hôm nay vào một chỗ.",
+                body = "Thẻ riêng nằm phía trên “Hôm nay cần biết”, gom việc cần làm, hóa đơn, sự kiện, mưa, thuốc và thói quen của hôm nay vào một chỗ.",
                 steps = listOf(
-                    "Công tắc “Thông báo mỗi ngày”: gửi 1 lần mỗi ngày về ngày Âm lịch và ngày Hoàng đạo.",
                     "Công tắc “Thông báo Bản tin sáng”: gửi 1 lần mỗi sáng (5h đến 12h), không có gì cần nhắc thì không gửi.",
-                    "“Chia sẻ thẻ” và “Lưu thẻ”: chọn thẻ Hôm nay cần biết hoặc Bản tin sáng rồi chia sẻ hoặc lưu thành ảnh."
+                    "Biểu tượng chia sẻ ở góc thẻ: chọn “Chia sẻ thẻ” hoặc “Lưu thẻ vào ảnh” để gửi hoặc lưu thẻ Bản tin sáng."
                 ),
-                jumpLabel = "Hôm nay cần biết"
+                jumpLabel = "Bản tin sáng"
             ),
             GuideEntry(
                 title = "Đếm ngược",
@@ -452,11 +455,6 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 jumpLabel = "Cảm xúc hiện tại"
             ),
             GuideEntry(
-                title = "🌤 Chào ngày mới",
-                body = "Bấm để nhận một lời chào hoặc lời chúc theo buổi trong ngày (sáng, tối...). Mỗi lần bấm ra một câu khác.",
-                jumpLabel = "Chào ngày mới"
-            ),
-            GuideEntry(
                 title = "Nút Tải xuống",
                 body = "Nút mũi tên xuống ở cuối tab Cài đặt dùng để kiểm tra phiên bản mới. Có bản mới thì app hiện pop-up cập nhật để tải và cài; chưa có thì báo bạn đang dùng bản mới nhất.",
                 jumpLabel = "Tải xuống phiên bản mới"
@@ -746,7 +744,7 @@ internal fun BottomGuideCircleButton(
                     text = "?",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = accentColor,
+                    color = palette.accentText(accentColor),
                     modifier = Modifier.graphicsLayer {
                         scaleX = pulse.value
                         scaleY = pulse.value

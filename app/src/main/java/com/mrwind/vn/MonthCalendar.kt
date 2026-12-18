@@ -1,6 +1,11 @@
 package com.mrwind.vn
 
 import android.content.Context
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.foundation.lazy.LazyListScope
 import android.media.AudioAttributes
 import android.media.SoundPool
 import androidx.activity.compose.BackHandler
@@ -102,7 +107,7 @@ import kotlin.math.sin
 // ============================================================
 // LỊCH THÁNG (dạng lưới) + POP-UP TỜ LỊCH XÉ
 // ------------------------------------------------------------
-// - MonthCalendarSection : nội dung tab "Lịch" (đặt trong LazyColumn)
+// - monthCalendarItems   : 4 item của tab "Lịch" trong LazyColumn
 // - McTearOffSheet       : pop-up chi tiết ngày, kiểu tờ lịch xé + Liquid Glass
 // - McEngine             : tính âm lịch, rằm/mùng 1, ngày lễ, ngày giỗ, hoàng đạo, tiết khí
 // - Lọc chấm            : chạm từng mục ở dưới lưới để ẩn/hiện (lưu trong McPrefs)
@@ -565,61 +570,39 @@ class McEngine(context: Context) {
 //  TAB LỊCH THÁNG
 // ============================================================
 
-@Composable
-internal fun MonthCalendarSection(
-    palette: AdaptivePalette,
-    accent: Color,
-    onDayClick: (McDate) -> Unit,
-    modifier: Modifier = Modifier,
-    /** Đổi giá trị này để làm mới sự kiện thủ công (sau khi thêm / xóa). */
-    manualRefresh: Int = 0,
-    /** Bấm nút "+" cạnh "Hôm nay": truyền ngày gợi ý (hôm nay, hoặc mùng 1 của tháng đang xem). */
-    onAddManualEvent: (McDate) -> Unit = {},
-    onManualEventsChanged: () -> Unit = {},
-    /** Đổi giá trị này để đọc lại sự kiện đồng bộ (sau khi thêm / xóa nguồn đồng bộ). */
-    syncRefresh: Int = 0,
-    /** Bấm nút đồng bộ cạnh "+": mở pop-up chọn nguồn đồng bộ. */
-    onOpenSync: () -> Unit = {}
+/**
+ * Trạng thái dùng chung của 4 item tab Lịch. Đặt NGOÀI LazyColumn để không mất khi item cuộn khỏi màn hình.
+ */
+internal class McMonthState(
+    val engine: McEngine,
+    viewYearState: MutableState<Int>,
+    viewMonthState: MutableState<Int>,
+    selYearState: MutableState<Int>,
+    selMonthState: MutableState<Int>,
+    selDayState: MutableState<Int>,
+    finderState: MutableState<String?>,
+    context: Context
 ) {
-    val context = LocalContext.current
-    val engine = remember { McEngine(context) }
-    val today = remember { McDate.today() }
-    var viewYear by rememberSaveable { mutableStateOf(today.year) }
-    var viewMonth by rememberSaveable { mutableStateOf(today.month) }
-    // Ngày đang chọn (ô vàng): mặc định hôm nay, đổi khi bấm một ngày; "Hôm nay" đưa về hôm nay
-    var selYear by rememberSaveable { mutableStateOf(today.year) }
-    var selMonth by rememberSaveable { mutableStateOf(today.month) }
-    var selDay by rememberSaveable { mutableStateOf(today.day) }
-    val selected = McDate(selYear, selMonth, selDay)
-    val selectedIsToday = selected == today
-    val pickDay: (McDate) -> Unit = { d ->
+    var today by mutableStateOf(McDate.today())
+    var viewYear by viewYearState
+    var viewMonth by viewMonthState
+    var selYear by selYearState
+    var selMonth by selMonthState
+    var selDay by selDayState
+    var finderActivity by finderState
+    var hidden by mutableStateOf(McPrefs.hiddenMarkers(context))
+    var birth by mutableStateOf(McPrefs.birth(context))
+    var linkedSources by mutableStateOf(emptyList<SyncSource>())
+    var syncMap by mutableStateOf(emptyMap<String, List<SyncOcc>>())
+
+    val selected: McDate get() = McDate(selYear, selMonth, selDay)
+    val activity: AuspiciousActivity?
+        get() = AuspiciousActivity.entries.firstOrNull { it.name == finderActivity }
+
+    fun select(d: McDate) {
         selYear = d.year
         selMonth = d.month
         selDay = d.day
-        onDayClick(d)
-    }
-
-    // Lọc chấm (nhớ lại giữa các lần mở app)
-    var hidden by remember { mutableStateOf(McPrefs.hiddenMarkers(context)) }
-
-    // Tìm ngày tốt
-    var finderActivity by rememberSaveable { mutableStateOf<String?>(null) }
-    var birth by remember { mutableStateOf(McPrefs.birth(context)) }
-    val activity = AuspiciousActivity.entries.firstOrNull { it.name == finderActivity }
-    val scorer = remember(activity, birth) {
-        val b = birth
-        if (activity != null && b != null) McScorer(engine, b, activity) else null
-    }
-    val goodDays = remember(viewYear, viewMonth, scorer) {
-        if (scorer == null) {
-            emptyList<Pair<McDate, Int>>()
-        } else {
-            (1..mcDaysInMonth(viewYear, viewMonth))
-                .map { McDate(viewYear, viewMonth, it) }
-                .filter { !it.isBefore(today) }
-                .map { it to scorer.score(it) }
-                .filter { it.second >= MC_GOOD_MIN }
-        }
     }
 
     fun shiftMonth(delta: Int) {
@@ -629,58 +612,92 @@ internal fun MonthCalendarSection(
         viewYear = newYear
         viewMonth = total % 12 + 1
     }
+}
 
-    val lunarRangeLabel = remember(viewYear, viewMonth) {
-        val first = engine.lunarOf(McDate(viewYear, viewMonth, 1))
-        val mid = engine.lunarOf(McDate(viewYear, viewMonth, 15))
-        val last = engine.lunarOf(McDate(viewYear, viewMonth, mcDaysInMonth(viewYear, viewMonth)))
-        val monthPart = if (first.month == last.month) {
-            "tháng ${first.month}"
-        } else {
-            "tháng ${first.month}–${last.month}"
-        }
-        "Năm ${mid.yearCanChi} • Âm lịch $monthPart"
+/** Gọi ở ngoài LazyColumn, không đặt trong if. [active] = đang ở tab Lịch. */
+@Composable
+internal fun rememberMonthCalendarState(active: Boolean, syncRefresh: Int): McMonthState {
+    val context = LocalContext.current
+    val engine = remember { McEngine(context) }
+    val start = remember { McDate.today() }
+    val viewYear = rememberSaveable { mutableStateOf(start.year) }
+    val viewMonth = rememberSaveable { mutableStateOf(start.month) }
+    val selYear = rememberSaveable { mutableStateOf(start.year) }
+    val selMonth = rememberSaveable { mutableStateOf(start.month) }
+    val selDay = rememberSaveable { mutableStateOf(start.day) }
+    val finder = rememberSaveable { mutableStateOf<String?>(null) }
+    val state = remember {
+        McMonthState(engine, viewYear, viewMonth, selYear, selMonth, selDay, finder, context)
     }
 
-    val monthEvents = remember(viewYear, viewMonth) {
-        (1..mcDaysInMonth(viewYear, viewMonth))
-            .map { engine.dayInfo(McDate(viewYear, viewMonth, it)) }
-            .filter { it.events.isNotEmpty() }
-    }
-
-    val manualOccs = remember(viewYear, viewMonth, manualRefresh) {
-        ManualEventHelper.eventsInMonth(context, viewYear, viewMonth)
-    }
-
-    // Sự kiện đồng bộ (Google / Mi / .ics) của cả lưới tháng, đọc ở luồng nền
-    val linkedSources = remember(syncRefresh) { SyncSource.entries.filter { CalendarSyncPrefs.isLinked(context, it) } }
-    val syncLinked = linkedSources.isNotEmpty()
-    val syncMap by produceState(
-        initialValue = emptyMap<String, List<SyncOcc>>(),
-        viewYear, viewMonth, syncRefresh
-    ) {
-        val cells = mcMonthGrid(viewYear, viewMonth)
-        value = withContext(Dispatchers.IO) {
-            CalendarSyncHelper.loadRange(context, cells.first(), cells.last())
+    // Sự kiện đồng bộ của cả lưới tháng, đọc ở luồng nền, dùng chung cho lưới và danh sách
+    LaunchedEffect(active, syncRefresh) {
+        if (!active) return@LaunchedEffect
+        state.today = McDate.today()
+        state.linkedSources = SyncSource.entries.filter { CalendarSyncPrefs.isLinked(context, it) }
+        snapshotFlow { state.viewYear to state.viewMonth }.collectLatest { (year, month) ->
+            val cells = mcMonthGrid(year, month)
+            state.syncMap = withContext(Dispatchers.IO) {
+                CalendarSyncHelper.loadRange(context, cells.first(), cells.last())
+            }
         }
     }
-    val syncDaySources = remember(syncMap) { syncMap.mapValues { e -> e.value.map { it.source }.toSet() } }
-    val syncMonthPrefix = String.format(Locale.US, "%04d-%02d-", viewYear, viewMonth)
-    val syncMonthEntries = remember(syncMap, viewYear, viewMonth) {
-        syncMap.filterKeys { it.startsWith(syncMonthPrefix) }.toSortedMap()
-    }
+    return state
+}
 
+@Composable
+private fun rememberMcScorer(state: McMonthState): McScorer? {
+    val activity = state.activity
+    val birth = state.birth
+    return remember(activity, birth) {
+        if (activity != null && birth != null) McScorer(state.engine, birth, activity) else null
+    }
+}
+
+internal fun LazyListScope.monthCalendarItems(
+    state: McMonthState,
+    palette: AdaptivePalette,
+    accent: Color,
+    onDayClick: (McDate) -> Unit,
+    manualRefresh: Int,
+    onAddManualEvent: (McDate) -> Unit,
+    onManualEventsChanged: () -> Unit,
+    onOpenSync: () -> Unit
+) {
     val cardShape = RoundedCornerShape(24.dp)
-    val headers = if (MC_WEEK_STARTS_MONDAY) {
-        listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
-    } else {
-        listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7")
-    }
+    item(key = "month_calendar_section") {
+        val engine = state.engine
+        val today = state.today
+        val viewYear = state.viewYear
+        val viewMonth = state.viewMonth
+        val selected = state.selected
+        val selectedIsToday = selected == today
+        val syncLinked = state.linkedSources.isNotEmpty()
+        val syncMap = state.syncMap
+        val syncDaySources = remember(syncMap) { syncMap.mapValues { e -> e.value.map { it.source }.toSet() } }
+        val scorer = rememberMcScorer(state)
+        val pickDay: (McDate) -> Unit = { d ->
+            state.select(d)
+            onDayClick(d)
+        }
+        val lunarRangeLabel = remember(viewYear, viewMonth) {
+            val first = engine.lunarOf(McDate(viewYear, viewMonth, 1))
+            val mid = engine.lunarOf(McDate(viewYear, viewMonth, 15))
+            val last = engine.lunarOf(McDate(viewYear, viewMonth, mcDaysInMonth(viewYear, viewMonth)))
+            val monthPart = if (first.month == last.month) {
+                "tháng ${first.month}"
+            } else {
+                "tháng ${first.month}–${last.month}"
+            }
+            "Năm ${mid.yearCanChi} • Âm lịch $monthPart"
+        }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth()
-    ) {
+        val headers = if (MC_WEEK_STARTS_MONDAY) {
+            listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+        } else {
+            listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7")
+        }
+
         // ---------- Thẻ lưới tháng ----------
         Column(
             modifier = Modifier
@@ -709,11 +726,9 @@ internal fun MonthCalendarSection(
                 ) {
                     GlassPillButton(
                         onClick = {
-                            viewYear = today.year
-                            viewMonth = today.month
-                            selYear = today.year
-                            selMonth = today.month
-                            selDay = today.day
+                            state.viewYear = today.year
+                            state.viewMonth = today.month
+                            state.select(today)
                         },
                         // Đang chọn ngày khác hôm nay: nút ngả đỏ nhạt để người dùng biết
                         accentColor = if (selectedIsToday) accent else MC_RED,
@@ -726,7 +741,7 @@ internal fun MonthCalendarSection(
                     ) {
                         Text(
                             "Hôm nay",
-                            color = accent,
+                            color = palette.accentText(accent),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -738,7 +753,7 @@ internal fun MonthCalendarSection(
                         onAddManualEvent(
                             when {
                                 // Ngày đang chọn nằm trong tháng đang xem: dùng luôn ngày đó
-                                selYear == viewYear && selMonth == viewMonth -> selected
+                                state.selYear == viewYear && state.selMonth == viewMonth -> selected
                                 viewYear == today.year && viewMonth == today.month -> today
                                 else -> McDate(viewYear, viewMonth, 1)
                             }
@@ -753,7 +768,7 @@ internal fun MonthCalendarSection(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                McArrowButton("‹", palette, accent) { shiftMonth(-1) }
+                McArrowButton("‹", palette, accent) { state.shiftMonth(-1) }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.weight(1f)
@@ -769,12 +784,12 @@ internal fun MonthCalendarSection(
                         lunarRangeLabel,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = accent,
+                        color = palette.accentText(accent),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                McArrowButton("›", palette, accent) { shiftMonth(1) }
+                McArrowButton("›", palette, accent) { state.shiftMonth(1) }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -806,7 +821,7 @@ internal fun MonthCalendarSection(
                         detectHorizontalDragGestures(
                             onDragStart = { acc = 0f },
                             onDragEnd = {
-                                if (acc > 90f) shiftMonth(-1) else if (acc < -90f) shiftMonth(1)
+                                if (acc > 90f) state.shiftMonth(-1) else if (acc < -90f) state.shiftMonth(1)
                             },
                             onDragCancel = { acc = 0f }
                         ) { _, dx -> acc += dx }
@@ -824,7 +839,7 @@ internal fun MonthCalendarSection(
                         today = today,
                         palette = palette,
                         accent = accent,
-                        hidden = hidden,
+                        hidden = state.hidden,
                         scorer = scorer,
                         manualRefresh = manualRefresh,
                         syncDays = syncDaySources,
@@ -834,6 +849,11 @@ internal fun MonthCalendarSection(
                 }
             }
         }
+    }
+
+    item(key = "month_filters") {
+        val linkedSources = state.linkedSources
+        val context = LocalContext.current
 
         // ---------- Lọc chấm (chạm để ẩn / hiện) ----------
         Column(
@@ -856,11 +876,11 @@ internal fun MonthCalendarSection(
                     McFilterChip(
                         color = mcMarkerColor(marker),
                         label = label,
-                        on = marker !in hidden,
+                        on = marker !in state.hidden,
                         palette = palette
                     ) {
-                        hidden = if (marker in hidden) hidden - marker else hidden + marker
-                        McPrefs.setHiddenMarkers(context, hidden)
+                        state.hidden = if (marker in state.hidden) state.hidden - marker else state.hidden + marker
+                        McPrefs.setHiddenMarkers(context, state.hidden)
                     }
                 }
             }
@@ -870,26 +890,71 @@ internal fun MonthCalendarSection(
                 color = palette.textSecondary
             )
         }
+    }
+
+    item(key = "month_finder") {
+        val context = LocalContext.current
+        val today = state.today
+        val viewYear = state.viewYear
+        val viewMonth = state.viewMonth
+        val scorer = rememberMcScorer(state)
+        val pickDay: (McDate) -> Unit = { d ->
+            state.select(d)
+            onDayClick(d)
+        }
+        val goodDays = remember(viewYear, viewMonth, scorer) {
+            if (scorer == null) {
+                emptyList<Pair<McDate, Int>>()
+            } else {
+                (1..mcDaysInMonth(viewYear, viewMonth))
+                    .map { McDate(viewYear, viewMonth, it) }
+                    .filter { !it.isBefore(today) }
+                    .map { it to scorer.score(it) }
+                    .filter { it.second >= MC_GOOD_MIN }
+            }
+        }
 
         // ---------- Tìm ngày tốt theo việc ----------
         McFinderCard(
             palette = palette,
             accent = accent,
-            selected = activity,
-            onSelect = { finderActivity = it?.name },
-            birth = birth,
+            selected = state.activity,
+            onSelect = { state.finderActivity = it?.name },
+            birth = state.birth,
             onBirthSaved = {
-                birth = it
+                state.birth = it
                 McPrefs.setBirth(context, it)
             },
             goodDays = goodDays,
             onClear = {
-                finderActivity = null
-                birth = null
+                state.finderActivity = null
+                state.birth = null
                 McPrefs.clearBirth(context)
             },
             onDayClick = pickDay
         )
+    }
+
+    item(key = "month_events") {
+        val context = LocalContext.current
+        val engine = state.engine
+        val viewYear = state.viewYear
+        val viewMonth = state.viewMonth
+        val syncMap = state.syncMap
+        val monthEvents = remember(viewYear, viewMonth) {
+            (1..mcDaysInMonth(viewYear, viewMonth))
+                .map { engine.dayInfo(McDate(viewYear, viewMonth, it)) }
+                .filter { it.events.isNotEmpty() }
+        }
+
+        val manualOccs = remember(viewYear, viewMonth, manualRefresh) {
+            ManualEventHelper.eventsInMonth(context, viewYear, viewMonth)
+        }
+
+        val syncMonthPrefix = String.format(Locale.US, "%04d-%02d-", viewYear, viewMonth)
+        val syncMonthEntries = remember(syncMap, viewYear, viewMonth) {
+            syncMap.filterKeys { it.startsWith(syncMonthPrefix) }.toSortedMap()
+        }
 
         // ---------- Sự kiện trong tháng ----------
         Column(
@@ -1480,12 +1545,12 @@ private fun McFinderCard(
     onDayClick: (McDate) -> Unit
 ) {
     val cardShape = RoundedCornerShape(24.dp)
-    var editing by remember { mutableStateOf(false) }
-    var dText by remember { mutableStateOf(birth?.day?.toString() ?: "") }
-    var mText by remember { mutableStateOf(birth?.month?.toString() ?: "") }
-    var yText by remember { mutableStateOf(birth?.year?.toString() ?: "") }
-    var male by remember { mutableStateOf(birth?.isMale ?: true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var dText by rememberSaveable { mutableStateOf(birth?.day?.toString() ?: "") }
+    var mText by rememberSaveable { mutableStateOf(birth?.month?.toString() ?: "") }
+    var yText by rememberSaveable { mutableStateOf(birth?.year?.toString() ?: "") }
+    var male by rememberSaveable { mutableStateOf(birth?.isMale ?: true) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     val showForm = birth == null || editing
     // Xóa kết quả đã tìm: bỏ chọn việc (hết tô sáng) + xóa ngày sinh đã lưu + xóa ô nhập
     val clearAll = {
@@ -1718,6 +1783,7 @@ private fun McSyncButton(
     onClick: () -> Unit
 ) {
     val tint = if (active) MC_SYNC else accent
+    val iconTint = if (active) MC_SYNC else palette.accentText(accent)
     GlassPillButton(
         onClick = onClick,
         accentColor = tint,
@@ -1749,11 +1815,11 @@ private fun McSyncButton(
                     lineTo(p.x - n.x * hw, p.y - n.y * hw)
                     close()
                 }
-                drawPath(path, tint)
+                drawPath(path, iconTint)
             }
-            drawArc(tint, startAngle = 200f, sweepAngle = 125f, useCenter = false,
+            drawArc(iconTint, startAngle = 200f, sweepAngle = 125f, useCenter = false,
                 topLeft = arcTopLeft, size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-            drawArc(tint, startAngle = 20f, sweepAngle = 125f, useCenter = false,
+            drawArc(iconTint, startAngle = 20f, sweepAngle = 125f, useCenter = false,
                 topLeft = arcTopLeft, size = arcSize, style = Stroke(sw, cap = StrokeCap.Round))
             arrowHead(325f)
             arrowHead(145f)
@@ -1778,6 +1844,7 @@ private fun McAddButton(
         contentPadding = PaddingValues(0.dp),
         labelTextStyle = false
     ) {
+        val plusColor = palette.accentText(accent)
         Canvas(modifier = Modifier.size(16.dp)) {
             val w = size.width
             val h = size.height
@@ -1789,7 +1856,7 @@ private fun McAddButton(
             }
             drawPath(
                 path = path,
-                color = accent,
+                color = plusColor,
                 style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
             )
         }

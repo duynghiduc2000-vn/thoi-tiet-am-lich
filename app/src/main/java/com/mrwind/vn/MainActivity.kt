@@ -801,6 +801,7 @@ private fun TopBarQuickMenuButton(
             contentAlignment = Alignment.Center,
             modifier = Modifier.fillMaxSize()
         ) {
+            val barColor = palette.accentText(accentColor)
             Canvas(modifier = Modifier.size(16.dp)) {
                 val w = size.width
                 val h = size.height
@@ -808,7 +809,7 @@ private fun TopBarQuickMenuButton(
                 val ys = listOf(h * 0.24f, h * 0.50f, h * 0.76f)
                 ys.forEach { y ->
                     drawLine(
-                        color = accentColor,
+                        color = barColor,
                         start = Offset(w * 0.14f, y),
                         end = Offset(w * 0.86f, y),
                         strokeWidth = strokeW,
@@ -3601,7 +3602,7 @@ private data class BentoTile(
 
 /** Thứ tự các mục (key trong LazyColumn) của từng tab — dùng để cuộn tới đúng vị trí khi tìm kiếm. */
 private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
-    MainTab.WEATHER to listOf("top_bento_editorial"),
+    MainTab.WEATHER to listOf("top_bento_editorial", "home_weather_hero", "home_brief_card", "home_today_card"),
     MainTab.MONTH_GRID to listOf("month_calendar_section"),
     MainTab.COUNTDOWN to listOf("countdown_tab"),
     MainTab.CALENDAR to listOf(
@@ -3664,8 +3665,12 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("widget", "ghim", "ra màn hình chính")
     ),
     FeatureSearchTarget(
-        "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "top_bento_editorial",
-        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "việc cần làm", "sinh nhật sắp tới")
+        "Hôm nay cần biết", MainTab.WEATHER, ExpandableSection.TODAY_INFO, "home_today_card",
+        listOf("hôm nay", "tổng hợp", "tóm tắt", "chia sẻ thẻ", "lưu thẻ", "ngày tốt xấu", "hoàng đạo", "giờ hoàng đạo", "hắc đạo", "giờ tốt", "thông tin hữu ích", "sinh nhật sắp tới", "thông báo mỗi ngày")
+    ),
+    FeatureSearchTarget(
+        "Bản tin sáng", MainTab.WEATHER, null, "home_brief_card",
+        listOf("bản tin", "tin sáng", "buổi sáng", "thông báo bản tin sáng", "chia sẻ thẻ", "lưu thẻ", "việc cần làm", "hóa đơn", "sự kiện", "mưa", "thuốc", "thói quen", "nhắc nhở hôm nay")
     ),
     FeatureSearchTarget(
         "Thêm sự kiện", MainTab.MONTH_GRID, null, "month_calendar_section",
@@ -3919,7 +3924,7 @@ private fun TopBarVersionChip(
             "v$version",
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = accentColor,
+            color = palette.accentText(accentColor),
             maxLines = 1,
             softWrap = false
         )
@@ -3953,7 +3958,7 @@ private fun TopBarSearchButton(
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = "Tìm tính năng",
-                tint = accentColor,
+                tint = palette.accentText(accentColor),
                 modifier = Modifier.size(19.dp)
             )
         }
@@ -4541,7 +4546,7 @@ private fun TodayInfoRow(
             Text(
                 label,
                 fontSize = 11.sp,
-                color = accent,
+                color = palette.accentText(accent),
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -4575,7 +4580,7 @@ private fun CardShareSaveMenu(
             Icon(
                 Icons.Default.Share,
                 contentDescription = "Chia sẻ hoặc lưu thẻ",
-                tint = accent,
+                tint = palette.accentText(accent),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -4632,7 +4637,7 @@ private fun CompactLunarDayBlock(
                 Text(
                     if (dayHead.isNotEmpty()) "Âm lịch • $dayHead" else "Âm lịch • Ngày tốt xấu",
                     fontSize = 11.sp,
-                    color = accent,
+                    color = palette.accentText(accent),
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -4659,7 +4664,7 @@ private fun CompactLunarDayBlock(
                             if (expanded) "Thu gọn" else "Xem thêm",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = accent,
+                            color = palette.accentText(accent),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { expanded = !expanded }
@@ -4693,7 +4698,7 @@ private fun HourChipsRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🕐", fontSize = 18.sp)
             Spacer(modifier = Modifier.width(10.dp))
-            Text("Giờ hoàng đạo", fontSize = 11.sp, color = accent, fontWeight = FontWeight.Bold)
+            Text("Giờ hoàng đạo", fontSize = 11.sp, color = palette.accentText(accent), fontWeight = FontWeight.Bold)
         }
         if (chips.isEmpty()) {
             Text(hoursLine, fontSize = 13.sp, color = palette.textPrimary, modifier = Modifier.padding(top = 4.dp))
@@ -5368,7 +5373,7 @@ private fun BottomContactCircleButton(
                 Icon(
                     imageVector = Icons.Default.Person,
                     contentDescription = "Thông tin liên hệ",
-                    tint = accentColor,
+                    tint = palette.accentText(accentColor),
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
@@ -5444,7 +5449,7 @@ private fun BottomDownloadCircleButton(
                 Icon(
                     imageVector = Icons.Default.Download,
                     contentDescription = "Tải về phiên bản mới",
-                    tint = accentColor,
+                    tint = palette.accentText(accentColor),
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
@@ -13492,9 +13497,18 @@ fun ThoiTietAmLichApp() {
                                     if (change.isConsumed) break // vùng con đã nhận cử chỉ này
                                     if (!change.pressed) {
                                         if (horizontal && abs(dx) > commitDistance) {
-                                            val swipeTabs = MainTab.entries.toList()
-                                            val next = swipeTabs.indexOf(selectedMainTab) + if (dx < 0) 1 else -1
-                                            swipeTabs.getOrNull(next)?.let { selectedMainTab = it }
+                                            val dir = if (dx < 0) 1 else -1
+                                            if (selectedMainTab == MainTab.WEATHER && dir > 0 && homeSub == 0) {
+                                                // Trang chủ: Hôm nay -> Widget (vuốt thêm lần nữa mới sang Lịch)
+                                                homeSub = 1
+                                            } else if (selectedMainTab == MainTab.WEATHER && dir < 0 && homeSub == 1) {
+                                                // Trang chủ: Widget -> Hôm nay
+                                                homeSub = 0
+                                            } else {
+                                                val swipeTabs = MainTab.entries.toList()
+                                                val next = swipeTabs.indexOf(selectedMainTab) + dir
+                                                swipeTabs.getOrNull(next)?.let { selectedMainTab = it }
+                                            }
                                         }
                                         break
                                     }
@@ -13887,6 +13901,10 @@ fun ThoiTietAmLichApp() {
                 ) { innerPadding ->
                     Box(modifier = Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalLockSectionHeader provides (toolSubPage != null)) {
+                    val monthState = rememberMonthCalendarState(
+                        active = contentTab == MainTab.MONTH_GRID,
+                        syncRefresh = calendarSyncRefresh
+                    )
                     LazyColumn(
                         state = mainListState,
                         modifier = Modifier
@@ -13903,7 +13921,7 @@ fun ThoiTietAmLichApp() {
                             start = 16.dp,
                             end = 16.dp,
                             top = 8.dp,
-                            bottom = 112.dp + (if (contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 58.dp else 0.dp) +
+                            bottom = 112.dp +
                                 WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -13918,8 +13936,18 @@ fun ThoiTietAmLichApp() {
                                         palette = palette
                                     )
                                 }
+                            } else {
+                                // 3 chip Tính năng / Nhắc nhở / Nhật kí nằm ở đầu danh sách
+                                item(key = "compact_util_tabs") {
+                                    CompactSegmentRow(
+                                        labels = listOf("Tính năng", "Nhắc nhở", "Nhật kí"),
+                                        selectedIndex = COMPACT_UTIL_GROUP.indexOf(selectedMainTab).coerceAtLeast(0),
+                                        onSelect = { selectedMainTab = COMPACT_UTIL_GROUP[it] },
+                                        accentColor = accentCompose,
+                                        palette = palette
+                                    )
+                                }
                             }
-                            // 3 chip Tính năng / Nhắc nhở / Nhật kí không nằm trong danh sách nữa: chúng được ghim ngay trên thanh tab (xem bên dưới)
                         }
                         if (bentoMode && (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS)) {
                             item(key = "compact_bento") {
@@ -13955,69 +13983,212 @@ fun ThoiTietAmLichApp() {
                             }
                         }
                         if (contentTab == MainTab.WEATHER) {
+                        // Tách thành nhiều item nhỏ (key riêng) để LazyColumn chỉ dựng phần đang hiện
                         item(key = "top_bento_editorial") {
-                            Box(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 4.dp)
+                            ) {
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 2.dp, vertical = 4.dp)
+                                        .padding(horizontal = 2.dp)
                                 ) {
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(1.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 2.dp)
-                                    ) {
-                                        Text(
-                                            solarToday.uppercase(Locale.getDefault()),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.sp,
-                                            color = palette.accentText(rawAccentCompose),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            dailyWarmMessage,
-                                            fontSize = 15.sp,
-                                            lineHeight = 21.sp,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = palette.textPrimary,
-                                            style = HeaderTextStyle(
-                                                shadow = HeaderTextShadow(
-                                                    color = Color.Black.copy(alpha = 0f),
-                                                    offset = Offset(0f, 2f),
-                                                    blurRadius = 6f
-                                                )
+                                    Text(
+                                        solarToday.uppercase(Locale.getDefault()),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp,
+                                        color = palette.accentText(rawAccentCompose),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        dailyWarmMessage,
+                                        fontSize = 15.sp,
+                                        lineHeight = 21.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.textPrimary,
+                                        style = HeaderTextStyle(
+                                            shadow = HeaderTextShadow(
+                                                color = Color.Black.copy(alpha = 0f),
+                                                offset = Offset(0f, 2f),
+                                                blurRadius = 6f
                                             )
+                                        )
+                                    )
+                                }
+
+                                    CompactSegmentRow(
+                                        labels = listOf("Hôm nay", "Widget"),
+                                        selectedIndex = homeSub,
+                                        onSelect = { homeSub = it },
+                                        accentColor = accentCompose,
+                                        palette = palette
+                                    )
+                            }
+                        }
+                        if (homeSub == 0) {
+                            item(key = "home_weather_hero") {
+                                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                                        CompactWeatherHero(
+                                            weather = weather,
+                                            syncing = isSyncing,
+                                            accentColor = accentCompose,
+                                            palette = palette,
+                                            onRefresh = { triggerManualWeatherSync() }
+                                        )
+                                }
+                            }
+                            item(key = "home_brief_card") {
+                                val briefNotifySwitch: @Composable () -> Unit = {
+                                    FlatSwitchRow(
+                                    title = "Thông báo Bản tin sáng",
+                                    subtitle = "Gửi 1 lần mỗi sáng (5h-12h): việc, hóa đơn, sự kiện, mưa, thuốc, thói quen. Không có gì thì không gửi",
+                                    checked = morningBriefNotifyEnabled,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onCheckedChange = { checked ->
+                                        morningBriefNotifyEnabled = checked
+                                        MorningBriefHelper.setNotifyEnabled(context, checked)
+                                        if (checked) {
+                                            MorningBriefHelper.notifyOncePerDay(context)
+                                        }
+                                    }
+                                    )
+                                }
+                                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                                    // Giao diện gọn: 2 mục luôn mở. Bản tin sáng (cần hành động) đặt trên Hôm nay cần biết
+                                    val briefVisible = morningBriefRows.withIndex().filter { !it.value.empty }
+                                    StaticSectionCard(
+                                        title = "Bản tin sáng",
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        titleInside = true,
+                                        headerAction = {
+                                            CardShareSaveMenu(
+                                                enabled = !isSharingCard,
+                                                palette = palette,
+                                                accent = accentCompose,
+                                                onShare = { shareTodayCard(1) },
+                                                onSave = { saveTodayCard(1) }
+                                            )
+                                        }
+                                    ) {
+                                        if (briefVisible.isEmpty()) {
+                                            TodayInfoRow("🌿", "Bản tin", "Hôm nay thảnh thơi", palette, accentCompose, null)
+                                        } else {
+                                            briefVisible.forEachIndexed { pos, (idx, row) ->
+                                                if (pos > 0) SectionHairline(palette)
+                                                TodayInfoRow(
+                                                    row.emoji, row.label, row.text, palette, accentCompose,
+                                                    when {
+                                                        idx == 1 -> ({
+                                                            expandedSection = ExpandableSection.COUNTDOWN
+                                                            selectedMainTab = MainTab.COUNTDOWN
+                                                        })
+                                                        idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
+                                                        idx >= 4 -> ({
+                                                            expandedSection = ExpandableSection.MEDS
+                                                            selectedMainTab = MainTab.REMINDERS
+                                                        })
+                                                        else -> null
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        SectionHairline(palette)
+                                        briefNotifySwitch()
+                                    }
+                                }
+                            }
+                            item(key = "home_today_card") {
+                                val dailyNotifySwitch: @Composable () -> Unit = {
+                                    FlatSwitchRow(
+                                    title = "Thông báo mỗi ngày",
+                                    subtitle = "Gửi 1 lần/ngày: ngày Âm lịch & ngày Hoàng Đạo",
+                                    checked = dailyNotifyEnabled,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onCheckedChange = { checked ->
+                                        dailyNotifyEnabled = checked
+                                        AppPrefs.setLunarUsefulNotifyEnabled(context, checked)
+                                        if (checked) {
+                                            BirthdayHelper.notifyLunarUsefulInfoOncePerDay(context)
+                                        }
+                                    }
+                                    )
+                                }
+                                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                                    StaticSectionCard(
+                                        title = "Hôm nay cần biết",
+                                        badgeText = lunarInsight.auspiciousStatus,
+                                        accentColor = accentCompose,
+                                        palette = palette,
+                                        titleInside = true,
+                                        modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView),
+                                        headerAction = {
+                                            CardShareSaveMenu(
+                                                enabled = !isSharingCard,
+                                                palette = palette,
+                                                accent = accentCompose,
+                                                onShare = { shareTodayCard(0) },
+                                                onSave = { saveTodayCard(0) }
+                                            )
+                                        }
+                                    ) {
+                                        CompactLunarDayBlock(
+                                            lunarLine = todayCardData.lunarLine,
+                                            dayLine = todayCardData.dayLine,
+                                            palette = palette,
+                                            accent = accentCompose
+                                        ) { selectedMainTab = MainTab.CALENDAR }
+                                        SectionHairline(palette)
+                                        HourChipsRow(
+                                            hoursLine = todayCardData.hoursLine,
+                                            palette = palette,
+                                            accent = accentCompose
+                                        ) { selectedMainTab = MainTab.MONTH_GRID }
+                                        todayCardData.birthdayLine?.let { line ->
+                                            SectionHairline(palette)
+                                            TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
+                                                selectedMainTab = MainTab.REMINDERS
+                                            }
+                                        }
+                                        todayCardData.tipLine?.let { line ->
+                                            SectionHairline(palette)
+                                            TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
+                                        }
+                                        SectionHairline(palette)
+                                        dailyNotifySwitch()
+                                    }
+
+                                    // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu
+                                    todayCardPickAction?.let { action ->
+                                        TodayCardKindDialog(
+                                            palette = palette,
+                                            accent = accentCompose,
+                                            title = if (action == 0) "Chia sẻ thẻ" else "Lưu thẻ",
+                                            onPick = { kind ->
+                                                todayCardPickAction = null
+                                                if (action == 0) shareTodayCard(kind) else saveTodayCard(kind)
+                                            },
+                                            onDismiss = { todayCardPickAction = null }
                                         )
                                     }
 
-                                        CompactSegmentRow(
-                                            labels = listOf("Hôm nay", "Widget"),
-                                            selectedIndex = homeSub,
-                                            onSelect = { homeSub = it },
-                                            accentColor = accentCompose,
-                                            palette = palette
-                                        )
-                                        if (homeSub == 0) {
-                                            CompactWeatherHero(
-                                                weather = weather,
-                                                syncing = isSyncing,
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                onRefresh = { triggerManualWeatherSync() }
-                                            )
-                                        }
-
+                                }
+                            }
+                        } else {
+                            item(key = "home_widget_preview") {
+                                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                     val previewFrameShape = RoundedCornerShape(34.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
 
-                                    if (homeSub == 1) {
                                     Surface(
                                         shape = previewFrameShape,
                                         color = Color.Transparent,
@@ -14172,6 +14343,10 @@ fun ThoiTietAmLichApp() {
                                         }
                                     }
 
+                                }
+                            }
+                            item(key = "home_widget_actions") {
+                                Box(modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 4.dp)) {
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         modifier = Modifier.fillMaxWidth()
@@ -14216,242 +14391,6 @@ fun ThoiTietAmLichApp() {
                                         )
                                     }
 
-                                    } // hết khối Widget (preview + Cập nhật/Ghim)
-
-                                    if (homeSub == 0) {
-                                    // ----- Nội dung dùng chung: giao diện cũ gộp 1 thẻ, giao diện gọn tách 2 mục -----
-                                    val todayKnowRows: @Composable () -> Unit = {
-                                        TodayInfoRow("🌙", "Âm lịch", todayCardData.lunarLine, palette, accentCompose) {
-                                            selectedMainTab = MainTab.CALENDAR
-                                        }
-                                        SectionHairline(palette)
-                                        TodayInfoRow("☯️", "Ngày tốt xấu", todayCardData.dayLine, palette, accentCompose) {
-                                            selectedMainTab = MainTab.CALENDAR
-                                        }
-                                        SectionHairline(palette)
-                                        TodayInfoRow("🕐", "Giờ hoàng đạo", todayCardData.hoursLine, palette, accentCompose) {
-                                            selectedMainTab = MainTab.MONTH_GRID
-                                        }
-                                        todayCardData.birthdayLine?.let { line ->
-                                            SectionHairline(palette)
-                                            TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
-                                                selectedMainTab = MainTab.REMINDERS
-                                            }
-                                        }
-                                        todayCardData.tipLine?.let { line ->
-                                            SectionHairline(palette)
-                                            TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
-                                        }
-                                    }
-                                    val morningBriefUiRows: @Composable () -> Unit = {
-                                        morningBriefRows.forEachIndexed { idx, row ->
-                                            if (idx > 0) SectionHairline(palette)
-                                            TodayInfoRow(
-                                                row.emoji, row.label, row.text, palette, accentCompose,
-                                                when {
-                                                    idx == 1 -> ({
-                                                        // Hóa đơn: mở thẻ "Đếm ngược" (nơi có nút "Đã thanh toán")
-                                                        expandedSection = ExpandableSection.COUNTDOWN
-                                                        selectedMainTab = MainTab.COUNTDOWN
-                                                    })
-                                                    idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
-                                                    idx >= 4 -> ({
-                                                        // Thuốc / Thói quen: mở thẻ "Thuốc và thói quen" ở tab Nhắc nhở
-                                                        expandedSection = ExpandableSection.MEDS
-                                                        selectedMainTab = MainTab.REMINDERS
-                                                    })
-                                                    else -> null
-                                                }
-                                            )
-                                        }
-                                    }
-                                    val dailyNotifySwitch: @Composable () -> Unit = {
-                                        FlatSwitchRow(
-                                            title = "Thông báo mỗi ngày",
-                                            subtitle = "Gửi 1 lần/ngày: ngày Âm lịch & ngày Hoàng Đạo",
-                                            checked = dailyNotifyEnabled,
-                                            accentColor = accentCompose,
-                                            palette = palette,
-                                            onCheckedChange = { checked ->
-                                                dailyNotifyEnabled = checked
-                                                AppPrefs.setLunarUsefulNotifyEnabled(context, checked)
-                                                if (checked) {
-                                                    BirthdayHelper.notifyLunarUsefulInfoOncePerDay(context)
-                                                }
-                                            }
-                                        )
-                                    }
-                                    val briefNotifySwitch: @Composable () -> Unit = {
-                                        FlatSwitchRow(
-                                            title = "Thông báo Bản tin sáng",
-                                            subtitle = "Gửi 1 lần mỗi sáng (5h-12h): việc, hóa đơn, sự kiện, mưa, thuốc, thói quen. Không có gì thì không gửi",
-                                            checked = morningBriefNotifyEnabled,
-                                            accentColor = accentCompose,
-                                            palette = palette,
-                                            onCheckedChange = { checked ->
-                                                morningBriefNotifyEnabled = checked
-                                                MorningBriefHelper.setNotifyEnabled(context, checked)
-                                                if (checked) {
-                                                    MorningBriefHelper.notifyOncePerDay(context)
-                                                }
-                                            }
-                                        )
-                                    }
-                                    // kind: 0 = Hôm nay cần biết, 1 = Bản tin sáng, null = hỏi người dùng chọn loại thẻ (giao diện cũ)
-                                    val shareSaveRow: @Composable (Int?) -> Unit = { kind ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            GlassPillButton(
-                                                onClick = { if (kind == null) todayCardPickAction = 0 else shareTodayCard(kind) },
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                enabled = !isSharingCard,
-                                                style = GlassPillStyle.GLASS,
-                                                cornerRadius = 16.dp,
-                                                contentPadding = PaddingValues(horizontal = 8.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(46.dp)
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(
-                                                        Icons.Default.Share,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text("Chia sẻ thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
-                                                }
-                                            }
-                                            // Nút chính: nền màu chủ đề của app (SOLID), chữ/icon tự đổi sang onAccentText
-                                            GlassPillButton(
-                                                onClick = { if (kind == null) todayCardPickAction = 1 else saveTodayCard(kind) },
-                                                accentColor = accentCompose,
-                                                palette = palette,
-                                                enabled = !isSharingCard,
-                                                style = GlassPillStyle.SOLID,
-                                                cornerRadius = 16.dp,
-                                                contentPadding = PaddingValues(horizontal = 8.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(46.dp)
-                                            ) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(
-                                                        Icons.Default.Download,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text("Lưu thẻ", fontWeight = FontWeight.Bold, maxLines = 1)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                        // Giao diện gọn: 2 mục luôn mở. Bản tin sáng (cần hành động) đặt trên Hôm nay cần biết
-                                        val briefVisible = morningBriefRows.withIndex().filter { !it.value.empty }
-                                        StaticSectionCard(
-                                            title = "Bản tin sáng",
-                                            accentColor = accentCompose,
-                                            palette = palette,
-                                            titleInside = true,
-                                            headerAction = {
-                                                CardShareSaveMenu(
-                                                    enabled = !isSharingCard,
-                                                    palette = palette,
-                                                    accent = accentCompose,
-                                                    onShare = { shareTodayCard(1) },
-                                                    onSave = { saveTodayCard(1) }
-                                                )
-                                            }
-                                        ) {
-                                            if (briefVisible.isEmpty()) {
-                                                TodayInfoRow("🌿", "Bản tin", "Hôm nay thảnh thơi", palette, accentCompose, null)
-                                            } else {
-                                                briefVisible.forEachIndexed { pos, (idx, row) ->
-                                                    if (pos > 0) SectionHairline(palette)
-                                                    TodayInfoRow(
-                                                        row.emoji, row.label, row.text, palette, accentCompose,
-                                                        when {
-                                                            idx == 1 -> ({
-                                                                expandedSection = ExpandableSection.COUNTDOWN
-                                                                selectedMainTab = MainTab.COUNTDOWN
-                                                            })
-                                                            idx <= 2 -> ({ selectedMainTab = if (idx == 2) MainTab.MONTH_GRID else MainTab.REMINDERS })
-                                                            idx >= 4 -> ({
-                                                                expandedSection = ExpandableSection.MEDS
-                                                                selectedMainTab = MainTab.REMINDERS
-                                                            })
-                                                            else -> null
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                            SectionHairline(palette)
-                                            briefNotifySwitch()
-                                        }
-                                        StaticSectionCard(
-                                            title = "Hôm nay cần biết",
-                                            badgeText = lunarInsight.auspiciousStatus,
-                                            accentColor = accentCompose,
-                                            palette = palette,
-                                            titleInside = true,
-                                            modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView),
-                                            headerAction = {
-                                                CardShareSaveMenu(
-                                                    enabled = !isSharingCard,
-                                                    palette = palette,
-                                                    accent = accentCompose,
-                                                    onShare = { shareTodayCard(0) },
-                                                    onSave = { saveTodayCard(0) }
-                                                )
-                                            }
-                                        ) {
-                                            CompactLunarDayBlock(
-                                                lunarLine = todayCardData.lunarLine,
-                                                dayLine = todayCardData.dayLine,
-                                                palette = palette,
-                                                accent = accentCompose
-                                            ) { selectedMainTab = MainTab.CALENDAR }
-                                            SectionHairline(palette)
-                                            HourChipsRow(
-                                                hoursLine = todayCardData.hoursLine,
-                                                palette = palette,
-                                                accent = accentCompose
-                                            ) { selectedMainTab = MainTab.MONTH_GRID }
-                                            todayCardData.birthdayLine?.let { line ->
-                                                SectionHairline(palette)
-                                                TodayInfoRow("🎂", "Sinh nhật", line, palette, accentCompose) {
-                                                    selectedMainTab = MainTab.REMINDERS
-                                                }
-                                            }
-                                            todayCardData.tipLine?.let { line ->
-                                                SectionHairline(palette)
-                                                TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
-                                            }
-                                            SectionHairline(palette)
-                                            dailyNotifySwitch()
-                                        }
-
-                                    // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu
-                                    todayCardPickAction?.let { action ->
-                                        TodayCardKindDialog(
-                                            palette = palette,
-                                            accent = accentCompose,
-                                            title = if (action == 0) "Chia sẻ thẻ" else "Lưu thẻ",
-                                            onPick = { kind ->
-                                                todayCardPickAction = null
-                                                if (action == 0) shareTodayCard(kind) else saveTodayCard(kind)
-                                            },
-                                            onDismiss = { todayCardPickAction = null }
-                                        )
-                                    }
-
-                                    // Thẻ "Đếm ngược": sự kiện / sinh nhật / kỷ niệm / hóa đơn tự thêm, trong vòng 30 ngày tới (nhấn đúp để sửa)
-                                    } // hết khối Hôm nay (cần biết + đếm ngược)
                                 }
                             }
                         }
@@ -14520,8 +14459,8 @@ fun ThoiTietAmLichApp() {
                         }
 
                         if (contentTab == MainTab.MONTH_GRID) {
-                        item(key = "month_calendar_section") {
-                            MonthCalendarSection(
+                        monthCalendarItems(
+                                state = monthState,
                                 palette = palette,
                                 accent = accentCompose,
                                 onDayClick = { date ->
@@ -14546,10 +14485,8 @@ fun ThoiTietAmLichApp() {
                                     lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
                                     activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
                                 },
-                                syncRefresh = calendarSyncRefresh,
                                 onOpenSync = { showCalendarSync = true }
-                            )
-                        }
+                        )
                         }
 
                         if (contentTab == MainTab.JOURNAL) {
@@ -14935,7 +14872,7 @@ fun ThoiTietAmLichApp() {
                                                             "⏰ " + CheckInReminder.timeLabel(reminderHour, reminderMinute),
                                                             fontSize = 14.sp,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = accentCompose
+                                                            color = palette.accentText(accentCompose)
                                                         )
                                                     }
                                                 }
@@ -15151,7 +15088,7 @@ fun ThoiTietAmLichApp() {
                                             Text(
                                                 model.label,
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) accentCompose else palette.textPrimary
+                                                color = if (selected) palette.accentText(accentCompose) else palette.textPrimary
                                             )
                                             Text(
                                                 model.desc,
@@ -15161,7 +15098,7 @@ fun ThoiTietAmLichApp() {
                                         }
                                         RadioDot(
                                             selected = selected,
-                                            color = if (selected) accentCompose else palette.textSecondary,
+                                            color = if (selected) palette.accentText(accentCompose) else palette.textSecondary,
                                             size = 20.dp
                                         )
                                     }
@@ -17132,36 +17069,6 @@ fun ThoiTietAmLichApp() {
                         .onGloballyPositioned { mainTabBarHeightPx = it.size.height }
                 )
 
-                // Giao diện gọn: 3 chip Tính năng / Nhắc nhở / Nhật kí ghim ngay trên thanh tab (dễ bấm một tay), nội dung bên trên tự cuộn
-                if (contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) {
-                    val dockShape = RoundedCornerShape(16.dp)
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(
-                                start = 14.dp,
-                                end = 14.dp,
-                                bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 8.dp
-                            )
-                            .fillMaxWidth()
-                            .shadow(elevation = 8.dp, shape = dockShape)
-                            .clip(dockShape)
-                            .background(palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.94f))
-                            .background(palette.liquidGlassBrush)
-                            .border(1.dp, palette.liquidGlassBorder, dockShape)
-                            .padding(5.dp)
-                    ) {
-                        DockedSegmentLabels(
-                            labels = listOf("Tính năng", "Nhắc nhở", "Nhật kí"),
-                            selectedIndex = COMPACT_UTIL_GROUP.indexOf(selectedMainTab).coerceAtLeast(0),
-                            onSelect = { selectedMainTab = COMPACT_UTIL_GROUP[it] },
-                            accentColor = accentCompose,
-                            palette = palette
-                        )
-                    }
-                }
-
                 // Nút + viết nhật kí: cố định ở cuối tab Nhật kí, ngay trên thanh tab, không bị cuộn đi
                 DiaryAddButton(
                     state = diaryState,
@@ -17172,8 +17079,7 @@ fun ThoiTietAmLichApp() {
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .padding(
-                            bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp +
-                                (if (contentTab in COMPACT_UTIL_GROUP && toolSubPage == null) 54.dp else 0.dp)
+                            bottom = 10.dp + with(LocalDensity.current) { mainTabBarHeightPx.toDp() } + 12.dp
                         )
                 )
 
@@ -23588,6 +23494,9 @@ private fun CompactSegmentRow(
                 palette = palette,
                 style = if (sel) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                 cornerRadius = 16.dp,
+                // Chip chưa chọn: viền dày 1.5dp; nền sáng dùng viền đậm hơn để không lẫn vào nền
+                borderColor = if (sel) null else if (palette.isDark) Color.White.copy(alpha = 0.30f)
+                    else palette.textPrimary.copy(alpha = 0.38f),
                 contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier
                     .weight(1f)
@@ -23679,7 +23588,7 @@ private fun CompactWeatherHero(
                 "📍 ${AppPrefs.getLocationDetail(ctx, weather.locationName)}",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = accentColor,
+                color = palette.accentText(accentColor),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Clip,
@@ -23750,7 +23659,7 @@ private fun CompactWeatherHero(
                                     time,
                                     fontSize = 9.sp,
                                     fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (idx == 0) accentColor else palette.textSecondary,
+                                    color = if (idx == 0) palette.accentText(accentColor) else palette.textSecondary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -23800,7 +23709,7 @@ private fun CompactInfoPill(
             text,
             11f,
             if (highlight) FontWeight.Bold else FontWeight.Medium,
-            if (highlight) accentColor else palette.textPrimary
+            if (highlight) palette.accentText(accentColor) else palette.textPrimary
         )
     }
 }
@@ -23835,7 +23744,7 @@ private fun CompactRefreshChip(
         androidx.compose.material3.Icon(
             imageVector = Icons.Filled.Refresh,
             contentDescription = "Cập nhật thời tiết",
-            tint = accentColor,
+            tint = palette.accentText(accentColor),
             modifier = Modifier
                 .size(13.dp)
                 .rotate(if (syncing) angle else 0f)
