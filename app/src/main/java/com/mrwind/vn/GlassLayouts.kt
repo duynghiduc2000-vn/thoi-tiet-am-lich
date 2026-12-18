@@ -41,6 +41,7 @@ object GlassLayouts {
             R.layout.widget_calendar2 to intArrayOf(R.layout.widget_calendar2_g0, R.layout.widget_calendar2_g1, R.layout.widget_calendar2_g3, R.layout.widget_calendar2_g4),
             R.layout.widget_calendar2_medium to intArrayOf(R.layout.widget_calendar2_medium_g0, R.layout.widget_calendar2_medium_g1, R.layout.widget_calendar2_medium_g3, R.layout.widget_calendar2_medium_g4),
             R.layout.widget_calendar2_small to intArrayOf(R.layout.widget_calendar2_small_g0, R.layout.widget_calendar2_small_g1, R.layout.widget_calendar2_small_g3, R.layout.widget_calendar2_small_g4),
+            R.layout.widget_calendar2_3x2 to intArrayOf(R.layout.widget_calendar2_3x2_g0, R.layout.widget_calendar2_3x2_g1, R.layout.widget_calendar2_3x2_g3, R.layout.widget_calendar2_3x2_g4),
             R.layout.widget_minimal to intArrayOf(R.layout.widget_minimal_g0, R.layout.widget_minimal_g1, R.layout.widget_minimal_g3, R.layout.widget_minimal_g4),
             R.layout.widget_minimal2 to intArrayOf(R.layout.widget_minimal2_g0, R.layout.widget_minimal2_g1, R.layout.widget_minimal2_g3, R.layout.widget_minimal2_g4),
             R.layout.widget_classic to intArrayOf(R.layout.widget_classic_g0, R.layout.widget_classic_g1, R.layout.widget_classic_g3, R.layout.widget_classic_g4),

@@ -436,6 +436,8 @@ object CalendarPage2Renderer : StyleRenderer {
     /** Chiều cao (dp) dưới mức này = 4x2; bề ngang dưới mức này = 2x2 (chỉ tờ lịch). Đổi cỡ chưa đúng thì chỉnh hai số này. */
     private const val COMPACT_BELOW_DP = 200
     private const val SHEET_ONLY_BELOW_DP = 200
+    /** Bề ngang (dp) từ SHEET_ONLY đến mức này = 3 cột (3x2: tờ lịch + địa điểm + giờ). Trên mức này là 4 cột. */
+    private const val THREE_COL_BELOW_DP = 300
 
     /** Layout hợp với cỡ hiện tại của một widget đang đặt trên màn hình. */
     private fun layoutFor(context: Context, manager: android.appwidget.AppWidgetManager, id: Int): Int {
@@ -445,12 +447,13 @@ object CalendarPage2Renderer : StyleRenderer {
         val w = o.getInt(if (portrait) android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
         return when {
             w in 1 until SHEET_ONLY_BELOW_DP -> R.layout.widget_calendar2_small
+            w in 1 until THREE_COL_BELOW_DP -> R.layout.widget_calendar2_3x2
             h in 1 until COMPACT_BELOW_DP -> R.layout.widget_calendar2_medium
             else -> layoutRes
         }
     }
 
-    /** RemoteViews đúng cỡ của một widget (4x3 / 4x2 / 2x2). */
+    /** RemoteViews đúng cỡ của một widget (4x3 / 4x2 / 3x2 / 2x2). */
     fun buildFor(context: Context, manager: android.appwidget.AppWidgetManager, id: Int): RemoteViews =
         build(context, layoutFor(context, manager, id))
 
