@@ -442,9 +442,10 @@ internal fun MbtiSection(
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Không đồng ý", color = palette.textSecondary, fontSize = 12.sp)
-                        Text("Đồng ý", color = palette.textSecondary, fontSize = 12.sp)
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text("Không đồng ý", color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("Tạm tạm", color = palette.textSecondary, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text("Đồng ý", color = palette.textSecondary, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -738,7 +739,8 @@ private fun MbtiResultContent(r: MbtiEngine.Result, accentColor: Color, palette:
 private fun MbtiAxisBar(axis: Int, firstPct: Int, tint: Color, palette: AdaptivePalette) {
     val ax = MbtiEngine.AXES[axis]
     val firstWins = firstPct > 50
-    val secondWins = firstPct < 50
+    val secondWins = !firstWins
+    val share = if (firstWins) firstPct else 100 - firstPct
     Column {
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -762,9 +764,11 @@ private fun MbtiAxisBar(axis: Int, firstPct: Int, tint: Color, palette: Adaptive
                 .clip(CircleShape)
                 .background(palette.subtleBg)
         ) {
+            // Phần tô màu nằm về phía bên đang thắng
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(firstPct / 100f)
+                    .align(if (firstWins) Alignment.CenterStart else Alignment.CenterEnd)
+                    .fillMaxWidth(share / 100f)
                     .height(10.dp)
                     .clip(CircleShape)
                     .background(tint)
@@ -825,12 +829,12 @@ internal object MbtiCardRenderer {
             c.drawText(s, x, y, p)
         }
 
-        text("KIỂM TRA MBTI", W / 2f, 140f, 40f, sub, true, Paint.Align.CENTER, 0.15f)
-        text(r.type, W / 2f, 340f, 200f, bar, true, Paint.Align.CENTER, 0.08f)
-        text(info.name, W / 2f, 425f, 58f, ink, true, Paint.Align.CENTER)
+        text("KIỂM TRA MBTI", W / 2f, 130f, 40f, sub, true, Paint.Align.CENTER, 0.15f)
+        text(r.type, W / 2f, 320f, 190f, bar, true, Paint.Align.CENTER, 0.08f)
+        text(info.name, W / 2f, 400f, 56f, ink, true, Paint.Align.CENTER)
 
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
-        tp.textSize = 38f
+        tp.textSize = 36f
         tp.color = sub
         val layout = StaticLayout.Builder.obtain(info.desc, 0, info.desc.length, tp, 880)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
@@ -839,31 +843,37 @@ internal object MbtiCardRenderer {
             .setLineSpacing(0f, 1.1f)
             .build()
         c.save()
-        c.translate(100f, 470f)
+        c.translate(100f, 440f)
         layout.draw(c)
         c.restore()
 
-        var y = 470f + layout.height + 70f
+        // Các thanh phần trăm: nội dung phải kết thúc trước y ≈ 1100 để chừa chỗ cho mã QR ở góc dưới bên phải
+        var y = 440f + layout.height + 60f
+        val step = ((1090f - y - 72f) / 3f).coerceIn(112f, 140f)
         val left = 100f
         val right = 980f
         for (a in 0 until 4) {
             val ax = MbtiEngine.AXES[a]
             val pct = r.firstPct[a]
             val firstWins = pct > 50
-            val secondWins = pct < 50
+            val secondWins = !firstWins // hòa 50/50 thì lấy chữ thứ hai, giống cách chọn chữ cái của loại
             text("${ax.first} · ${ax.firstName}", left, y, 34f, if (firstWins) bar else sub, firstWins, Paint.Align.LEFT)
             text("${ax.second} · ${ax.secondName}", right, y, 34f, if (secondWins) bar else sub, secondWins, Paint.Align.RIGHT)
-            val top = y + 18f
+            val top = y + 16f
             val rr = 14f
             val tr = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = track }
             c.drawRoundRect(RectF(left, top, right, top + 28f), rr, rr, tr)
-            if (pct > 0) {
+            // Phần tô màu nằm về phía bên đang thắng
+            val share = if (firstWins) pct else 100 - pct
+            if (share > 0) {
                 val fr = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bar }
-                c.drawRoundRect(RectF(left, top, left + (right - left) * pct / 100f, top + 28f), rr, rr, fr)
+                val w = (right - left) * share / 100f
+                val rect = if (firstWins) RectF(left, top, left + w, top + 28f) else RectF(right - w, top, right, top + 28f)
+                c.drawRoundRect(rect, rr, rr, fr)
             }
-            text("$pct%", left, top + 76f, 32f, sub, false, Paint.Align.LEFT)
-            text("${100 - pct}%", right, top + 76f, 32f, sub, false, Paint.Align.RIGHT)
-            y += 128f
+            text("$pct%", left, top + 28f + 38f, 30f, sub, false, Paint.Align.LEFT)
+            text("${100 - pct}%", right, top + 28f + 38f, 30f, sub, false, Paint.Align.RIGHT)
+            y += step
         }
 
         val appName = try {
@@ -871,8 +881,15 @@ internal object MbtiCardRenderer {
         } catch (_: Exception) {
             "Thời tiết và Âm lịch"
         }
-        text(appName, W / 2f, 1290f, 32f, sub, false, Paint.Align.CENTER)
-        text("Gói ${r.count} câu · Chỉ mang tính tham khảo và giải trí", W / 2f, 1250f, 28f, sub, false, Paint.Align.CENTER)
+        val noteP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28f; color = sub; textAlign = Paint.Align.CENTER }
+        val note = TextUtils.ellipsize("Gói ${r.count} câu · Chỉ mang tính giải trí", noteP, 620f, TextUtils.TruncateAt.END).toString()
+        c.drawText(note, W / 2f, 1235f, noteP)
+        // Chân trang giống các thẻ khác: tên app, "by Mr.Wind" và mã QR tải app ở góc dưới bên phải
+        val nameP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; color = sub; textAlign = Paint.Align.CENTER }
+        val byP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 24f; color = sub; textAlign = Paint.Align.CENTER }
+        c.drawText(TextUtils.ellipsize(appName, nameP, 620f, TextUtils.TruncateAt.END).toString(), W / 2f, 1292f, nameP)
+        c.drawText("by Mr.Wind", W / 2f, 1328f, byP)
+        QrCodeGen.drawDownloadQr(c, W, H, 0.75f)
         return bmp
     }
 }
