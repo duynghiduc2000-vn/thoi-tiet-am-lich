@@ -39,7 +39,7 @@ object Location2x1Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_l2_label, "Bạn đang ở")
         views.setTextColor(R.id.w_l2_label, if (dark) S2_DARK_SECONDARY else S2_LIGHT_SECONDARY)
         views.setTextViewText(R.id.w_l2_place, d.location.trim().ifEmpty { "Chưa có vị trí" })
-        views.setTextColor(R.id.w_l2_place, AppPrefs.getAccentColor(context))
+        views.setTextColor(R.id.w_l2_place, AppPrefs.getWidgetAccentColor(context))
     }
 }
 
@@ -52,6 +52,6 @@ object Date2x1Renderer : StyleRenderer {
         views.setTextViewText(R.id.w_d2_solar, d.solarShort)
         views.setTextColor(R.id.w_d2_solar, if (dark) S2_DARK_PRIMARY else S2_LIGHT_PRIMARY)
         views.setTextViewText(R.id.w_d2_lunar, d.lunarShort)
-        views.setTextColor(R.id.w_d2_lunar, AppPrefs.getAccentColor(context))
+        views.setTextColor(R.id.w_d2_lunar, AppPrefs.getWidgetAccentColor(context))
     }
 }

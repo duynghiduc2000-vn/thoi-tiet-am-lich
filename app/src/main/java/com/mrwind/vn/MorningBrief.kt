@@ -87,7 +87,7 @@ object MorningBriefHelper {
     private const val RAIN_PROB_THRESHOLD = 60
     private const val RAIN_MM_THRESHOLD = 0.5
 
-    private val VN: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN: TimeZone get() = AppTz.local()
 
     private fun prefs(context: Context) = AppPrefs.backupPrefs(context)
 
@@ -132,8 +132,8 @@ object MorningBriefHelper {
         }
 
         // Mưa hôm nay (dự báo theo giờ đã lưu): từ giờ hiện tại (tối thiểu 5h) đến 22h
-        val nowHour = Calendar.getInstance(VN).get(Calendar.HOUR_OF_DAY)
-        val points = WeatherAlertHelper.parseHourly(context).filter { it.dateKey == BirthdayHelper.todayDateKey() }
+        val nowHour = Calendar.getInstance(AppTz.weather(context)).get(Calendar.HOUR_OF_DAY) // giờ tại địa điểm thời tiết
+        val points = WeatherAlertHelper.parseHourly(context).filter { it.dateKey == AppTz.weatherTodayKey(context) }
         val rainFrom = maxOf(nowHour, 5)
         val rainy = points.filter {
             it.hour in rainFrom..22 &&

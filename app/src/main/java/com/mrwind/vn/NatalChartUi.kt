@@ -823,13 +823,13 @@ private fun NatalProfileForm(
                     val d = dayText.toIntOrNull() ?: 0
                     val m = monthText.toIntOrNull() ?: 0
                     val y = yearText.toIntOrNull() ?: 0
-                    val curYear = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.YEAR)
+                    val curYear = trueCalendar(AppTz.local()).get(Calendar.YEAR)
                     if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
                         error = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
                         return@GlassPillButton
                     }
                     try {
-                        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+                        val cal = Calendar.getInstance(AppTz.local()).apply {
                             isLenient = false
                             clear()
                             set(y, m - 1, d)

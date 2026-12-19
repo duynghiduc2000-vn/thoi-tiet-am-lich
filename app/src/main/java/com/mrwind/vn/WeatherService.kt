@@ -56,7 +56,8 @@ object WeatherService {
     private data class CombinedForecastPayload(
         val cache: WeatherCache,
         val dailyItems: List<DailyForecastItem>,
-        val hourlyJson: String
+        val hourlyJson: String,
+        val tzId: String
     )
 
     private fun weatherEmojiForWidgetCode(code: Int): String = when (code) {
@@ -208,6 +209,7 @@ object WeatherService {
             AppPrefs.saveWeather(context, payload.cache)
             saveSevenDaysToPrefs(context, payload.dailyItems)
             if (payload.hourlyJson != "[]") {
+                AppTz.saveWeatherTz(context, payload.tzId)
                 AppPrefs.saveHourlyForecastJson(context, payload.hourlyJson)
             }
             WidgetHub.updateAllWidgets(context)
@@ -578,7 +580,7 @@ object WeatherService {
     private fun fetchAutoDailyRain(lat: Double, lon: Double, days: Int): List<Int> {
         return try {
             val urlStr = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-                "&daily=precipitation_probability_max&timezone=Asia%2FBangkok&forecast_days=$days"
+                "&daily=precipitation_probability_max&timezone=auto&forecast_days=$days"
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10000
@@ -673,7 +675,7 @@ object WeatherService {
                     "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
                     "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,uv_index" +
                     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-                    "&timezone=Asia%2FBangkok&forecast_days=$safeDays" +
+                    "&timezone=auto&forecast_days=$safeDays" +
                     (if (modelId.isNotEmpty()) "&models=$modelId" else "")
 
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
@@ -717,7 +719,9 @@ object WeatherService {
             val maxToday = daily?.optJSONArray("temperature_2m_max")?.optDouble(0, Double.NaN) ?: Double.NaN
             val minToday = daily?.optJSONArray("temperature_2m_min")?.optDouble(0, Double.NaN) ?: Double.NaN
 
-            val slots = extractNextFourHours(hourly)
+            // Múi giờ của địa điểm (nguồn dự báo trả về khi xin timezone=auto). Địa điểm ở VN -> +7 như cũ.
+            val tzId = AppTz.normalizeId(root.optString("timezone", ""))
+            val slots = extractNextFourHours(hourly, AppTz.fromIdOrNull(tzId) ?: AppTz.vn())
 
             val cache = WeatherCache(
                 locationName = locationName,
@@ -740,7 +744,8 @@ object WeatherService {
             CombinedForecastPayload(
                 cache = cache,
                 dailyItems = dailyItems,
-                hourlyJson = buildHourlyJson(hourly)
+                hourlyJson = buildHourlyJson(hourly),
+                tzId = tzId
             )
         } catch (_: Exception) {
             null
@@ -773,13 +778,13 @@ object WeatherService {
         return out.toString()
     }
 
-    private fun extractNextFourHours(hourly: JSONObject?): List<String> {
+    private fun extractNextFourHours(hourly: JSONObject?, tz: TimeZone): List<String> {
         if (hourly == null) return emptyList()
         val times: JSONArray = hourly.optJSONArray("time") ?: return emptyList()
         val temps: JSONArray = hourly.optJSONArray("temperature_2m") ?: return emptyList()
 
         val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Bangkok")
+            timeZone = tz
         }
         val nowSlot = fmt.format(Date())
 

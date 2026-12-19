@@ -33,7 +33,7 @@ object Event2Renderer : StyleRenderer {
     private const val DARK_PRIMARY = 0xFF1C1B1F.toInt()
     private const val DARK_SECONDARY = 0xFF2E2D33.toInt()
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
 
     private class Row(val row: Int, val dot: Int, val title: Int, val date: Int)
 
@@ -67,7 +67,7 @@ object Event2Renderer : StyleRenderer {
         val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.EVENT2) &&
             WidgetBgPrefs.isTransparent(context, WidgetStyle.EVENT2) &&
             WidgetBgPrefs.isDarkText(context, WidgetStyle.EVENT2)
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         val primary = if (dark) DARK_PRIMARY else LIGHT_PRIMARY
         val secondary = DARK_SECONDARY
 

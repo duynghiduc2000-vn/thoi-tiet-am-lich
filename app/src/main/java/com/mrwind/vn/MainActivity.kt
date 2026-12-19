@@ -56,6 +56,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -538,7 +540,7 @@ private object DailyLuckyHelper {
 
     fun todayKey(): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+            timeZone = AppTz.local()
         }
         return fmt.format(Date(TrueTime.now()))
     }
@@ -1863,7 +1865,7 @@ private fun drawXam(): XamResult {
 private fun isLiXiSeasonNow(): Boolean {
     if (LIXI_FORCE_SHOW_FOR_TESTING) return true
     return try {
-        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(AppTz.local())
         val lunar = LunarCalendar.convertSolarToLunar(
             c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)
         )
@@ -1916,7 +1918,7 @@ private object DailyMoodHelper {
 
     fun todayKey(): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+            timeZone = AppTz.local()
         }
         return fmt.format(Date(TrueTime.now()))
     }
@@ -1960,7 +1962,6 @@ private object DailyMoodHelper {
 // NHẬT KÝ TÂM TRẠNG (lưu lịch sử cảm xúc theo giờ, biểu đồ, đánh giá theo tháng)
 // ============================================================
 
-private const val MOOD_TZ_ID = "Asia/Ho_Chi_Minh"
 
 private data class MoodLogEntry(
     val dateKey: String,
@@ -2000,7 +2001,7 @@ private object MoodLogHelper {
     }
 
     fun addEntry(context: Context, mood: DailyMoodType, weatherCode: Int) {
-        val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
+        val cal = trueCalendar(AppTz.local())
         val newEntry = MoodLogEntry(
             dateKey = DailyMoodHelper.todayKey(),
             hour = cal.get(Calendar.HOUR_OF_DAY),
@@ -2068,7 +2069,7 @@ private fun moodFormatDateKey(y: Int, m: Int, d: Int): String =
 
 private fun moodShiftDateKey(dateKey: String, deltaDays: Int): String {
     val parsed = moodParseDateKey(dateKey) ?: return dateKey
-    val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
+    val cal = trueCalendar(AppTz.local())
     cal.clear()
     cal.set(parsed.first, parsed.second - 1, parsed.third)
     cal.add(Calendar.DAY_OF_MONTH, deltaDays)
@@ -2089,7 +2090,7 @@ private fun moodShiftMonthKey(monthKey: String, deltaMonths: Int): String {
 private fun moodMonthDayKeys(monthKey: String): List<String> {
     val y = monthKey.substring(0, 4).toIntOrNull() ?: return emptyList()
     val m = monthKey.substring(5, 7).toIntOrNull() ?: return emptyList()
-    val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
+    val cal = trueCalendar(AppTz.local())
     cal.clear()
     cal.set(y, m - 1, 1)
     val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
@@ -2098,7 +2099,7 @@ private fun moodMonthDayKeys(monthKey: String): List<String> {
 
 private fun moodDateLabel(dateKey: String): String {
     val parsed = moodParseDateKey(dateKey) ?: return dateKey
-    val cal = trueCalendar(TimeZone.getTimeZone(MOOD_TZ_ID))
+    val cal = trueCalendar(AppTz.local())
     cal.clear()
     cal.set(parsed.first, parsed.second - 1, parsed.third)
     val names = listOf("Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy")
@@ -5178,14 +5179,14 @@ private fun TopBarDayNightIndicator(
     modifier: Modifier = Modifier
 ) {
     var isDay by remember {
-        val h = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
+        val h = trueCalendar(AppTz.local()).get(Calendar.HOUR_OF_DAY)
         mutableStateOf(isDaytimeWindow(h))
     }
 
     LaunchedEffect(isActive) {
         if (!isActive) return@LaunchedEffect
         while (true) {
-            val h = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
+            val h = trueCalendar(AppTz.local()).get(Calendar.HOUR_OF_DAY)
             isDay = isDaytimeWindow(h)
             delay(60_000L)
         }
@@ -5580,7 +5581,7 @@ private fun endsWithEmoji(text: String): Boolean {
  * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại và không trùng 4 câu gần nhất của cùng khung giờ; trong lúc app còn sống, mỗi khung giờ giữ một câu.
  */
 private fun homeGreetingForNow(context: Context): String {
-    val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    val cal = trueCalendar(AppTz.local())
     val minutesOfDay = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
     val slot = when {
         minutesOfDay in (6 * 60) until (11 * 60) -> 0                // 06:00 - 10:59
@@ -7025,7 +7026,7 @@ private fun shortWeekdayVi(calendar: Calendar): String = when (calendar.get(Cale
 }
 
 private fun resolvePreviewSevenDays(context: Context, fallbackCode: Int): List<PreviewDayChip> {
-    val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    val tz = AppTz.local()
     val defaultIcon = forecastEmojiForCode(fallbackCode)
     val fallback = (1..7).map { offset ->
         val c = trueCalendar(tz).apply { add(Calendar.DAY_OF_MONTH, offset) }
@@ -7054,7 +7055,7 @@ private fun resolvePreviewSevenDays(context: Context, fallbackCode: Int): List<P
 }
 
 private fun calculateAgeFromNow(birthDay: Int, birthMonth: Int, birthYear: Int): AgeCalculationResult {
-    val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    val tz = AppTz.local()
     val birthCal = trueCalendar(tz).apply {
         isLenient = false
         set(Calendar.YEAR, birthYear)
@@ -7242,7 +7243,7 @@ private fun weekdayNameVi(day: Int, month: Int, year: Int): String {
 }
 
 private fun convertSolarToLunarSummary(day: Int, month: Int, year: Int): String {
-    val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+    val cal = trueCalendar(AppTz.local()).apply {
         isLenient = false
         set(Calendar.YEAR, year)
         set(Calendar.MONTH, month - 1)
@@ -7484,7 +7485,7 @@ private fun computeDailyTuVi(birth: TuViBirth, todayKey: Int): DailyTuVi {
     val dayNapAm = napAmOfSexagenary(today.jd - 11)
     val dayElement = elementOfNapAm(dayNapAm)
 
-    val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+    val cal = trueCalendar(AppTz.local()).apply {
         set(ty, tm - 1, td)
     }
     val weekday = WEEKDAY_NAMES_VN[cal.get(Calendar.DAY_OF_WEEK)]
@@ -7765,7 +7766,7 @@ private fun TuViCanChiSection(
     var isSavingCard by remember { mutableStateOf(false) }
 
     val todayKey = run {
-        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(AppTz.local())
         c.get(Calendar.YEAR) * 10000 + (c.get(Calendar.MONTH) + 1) * 100 + c.get(Calendar.DAY_OF_MONTH)
     }
     // Hoạt ảnh "Đang xem tử vi…" ~2 giây chỉ hiện 1 lần cho mỗi (ngày sinh + giới tính) trong ngày.
@@ -7983,7 +7984,7 @@ private fun TuViCanChiSection(
                         val d = dayText.toIntOrNull() ?: 0
                         val m = monthText.toIntOrNull() ?: 0
                         val y = yearText.toIntOrNull() ?: 0
-                        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+                        val tz = AppTz.local()
                         val curYear = trueCalendar(tz).get(Calendar.YEAR)
                         if (y !in 1900..curYear || m !in 1..12 || d !in 1..31) {
                             formError = "Vui lòng nhập ngày sinh hợp lệ (1900–$curYear)."
@@ -8323,7 +8324,7 @@ private fun batTuElementColor(element: Int): Color = when (element) {
 
 /** Đổi ngày Âm lịch sang Dương lịch bằng cách quét các ngày dương lịch quanh năm âm lịch đó (dùng lại solarToLunarParts). */
 private fun lunarToSolarOrNull(lunarDay: Int, lunarMonth: Int, lunarYear: Int, leap: Boolean): Triple<Int, Int, Int>? {
-    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+    val cal = Calendar.getInstance(AppTz.local()).apply {
         clear()
         set(lunarYear, Calendar.JANUARY, 1, 12, 0, 0)
     }
@@ -8797,7 +8798,7 @@ private fun BatTuSection(
     }
 
     fun submit() {
-        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val tz = AppTz.local()
         val curYear = trueCalendar(tz).get(Calendar.YEAR)
         val dIn = dayText.toIntOrNull() ?: 0
         val mIn = monthText.toIntOrNull() ?: 0
@@ -9480,7 +9481,7 @@ private fun BatTuSection(
                         )
                     }
                     if (showExtras) {
-                        val todayCal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                        val todayCal = trueCalendar(AppTz.local())
                         val ty = todayCal.get(Calendar.YEAR)
                         val tm = todayCal.get(Calendar.MONTH) + 1
                         val td = todayCal.get(Calendar.DAY_OF_MONTH)
@@ -10298,7 +10299,7 @@ private fun CungPhiSection(
     }
 
     fun submit() {
-        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val tz = AppTz.local()
         val curYear = trueCalendar(tz).get(Calendar.YEAR)
         val dIn = dayText.toIntOrNull() ?: 0
         val mIn = monthText.toIntOrNull() ?: 0
@@ -11542,7 +11543,7 @@ fun ThoiTietAmLichApp() {
         Density(density = baseDensity.density, fontScale = 1f)
     }
 
-    val nowCal = remember { trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")) }
+    val nowCal = remember { trueCalendar(AppTz.local()) }
     val currentSolarYear = remember { nowCal.get(Calendar.YEAR) }
     val allDefaultHolidayIds = remember {
         BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.map { it.id }.toSet()
@@ -11717,6 +11718,10 @@ fun ThoiTietAmLichApp() {
     }
 
     var accentColorInt by remember { mutableIntStateOf(AppPrefs.getAccentColor(context)) }
+    // "Màu riêng" của widget (chip cạnh chữ XEM TRƯỚC WIDGET)
+    var widgetOwnOn by remember { mutableStateOf(AppPrefs.isWidgetOwnColorOn(context)) }
+    var widgetOwnColor by remember { mutableIntStateOf(AppPrefs.getWidgetOwnColor(context)) }
+    var showWidgetOwnPicker by remember { mutableStateOf(false) }
     var pendingBatteryWarningTarget by remember { mutableStateOf<BatteryWarningTarget?>(null) }
     var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyles.getLastPinned(context).name) }
     // Lựa chọn Nền / Trong suốt của từng kiểu widget cố định (Tối giản, Âm lịch...)
@@ -12037,7 +12042,7 @@ fun ThoiTietAmLichApp() {
         val addKind = target.addKind
         if (addKind != null) {
             // "Thêm sự kiện / sinh nhật / kỷ niệm / hóa đơn": sang tab Lịch và mở luôn trang thêm tương ứng
-            manualEventInitialMillis = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).apply {
+            manualEventInitialMillis = trueCalendar(AppTz.local()).apply {
                 set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             }.timeInMillis
             manualEventInitialKind = addKind
@@ -12204,7 +12209,7 @@ fun ThoiTietAmLichApp() {
     fun refreshTodosAndCheckDueTasks() {
         val currentList = TodoHelper.ensureCurrentDayOrReset(context)
         todoScheduled = TodoHelper.loadScheduled(context)
-        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(AppTz.local())
         val curH = c.get(Calendar.HOUR_OF_DAY)
         val curM = c.get(Calendar.MINUTE)
 
@@ -12877,11 +12882,9 @@ fun ThoiTietAmLichApp() {
 
     // ----- Thẻ "Hôm nay cần biết" (Trang chủ) -----
     // Mốc giờ hiện tại: qua giờ mới thì "Gợi ý hôm nay" được tính lại (cùng cách với dải dự báo theo giờ)
-    val tipHourKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
-        .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
-        .format(Date())
+    val tipHourKey = AppTz.weatherNowSlot(context)
     val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight, tipHourKey) {
-        val vn = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val vn = AppTz.local()
 
         val pending = todoTasks.filter { !it.isDone }
         val todoLine = when {
@@ -14242,6 +14245,52 @@ fun ThoiTietAmLichApp() {
                         } else {
                             item(key = "home_widget_preview") {
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                                if (showWidgetOwnPicker) {
+                                    AlertDialog(
+                                        onDismissRequest = { showWidgetOwnPicker = false },
+                                        confirmButton = {
+                                            TextButton(onClick = { showWidgetOwnPicker = false }) { Text("Đóng") }
+                                        },
+                                        title = { Text("Màu riêng cho widget", fontWeight = FontWeight.Bold) },
+                                        text = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Text(
+                                                    "Chọn màu để áp dụng cho mọi widget. Ấn lại chip Màu riêng để về màu chủ đề.",
+                                                    fontSize = 12.sp
+                                                )
+                                                ACCENT_OPTIONS.chunked(5).forEach { rowOpts ->
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        rowOpts.forEach { opt ->
+                                                            val sel = widgetOwnOn && opt.colorInt == widgetOwnColor
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(38.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(Color(opt.colorInt))
+                                                                    .border(
+                                                                        if (sel) 3.dp else 1.5.dp,
+                                                                        if (sel) palette.textPrimary else Color.White.copy(alpha = 0.45f),
+                                                                        CircleShape
+                                                                    )
+                                                                    .clickable {
+                                                                        widgetOwnColor = opt.colorInt
+                                                                        widgetOwnOn = true
+                                                                        AppPrefs.setWidgetOwnColor(context, opt.colorInt)
+                                                                        AppPrefs.setWidgetOwnColorOn(context, true)
+                                                                        WidgetHub.updateAllWidgets(context)
+                                                                        showWidgetOwnPicker = false
+                                                                    }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
                                     val previewFrameShape = RoundedCornerShape(34.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
 
@@ -14269,6 +14318,50 @@ fun ThoiTietAmLichApp() {
                                                     color = palette.textSecondary,
                                                     fontWeight = FontWeight.Bold
                                                 )
+
+                                                // Chip "Màu riêng": đang tắt -> ấn để chọn màu; đang bật -> ấn để về lại màu chủ đề; ấn giữ để chọn màu khác
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (widgetOwnOn) Color(widgetOwnColor).copy(alpha = 0.22f)
+                                                            else palette.textSecondary.copy(alpha = 0.12f)
+                                                        )
+                                                        .border(
+                                                            1.dp,
+                                                            if (widgetOwnOn) Color(widgetOwnColor) else palette.textSecondary.copy(alpha = 0.35f),
+                                                            RoundedCornerShape(50)
+                                                        )
+                                                        .combinedClickable(
+                                                            onClick = {
+                                                                if (widgetOwnOn) {
+                                                                    widgetOwnOn = false
+                                                                    AppPrefs.setWidgetOwnColorOn(context, false)
+                                                                    WidgetHub.updateAllWidgets(context)
+                                                                } else {
+                                                                    showWidgetOwnPicker = true
+                                                                }
+                                                            },
+                                                            onLongClick = { showWidgetOwnPicker = true }
+                                                        )
+                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(if (widgetOwnOn) widgetOwnColor else accentColorInt))
+                                                            .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+                                                    )
+                                                    Text(
+                                                        "Màu riêng",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (widgetOwnOn) Color(widgetOwnColor) else palette.textPrimary,
+                                                        modifier = Modifier.padding(start = 6.dp)
+                                                    )
+                                                }
                                             }
 
                                             WidgetStyleChips(
@@ -14285,7 +14378,7 @@ fun ThoiTietAmLichApp() {
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
-                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true) {
+                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true, widgetOwnOn, widgetOwnColor) {
                                                 WidgetStyleRemotePreview(
                                                     style = pStyle,
                                                     transparent = fixedBgTransparent[pStyle] == true,
@@ -14526,7 +14619,7 @@ fun ThoiTietAmLichApp() {
                                 manualRefresh = manualEventRefresh,
                                 onAddManualEvent = { date ->
                                     manualEventInitialMillis = trueCalendar(
-                                        TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+                                        AppTz.local()
                                     ).apply {
                                         clear()
                                         set(date.year, date.month - 1, date.day, 12, 0, 0)
@@ -15232,7 +15325,7 @@ fun ThoiTietAmLichApp() {
                                             todoQuickInput = v
                                             todoError = null
                                             if (v.isNotBlank()) {
-                                                val q = TodoQuickParse.parse(v, trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")))
+                                                val q = TodoQuickParse.parse(v, trueCalendar(AppTz.local()))
                                                 todoQuickHasHour = q.hour != null
                                                 todoHourInput = q.hour?.toString() ?: ""
                                                 todoMinuteInput = if (q.hour != null) q.minute.toString().padStart(2, '0') else ""
@@ -16009,7 +16102,7 @@ fun ThoiTietAmLichApp() {
                                                     val d = ageDayInput.toIntOrNull() ?: 0
                                                     val m = ageMonthInput.toIntOrNull() ?: 0
                                                     val y = ageYearInput.toIntOrNull() ?: 0
-                                                    val currentYear = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                                                    val currentYear = trueCalendar(AppTz.local())
                                                         .get(Calendar.YEAR)
                                                     if (y !in 1900..currentYear || m !in 1..12 || d !in 1..31) {
                                                         ageError = "Vui lòng nhập ngày (1–31), tháng (1–12), năm sinh (1900–$currentYear) hợp lệ."
@@ -16121,7 +16214,7 @@ fun ThoiTietAmLichApp() {
                                                                     ageMonthInput = item.birthMonth.toString()
                                                                     ageYearInput = item.birthYear.toString()
                                                                     val curStr = liveCalc?.currentLabel ?: run {
-                                                                        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                                                                        val c = trueCalendar(AppTz.local())
                                                                         "${c.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')}/${(c.get(Calendar.MONTH) + 1).toString().padStart(2, '0')}/${c.get(Calendar.YEAR)}"
                                                                     }
                                                                     ageResultPopup = AgeResultPopupData(
@@ -16361,7 +16454,7 @@ fun ThoiTietAmLichApp() {
                                                 // Rằm & Mùng 1 hằng tháng (nhắc trước 1 ngày & đúng ngày) - luôn nằm đầu danh sách
                                                 val ramMung1Next = remember(currentSolarYear) {
                                                     fun nextLunarDay(target: Int): String {
-                                                        val c = Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+                                                        val c = Calendar.getInstance(AppTz.local())
                                                         repeat(40) {
                                                             val l = try {
                                                                 LunarCalendar.convertSolarToLunar(
@@ -23592,9 +23685,7 @@ private fun CompactWeatherHero(
     val ctx = LocalContext.current
     // Dự báo 24 giờ liên tiếp: ô đầu là "Bây giờ" (giờ hiện tại), các ô sau là từng giờ kế tiếp.
     // Lấy từ dự báo theo giờ đã lưu (cùng nguồn Open-Meteo, có sẵn nhiệt độ + mã thời tiết từng giờ).
-    val nowHourKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
-        .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
-        .format(Date())
+    val nowHourKey = AppTz.weatherNowSlot(ctx)
     val hours = remember(weather.lastUpdated, weather.currentTemp, weather.weatherCode, weather.hour1, nowHourKey) {
         fun iconFor(code: Int, hour: Int): String {
             val night = hour >= 18 || hour < 5

@@ -55,7 +55,7 @@ object WeatherEffectPainter {
 
     /** Cùng khung giờ với widget/app: 6h–17h59 là ban ngày (giờ Việt Nam). */
     fun isDaytimeNow(): Boolean {
-        val h = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(Calendar.HOUR_OF_DAY)
+        val h = Calendar.getInstance(AppTz.local()).get(Calendar.HOUR_OF_DAY)
         return h in 6..17
     }
 

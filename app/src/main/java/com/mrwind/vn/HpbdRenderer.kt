@@ -21,7 +21,7 @@ import java.util.TimeZone
 object HpbdRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_hpbd
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
 
     /** Hiện đếm ngược khi sinh nhật còn cách không quá số ngày này. */
     private const val COUNTDOWN_DAYS = 30
@@ -196,7 +196,7 @@ object HpbdRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.HPBD, R.drawable.bg_w_glass_soft)
 
         // Màu chữ: chỉ dùng chữ tối khi người dùng đã bật "Chữ tối" lúc Trong suốt (giống các kiểu khác)

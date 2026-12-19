@@ -86,7 +86,7 @@ object ManualEventHelper {
     val REMINDER_PRESETS = listOf(0, 5, 10, 30, 60)
     const val DEFAULT_REMINDER_MINUTES = 10
 
-    private fun tz(): TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private fun tz(): TimeZone = AppTz.local()
     private fun cal(millis: Long): Calendar =
         Calendar.getInstance(tz()).apply { timeInMillis = millis }
 

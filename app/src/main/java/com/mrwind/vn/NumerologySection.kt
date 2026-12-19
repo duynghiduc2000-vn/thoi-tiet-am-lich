@@ -158,7 +158,7 @@ internal fun NumerologySection(
             formError = "Vui lòng nhập họ và tên (ít nhất 2 chữ cái)."
             return
         }
-        val tz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        val tz = AppTz.local()
         val now = trueCalendar(tz)
         val curYear = now.get(Calendar.YEAR)
         val d = dayText.toIntOrNull() ?: 0

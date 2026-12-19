@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
@@ -113,7 +114,12 @@ object NeonRenderer : StyleRenderer {
     private const val STORM_YELLOW = 0xFFF4C95D.toInt()
 
     // Giờ: đêm = lớp phát sáng + mặt chữ; ngày = hai lớp "thành" chữ + mặt chữ (tạo khối). Phải đặt rõ CẢ HAI chiều hiện/ẩn.
-    private val NIGHT_TIME_IDS = listOf(R.id.w_neon_t_glow, R.id.w_neon_t_night)
+    private val NIGHT_TIME_IDS = listOf(
+        R.id.w_neon_t_glow,
+        R.id.w_neon_t_h1, R.id.w_neon_t_h2, R.id.w_neon_t_h3, R.id.w_neon_t_h4, R.id.w_neon_t_h5, R.id.w_neon_t_h6,
+        R.id.w_neon_t_h7, R.id.w_neon_t_h8, R.id.w_neon_t_h9, R.id.w_neon_t_h10, R.id.w_neon_t_h11, R.id.w_neon_t_h12,
+        R.id.w_neon_t_night
+    )
     private val DAY_TIME_IDS = listOf(R.id.w_neon_t_ex2, R.id.w_neon_t_ex1, R.id.w_neon_t_day)
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
@@ -133,7 +139,7 @@ object NeonRenderer : StyleRenderer {
 
         // Hàng trên: vị trí (ghim + tên, KHÔNG chip, màu chủ đề app) | tiết khí (trong chip kính loang màu chủ đề).
         // Đặt màu rõ ràng vì applyTextTone() có thể đã tô màu các id dùng chung.
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         views.setTextViewText(R.id.w_loc, d.location)
         views.setTextColor(R.id.w_loc, accent)
         views.setInt(R.id.w_neon_pin, "setColorFilter", accent)
@@ -334,6 +340,10 @@ internal object NeonScene {
             p.shader = null
         }
 
+        // 2b. Quầng neon hồng quanh chữ giờ, vẽ thẳng vào ảnh nền. Không phụ thuộc android:shadowRadius của TextClock
+        //     (một số launcher / bản Android mới không vẽ bóng chữ của RemoteViews trên màn hình chính).
+        drawClockGlow(c, nf)
+
         // 3. Sao (mất dần khi nhiều mây)
         drawStars(c, p, nf * (1f - wx.cover * 0.9f))
 
@@ -393,6 +403,34 @@ internal object NeonScene {
         Canvas(out).drawRoundRect(RectF(0f, 0f, wf, hf), CORNER_PX, CORNER_PX, mask)
         raw.recycle()
         return out
+    }
+
+    /**
+     * Quầng neon quanh giờ ban đêm: một khối chữ nhật bo tròn làm mờ phủ đúng vùng đồng hồ (KHÔNG vẽ chữ số, vì ảnh chỉ
+     * được vẽ lại ~10 phút/lần còn giờ nhảy mỗi phút => quầng hình số sẽ lệch với giờ thật). Chữ giờ (TextClock) nằm đè lên.
+     * Tỉ lệ đo từ màn hình chính: rộng 0,056..0,477 chiều ngang, cao 0,346..0,606 chiều dọc.
+     * Chỉnh: vị trí/cỡ => 4 số trong RectF; quầng to nhỏ => bán kính blur; đậm nhạt => alpha.
+     */
+    private fun drawClockGlow(c: Canvas, alpha: Float) {
+        if (alpha < 0.03f) return
+        val wf = W.toFloat()
+        val hf = H.toFloat()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.FILL
+        val box = RectF(0.056f * wf, 0.346f * hf, 0.477f * wf, 0.606f * hf)
+
+        // quầng rộng hồng đậm
+        val outer = RectF(box).apply { inset(0.02f * wf, 0.02f * hf) }
+        p.color = withAlpha(0xFFFF2D95.toInt(), 0.45f * alpha)
+        p.maskFilter = BlurMaskFilter(0.10f * hf, BlurMaskFilter.Blur.NORMAL)
+        c.drawRoundRect(outer, 0.08f * hf, 0.08f * hf, p)
+
+        // lõi sáng hồng nhạt, nhỏ hơn
+        val inner = RectF(box).apply { inset(0.05f * wf, 0.05f * hf) }
+        p.color = withAlpha(0xFFFF6EC7.toInt(), 0.30f * alpha)
+        p.maskFilter = BlurMaskFilter(0.06f * hf, BlurMaskFilter.Blur.NORMAL)
+        c.drawRoundRect(inner, 0.06f * hf, 0.06f * hf, p)
+        p.maskFilter = null
     }
 
     private fun drawStars(c: Canvas, p: Paint, alpha: Float) {

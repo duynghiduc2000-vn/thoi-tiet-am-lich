@@ -24,7 +24,7 @@ import java.util.TimeZone
 object MrWindRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_mrwind
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
 
     private val labelIds = listOf(
         R.id.w_day_1_label, R.id.w_day_2_label, R.id.w_day_3_label, R.id.w_day_4_label,
@@ -75,7 +75,7 @@ object MrWindRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.MR_WIND, R.drawable.bg_w_glass_soft)
 
         // Chip âm lịch: nhuộm + viền + chữ theo màu chủ đề

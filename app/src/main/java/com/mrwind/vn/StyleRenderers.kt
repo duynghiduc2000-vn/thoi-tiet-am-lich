@@ -316,7 +316,7 @@ object LunarHeroRenderer : StyleRenderer {
     private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.LUNAR_HERO, R.drawable.bg_w_glass_soft)
 
         views.setTextViewText(R.id.w_lunar_day, d.lunarDay)
@@ -351,7 +351,7 @@ object ClockHeroRenderer : StyleRenderer {
     private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.CLOCK, R.drawable.bg_w_glass_soft)
 
         // Đồng hồ dọc: giờ trắng, phút màu chủ đề (giờ/phút là hai TextClock tự chạy, không cần cập nhật)
@@ -391,7 +391,7 @@ object Clock2Renderer : StyleRenderer {
     private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.CLOCK2, R.drawable.bg_w_glass_soft)
 
         views.setTextColor(R.id.w_colon, accent)
@@ -462,7 +462,7 @@ object CalendarPage2Renderer : StyleRenderer {
     private val iconIds = listOf(R.id.w_day_1_icon, R.id.w_day_2_icon, R.id.w_day_3_icon, R.id.w_day_4_icon, R.id.w_day_5_icon, R.id.w_day_6_icon, R.id.w_day_7_icon)
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, tờ lịch và dải 7 ngày vẫn giữ nguyên
         applyWidgetBackground(context, views, WidgetStyle.CALENDAR2, R.drawable.bg_w_calpage2_card)
 
@@ -510,7 +510,7 @@ object MinimalRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_minimal
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.MINIMAL, R.drawable.bg_w_card_dark)
         views.setTextViewText(R.id.w_greeting, d.greeting.uppercase())
         views.setTextColor(R.id.w_greeting, accent)
@@ -530,7 +530,7 @@ object Minimal2Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_minimal2
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.MINIMAL2, R.drawable.bg_w_minimal2_card)
 
         // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
@@ -558,7 +558,7 @@ object ClassicRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_classic
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, hai thẻ giờ - phút vẫn giữ nguyên
         applyWidgetBackground(context, views, WidgetStyle.CLASSIC, R.drawable.bg_w_classic_card)
         val line = (accent and 0x00FFFFFF) or 0x66000000
@@ -623,7 +623,7 @@ object LunarBgRenderer : StyleRenderer {
     private const val WATERMARK_ALPHA = 0x4D
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.LUNAR_BG, R.drawable.bg_w_lunar_bg_card)
 
         // Lớp kính phủ chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
@@ -663,7 +663,7 @@ object BentoRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_bento
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         // Nền / Trong suốt: chỉ đổi nền thẻ ngoài, các ô kính bên trong vẫn giữ nguyên
         applyWidgetBackground(context, views, WidgetStyle.BENTO, R.drawable.bg_w_bento_card)
 
@@ -718,7 +718,7 @@ object AuroraRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.AURORA, R.drawable.bg_w_aurora_card)
 
         // Loang màu chủ đề ở góc nền: chỉ hiện khi có nền (Trong suốt thì ẩn, phải đặt rõ cả hai chiều)
@@ -795,7 +795,7 @@ object MonthCalendarRenderer : StyleRenderer {
     )
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.MONTH_CAL, R.drawable.bg_w_monthcal_card)
 
         // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
@@ -864,7 +864,7 @@ object WindowRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_window
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.WINDOW, R.drawable.bg_w_window_card)
 
         // Loang màu chủ đề chỉ hiện khi có nền (Trong suốt thì ẩn; phải đặt rõ cả hai chiều)
@@ -931,7 +931,7 @@ object Vietnam2Renderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.VIETNAM2, R.drawable.bg_w_vietnam2_card)
 
         val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.VIETNAM2)
@@ -1017,7 +1017,7 @@ object Vietnam3Renderer : StyleRenderer {
         Regex("-?\\d+(?:[.,]\\d+)?").find(s.orEmpty())?.value?.replace(',', '.')?.toDoubleOrNull()
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.VIETNAM3, R.drawable.bg_w_vietnam2_card)
 
         val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.VIETNAM3)
@@ -1137,7 +1137,7 @@ object WeatherRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.WEATHER, R.drawable.bg_w_glass_soft)
 
         // Loang màu chủ đề ở góc nền: chỉ hiện khi có nền (Trong suốt thì ẩn, phải đặt rõ cả hai chiều)
@@ -1235,7 +1235,7 @@ object EventRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.EVENT, R.drawable.bg_w_bento_card)
 
         // Chip tiết khí (kính pha màu chủ đề) + viền chip âm lịch
@@ -1351,7 +1351,7 @@ object XmasRenderer : StyleRenderer {
     private const val XMAS_MONTH = Calendar.DECEMBER
     private const val XMAS_DAY = 25
 
-    private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private val VN_TZ: TimeZone get() = AppTz.local()
     private val GOLD = Color.parseColor("#FFC247")
     private val GOLD_DARK = Color.parseColor("#B7791F")
 
@@ -1392,7 +1392,7 @@ object XmasRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.XMAS, R.drawable.bg_w_bento_card)
 
         val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.XMAS)
@@ -1604,7 +1604,7 @@ object Xmas2Renderer : StyleRenderer {
         views.setImageViewBitmap(R.id.w_xmas2_lights, Xmas2Lights.render(dark))
 
         // Giờ (TextClock tự chạy) + ngày dương
-        val c = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val c = trueCalendar(AppTz.local())
         views.setTextColor(R.id.w_x2_time, primary)
         views.setTextViewText(
             R.id.w_solar,

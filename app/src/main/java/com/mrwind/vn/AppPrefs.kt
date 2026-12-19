@@ -152,6 +152,26 @@ object AppPrefs {
         prefs(context).edit().putInt("accent_color", color).apply()
     }
 
+    // "Màu riêng" cho WIDGET: bật thì mọi widget dùng màu này thay cho màu chủ đề (giao diện app không đổi).
+    fun isWidgetOwnColorOn(context: Context): Boolean =
+        prefs(context).getBoolean("widget_own_color_on", false)
+
+    fun setWidgetOwnColorOn(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("widget_own_color_on", on).apply()
+    }
+
+    /** Màu riêng đã chọn (còn nhớ khi tắt). Chưa chọn lần nào thì lấy màu chủ đề hiện tại. */
+    fun getWidgetOwnColor(context: Context): Int =
+        prefs(context).getInt("widget_own_color", getAccentColor(context))
+
+    fun setWidgetOwnColor(context: Context, color: Int) {
+        prefs(context).edit().putInt("widget_own_color", color).apply()
+    }
+
+    /** Màu chủ đề dành cho WIDGET: màu riêng nếu đang bật, không thì màu chủ đề của app. Renderer widget gọi hàm này. */
+    fun getWidgetAccentColor(context: Context): Int =
+        if (isWidgetOwnColorOn(context)) getWidgetOwnColor(context) else getAccentColor(context)
+
     // Thần số học: nhớ lần nhập gần nhất để điền sẵn vào form (họ tên, ngày, tháng, năm)
     fun getNumerologyInput(context: Context): List<String> {
         val p = prefs(context)

@@ -369,7 +369,7 @@ object PaintingRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_painting
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
 
         // Cảnh theo giờ của máy (khớp TextClock đang hiện) và mã thời tiết đã lưu
         val now = Calendar.getInstance()

@@ -33,7 +33,7 @@ object SnowmanRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val style = WidgetStyle.SNOWMAN
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         // Nền kính chỉ ở w_root: Trong suốt bỏ nền này, các ImageView hình vẽ bên dưới không bị ảnh hưởng
         applyWidgetBackground(context, views, style, R.drawable.bg_w_snowman_card)
 

@@ -157,7 +157,7 @@ object MedHelper {
 
     // ------------------------------------------------------------------ ngày giờ
 
-    private fun tz(): TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private fun tz(): TimeZone = AppTz.local()
 
     internal fun millisAt(key: String, minuteOfDay: Int): Long =
         Calendar.getInstance(tz()).apply {

@@ -131,6 +131,185 @@
                 android:textSize="58dp"
                 android:textStyle="bold" />
 
+            <!-- ĐÊM: các lớp "quầng giả" (bản sao giờ hồng mờ lệch quanh chữ). Dùng khi launcher không vẽ bóng chữ (shadowRadius),
+                 ví dụ Android 17. Lệch ngang: layout_marginStart. Lệch dọc: KHÔNG dùng margin (bị đẩy xa hơn dự tính trên máy thật),
+                 dùng paddingTop (chữ xuống dy) / paddingBottom (chữ lên dy) = 2 x độ lệch vì view được canh giữa theo chiều dọc. -->
+            <TextClock
+                android:id="@+id/w_neon_t_h1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="4dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="-4dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="0dp"
+                android:paddingTop="6dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h4"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="0dp"
+                android:paddingBottom="6dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h5"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="3dp"
+                android:paddingTop="4dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h6"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="3dp"
+                android:paddingBottom="4dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h7"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="-3dp"
+                android:paddingTop="4dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h8"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="-3dp"
+                android:paddingBottom="4dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#5CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h9"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="8dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#3CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h10"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="-8dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#3CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h11"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="0dp"
+                android:paddingTop="12dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#3CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
+            <TextClock
+                android:id="@+id/w_neon_t_h12"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="0dp"
+                android:paddingBottom="12dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#3CFF3EA5"
+                android:textSize="58dp"
+                android:textStyle="bold" />
+
             <!-- ĐÊM: mặt chữ trắng, viền sáng hồng -->
             <TextClock
                 android:id="@+id/w_neon_t_night"

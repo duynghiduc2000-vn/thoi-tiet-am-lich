@@ -32,7 +32,7 @@ data class WidgetSnapshot(
     val week: List<WeekDay>      // 7 phần tử: hôm nay + 6 ngày tới
 ) {
     companion object {
-        private val VN_TZ: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+        private val VN_TZ: TimeZone get() = AppTz.local()
 
         fun load(context: Context): WidgetSnapshot {
             val cal = trueCalendar(VN_TZ)

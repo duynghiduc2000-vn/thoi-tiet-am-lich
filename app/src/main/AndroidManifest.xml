@@ -92,6 +92,11 @@
             android:taskAffinity=""
             android:theme="@style/Theme.ThoiTiet.Transparent" />
 
+        <!-- Nhận kết quả cài đặt bản cập nhật (PackageInstaller) -->
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false" />
+
         <!-- Nhận lệnh làm mới thời tiết (không còn dùng cho widget, giữ lại để tương thích) -->
         <receiver
             android:name=".WeatherRefreshReceiver"

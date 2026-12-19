@@ -193,7 +193,6 @@ internal object LedgerStore {
     private const val KEY_BIO = "bio_on"
     private const val KEY_CUSTOM_CATS = "custom_cats"
     private const val KEY_HIDDEN_CATS = "hidden_cats"
-    private const val TZ_ID = "Asia/Ho_Chi_Minh"
 
     private val MONTH_RE = Regex("""\d{4}-(0[1-9]|1[0-2])""")
     private val DATE_RE = Regex("""\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])""")
@@ -203,7 +202,7 @@ internal object LedgerStore {
 
     // ---------------------------------------------------------------- ngày tháng
 
-    private fun calendarVn(): Calendar = Calendar.getInstance(TimeZone.getTimeZone(TZ_ID))
+    private fun calendarVn(): Calendar = Calendar.getInstance(AppTz.local())
 
     fun todayKey(): String {
         val c = calendarVn()

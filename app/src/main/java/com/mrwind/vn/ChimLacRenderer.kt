@@ -11,11 +11,11 @@ object ChimLacRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         applyWidgetBackground(context, views, WidgetStyle.CHIM_LAC, R.drawable.bg_w_glass_soft)
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         views.setInt(R.id.w_cl_bird, "setColorFilter", accent)
         views.setInt(R.id.w_cl_bird, "setImageAlpha", 115)
 
-        val cal = trueCalendar(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+        val cal = trueCalendar(AppTz.local())
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val greet = when (hour) {
             in 5..10 -> "Chào buổi sáng"

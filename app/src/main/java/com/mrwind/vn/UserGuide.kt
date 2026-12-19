@@ -90,6 +90,17 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 jumpLabel = "Ghim Widget"
             ),
             GuideEntry(
+                title = "Màu riêng cho widget",
+                body = "Chip “Màu riêng” nằm góc phải, cùng hàng với chữ “Xem trước widget”. Dùng để đổi màu nhấn của tất cả widget cùng lúc mà không đổi màu giao diện app.",
+                steps = listOf(
+                    "Bấm chip “Màu riêng”, chọn một màu trong bảng (cùng bảng màu với Màu chủ đề). Những phần của widget đang dùng màu chủ đề sẽ đổi sang màu bạn chọn, cả ở khung xem trước lẫn widget ngoài màn hình chính.",
+                    "Bấm chip lần nữa để tắt và quay lại dùng màu chủ đề.",
+                    "Muốn đổi sang màu riêng khác: ấn giữ chip để mở lại bảng màu.",
+                    "Áp dụng cho mọi widget, không cần chỉnh từng widget. Màu riêng đã chọn được nhớ lại cho lần bật sau."
+                ),
+                jumpLabel = "Ghim Widget"
+            ),
+            GuideEntry(
                 title = "Cập nhật thời tiết",
                 body = "Bấm thẻ “Cập nhật” để đồng bộ thời tiết mới nhất. Thẻ ghi giờ của lần cập nhật thành công gần nhất. Dữ liệu lấy từ Open-Meteo, bạn có thể đổi nguồn dự báo ở tab Cài đặt.",
                 jumpLabel = "Cập nhật thời tiết"
@@ -343,7 +354,7 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             ),
             GuideEntry(
                 title = "Màu chủ đề",
-                body = "Chọn màu nhấn, áp dụng cho cả app và widget.",
+                body = "Chọn màu nhấn, áp dụng cho cả app và widget. Muốn widget dùng màu khác với app thì dùng chip “Màu riêng” ở khung Xem trước widget (tab Trang chủ).",
                 jumpLabel = "Màu chủ đề"
             ),
             GuideEntry(

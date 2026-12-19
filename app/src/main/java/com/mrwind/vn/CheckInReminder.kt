@@ -41,7 +41,6 @@ object CheckInReminder {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_HOUR = "hour"
     private const val KEY_MINUTE = "minute"
-    private const val TZ_ID = "Asia/Ho_Chi_Minh"
 
     private const val WORK_NAME = "checkin_reminder_work"
     private const val CHANNEL_ID = "checkin_reminder_channel"
@@ -84,7 +83,7 @@ object CheckInReminder {
 
     /** Số mili-giây từ bây giờ đến lần nhắc kế tiếp (hôm nay nếu chưa qua giờ, không thì ngày mai). */
     private fun delayUntilNext(hour: Int, minute: Int): Long {
-        val tz = TimeZone.getTimeZone(TZ_ID)
+        val tz = AppTz.local()
         val now = Calendar.getInstance(tz)
         val target = Calendar.getInstance(tz).apply {
             set(Calendar.HOUR_OF_DAY, hour)

@@ -100,7 +100,7 @@ object BillHelper {
 
     // ------------------------------------------------------------------ ngày tháng
 
-    private fun tz(): TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+    private fun tz(): TimeZone = AppTz.local()
 
     fun dateKey(y: Int, m1: Int, d: Int): String = String.format(Locale.US, "%04d-%02d-%02d", y, m1, d)
 
