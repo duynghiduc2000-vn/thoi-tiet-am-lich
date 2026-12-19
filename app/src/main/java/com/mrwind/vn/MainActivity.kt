@@ -12882,9 +12882,7 @@ fun ThoiTietAmLichApp() {
 
     // ----- Thẻ "Hôm nay cần biết" (Trang chủ) -----
     // Mốc giờ hiện tại: qua giờ mới thì "Gợi ý hôm nay" được tính lại (cùng cách với dải dự báo theo giờ)
-    val tipHourKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
-        .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
-        .format(Date())
+    val tipHourKey = AppTz.weatherNowSlot(context)
     val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight, tipHourKey) {
         val vn = AppTz.local()
 
@@ -23687,9 +23685,7 @@ private fun CompactWeatherHero(
     val ctx = LocalContext.current
     // Dự báo 24 giờ liên tiếp: ô đầu là "Bây giờ" (giờ hiện tại), các ô sau là từng giờ kế tiếp.
     // Lấy từ dự báo theo giờ đã lưu (cùng nguồn Open-Meteo, có sẵn nhiệt độ + mã thời tiết từng giờ).
-    val nowHourKey = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.US)
-        .apply { timeZone = TimeZone.getTimeZone("Asia/Bangkok") }
-        .format(Date())
+    val nowHourKey = AppTz.weatherNowSlot(ctx)
     val hours = remember(weather.lastUpdated, weather.currentTemp, weather.weatherCode, weather.hour1, nowHourKey) {
         fun iconFor(code: Int, hour: Int): String {
             val night = hour >= 18 || hour < 5

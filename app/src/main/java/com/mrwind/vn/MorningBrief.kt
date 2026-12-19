@@ -132,8 +132,8 @@ object MorningBriefHelper {
         }
 
         // Mưa hôm nay (dự báo theo giờ đã lưu): từ giờ hiện tại (tối thiểu 5h) đến 22h
-        val nowHour = Calendar.getInstance(AppTz.vn()).get(Calendar.HOUR_OF_DAY) // dự báo theo giờ VN
-        val points = WeatherAlertHelper.parseHourly(context).filter { it.dateKey == AppTz.vnTodayKey() }
+        val nowHour = Calendar.getInstance(AppTz.weather(context)).get(Calendar.HOUR_OF_DAY) // giờ tại địa điểm thời tiết
+        val points = WeatherAlertHelper.parseHourly(context).filter { it.dateKey == AppTz.weatherTodayKey(context) }
         val rainFrom = maxOf(nowHour, 5)
         val rainy = points.filter {
             it.hour in rainFrom..22 &&

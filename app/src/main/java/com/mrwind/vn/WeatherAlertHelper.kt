@@ -52,12 +52,13 @@ object WeatherAlertHelper {
     private const val UV_THRESHOLD = 8.0            // UV "rất cao" trở lên
     private const val UV_EXTREME_THRESHOLD = 11.0
 
-    // Khung giờ gửi thông báo buổi sáng (giờ Việt Nam): 05:00 - 11:59
+    // Khung giờ gửi thông báo buổi sáng (giờ của máy): 05:00 - 11:59
     private const val MORNING_START_HOUR = 5
     private const val MORNING_END_HOUR = 12
 
-    private fun vnCalendar(): Calendar =
-        Calendar.getInstance(AppTz.vn()) // dữ liệu dự báo theo giờ VN/Bangkok nên phần cảnh báo giữ giờ VN cho khớp
+    /** Giờ hiện tại tại địa điểm thời tiết (khớp với nhãn giờ của dự báo theo giờ). */
+    private fun weatherCalendar(context: Context): Calendar =
+        Calendar.getInstance(AppTz.weather(context))
 
     fun parseHourly(context: Context): List<HourlyPoint> {
         val raw = AppPrefs.getHourlyForecastJson(context)
@@ -102,8 +103,8 @@ object WeatherAlertHelper {
 
     /** Danh sách cảnh báo cho phần còn lại của hôm nay (không kiểm tra công tắc bật/tắt). */
     fun getAlertsForToday(context: Context): List<WeatherAlertItem> {
-        val today = AppTz.vnTodayKey()
-        val nowHour = vnCalendar().get(Calendar.HOUR_OF_DAY)
+        val today = AppTz.weatherTodayKey(context)
+        val nowHour = weatherCalendar(context).get(Calendar.HOUR_OF_DAY)
         val points = parseHourly(context).filter { it.dateKey == today }
         if (points.isEmpty()) return emptyList()
 
@@ -206,7 +207,7 @@ object WeatherAlertHelper {
         if (!AppPrefs.isWeatherAlertEnabled(context)) return
 
         if (!ignoreMorningWindow) {
-            val hour = vnCalendar().get(Calendar.HOUR_OF_DAY)
+            val hour = Calendar.getInstance(AppTz.local()).get(Calendar.HOUR_OF_DAY) // khung sáng theo giờ của máy
             if (hour < MORNING_START_HOUR || hour >= MORNING_END_HOUR) return
         }
 
