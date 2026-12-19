@@ -1080,6 +1080,10 @@ object BirthdayHelper {
         PersonalInfoHelper.notifyBirthdayOncePerDay(context)
         notifyTodayHolidaysOncePerDay(context)
         notifyLunarUsefulInfoOncePerDay(context)
+        try {
+            KyDayHelper.notifyOncePerDay(context)
+        } catch (_: Exception) {
+        }
 
         // Sinh nhật admin Mr.Wind là NGOẠI LỆ: có thông báo riêng, không gộp chung với sinh nhật người thân
         notifyAdminBirthdayOncePerDay(context)
@@ -1136,6 +1140,10 @@ object BirthdayHelper {
         notifyTodayHolidaysOncePerDay(context)
         notifyTodayRamMung1OncePerDay(context)
         notifyLunarUsefulInfoOncePerDay(context)
+        try {
+            KyDayHelper.notifyOncePerDay(context)
+        } catch (_: Exception) {
+        }
         // Bản tin sáng (thông báo thứ 2 mỗi sáng): việc, hóa đơn, sự kiện, mưa. Không có gì để báo thì không gửi
         try {
             MorningBriefHelper.notifyOncePerDay(context)

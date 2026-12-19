@@ -4560,7 +4560,8 @@ private fun TodayInfoRow(
                 fontSize = 13.5.sp,
                 lineHeight = 18.sp,
                 color = palette.textPrimary,
-                maxLines = 3,
+                // Mục "Ngày kỵ" có thể có 2 dòng (hôm nay + ngày mai) nên cho nhiều dòng hơn
+                maxLines = if (label == "Ngày kỵ") 6 else 3,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -11808,6 +11809,9 @@ fun ThoiTietAmLichApp() {
 
     val lunarInsight = remember(context) { BirthdayHelper.getLunarUsefulInsightForToday(context) }
     var dailyNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
+    // Nhắc ngày kỵ: công tắc riêng (mặc định tắt) + tình trạng kỵ của hôm nay / ngày mai
+    var kyNotifyEnabled by remember { mutableStateOf(AppPrefs.isKyNotifyEnabled(context)) }
+    val kyToday = remember(LunarCalendar.formatVietnameseSolarDate()) { KyDayHelper.forToday() }
     var morningBriefNotifyEnabled by remember { mutableStateOf(MorningBriefHelper.isNotifyEnabled(context)) }
     // Hộp chọn loại thẻ: null = đóng, 0 = đang chọn để chia sẻ, 1 = đang chọn để lưu
     var todayCardPickAction by remember { mutableStateOf<Int?>(null) }
@@ -12885,7 +12889,9 @@ fun ThoiTietAmLichApp() {
     // ----- Thẻ "Hôm nay cần biết" (Trang chủ) -----
     // Mốc giờ hiện tại: qua giờ mới thì "Gợi ý hôm nay" được tính lại (cùng cách với dải dự báo theo giờ)
     val tipHourKey = AppTz.weatherNowSlot(context)
-    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight, tipHourKey) {
+    // Mục "Ngày kỵ" trên thẻ ảnh theo chip "Ngày kỵ" ở tab Lịch (tắt chip thì không vẽ)
+    val kyChipOnForCard = mcKyChipOn(context)
+    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight, tipHourKey, kyToday, kyChipOnForCard) {
         val vn = AppTz.local()
 
         val pending = todoTasks.filter { !it.isDone }
@@ -12969,7 +12975,8 @@ fun ThoiTietAmLichApp() {
             hoursLine = lunarInsight.auspiciousHours,
             todoLine = todoLine,
             birthdayLine = birthdayLine,
-            tipLine = tipLine
+            tipLine = tipLine,
+            kyLine = if (kyChipOnForCard) KyDayHelper.cardText(kyToday) else null
         )
     }
 
@@ -14184,6 +14191,22 @@ fun ThoiTietAmLichApp() {
                                     }
                                     )
                                 }
+                                val kyNotifySwitch: @Composable () -> Unit = {
+                                    FlatSwitchRow(
+                                    title = "Nhắc ngày kỵ",
+                                    subtitle = "Mỗi sáng, báo nếu hôm nay hoặc ngày mai là ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật)",
+                                    checked = kyNotifyEnabled,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onCheckedChange = { checked ->
+                                        kyNotifyEnabled = checked
+                                        AppPrefs.setKyNotifyEnabled(context, checked)
+                                        if (checked) {
+                                            KyDayHelper.notifyOncePerDay(context)
+                                        }
+                                    }
+                                    )
+                                }
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                     StaticSectionCard(
                                         title = "Hôm nay cần biết",
@@ -14209,6 +14232,14 @@ fun ThoiTietAmLichApp() {
                                             accent = accentCompose
                                         ) { selectedMainTab = MainTab.CALENDAR }
                                         SectionHairline(palette)
+                                        // Ngày kỵ: chỉ hiện khi hôm nay hoặc ngày mai là ngày kỵ và chip "Ngày kỵ" ở tab Lịch đang bật
+                                        val kyCardText = if (mcKyChipOn(context)) KyDayHelper.cardText(kyToday) else null
+                                        kyCardText?.let { line ->
+                                            TodayInfoRow("⚠️", "Ngày kỵ", line, palette, accentCompose) {
+                                                selectedMainTab = MainTab.CALENDAR
+                                            }
+                                            SectionHairline(palette)
+                                        }
                                         HourChipsRow(
                                             hoursLine = todayCardData.hoursLine,
                                             palette = palette,
@@ -14226,6 +14257,8 @@ fun ThoiTietAmLichApp() {
                                         }
                                         SectionHairline(palette)
                                         dailyNotifySwitch()
+                                        SectionHairline(palette)
+                                        kyNotifySwitch()
                                     }
 
                                     // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu

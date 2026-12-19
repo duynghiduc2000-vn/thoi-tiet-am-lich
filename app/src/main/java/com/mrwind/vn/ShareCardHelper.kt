@@ -67,7 +67,9 @@ data class TodayCardData(
     val hoursLine: String,
     val todoLine: String,
     val birthdayLine: String? = null,
-    val tipLine: String? = null
+    val tipLine: String? = null,
+    /** Dòng "Ngày kỵ" (hôm nay / ngày mai). null = không phải ngày kỵ nên không vẽ. */
+    val kyLine: String? = null
 )
 
 /** Nội dung thẻ "Bản tin sáng". [rows] = (nhãn kèm emoji, nội dung). */
@@ -1494,9 +1496,10 @@ object ShareCardHelper {
 
         val rows = mutableListOf(
             "🌙 Âm lịch" to d.lunarLine,
-            "☯️ Ngày tốt xấu" to d.dayLine,
-            "🕐 Giờ hoàng đạo" to d.hoursLine
+            "☯️ Ngày tốt xấu" to d.dayLine
         )
+        d.kyLine?.let { rows += "⚠️ Ngày kỵ" to it }
+        rows += "🕐 Giờ hoàng đạo" to d.hoursLine
         d.birthdayLine?.let { rows += "🎂 Sinh nhật" to it }
         d.tipLine?.let { rows += "💡 Gợi ý hôm nay" to it }
 

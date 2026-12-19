@@ -129,6 +129,8 @@ private val MC_PINK = Color(0xFFEC407A)
 /** Màu chấm nhóm "Kỷ niệm" (khác các màu còn lại). */
 private val MC_ANNIV = Color(0xFFC0CA33)
 private val MC_GOOD = Color(0xFF00C853)
+/** Màu chấm nhóm "Ngày kỵ" (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật). */
+private val MC_KY = Color(0xFFB0BEC5)
 /** Màu icon nút đồng bộ khi đã có nguồn được gắn (màu chấm từng nguồn nằm ở syncColor() trong CalendarSync.kt). */
 private val MC_SYNC = Color(0xFF536DFE)
 
@@ -142,7 +144,8 @@ private val MC_FILTERS = listOf(
     McMarker.ANNIVERSARY to "Kỷ niệm",
     McMarker.BIRTHDAY to "Sinh nhật",
     McMarker.HOANG_DAO to "Hoàng đạo",
-    McMarker.TIET_KHI to "Tiết khí"
+    McMarker.TIET_KHI to "Tiết khí",
+    McMarker.KY_DAY to "Ngày kỵ"
 )
 
 /** Chip lọc của từng nguồn đồng bộ: chỉ hiện khi nguồn đó đang được gắn. */
@@ -194,7 +197,7 @@ data class McDate(val year: Int, val month: Int, val day: Int) {
     }
 }
 
-enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY, SYNC_GOOGLE, SYNC_MI, SYNC_ICS, ANNIVERSARY }
+enum class McMarker { MOON, HOLIDAY, MEMORIAL, HOANG_DAO, TIET_KHI, BIRTHDAY, SYNC_GOOGLE, SYNC_MI, SYNC_ICS, ANNIVERSARY, KY_DAY }
 
 /** Ngày sinh + giới tính dùng để chấm điểm ngày tốt (lưu trong McPrefs). */
 data class McBirthProfile(val day: Int, val month: Int, val year: Int, val isMale: Boolean)
@@ -303,12 +306,17 @@ private fun mcMarkerColor(m: McMarker): Color = when (m) {
     McMarker.TIET_KHI -> MC_TEAL
     McMarker.BIRTHDAY -> MC_PINK
     McMarker.ANNIVERSARY -> MC_ANNIV
+    McMarker.KY_DAY -> MC_KY
     McMarker.SYNC_GOOGLE -> syncColor(SyncSource.GOOGLE)
     McMarker.SYNC_MI -> syncColor(SyncSource.MI)
     McMarker.SYNC_ICS -> syncColor(SyncSource.ICS)
 }
 
 // ---------------------------------------------------------------- Prefs / âm thanh / chấm điểm
+
+/** Chip "Ngày kỵ" ở tab Lịch đang bật? (thẻ "Hôm nay cần biết" dùng để quyết định có hiện mục kỵ không). */
+fun mcKyChipOn(context: Context): Boolean =
+    McMarker.KY_DAY !in McPrefs.hiddenMarkers(context)
 
 private object McPrefs {
     private const val NAME = "month_calendar_prefs"
@@ -490,6 +498,10 @@ class McEngine(context: Context) {
         val solarTerm = BirthdayHelper.solarTermStartingOn(d.day, d.month, d.year)
         if (solarTerm != null) events.add(McEventLine("Tiết $solarTerm", McMarker.TIET_KHI))
 
+        // Ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật) theo ngày Âm lịch
+        val kyKinds = KyDayHelper.kindsOf(lunar.day, lunar.month)
+        for (k in kyKinds) events.add(McEventLine(k.eventText, McMarker.KY_DAY))
+
         val markers = ArrayList<McMarker>()
         // Mùng 1 / Rằm: không còn chấm màu trên lưới (vẫn hiện số Âm màu cam + dòng sự kiện)
         if (events.any { it.marker == McMarker.HOLIDAY }) markers.add(McMarker.HOLIDAY)
@@ -498,6 +510,7 @@ class McEngine(context: Context) {
         if (events.any { it.marker == McMarker.BIRTHDAY }) markers.add(McMarker.BIRTHDAY)
         if (isHoangDao) markers.add(McMarker.HOANG_DAO)
         if (solarTerm != null) markers.add(McMarker.TIET_KHI)
+        if (kyKinds.isNotEmpty()) markers.add(McMarker.KY_DAY)
 
         return McDayInfo(
             date = d,
@@ -941,10 +954,23 @@ internal fun LazyListScope.monthCalendarItems(
         val viewYear = state.viewYear
         val viewMonth = state.viewMonth
         val syncMap = state.syncMap
-        val monthEvents = remember(viewYear, viewMonth) {
+        val allMonthEvents = remember(viewYear, viewMonth) {
             (1..mcDaysInMonth(viewYear, viewMonth))
                 .map { engine.dayInfo(McDate(viewYear, viewMonth, it)) }
                 .filter { it.events.isNotEmpty() }
+        }
+        // Chip "Ngày kỵ" tắt -> ẩn luôn các dòng kỵ trong danh sách (không chỉ chấm trên lưới)
+        val monthEvents = if (McMarker.KY_DAY in state.hidden) {
+            allMonthEvents.mapNotNull { info ->
+                val kept = info.events.filter { it.marker != McMarker.KY_DAY }
+                when {
+                    kept.isEmpty() -> null
+                    kept.size == info.events.size -> info
+                    else -> info.copy(events = kept)
+                }
+            }
+        } else {
+            allMonthEvents
         }
 
         val manualOccs = remember(viewYear, viewMonth, manualRefresh) {

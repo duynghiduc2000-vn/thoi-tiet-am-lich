@@ -504,6 +504,21 @@ object AppPrefs {
         writeString(context, "last_lunar_useful_notify_date", dateStr, commitNow = commitNow)
     }
 
+    // Nhắc ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật): công tắc riêng, mặc định TẮT
+    fun isKyNotifyEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ky_notify_enabled", false)
+
+    fun setKyNotifyEnabled(context: Context, enabled: Boolean) {
+        writeBoolean(context, "ky_notify_enabled", enabled)
+    }
+
+    fun getLastKyNotifyDate(context: Context): String =
+        prefs(context).getString("last_ky_notify_date", "") ?: ""
+
+    fun setLastKyNotifyDate(context: Context, dateStr: String, commitNow: Boolean = true) {
+        writeString(context, "last_ky_notify_date", dateStr, commitNow = commitNow)
+    }
+
     fun getLunarDayNote(context: Context, lunarDateKey: String): String =
         prefs(context).getString("lunar_day_note_$lunarDateKey", "") ?: ""
 
