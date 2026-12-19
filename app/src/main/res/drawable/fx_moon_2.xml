@@ -4,14 +4,6 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="360dp" android:height="360dp"
     android:viewportWidth="360" android:viewportHeight="360">
-  <path android:pathData="M230,100 a70,70 0 1,0 140,0 a70,70 0 1,0 -140,0 z">
-    <aapt:attr name="android:fillColor">
-      <gradient android:type="radial" android:centerX="300" android:centerY="100" android:gradientRadius="70">
-        <item android:offset="0" android:color="#38FFF1CF" />
-        <item android:offset="1" android:color="#00FFF1CF" />
-      </gradient>
-    </aapt:attr>
-  </path>
   <path android:pathData="M276,100 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 z" android:fillColor="#1FFFFFFF" />
   <path android:pathData="M300,76 A24,24 0 0,1 300,124 A22.8,24 0 0,0 300,76 Z" android:fillColor="#F2FFF4D6" />
 </vector>
