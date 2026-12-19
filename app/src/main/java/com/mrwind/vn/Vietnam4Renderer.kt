@@ -175,5 +175,8 @@ object Vietnam4Renderer : StyleRenderer {
             VietnamMap.render(context, accent, if (onMap) lat else null, if (onMap) lon else null, d.location, dark, 1.25f)
         )
         attachMapClick(context, views, R.id.w_vn4_map, lat, lon, 7041)
+
+        // Hiệu ứng thời tiết động (mưa / nắng / mây...), phủ lên toàn widget
+        WeatherFx.attach(context, views)
     }
 }
