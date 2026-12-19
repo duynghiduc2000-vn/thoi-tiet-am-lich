@@ -14348,11 +14348,24 @@ fun ThoiTietAmLichApp() {
                                                         }
                                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                                 ) {
+                                                    // Chấm trạng thái: đặc = đang bật, rỗng = đang tắt (cùng kiểu chip "Màu riêng")
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(if (weatherFxOn) accentCompose else Color.Transparent)
+                                                            .border(
+                                                                1.dp,
+                                                                if (weatherFxOn) Color.White.copy(alpha = 0.6f) else palette.textSecondary.copy(alpha = 0.6f),
+                                                                CircleShape
+                                                            )
+                                                    )
                                                     Text(
                                                         "Fx",
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (weatherFxOn) accentCompose else palette.textSecondary
+                                                        color = if (weatherFxOn) accentCompose else palette.textSecondary,
+                                                        modifier = Modifier.padding(start = 6.dp)
                                                     )
                                                 }
 
