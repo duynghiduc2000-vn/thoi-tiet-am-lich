@@ -14248,21 +14248,31 @@ fun ThoiTietAmLichApp() {
                             item(key = "home_widget_preview") {
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                 if (showWidgetOwnPicker) {
-                                    AlertDialog(
-                                        onDismissRequest = { showWidgetOwnPicker = false },
-                                        confirmButton = {
-                                            TextButton(onClick = { showWidgetOwnPicker = false }) { Text("Đóng") }
-                                        },
-                                        title = { Text("Màu riêng cho widget", fontWeight = FontWeight.Bold) },
-                                        text = {
+                                    // Pop-up kính (cùng kiểu các pop-up khác của app)
+                                    LiquidGlassDialog(
+                                        palette = palette,
+                                        onDismissRequest = { showWidgetOwnPicker = false }
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp)
+                                        ) {
+                                            Text(
+                                                "Màu riêng cho widget",
+                                                color = palette.popupTextPrimary,
+                                                style = MaterialTheme.typography.titleLarge,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(
+                                                "Chọn màu để áp dụng riêng cho mọi widget (những thành phần dùng màu chủ đề mới có thể đổi). Ấn lần nữa để về màu chủ đề.",
+                                                color = palette.popupTextSecondary,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Spacer(Modifier.height(16.dp))
                                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text(
-                                                    "Chọn màu để áp dụng cho mọi widget. Ấn lại chip Màu riêng để về màu chủ đề.",
-                                                    fontSize = 12.sp
-                                                )
                                                 ACCENT_OPTIONS.chunked(5).forEach { rowOpts ->
                                                     Row(
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                         modifier = Modifier.fillMaxWidth()
                                                     ) {
                                                         rowOpts.forEach { opt ->
@@ -14274,7 +14284,7 @@ fun ThoiTietAmLichApp() {
                                                                     .background(Color(opt.colorInt))
                                                                     .border(
                                                                         if (sel) 3.dp else 1.5.dp,
-                                                                        if (sel) palette.textPrimary else Color.White.copy(alpha = 0.45f),
+                                                                        if (sel) palette.popupTextPrimary else Color.White.copy(alpha = 0.45f),
                                                                         CircleShape
                                                                     )
                                                                     .clickable {
@@ -14290,8 +14300,17 @@ fun ThoiTietAmLichApp() {
                                                     }
                                                 }
                                             }
+                                            Spacer(Modifier.height(20.dp))
+                                            GlassPopupButton(
+                                                text = "Đóng",
+                                                onClick = { showWidgetOwnPicker = false },
+                                                palette = palette,
+                                                accent = accentCompose,
+                                                filled = false,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                                     val previewFrameShape = RoundedCornerShape(34.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
