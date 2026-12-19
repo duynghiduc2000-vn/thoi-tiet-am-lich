@@ -14,4 +14,11 @@
         android:layout_height="match_parent"
         android:padding="8dp"
         android:scaleType="fitCenter" />
+
+    <!-- Hiệu ứng thời tiết (mưa / nắng / mây...): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
 </FrameLayout>
