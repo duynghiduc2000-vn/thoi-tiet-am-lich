@@ -1,0 +1,45 @@
+name: Cleanup misplaced fx files
+
+# Tự chạy 1 lần khi file này được đưa lên nhánh Test.
+# Dọn các file fx_*.xml / widget_fx_*.xml chép nhầm vào thẳng thư mục res/.
+on:
+  push:
+    branches:
+      - Test
+    paths:
+      - ".github/workflows/cleanup_misplaced.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Remove misplaced files
+        run: |
+          cd app/src/main/res
+          # Nếu bản đúng đã có trong drawable/ thì xóa bản chép nhầm;
+          # nếu chưa có thì chuyển vào drawable/ để không mất file.
+          for f in fx_*.xml; do
+            [ -e "$f" ] || continue
+            if [ -e "drawable/$f" ]; then git rm -q "$f"; else git mv "$f" "drawable/$f"; fi
+          done
+          for f in widget_fx_*.xml; do
+            [ -e "$f" ] || continue
+            if [ -e "layout/$f" ]; then git rm -q "$f"; else git mv "$f" "layout/$f"; fi
+          done
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "Không có file nào cần dọn."
+          else
+            git commit -m "Cleanup misplaced fx files in res/"
+            git push
+          fi
