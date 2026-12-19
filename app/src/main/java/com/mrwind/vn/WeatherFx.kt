@@ -55,6 +55,7 @@ object WeatherFx {
             views.addView(R.id.w_fx, RemoteViews(context.packageName, R.layout.widget_fx_stars))
             val moonRes = moonDrawableForToday()
             if (moonRes != null) {
+                views.addView(R.id.w_fx, RemoteViews(context.packageName, R.layout.widget_fx_moonglow)) // vầng sáng nhịp thở, nằm dưới trăng
                 val moon = RemoteViews(context.packageName, R.layout.widget_fx_moon)
                 moon.setImageViewResource(R.id.fx_moon, moonRes)
                 views.addView(R.id.w_fx, moon)
