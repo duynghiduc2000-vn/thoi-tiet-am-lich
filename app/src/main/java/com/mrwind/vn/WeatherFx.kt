@@ -18,7 +18,7 @@ object WeatherFx {
     private const val KEY_ENABLED = "enabled"
 
     fun isEnabled(context: Context): Boolean =
-        try { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true) } catch (_: Exception) { true }
+        try { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false) } catch (_: Exception) { false }
 
     fun setEnabled(context: Context, enabled: Boolean) {
         try { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply() } catch (_: Exception) {}
