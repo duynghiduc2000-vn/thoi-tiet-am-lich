@@ -4,11 +4,8 @@
      [Ô ngang dưới: thời tiết]
      Nền thẻ = liquid glass (bg_w_bento_card); các ô = kính nổi khối (bg_w_bento_tile) để khác với nền.
      Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_w_bento_card"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:background="@drawable/bg_w_bento_card" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="10dp">
 
@@ -275,3 +272,13 @@
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+
+    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_fx_clip"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no" />
+</FrameLayout>

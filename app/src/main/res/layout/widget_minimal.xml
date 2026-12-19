@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Kiểu "Tối giản": căn giữa, ít chi tiết. Id chung: w_root, w_weather_block, w_clock -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_w_card_dark"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:background="@drawable/bg_w_card_dark" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:gravity="center"
     android:orientation="vertical"
     android:paddingHorizontal="18dp"
@@ -63,3 +60,13 @@
         <TextView android:id="@+id/w_line_weather" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:text="30°  ·  Mây rải rác  ·  Nghị Đức" android:textColor="#9AA3B2" android:textSize="11dp" />
     </LinearLayout>
 </LinearLayout>
+
+    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_fx_clip"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no" />
+</FrameLayout>

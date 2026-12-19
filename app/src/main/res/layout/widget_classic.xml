@@ -4,11 +4,8 @@
      Vùng trái và vùng phải rộng BẰNG NHAU (cùng weight) nên cụm giữa (hai vạch vàng + cột cao/thấp/ẩm)
      luôn nằm đúng chính giữa widget, và thời tiết luôn nằm giữa khoảng "vạch vàng -> mép phải".
      Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép (không có thẻ View). -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_w_classic_card"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:background="@drawable/bg_w_classic_card" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -321,3 +318,13 @@
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+
+    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_fx_clip"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no" />
+</FrameLayout>

@@ -3,11 +3,8 @@
      Lớp phủ kính nhẹ (w_bg_sheen) nằm GIỮA số và chữ => số có cảm giác nằm dưới tấm kính nhưng vẫn nhìn rõ.
      Thông tin chính xếp chồng phía trên: vị trí / giờ / ngày dương / ngày âm / thời tiết.
      Id chung: w_root, w_weather_block, w_clock. Chỉ dùng loại view RemoteViews cho phép. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_w_lunar_bg_card"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:background="@drawable/bg_w_lunar_bg_card" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:padding="16dp">
 
     <!-- Watermark: số ngày âm, tự co giãn theo cỡ widget, dạt về bên phải -->
@@ -182,4 +179,14 @@
                 android:textSize="12dp" />
         </LinearLayout>
     </LinearLayout>
+</FrameLayout>
+
+    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_fx_clip"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no" />
 </FrameLayout>

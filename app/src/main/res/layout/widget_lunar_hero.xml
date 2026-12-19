@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- [v2 - không còn thẻ View, dùng FrameLayout] Kiểu "Âm lịch" (kính lỏng). Id chung: w_root, w_weather_block, w_clock.
      Bố cục dọc chia đều: [khoảng trống co giãn] - hàng chính - [khoảng trống co giãn] - viên thuốc 7 ngày (cách mép 12dp mỗi phía) -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_w_glass_soft"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:background="@drawable/bg_w_glass_soft" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingBottom="12dp">
 
@@ -197,3 +194,13 @@
             </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+
+    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_fx_clip"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no" />
+</FrameLayout>
