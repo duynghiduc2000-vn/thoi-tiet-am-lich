@@ -72,6 +72,8 @@ object BackupHelper {
         Spec("bg_music_volume_v2", Kind.FLOAT, 0.0, 1.0),
         Spec("widget_bg_mode", Kind.INT, 0.0, 4.0),
         Spec("accent_color", Kind.INT),
+        Spec("widget_own_color_on", Kind.BOOL),
+        Spec("widget_own_color", Kind.INT),
         Spec("show_seconds", Kind.BOOL),
         Spec("show_weather_effect", Kind.BOOL),
         Spec("show_lunar_date", Kind.BOOL),

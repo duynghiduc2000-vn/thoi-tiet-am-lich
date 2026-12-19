@@ -11,7 +11,7 @@ object ChimLacRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         applyWidgetBackground(context, views, WidgetStyle.CHIM_LAC, R.drawable.bg_w_glass_soft)
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         views.setInt(R.id.w_cl_bird, "setColorFilter", accent)
         views.setInt(R.id.w_cl_bird, "setImageAlpha", 115)
 

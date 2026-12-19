@@ -100,7 +100,7 @@ object QrCodeRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val style = WidgetStyle.QR_CODE
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, style, R.drawable.bg_w_bento_card)
 
         val transparent = WidgetBgPrefs.isTransparent(context, style)

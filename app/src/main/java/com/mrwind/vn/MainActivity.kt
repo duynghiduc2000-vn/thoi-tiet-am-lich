@@ -56,6 +56,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -11716,6 +11718,10 @@ fun ThoiTietAmLichApp() {
     }
 
     var accentColorInt by remember { mutableIntStateOf(AppPrefs.getAccentColor(context)) }
+    // "Màu riêng" của widget (chip cạnh chữ XEM TRƯỚC WIDGET)
+    var widgetOwnOn by remember { mutableStateOf(AppPrefs.isWidgetOwnColorOn(context)) }
+    var widgetOwnColor by remember { mutableIntStateOf(AppPrefs.getWidgetOwnColor(context)) }
+    var showWidgetOwnPicker by remember { mutableStateOf(false) }
     var pendingBatteryWarningTarget by remember { mutableStateOf<BatteryWarningTarget?>(null) }
     var selectedWidgetStyleName by rememberSaveable { mutableStateOf(WidgetStyles.getLastPinned(context).name) }
     // Lựa chọn Nền / Trong suốt của từng kiểu widget cố định (Tối giản, Âm lịch...)
@@ -14241,6 +14247,52 @@ fun ThoiTietAmLichApp() {
                         } else {
                             item(key = "home_widget_preview") {
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                                if (showWidgetOwnPicker) {
+                                    AlertDialog(
+                                        onDismissRequest = { showWidgetOwnPicker = false },
+                                        confirmButton = {
+                                            TextButton(onClick = { showWidgetOwnPicker = false }) { Text("Đóng") }
+                                        },
+                                        title = { Text("Màu riêng cho widget", fontWeight = FontWeight.Bold) },
+                                        text = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Text(
+                                                    "Chọn màu để áp dụng cho mọi widget. Ấn lại chip Màu riêng để về màu chủ đề.",
+                                                    fontSize = 12.sp
+                                                )
+                                                ACCENT_OPTIONS.chunked(5).forEach { rowOpts ->
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        rowOpts.forEach { opt ->
+                                                            val sel = widgetOwnOn && opt.colorInt == widgetOwnColor
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(38.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(Color(opt.colorInt))
+                                                                    .border(
+                                                                        if (sel) 3.dp else 1.5.dp,
+                                                                        if (sel) palette.textPrimary else Color.White.copy(alpha = 0.45f),
+                                                                        CircleShape
+                                                                    )
+                                                                    .clickable {
+                                                                        widgetOwnColor = opt.colorInt
+                                                                        widgetOwnOn = true
+                                                                        AppPrefs.setWidgetOwnColor(context, opt.colorInt)
+                                                                        AppPrefs.setWidgetOwnColorOn(context, true)
+                                                                        WidgetHub.updateAllWidgets(context)
+                                                                        showWidgetOwnPicker = false
+                                                                    }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
                                     val previewFrameShape = RoundedCornerShape(34.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
 
@@ -14268,6 +14320,50 @@ fun ThoiTietAmLichApp() {
                                                     color = palette.textSecondary,
                                                     fontWeight = FontWeight.Bold
                                                 )
+
+                                                // Chip "Màu riêng": đang tắt -> ấn để chọn màu; đang bật -> ấn để về lại màu chủ đề; ấn giữ để chọn màu khác
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (widgetOwnOn) Color(widgetOwnColor).copy(alpha = 0.22f)
+                                                            else palette.textSecondary.copy(alpha = 0.12f)
+                                                        )
+                                                        .border(
+                                                            1.dp,
+                                                            if (widgetOwnOn) Color(widgetOwnColor) else palette.textSecondary.copy(alpha = 0.35f),
+                                                            RoundedCornerShape(50)
+                                                        )
+                                                        .combinedClickable(
+                                                            onClick = {
+                                                                if (widgetOwnOn) {
+                                                                    widgetOwnOn = false
+                                                                    AppPrefs.setWidgetOwnColorOn(context, false)
+                                                                    WidgetHub.updateAllWidgets(context)
+                                                                } else {
+                                                                    showWidgetOwnPicker = true
+                                                                }
+                                                            },
+                                                            onLongClick = { showWidgetOwnPicker = true }
+                                                        )
+                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(if (widgetOwnOn) widgetOwnColor else accentColorInt))
+                                                            .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+                                                    )
+                                                    Text(
+                                                        "Màu riêng",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (widgetOwnOn) Color(widgetOwnColor) else palette.textPrimary,
+                                                        modifier = Modifier.padding(start = 6.dp)
+                                                    )
+                                                }
                                             }
 
                                             WidgetStyleChips(
@@ -14284,7 +14380,7 @@ fun ThoiTietAmLichApp() {
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
-                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true) {
+                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true, widgetOwnOn, widgetOwnColor) {
                                                 WidgetStyleRemotePreview(
                                                     style = pStyle,
                                                     transparent = fixedBgTransparent[pStyle] == true,

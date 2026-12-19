@@ -56,6 +56,6 @@ object Quote4x1Renderer : StyleRenderer {
         val mm = d.monthNum.padStart(2, '0')
         views.setTextViewText(R.id.w_q4_date, "${d.weekdayFull} · $dd/$mm · ${d.lunarDay}/${d.lunarMonth} ÂL")
         // Dòng ngày: màu chủ đề; khi bật "Chữ tối" (nền sáng) thì dùng chữ tối cho dễ đọc
-        views.setTextColor(R.id.w_q4_date, if (dark) DARK_SECONDARY else AppPrefs.getAccentColor(context))
+        views.setTextColor(R.id.w_q4_date, if (dark) DARK_SECONDARY else AppPrefs.getWidgetAccentColor(context))
     }
 }

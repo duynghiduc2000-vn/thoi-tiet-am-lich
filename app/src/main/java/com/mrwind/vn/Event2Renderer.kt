@@ -67,7 +67,7 @@ object Event2Renderer : StyleRenderer {
         val dark = WidgetBgPrefs.isToneTouched(context, WidgetStyle.EVENT2) &&
             WidgetBgPrefs.isTransparent(context, WidgetStyle.EVENT2) &&
             WidgetBgPrefs.isDarkText(context, WidgetStyle.EVENT2)
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         val primary = if (dark) DARK_PRIMARY else LIGHT_PRIMARY
         val secondary = DARK_SECONDARY
 

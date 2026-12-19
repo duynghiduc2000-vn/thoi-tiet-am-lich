@@ -183,7 +183,7 @@ object TrongDong2Renderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.TRONG_DONG2, R.drawable.bg_w_vietnam2_card)
 
         // Chữ Sáng / Tối: chỉ tối khi người dùng đã bật công tắc và đang Trong suốt (đặt rõ cả hai chiều vì launcher giữ view cũ)

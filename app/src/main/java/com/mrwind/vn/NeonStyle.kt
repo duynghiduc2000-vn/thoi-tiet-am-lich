@@ -139,7 +139,7 @@ object NeonRenderer : StyleRenderer {
 
         // Hàng trên: vị trí (ghim + tên, KHÔNG chip, màu chủ đề app) | tiết khí (trong chip kính loang màu chủ đề).
         // Đặt màu rõ ràng vì applyTextTone() có thể đã tô màu các id dùng chung.
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         views.setTextViewText(R.id.w_loc, d.location)
         views.setTextColor(R.id.w_loc, accent)
         views.setInt(R.id.w_neon_pin, "setColorFilter", accent)

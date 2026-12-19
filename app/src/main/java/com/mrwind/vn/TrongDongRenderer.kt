@@ -96,7 +96,7 @@ object TrongDongRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.TRONG_DONG, R.drawable.bg_w_vietnam2_card)
 
         val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.TRONG_DONG)

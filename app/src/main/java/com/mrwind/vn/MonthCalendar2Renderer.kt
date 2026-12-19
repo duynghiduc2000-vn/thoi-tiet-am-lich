@@ -82,7 +82,7 @@ object MonthCalendar2Renderer : StyleRenderer {
     )
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         val style = WidgetStyle.MONTH_CAL2
         applyWidgetBackground(context, views, style, R.drawable.bg_w_calpage2_card)
 

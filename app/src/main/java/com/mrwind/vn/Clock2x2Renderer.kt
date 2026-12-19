@@ -15,7 +15,7 @@ object Clock2x2Renderer : StyleRenderer {
     private const val GREY = 0xFFC3C7D1.toInt()
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.CLOCK_2X2, R.drawable.bg_w_glass_soft)
 
         val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.CLOCK_2X2)

@@ -72,7 +72,7 @@ object HtcFlipRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val style = WidgetStyle.HTC_FLIP
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
 
         // Nền / Trong suốt chỉ áp dụng cho TẤM KÍNH phía dưới (nền duy nhất của widget). Đặt rõ cả hai chiều vì launcher giữ view cũ.
         if (WidgetBgPrefs.isTransparent(context, style)) {

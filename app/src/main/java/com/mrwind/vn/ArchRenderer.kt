@@ -55,7 +55,7 @@ object ArchRenderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val accent = AppPrefs.getAccentColor(context)
+        val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.ARCH, R.drawable.bg_w_glass_soft)
 
         val transparent = WidgetBgPrefs.isTransparent(context, WidgetStyle.ARCH)
