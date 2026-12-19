@@ -3,8 +3,6 @@ package com.mrwind.vn
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
-import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -28,7 +26,7 @@ object Vietnam4Renderer : StyleRenderer {
     private val rainIds = listOf(R.id.w_v4_rain_1, R.id.w_v4_rain_2, R.id.w_v4_rain_3, R.id.w_v4_rain_4, R.id.w_v4_rain_5, R.id.w_v4_rain_6, R.id.w_v4_rain_7)
 
     /** Chiều cao widget (dp): dưới COMPACT = ~4x2 (bản thu gọn), dưới MEDIUM = ~4x3 (bỏ % mưa + câu châm ngôn), còn lại = 4x4 đầy đủ. */
-    private const val COMPACT_BELOW_DP = 240
+    private const val COMPACT_BELOW_DP = 250
     private const val MEDIUM_BELOW_DP = 325
     /** Bề ngang (dp) dưới mức này = ~2x2 => chỉ còn bản đồ. */
     private const val MAP_ONLY_BELOW_DP = 200
@@ -51,28 +49,6 @@ object Vietnam4Renderer : StyleRenderer {
     /** RemoteViews đúng cỡ của một widget đang đặt trên màn hình (4x4 đầy đủ / 4x3 vừa / 4x2 thu gọn / 2x2 chỉ bản đồ). */
     fun buildFor(context: Context, manager: AppWidgetManager, id: Int): RemoteViews =
         build(context, layoutFor(context, manager, id))
-
-    /**
-     * Android 12+: gửi cùng lúc cả 4 bố cục kèm cỡ tối thiểu của từng bố cục (RemoteViews theo kích thước).
-     * Launcher tự chọn bản vừa với cỡ thật đang hiển thị nên không phụ thuộc vào số đo mà launcher báo qua
-     * getAppWidgetOptions (một số launcher như Nubia báo sai, khiến bản thu gọn không bao giờ được chọn).
-     * Android thấp hơn 12: dùng cách cũ (buildFor).
-     */
-    fun buildResponsive(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return buildFor(context, manager, id)
-        return try {
-            RemoteViews(
-                mapOf(
-                    SizeF(1f, 1f) to build(context, R.layout.widget_vietnam4_map),
-                    SizeF(MAP_ONLY_BELOW_DP.toFloat(), 1f) to build(context, R.layout.widget_vietnam4_compact),
-                    SizeF(MAP_ONLY_BELOW_DP.toFloat(), COMPACT_BELOW_DP.toFloat()) to build(context, R.layout.widget_vietnam4_medium),
-                    SizeF(MAP_ONLY_BELOW_DP.toFloat(), MEDIUM_BELOW_DP.toFloat()) to build(context, layoutRes)
-                )
-            )
-        } catch (_: Exception) {
-            buildFor(context, manager, id)
-        }
-    }
 
     private const val CREAM = 0xFFFFF6EA.toInt()
     private const val GREY = 0xFFC3C7D1.toInt()

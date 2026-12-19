@@ -11720,6 +11720,8 @@ fun ThoiTietAmLichApp() {
     var accentColorInt by remember { mutableIntStateOf(AppPrefs.getAccentColor(context)) }
     // "Màu riêng" của widget (chip cạnh chữ XEM TRƯỚC WIDGET)
     var widgetOwnOn by remember { mutableStateOf(AppPrefs.isWidgetOwnColorOn(context)) }
+    // Nút "Fx": bật / tắt hiệu ứng thời tiết động trên widget (xem WeatherFx)
+    var weatherFxOn by remember { mutableStateOf(WeatherFx.isEnabled(context)) }
     var widgetOwnColor by remember { mutableIntStateOf(AppPrefs.getWidgetOwnColor(context)) }
     var showWidgetOwnPicker by remember { mutableStateOf(false) }
     var pendingBatteryWarningTarget by remember { mutableStateOf<BatteryWarningTarget?>(null) }
@@ -14313,11 +14315,46 @@ fun ThoiTietAmLichApp() {
                                             ) {
                                                 Text(
                                                     "XEM TRƯỚC WIDGET",
-                                                    fontSize = 11.sp,
-                                                    letterSpacing = 0.8.sp,
+                                                    fontSize = 9.sp,
+                                                    letterSpacing = 0.3.sp,
+                                                    maxLines = 1,
                                                     color = palette.textSecondary,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f)
                                                 )
+
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                // Chip "Fx": bật / tắt hiệu ứng thời tiết động (mưa, nắng, mây...) trên widget
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (weatherFxOn) accentCompose.copy(alpha = 0.22f)
+                                                            else palette.textSecondary.copy(alpha = 0.12f)
+                                                        )
+                                                        .border(
+                                                            1.dp,
+                                                            if (weatherFxOn) accentCompose else palette.textSecondary.copy(alpha = 0.35f),
+                                                            RoundedCornerShape(50)
+                                                        )
+                                                        .clickable {
+                                                            weatherFxOn = !weatherFxOn
+                                                            WeatherFx.setEnabled(context, weatherFxOn)
+                                                            WidgetHub.updateAllWidgets(context)
+                                                        }
+                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(
+                                                        "Fx",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (weatherFxOn) accentCompose else palette.textSecondary
+                                                    )
+                                                }
 
                                                 // Chip "Màu riêng": đang tắt -> ấn để chọn màu; đang bật -> ấn để về lại màu chủ đề; ấn giữ để chọn màu khác
                                                 Row(
@@ -14362,6 +14399,7 @@ fun ThoiTietAmLichApp() {
                                                         modifier = Modifier.padding(start = 6.dp)
                                                     )
                                                 }
+                                                }
                                             }
 
                                             WidgetStyleChips(
@@ -14378,7 +14416,7 @@ fun ThoiTietAmLichApp() {
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
-                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true, widgetOwnOn, widgetOwnColor) {
+                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true, widgetOwnOn, widgetOwnColor, weatherFxOn) {
                                                 WidgetStyleRemotePreview(
                                                     style = pStyle,
                                                     transparent = fixedBgTransparent[pStyle] == true,
