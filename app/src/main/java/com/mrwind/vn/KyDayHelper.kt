@@ -153,7 +153,7 @@ object KyDayHelper {
         val text = notificationText(info)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
-            .setContentTitle("Nhắc ngày kỵ")
+            .setContentTitle("Ngày kỵ")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -173,7 +173,7 @@ object KyDayHelper {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Nhắc ngày kỵ",
+                "Ngày kỵ",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Mỗi sáng, báo nếu hôm nay hoặc ngày mai là ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật)"
