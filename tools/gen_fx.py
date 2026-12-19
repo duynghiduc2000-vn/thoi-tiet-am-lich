@@ -110,7 +110,7 @@ def drifting(effect, n, interval, items, shape, seed):
 def cloud_shape(cx, cy, s):
     parts = [(0, 0, 26), (30, -10, 22), (-30, -6, 19), (8, -22, 22), (-12, 8, 20), (34, 8, 16)]
     return ' '.join(circle(cx + dx * s, cy + dy * s, r * s) for dx, dy, r in parts)
-drifting('cloud', 24, 160, [
+drifting('cloud', 72, 200, [
     dict(pos=[(40, 70, 1.0), (250, 130, 0.8), (150, 300, 0.9)], mult=1, dir=1, color='FFFFFF', alpha=0.12),
     dict(pos=[(300, 40, 1.5), (90, 200, 1.7), (320, 270, 1.4)], mult=2, dir=1, color='FFFFFF', alpha=0.16)], cloud_shape, 31)
 def fog_shape(cx, cy, s):
@@ -158,4 +158,40 @@ def stars():
         write('fx_stars_%d' % k, body)
     layout('stars', n, 300)
 stars()
+
+# ---------------- trăng theo ngày âm (ban đêm, trời quang / ít mây) ----------------
+# fx_moon_D (D = ngày âm 1..30): ngày 1 = trăng non (chỉ còn vầng mờ), ngày 15 = trăng tròn,
+# nửa đầu tháng phần sáng nằm bên phải (trăng lớn dần), nửa sau nằm bên trái (trăng khuyết dần).
+def moon():
+    cx, cy, R = 300.0, 100.0, 24.0
+    for d in range(1, 31):
+        p = (d - 0.5) / 29.53   # tuổi trăng lúc tối của ngày âm d
+        th = 2 * math.pi * p
+        c = math.cos(th)
+        waxing = p < 0.5
+        body = ('  <path android:pathData=\"%s\">\n    <aapt:attr name=\"android:fillColor\">\n'
+                '      <gradient android:type=\"radial\" android:centerX=\"%s\" android:centerY=\"%s\" android:gradientRadius=\"70\">\n'
+                '        <item android:offset=\"0\" android:color=\"#38FFF1CF\" />\n'
+                '        <item android:offset=\"1\" android:color=\"#00FFF1CF\" />\n'
+                '      </gradient>\n    </aapt:attr>\n  </path>\n') % (circle(cx, cy, 70), f(cx), f(cy))
+        body += fill_path(circle(cx, cy, R), 'FFFFFF', 0.12)
+        rx = max(abs(c) * R, 0.01)
+        if not (c > 0 and rx > R - 0.4):  # trăng non gần như không còn phần sáng
+            outer = 1 if waxing else 0
+            crescent = c > 0
+            term = (0 if crescent else 1) if waxing else (1 if crescent else 0)
+            pd = 'M%s,%s A%s,%s 0 0,%d %s,%s A%s,%s 0 0,%d %s,%s Z' % (
+                f(cx), f(cy - R), f(R), f(R), outer, f(cx), f(cy + R), f(rx), f(R), term, f(cx), f(cy - R))
+            body += fill_path(pd, 'FFF4D6', 0.95)
+        write('fx_moon_%d' % d, body)
+    lay = ('<?xml version=\"1.0\" encoding=\"utf-8\"?>\n'
+           '<!-- Trăng theo ngày âm: WeatherFx.attach() đặt hình fx_moon_N bằng setImageViewResource. -->\n'
+           '<ImageView xmlns:android=\"http://schemas.android.com/apk/res/android\"\n'
+           '    android:id=\"@+id/fx_moon\"\n'
+           '    android:layout_width=\"match_parent\" android:layout_height=\"match_parent\"\n'
+           '    android:scaleType=\"centerCrop\" android:src=\"@drawable/fx_moon_15\"\n'
+           '    android:importantForAccessibility=\"no\" />\n')
+    with open(os.path.join(LAY, 'widget_fx_moon.xml'), 'w', encoding='utf-8') as fh:
+        fh.write(lay)
+moon()
 print('ok')
