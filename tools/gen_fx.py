@@ -169,11 +169,7 @@ def moon():
         th = 2 * math.pi * p
         c = math.cos(th)
         waxing = p < 0.5
-        body = ('  <path android:pathData=\"%s\">\n    <aapt:attr name=\"android:fillColor\">\n'
-                '      <gradient android:type=\"radial\" android:centerX=\"%s\" android:centerY=\"%s\" android:gradientRadius=\"70\">\n'
-                '        <item android:offset=\"0\" android:color=\"#38FFF1CF\" />\n'
-                '        <item android:offset=\"1\" android:color=\"#00FFF1CF\" />\n'
-                '      </gradient>\n    </aapt:attr>\n  </path>\n') % (circle(cx, cy, 70), f(cx), f(cy))
+        body = ''
         body += fill_path(circle(cx, cy, R), 'FFFFFF', 0.12)
         rx = max(abs(c) * R, 0.01)
         if not (c > 0 and rx > R - 0.4):  # trăng non gần như không còn phần sáng
@@ -194,4 +190,20 @@ def moon():
     with open(os.path.join(LAY, 'widget_fx_moon.xml'), 'w', encoding='utf-8') as fh:
         fh.write(lay)
 moon()
+
+# ---------------- vầng sáng trăng (nằm dưới hình trăng, sáng lên rồi dịu xuống) ----------------
+def moonglow():
+    n = 12; cx, cy = 300.0, 100.0
+    for k in range(n):
+        pulse = 0.5 + 0.5 * math.sin(2 * math.pi * k / n)
+        body = ''
+        for (r, a) in ((115.0, 0.05 + 0.05 * pulse), (62.0, 0.15 + 0.13 * pulse)):
+            body += ('  <path android:pathData=\"%s\">\n    <aapt:attr name=\"android:fillColor\">\n'
+                     '      <gradient android:type=\"radial\" android:centerX=\"%s\" android:centerY=\"%s\" android:gradientRadius=\"%s\">\n'
+                     '        <item android:offset=\"0\" android:color=\"#%sFFF1CF\" />\n'
+                     '        <item android:offset=\"1\" android:color=\"#00FFF1CF\" />\n'
+                     '      </gradient>\n    </aapt:attr>\n  </path>\n') % (circle(cx, cy, r), f(cx), f(cy), f(r), hexa(a))
+        write('fx_moonglow_%d' % k, body)
+    layout('moonglow', n, 250)
+moonglow()
 print('ok')
