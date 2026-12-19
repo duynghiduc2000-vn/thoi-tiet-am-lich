@@ -64,6 +64,13 @@ enum class WidgetStyle(
     LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),
     DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76);
 
+    /**
+     * Kiểu có hỗ trợ hiệu ứng thời tiết Fx hay không. Kiểu không hỗ trợ thì nút "Fx" trong app tự ẩn
+     * và renderer không gắn hiệu ứng. Muốn thêm / bớt kiểu: sửa danh sách bên dưới.
+     */
+    val supportsFx: Boolean
+        get() = this !in FX_UNSUPPORTED
+
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
         get() = when (this) {
@@ -108,6 +115,17 @@ enum class WidgetStyle(
             LOCATION_2X1 -> Location2x1Renderer
             DATE_2X1 -> Date2x1Renderer
         }
+
+    private companion object {
+        /** Các kiểu KHÔNG có Fx: HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, Giáng sinh 2, Rừng thông, các widget 4x1 / 2x1 / Clock 2x2, Mã QR (Fx che mã khó quét). */
+        val FX_UNSUPPORTED = setOf(
+            WidgetStyle.HTC_FLIP, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.ARCH,
+            WidgetStyle.PAINTING, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.PINE,
+            WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1,
+            WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.CLOCK_2X2,
+            WidgetStyle.QR_CODE
+        )
+    }
 }
 
 object WidgetStyles {
@@ -164,7 +182,7 @@ object WidgetStyles {
             if (ids.isEmpty()) continue
             // Việt Nam 4: mỗi widget một cỡ (4x4 / 4x3 / 4x2) nên vẽ riêng từng cái
             if (style == WidgetStyle.VIETNAM4) {
-                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildResponsive(context, manager, id))
+                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
                 continue
             }
             // Lịch xé cũng vậy (4x3 / 4x2 / 2x2)
@@ -254,13 +272,13 @@ class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildResponsive(context, manager, id))
+        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     /** Người dùng kéo đổi cỡ => dựng lại đúng layout (4x4 / 4x3 / 4x2). */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildResponsive(context, manager, appWidgetId))
+        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
     }
 
     override fun onReceive(context: Context, intent: Intent) {

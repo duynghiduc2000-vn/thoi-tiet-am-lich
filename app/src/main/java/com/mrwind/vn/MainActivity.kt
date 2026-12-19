@@ -11720,6 +11720,8 @@ fun ThoiTietAmLichApp() {
     var accentColorInt by remember { mutableIntStateOf(AppPrefs.getAccentColor(context)) }
     // "Màu riêng" của widget (chip cạnh chữ XEM TRƯỚC WIDGET)
     var widgetOwnOn by remember { mutableStateOf(AppPrefs.isWidgetOwnColorOn(context)) }
+    // Nút "Fx": bật / tắt hiệu ứng thời tiết động trên widget (xem WeatherFx)
+    var weatherFxOn by remember { mutableStateOf(WeatherFx.isEnabled(context)) }
     var widgetOwnColor by remember { mutableIntStateOf(AppPrefs.getWidgetOwnColor(context)) }
     var showWidgetOwnPicker by remember { mutableStateOf(false) }
     var pendingBatteryWarningTarget by remember { mutableStateOf<BatteryWarningTarget?>(null) }
@@ -14246,21 +14248,31 @@ fun ThoiTietAmLichApp() {
                             item(key = "home_widget_preview") {
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                 if (showWidgetOwnPicker) {
-                                    AlertDialog(
-                                        onDismissRequest = { showWidgetOwnPicker = false },
-                                        confirmButton = {
-                                            TextButton(onClick = { showWidgetOwnPicker = false }) { Text("Đóng") }
-                                        },
-                                        title = { Text("Màu riêng cho widget", fontWeight = FontWeight.Bold) },
-                                        text = {
+                                    // Pop-up kính (cùng kiểu các pop-up khác của app)
+                                    LiquidGlassDialog(
+                                        palette = palette,
+                                        onDismissRequest = { showWidgetOwnPicker = false }
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp)
+                                        ) {
+                                            Text(
+                                                "Màu riêng cho widget",
+                                                color = palette.popupTextPrimary,
+                                                style = MaterialTheme.typography.titleLarge,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(
+                                                "Chọn màu để áp dụng riêng cho mọi widget (những thành phần dùng màu chủ đề mới có thể đổi). Ấn lần nữa để về màu chủ đề.",
+                                                color = palette.popupTextSecondary,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Spacer(Modifier.height(16.dp))
                                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text(
-                                                    "Chọn màu để áp dụng cho mọi widget. Ấn lại chip Màu riêng để về màu chủ đề.",
-                                                    fontSize = 12.sp
-                                                )
                                                 ACCENT_OPTIONS.chunked(5).forEach { rowOpts ->
                                                     Row(
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                         modifier = Modifier.fillMaxWidth()
                                                     ) {
                                                         rowOpts.forEach { opt ->
@@ -14272,7 +14284,7 @@ fun ThoiTietAmLichApp() {
                                                                     .background(Color(opt.colorInt))
                                                                     .border(
                                                                         if (sel) 3.dp else 1.5.dp,
-                                                                        if (sel) palette.textPrimary else Color.White.copy(alpha = 0.45f),
+                                                                        if (sel) palette.popupTextPrimary else Color.White.copy(alpha = 0.45f),
                                                                         CircleShape
                                                                     )
                                                                     .clickable {
@@ -14288,8 +14300,17 @@ fun ThoiTietAmLichApp() {
                                                     }
                                                 }
                                             }
+                                            Spacer(Modifier.height(20.dp))
+                                            GlassPopupButton(
+                                                text = "Đóng",
+                                                onClick = { showWidgetOwnPicker = false },
+                                                palette = palette,
+                                                accent = accentCompose,
+                                                filled = false,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                                     val previewFrameShape = RoundedCornerShape(34.dp)
                                     val previewWidgetShape = RoundedCornerShape(28.dp)
@@ -14313,11 +14334,62 @@ fun ThoiTietAmLichApp() {
                                             ) {
                                                 Text(
                                                     "XEM TRƯỚC WIDGET",
-                                                    fontSize = 11.sp,
-                                                    letterSpacing = 0.8.sp,
+                                                    fontSize = 9.sp,
+                                                    letterSpacing = 0.3.sp,
+                                                    maxLines = 1,
                                                     color = palette.textSecondary,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f)
                                                 )
+
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                // Kiểu không hỗ trợ Fx (HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, 4x1...) thì ẩn nút Fx
+                                                if (widgetStyle.supportsFx) {
+                                                // Chip "Fx": bật / tắt hiệu ứng thời tiết động (mưa, nắng, mây...) trên widget
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (weatherFxOn) accentCompose.copy(alpha = 0.22f)
+                                                            else palette.textSecondary.copy(alpha = 0.12f)
+                                                        )
+                                                        .border(
+                                                            1.dp,
+                                                            if (weatherFxOn) accentCompose else palette.textSecondary.copy(alpha = 0.35f),
+                                                            RoundedCornerShape(50)
+                                                        )
+                                                        .clickable {
+                                                            weatherFxOn = !weatherFxOn
+                                                            WeatherFx.setEnabled(context, weatherFxOn)
+                                                            WidgetHub.updateAllWidgets(context)
+                                                        }
+                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    // Chấm trạng thái: đặc = đang bật, rỗng = đang tắt (cùng kiểu chip "Màu riêng")
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(if (weatherFxOn) accentCompose else Color.Transparent)
+                                                            .border(
+                                                                1.dp,
+                                                                if (weatherFxOn) Color.White.copy(alpha = 0.6f) else palette.textSecondary.copy(alpha = 0.6f),
+                                                                CircleShape
+                                                            )
+                                                    )
+                                                    Text(
+                                                        "Fx",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (weatherFxOn) accentCompose else palette.textSecondary,
+                                                        modifier = Modifier.padding(start = 6.dp)
+                                                    )
+                                                }
+                                                }
 
                                                 // Chip "Màu riêng": đang tắt -> ấn để chọn màu; đang bật -> ấn để về lại màu chủ đề; ấn giữ để chọn màu khác
                                                 Row(
@@ -14362,6 +14434,7 @@ fun ThoiTietAmLichApp() {
                                                         modifier = Modifier.padding(start = 6.dp)
                                                     )
                                                 }
+                                                }
                                             }
 
                                             WidgetStyleChips(
@@ -14378,7 +14451,7 @@ fun ThoiTietAmLichApp() {
                                                 onSelect = { selectedWidgetStyleName = it.name },
                                                 contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
-                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true, widgetOwnOn, widgetOwnColor) {
+                                                key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true, widgetOwnOn, widgetOwnColor, weatherFxOn) {
                                                 WidgetStyleRemotePreview(
                                                     style = pStyle,
                                                     transparent = fixedBgTransparent[pStyle] == true,

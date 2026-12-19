@@ -2,11 +2,8 @@
 <!-- Kiểu "Lịch xé" bản 3x2 (bề ngang 200-300dp): chỉ gồm tờ lịch bên trái + địa điểm và giờ bên phải.
      Dùng chung id với widget_calendar2.xml nên CalendarPage2Renderer.bind() đổ dữ liệu như cũ (id không có thì tự bị bỏ qua).
      CalendarPage2Widget chọn bản này khi bề ngang nằm trong khoảng 200dp - 300dp. Giờ cỡ 38dp để không bị xuống dòng. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_w_calpage2_card"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:background="@drawable/bg_w_calpage2_card" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:padding="12dp">
 
     <LinearLayout
@@ -191,4 +188,14 @@
                 </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+</FrameLayout>
+
+    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_fx_clip"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no" />
 </FrameLayout>

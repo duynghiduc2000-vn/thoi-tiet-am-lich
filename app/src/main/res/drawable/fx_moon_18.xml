@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Khung hình hiệu ứng thời tiết (tạo tự động bởi gen_fx.py) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp" android:height="360dp"
+    android:viewportWidth="360" android:viewportHeight="360">
+  <path android:pathData="M276,100 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 z" android:fillColor="#1FFFFFFF" />
+  <path android:pathData="M300,76 A24,24 0 0,0 300,124 A20,24 0 0,0 300,76 Z" android:fillColor="#F2FFF4D6" />
+</vector>

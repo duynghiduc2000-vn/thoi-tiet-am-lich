@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Khung hình hiệu ứng thời tiết (tạo tự động bởi gen_fx.py) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="360dp" android:height="360dp"
+    android:viewportWidth="360" android:viewportHeight="360">
+  <path android:pathData="M110,110 a190,190 0 1,0 380,0 a190,190 0 1,0 -380,0 z">
+    <aapt:attr name="android:fillColor">
+      <gradient android:type="radial" android:centerX="300" android:centerY="110" android:gradientRadius="190">
+        <item android:offset="0" android:color="#55FFD27A" />
+        <item android:offset="1" android:color="#00FFD27A" />
+      </gradient>
+    </aapt:attr>
+  </path>
+  <group android:pivotX="300" android:pivotY="110" android:rotation="27.5">
+    <path android:pathData="M300,110 L817.6,60.2 L817.6,159.8 z M300,110 L773.2,325.6 L723.3,412 z M300,110 L602,533.3 L515.6,583.2 z M300,110 L349.8,627.6 L250.2,627.6 z M300,110 L84.4,583.2 L-2,533.3 z M300,110 L-123.3,412 L-173.2,325.6 z M300,110 L-217.6,159.8 L-217.6,60.2 z M300,110 L-173.2,-105.6 L-123.3,-192 z M300,110 L-2,-313.3 L84.4,-363.2 z M300,110 L250.2,-407.6 L349.8,-407.6 z M300,110 L515.6,-363.2 L602,-313.3 z M300,110 L723.3,-192 L773.2,-105.6 z" android:fillColor="#0FFFE9A8" />
+  </group>
+</vector>

@@ -2,11 +2,8 @@
 <!-- Kiểu "Đồng hồ 2" (kính nhẹ), khung 4x3. Id chung: w_root, w_weather_block (thẻ thời tiết), w_clock (khối giờ).
      Bố cục dọc: [câu tục ngữ 4 chữ, căn giữa] - hàng chính - [khoảng trống nhỏ] - hàng 7 ngày.
      Font giờ: serif đậm (giống widget Đồng hồ). Hai dòng ngày nằm trong một khung kính. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/w_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_w_glass_soft"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:background="@drawable/bg_w_glass_soft" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingBottom="10dp"
     android:paddingTop="6dp">
@@ -280,3 +277,13 @@
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+
+    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
+    <FrameLayout
+        android:id="@+id/w_fx"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_w_fx_clip"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no" />
+</FrameLayout>
