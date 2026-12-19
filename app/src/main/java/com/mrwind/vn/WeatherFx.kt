@@ -3,6 +3,7 @@ package com.mrwind.vn
 import android.content.Context
 import android.os.PowerManager
 import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
 import java.util.TimeZone
 
@@ -47,7 +48,37 @@ object WeatherFx {
         } catch (_: Exception) {}
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { return }
         val hour = java.util.Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh")).get(java.util.Calendar.HOUR_OF_DAY)
-        val layout = layoutFor(code, hour in 6..17) ?: return
+        val isDay = hour in 6..17
+        // Ban đêm trời quang / ít mây (mã 0, 1, 2): sao + trăng theo ngày âm nằm dưới, mây (mã 2) phủ lên trên.
+        // Nhiều mây (mã 3) thì chỉ có mây.
+        if (!isDay && code in 0..2) {
+            views.addView(R.id.w_fx, RemoteViews(context.packageName, R.layout.widget_fx_stars))
+            val moonRes = moonDrawableForToday()
+            if (moonRes != null) {
+                val moon = RemoteViews(context.packageName, R.layout.widget_fx_moon)
+                moon.setImageViewResource(R.id.fx_moon, moonRes)
+                views.addView(R.id.w_fx, moon)
+            }
+            if (code == 2) views.addView(R.id.w_fx, RemoteViews(context.packageName, R.layout.widget_fx_cloud))
+            return
+        }
+        val layout = layoutFor(code, isDay) ?: return
         views.addView(R.id.w_fx, RemoteViews(context.packageName, layout))
     }
+
+    /** Hình trăng theo ngày âm hôm nay (1..30); lỗi thì trả null để widget vẫn chỉ có sao. */
+    @DrawableRes
+    private fun moonDrawableForToday(): Int? = try {
+        val day = LunarCalendar.todayLunar().day.coerceIn(1, 30)
+        MOON_BY_LUNAR_DAY[day - 1]
+    } catch (_: Exception) { null }
+
+    private val MOON_BY_LUNAR_DAY = intArrayOf(
+        R.drawable.fx_moon_1, R.drawable.fx_moon_2, R.drawable.fx_moon_3, R.drawable.fx_moon_4, R.drawable.fx_moon_5,
+        R.drawable.fx_moon_6, R.drawable.fx_moon_7, R.drawable.fx_moon_8, R.drawable.fx_moon_9, R.drawable.fx_moon_10,
+        R.drawable.fx_moon_11, R.drawable.fx_moon_12, R.drawable.fx_moon_13, R.drawable.fx_moon_14, R.drawable.fx_moon_15,
+        R.drawable.fx_moon_16, R.drawable.fx_moon_17, R.drawable.fx_moon_18, R.drawable.fx_moon_19, R.drawable.fx_moon_20,
+        R.drawable.fx_moon_21, R.drawable.fx_moon_22, R.drawable.fx_moon_23, R.drawable.fx_moon_24, R.drawable.fx_moon_25,
+        R.drawable.fx_moon_26, R.drawable.fx_moon_27, R.drawable.fx_moon_28, R.drawable.fx_moon_29, R.drawable.fx_moon_30
+    )
 }
