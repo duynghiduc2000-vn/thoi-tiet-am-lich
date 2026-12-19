@@ -14327,6 +14327,8 @@ fun ThoiTietAmLichApp() {
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
+                                                // Kiểu không hỗ trợ Fx (HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, 4x1...) thì ẩn nút Fx
+                                                if (widgetStyle.supportsFx) {
                                                 // Chip "Fx": bật / tắt hiệu ứng thời tiết động (mưa, nắng, mây...) trên widget
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
@@ -14367,6 +14369,7 @@ fun ThoiTietAmLichApp() {
                                                         color = if (weatherFxOn) accentCompose else palette.textSecondary,
                                                         modifier = Modifier.padding(start = 6.dp)
                                                     )
+                                                }
                                                 }
 
                                                 // Chip "Màu riêng": đang tắt -> ấn để chọn màu; đang bật -> ấn để về lại màu chủ đề; ấn giữ để chọn màu khác

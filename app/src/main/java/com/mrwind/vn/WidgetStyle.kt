@@ -64,6 +64,13 @@ enum class WidgetStyle(
     LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),
     DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76);
 
+    /**
+     * Kiểu có hỗ trợ hiệu ứng thời tiết Fx hay không. Kiểu không hỗ trợ thì nút "Fx" trong app tự ẩn
+     * và renderer không gắn hiệu ứng. Muốn thêm / bớt kiểu: sửa danh sách bên dưới.
+     */
+    val supportsFx: Boolean
+        get() = this !in FX_UNSUPPORTED
+
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
         get() = when (this) {
@@ -108,6 +115,17 @@ enum class WidgetStyle(
             LOCATION_2X1 -> Location2x1Renderer
             DATE_2X1 -> Date2x1Renderer
         }
+
+    private companion object {
+        /** Các kiểu KHÔNG có Fx: HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, Giáng sinh 2, Rừng thông, các widget 4x1 / 2x1 / Clock 2x2, Mã QR (Fx che mã khó quét). */
+        val FX_UNSUPPORTED = setOf(
+            WidgetStyle.HTC_FLIP, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.ARCH,
+            WidgetStyle.PAINTING, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.PINE,
+            WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1,
+            WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.CLOCK_2X2,
+            WidgetStyle.QR_CODE
+        )
+    }
 }
 
 object WidgetStyles {
