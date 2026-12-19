@@ -109,10 +109,11 @@
                     android:textStyle="bold" />
 
                 <!-- Khoảng đệm co giãn: bị ép thì co lại, không để chip đè lên thời tiết -->
-                <View
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="1" />
+                    android:layout_weight="1"
+                    android:orientation="vertical" />
 
                 <!-- Thời tiết hiện tại: nằm cuối cột trái, chạm để cập nhật -->
                 <LinearLayout
