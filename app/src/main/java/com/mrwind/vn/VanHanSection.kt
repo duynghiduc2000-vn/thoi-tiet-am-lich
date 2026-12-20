@@ -6,6 +6,13 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +23,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -27,21 +36,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -201,8 +215,14 @@ private fun buildVanHanCardData(r: VanHanResult): VanHanCardData {
 //  Giao diện
 // ---------------------------------------------------------------------------------------------
 
-private val VAN_HAN_BAD = Color(0xFFE53935)
-private val VAN_HAN_GOOD = Color(0xFF43A047)
+private enum class VanHanStage { FORM, LOADING, RESULT }
+
+/** Xanh / đỏ đậm hơn ở chế độ sáng để chữ đọc rõ trên nền kính sáng. */
+private fun vanHanGood(palette: AdaptivePalette): Color =
+    if (palette.isDark) Color(0xFF4CAF50) else Color(0xFF2E7D32)
+
+private fun vanHanBad(palette: AdaptivePalette): Color =
+    if (palette.isDark) Color(0xFFEF5350) else Color(0xFFC62828)
 
 private fun vanHanTint(palette: AdaptivePalette, accent: Color): Color =
     if (palette.isMono) palette.textPrimary else palette.accentText(accent)
@@ -211,8 +231,8 @@ private fun vanHanBorder(palette: AdaptivePalette, accent: Color): Color =
     if (palette.isMono) Color.White.copy(alpha = 0.35f) else accent.copy(alpha = 0.35f)
 
 @Composable
-private fun VanHanBadge(text: String, bad: Boolean) {
-    val c = if (bad) VAN_HAN_BAD else VAN_HAN_GOOD
+private fun VanHanBadge(text: String, bad: Boolean, palette: AdaptivePalette) {
+    val c = if (bad) vanHanBad(palette) else vanHanGood(palette)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -221,6 +241,137 @@ private fun VanHanBadge(text: String, bad: Boolean) {
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(text, color = c, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** Màn chờ "Đang kiểm tra vận hạn": bùa xoay, các hạn được chốt dần từng dòng, kéo dài [durationMs]. */
+@Composable
+private fun VanHanLoadingPanel(
+    result: VanHanResult,
+    durationMs: Long,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onDone: () -> Unit
+) {
+    val tint = vanHanTint(palette, accentColor)
+    val infinite = rememberInfiniteTransition(label = "van_han_loading")
+    val spin by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
+        label = "van_han_spin"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "van_han_pulse"
+    )
+    var elapsed by remember { mutableStateOf(0L) }
+    val currentOnDone by rememberUpdatedState(onDone)
+    LaunchedEffect(durationMs) {
+        val start = System.currentTimeMillis()
+        while (true) {
+            val e = System.currentTimeMillis() - start
+            elapsed = e
+            if (e >= durationMs) break
+            delay(60)
+        }
+        currentOnDone()
+    }
+    val frame = (elapsed / 90L).toInt()
+    val frac = (elapsed.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    val message = when {
+        frac < 0.25f -> "Đang quy đổi tuổi mụ"
+        frac < 0.55f -> "Đang đối chiếu các hạn"
+        frac < 0.80f -> "Đang tìm năm gần nhất không phạm"
+        else -> "Đang tổng hợp kết quả"
+    }
+    val dots = ".".repeat((elapsed / 360L).toInt() % 3 + 1).padEnd(3, ' ')
+
+    // Mỗi hạn của mỗi người là một dòng, được chốt lần lượt theo tiến độ
+    val items = result.persons.flatMap { p ->
+        p.checks.map { c -> (if (result.persons.size > 1) "${p.role} • " else "") + c.name to c }
+    }
+    val rolling = listOf(
+        "Kim Lâu Thân", "Tam Địa Sát", "Dần, Mão, Thìn", "Ngũ Thọ Tử", "Kim Lâu Thê",
+        "Nhất Kiết", "Thân, Dậu, Tuất", "Tứ Tấn Tài", "Kim Lâu Tử", "Hợi, Tý, Sửu", "Nhì Nghi", "Tỵ, Ngọ, Mùi"
+    )
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 220.dp)
+            .padding(vertical = 8.dp)
+    ) {
+        Text(
+            "\uD83E\uDDFF",
+            fontSize = 40.sp,
+            modifier = Modifier
+                .graphicsLayer { scaleX = pulse; scaleY = pulse }
+                .rotate(spin)
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            items.forEachIndexed { i, (label, check) ->
+                val lockAt = 0.15f + 0.70f * (i + 1).toFloat() / items.size.toFloat()
+                val locked = frac >= lockAt
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassSurface(palette, accentColor, 12.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        label,
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    if (locked) {
+                        VanHanBadge(if (check.violated) "Phạm" else "Không phạm", check.violated, palette)
+                    } else {
+                        Text(
+                            rolling[(frame * 5 + i * 3) % rolling.size],
+                            color = tint.copy(alpha = 0.7f),
+                            fontSize = 12.5.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            message + dots,
+            color = palette.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.7f)
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.18f))
+                .border(0.5.dp, vanHanBorder(palette, accentColor), CircleShape)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(frac)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(tint)
+            )
+        }
     }
 }
 
@@ -236,6 +387,8 @@ internal fun VanHanSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tint = vanHanTint(palette, accentColor)
+    val colGood = vanHanGood(palette)
+    val colBad = vanHanBad(palette)
     val nowYear = remember { trueCalendar(AppTz.local()).get(Calendar.YEAR) }
 
     val saved = remember { AppPrefs.getVanHanInput(context) }
@@ -254,6 +407,8 @@ internal fun VanHanSection(
     }
     var targetText by remember { mutableStateOf(saved[4].ifBlank { nowYear.toString() }) }
     var result by remember { mutableStateOf<VanHanResult?>(null) }
+    var stage by remember { mutableStateOf(VanHanStage.FORM) }
+    var loadingMs by remember { mutableStateOf(3000L) }
     var formError by remember { mutableStateOf<String?>(null) }
     var isSavingCard by remember { mutableStateOf(false) }
 
@@ -340,12 +495,19 @@ internal fun VanHanSection(
         AppPrefs.saveVanHanInput(context, purposeIdx, ownerText, brideText, groomText, targetText)
         result = VanHanEngine.compute(purpose, people, target)
         formError = null
+        loadingMs = kotlin.random.Random.nextLong(2000L, 4001L)
+        stage = VanHanStage.LOADING
     }
 
-    val r = result
+    val effectiveStage = if (stage != VanHanStage.FORM && result == null) VanHanStage.FORM else stage
+    val r = if (effectiveStage == VanHanStage.RESULT) result else null
     CollapsibleSectionCard(
         title = "Kiểm tra Vận hạn",
-        badgeText = r?.let { "Năm ${it.year}: " + if (it.safe) "ổn" else "phạm ${it.violated}/${it.total}" } ?: "Chưa xem",
+        badgeText = when {
+            effectiveStage == VanHanStage.LOADING -> "Đang tính"
+            r != null -> "Năm ${r.year}: " + if (r.safe) "ổn" else "phạm ${r.violated}/${r.total}"
+            else -> "Chưa xem"
+        },
         accentColor = accentColor,
         darkAccentText = true,
         palette = palette,
@@ -353,7 +515,17 @@ internal fun VanHanSection(
         onToggle = onToggle,
         modifier = modifier
     ) {
-        if (r == null) {
+        if (effectiveStage == VanHanStage.LOADING) {
+            result?.let { res ->
+                VanHanLoadingPanel(
+                    result = res,
+                    durationMs = loadingMs,
+                    accentColor = accentColor,
+                    palette = palette,
+                    onDone = { stage = VanHanStage.RESULT }
+                )
+            }
+        } else if (r == null) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     "Chọn việc dự định, nhập năm sinh và năm muốn làm để xem có phạm Kim Lâu, Hoang Ốc, Tam Tai hay không " +
@@ -429,7 +601,7 @@ internal fun VanHanSection(
                     modifier = Modifier.fillMaxWidth()
                 )
                 formError?.let {
-                    Text(it, color = VAN_HAN_BAD, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(it, color = colBad, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
                 GlassPillButton(
                     onClick = { submit() },
@@ -451,9 +623,13 @@ internal fun VanHanSection(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background((if (r.safe) VAN_HAN_GOOD else VAN_HAN_BAD).copy(alpha = 0.14f))
-                        .border(1.dp, (if (r.safe) VAN_HAN_GOOD else VAN_HAN_BAD).copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .glassSurface(
+                            palette,
+                            if (r.safe) colGood else colBad,
+                            16.dp,
+                            borderColor = (if (r.safe) colGood else colBad).copy(alpha = 0.6f)
+                        )
+                        .background((if (r.safe) colGood else colBad).copy(alpha = 0.12f))
                         .padding(14.dp)
                 ) {
                     Text(
@@ -464,7 +640,7 @@ internal fun VanHanSection(
                     )
                     Text(
                         if (r.safe) "Không phạm hạn nào" else "Phạm ${r.violated}/${r.total} hạn",
-                        color = if (r.safe) VAN_HAN_GOOD else VAN_HAN_BAD,
+                        color = if (r.safe) colGood else colBad,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -476,9 +652,7 @@ internal fun VanHanSection(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(palette.subtleBg)
-                            .border(1.dp, vanHanBorder(palette, accentColor), RoundedCornerShape(16.dp))
+                            .glassSurface(palette, accentColor, 16.dp)
                             .padding(14.dp)
                     ) {
                         Text(
@@ -495,7 +669,7 @@ internal fun VanHanSection(
                                     Text(c.detail, color = palette.textSecondary, fontSize = 12.5.sp)
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
-                                VanHanBadge(if (c.violated) "Phạm" else "Không phạm", c.violated)
+                                VanHanBadge(if (c.violated) "Phạm" else "Không phạm", c.violated, palette)
                             }
                         }
                     }
@@ -506,9 +680,7 @@ internal fun VanHanSection(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(palette.subtleBg)
-                        .border(1.dp, vanHanBorder(palette, accentColor), RoundedCornerShape(16.dp))
+                        .glassSurface(palette, accentColor, 16.dp)
                         .padding(14.dp)
                 ) {
                     val next = r.nextSafeYear
@@ -518,7 +690,7 @@ internal fun VanHanSection(
                             next != null -> "Năm gần nhất không phạm: $next"
                             else -> "Trong 30 năm tới chưa có năm nào không phạm"
                         },
-                        color = if (r.safe || next != null) VAN_HAN_GOOD else palette.textPrimary,
+                        color = if (r.safe || next != null) colGood else palette.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -532,7 +704,7 @@ internal fun VanHanSection(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         r.strip.forEach { (y, ok) ->
-                            val c = if (ok) VAN_HAN_GOOD else VAN_HAN_BAD
+                            val c = if (ok) colGood else colBad
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
@@ -590,7 +762,7 @@ internal fun VanHanSection(
                     }
                 }
                 GlassPillButton(
-                    onClick = { result = null },
+                    onClick = { result = null; stage = VanHanStage.FORM },
                     accentColor = accentColor,
                     palette = palette,
                     style = GlassPillStyle.GLASS,
