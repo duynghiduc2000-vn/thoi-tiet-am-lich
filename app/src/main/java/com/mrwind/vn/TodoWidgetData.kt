@@ -23,6 +23,16 @@ internal fun WidgetStyle.supportsTodoMode(): Boolean =
     this == WidgetStyle.VIETNAM2 || this == WidgetStyle.VIETNAM3 || this == WidgetStyle.EVENT || this == WidgetStyle.EVENT2
 
 /**
+ * Kiểu có nút "Dự báo" dưới khung xem trước (Thời tiết 1x2: mặc định <-> 4 mốc giờ dự báo).
+ * Dùng chung cờ WidgetBgPrefs.isTodoMode / setTodoMode với nút "Việc cần làm" (mỗi kiểu một khóa riêng), nhưng KHÔNG
+ * thuộc supportsTodoMode() nên TodoWidgetData.refreshWidgets không vẽ lại kiểu này mỗi khi danh sách việc đổi.
+ */
+internal fun WidgetStyle.supportsForecastMode(): Boolean = this == WidgetStyle.WEATHER_1X2
+
+/** Tên nút chế độ dưới khung xem trước: "Dự báo" cho kiểu thời tiết, còn lại là "Việc cần làm". */
+internal fun WidgetStyle.modeChipLabel(): String = if (supportsForecastMode()) "Dự báo" else "Việc cần làm"
+
+/**
  * Việc cần làm trong ngày cho widget.
  * Danh sách = việc CHƯA xong, CHƯA tới giờ (giờ:phút > bây giờ), chưa bị bỏ qua, xếp theo giờ, lấy 3 việc đầu.
  * Xong việc hoặc qua giờ việc nào thì việc đó rơi khỏi danh sách => hai việc dưới tự được đẩy lên, việc kế tiếp vào chỗ trống.
@@ -69,6 +79,8 @@ internal fun WidgetTodoModeChip(
     palette: AdaptivePalette,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** Chữ trên nút chính ("Việc cần làm"; kiểu thời tiết dùng "Dự báo", xem WidgetStyle.modeChipLabel). */
+    label: String = "Việc cần làm",
     /** Nút phụ cạnh "Việc cần làm" (Việt Nam 3: "B.đồ mưa"). null = không có. */
     extraLabel: String? = null,
     extraActive: Boolean = false,
@@ -89,7 +101,7 @@ internal fun WidgetTodoModeChip(
             labelTextStyle = false
         ) {
             Text(
-                "Việc cần làm",
+                label,
                 fontSize = 12.5.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 color = if (active) accent else palette.textPrimary

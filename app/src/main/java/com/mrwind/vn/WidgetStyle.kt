@@ -62,7 +62,9 @@ enum class WidgetStyle(
     CLOCK_2X1("Đồng hồ 2x1", "Đồng hồ 2x1: chỉ có giờ trên nền kính", Clock2x1Widget::class.java, 76),
     CLOCK_2X2("Clock 2x2", "Clock 2x2: kính, giờ bold, ngày dương, chip âm lịch kính (chữ màu chủ đề), thời tiết hiện tại", Clock2x2Widget::class.java, 164),
     LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),
-    DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76);
+    DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76),
+    CLOCK_1X2("Clock 1x2", "Clock 1x2: kính, giờ và phút xếp dọc, thứ + ngày dương, ngày âm; toàn bộ chữ bold theo màu chủ đề", Clock1x2Widget::class.java, 164),
+    WEATHER_1X2("Thời tiết 1x2", "Thời tiết 1x2: kính, địa điểm, nhiệt độ lớn, icon, mô tả; nút Dự báo đổi sang 4 mốc giờ; toàn bộ chữ bold theo màu chủ đề", Weather1x2Widget::class.java, 164);
 
     /**
      * Kiểu có hỗ trợ hiệu ứng thời tiết Fx hay không. Kiểu không hỗ trợ thì nút "Fx" trong app tự ẩn
@@ -114,16 +116,18 @@ enum class WidgetStyle(
             CLOCK_2X2 -> Clock2x2Renderer
             LOCATION_2X1 -> Location2x1Renderer
             DATE_2X1 -> Date2x1Renderer
+            CLOCK_1X2 -> Clock1x2Renderer
+            WEATHER_1X2 -> Weather1x2Renderer
         }
 
     private companion object {
-        /** Các kiểu KHÔNG có Fx: HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, Giáng sinh 2, Rừng thông, các widget 4x1 / 2x1 / Clock 2x2, Mã QR (Fx che mã khó quét). */
+        /** Các kiểu KHÔNG có Fx: HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, Giáng sinh 2, Rừng thông, các widget 4x1 / 2x1 / Clock 2x2 / Clock 1x2 / Thời tiết 1x2, Mã QR (Fx che mã khó quét). */
         val FX_UNSUPPORTED = setOf(
             WidgetStyle.HTC_FLIP, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.ARCH,
             WidgetStyle.PAINTING, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.PINE,
             WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1,
             WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.CLOCK_2X2,
-            WidgetStyle.QR_CODE
+            WidgetStyle.QR_CODE, WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2
         )
     }
 }
@@ -393,6 +397,40 @@ class Date2x1Widget : StyleWidgetProvider(WidgetStyle.DATE_2X1) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, Date2x1Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Clock 1x2": tự vẽ lại khi đổi ngày / giờ / múi giờ để thứ, ngày dương, ngày âm đổi đúng lúc 0h. */
+class Clock1x2Widget : StyleWidgetProvider(WidgetStyle.CLOCK_1X2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Clock1x2Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Thời tiết 1x2": tự vẽ lại khi đổi ngày / giờ / múi giờ để các mốc giờ dự báo dời đúng. */
+class Weather1x2Widget : StyleWidgetProvider(WidgetStyle.WEATHER_1X2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Weather1x2Widget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)

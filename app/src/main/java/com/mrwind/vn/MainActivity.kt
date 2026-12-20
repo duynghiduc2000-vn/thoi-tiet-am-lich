@@ -14598,9 +14598,7 @@ fun ThoiTietAmLichApp() {
                                                 )
                                                 WidgetTextToneRow(
                                                     visible = fixedBgTransparent[widgetStyle] == true &&
-                                                        widgetStyle != WidgetStyle.CLOCK_2X1 &&
-                                                        widgetStyle != WidgetStyle.LOCATION_2X1 &&
-                                                        widgetStyle != WidgetStyle.DATE_2X1,
+                                                        !widgetStyle.textAlwaysAccent(),
                                                     dark = fixedDarkText[widgetStyle] == true,
                                                     accent = accentCompose,
                                                     palette = palette,
@@ -14614,8 +14612,9 @@ fun ThoiTietAmLichApp() {
                                             }
 
                                             // Nút "Việc cần làm": chip dưới widget đổi từ Sự kiện sang 3 việc cần làm gần nhất trong ngày
-                                            if (widgetStyle.supportsTodoMode()) {
+                                            if (widgetStyle.supportsTodoMode() || widgetStyle.supportsForecastMode()) {
                                                 WidgetTodoModeChip(
+                                                    label = widgetStyle.modeChipLabel(),
                                                     active = fixedTodoMode[widgetStyle] == true,
                                                     accent = accentCompose,
                                                     palette = palette,
