@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Clock 1x2" (1 ô ngang x 2 ô dọc): nền kính chuẩn (bg_w_glass_soft, kéo được độ trong).
+     Giờ / phút xếp dọc (TextClock tự chạy, chạm mở app đồng hồ), đường kẻ, thứ + ngày dương, ngày âm.
+     Mọi chữ BOLD; màu chữ do Clock1x2Renderer đặt theo màu chủ đề. Id chung: w_root, w_clock. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="6dp"
+        android:paddingBottom="8dp"
+        android:paddingTop="8dp">
+
+        <!-- Giờ / phút. Chạm mở app đồng hồ -->
+        <LinearLayout
+            android:id="@+id/w_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+            <TextClock
+                android:id="@+id/w_clock_hour"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:format12Hour="HH"
+                android:format24Hour="HH"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:textColor="#F4C95D"
+                android:textSize="40dp"
+                android:textStyle="bold" />
+            <TextClock
+                android:id="@+id/w_clock_min"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:format12Hour="mm"
+                android:format24Hour="mm"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:textColor="#F4C95D"
+                android:textSize="40dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Đường kẻ -->
+        <View
+            android:id="@+id/w_c12_line"
+            android:layout_width="34dp"
+            android:layout_height="1dp"
+            android:layout_marginBottom="8dp"
+            android:layout_marginTop="8dp"
+            android:background="#66F4C95D" />
+
+        <TextView
+            android:id="@+id/w_c12_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="CN · 20/12"
+            android:textColor="#F4C95D"
+            android:textSize="12dp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_c12_lunar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="11/11 ÂL"
+            android:textColor="#F4C95D"
+            android:textSize="12dp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>
