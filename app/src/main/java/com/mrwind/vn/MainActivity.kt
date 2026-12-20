@@ -11683,6 +11683,8 @@ fun ThoiTietAmLichApp() {
     // Đang ở màn hình viết nhật kí: nhạc nền tạm dừng, thoát ra trang chọn thẻ thì phát tiếp
     var isDiaryEditing by remember { mutableStateOf(false) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    // Bài đang nạp trong trình phát là bài sinh nhật hay nhạc nền thường
+    var playerIsBirthday by remember { mutableStateOf(false) }
 
     fun releaseBgMusicPlayer() {
         val current = mediaPlayer
@@ -11699,9 +11701,12 @@ fun ThoiTietAmLichApp() {
     }
 
     fun getOrCreateBgMusicPlayer(): MediaPlayer? {
+        // Ngày sinh nhật: nhạc nền đổi sang bài chúc mừng sinh nhật; hết ngày tự trở về nhạc nền thường
+        val wantBirthday = BirthdayFx.today(appContext) != null
+        if (mediaPlayer != null && playerIsBirthday != wantBirthday) releaseBgMusicPlayer()
         mediaPlayer?.let { return it }
         return try {
-            MediaPlayer.create(appContext, R.raw.app_bg_music)?.apply {
+            MediaPlayer.create(appContext, if (wantBirthday) R.raw.happy_birthday else R.raw.app_bg_music)?.apply {
                 isLooping = true
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -11710,6 +11715,7 @@ fun ThoiTietAmLichApp() {
                         .build()
                 )
                 mediaPlayer = this
+                playerIsBirthday = wantBirthday
             }
         } catch (_: Exception) {
             null
@@ -13646,23 +13652,42 @@ fun ThoiTietAmLichApp() {
                         )
                         tetIsTetSeason(lunar.day, lunar.month, lunar.leap)
                     }
-                    if (isTetSeason) {
-                        TetCanvasEffect(
-                            latitude = weather.latitude.toDouble(),
-                            isDark = palette.isDark,
-                            isActive = canAnimateVisuals,
-                            isScrolling = fxScrollPaused,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    // Sinh nhật (ngày sinh lấy từ Thông tin cá nhân): ưu tiên hơn Tết và Giáng sinh.
+                    // Đúng ngày sinh nhật thì Tết / Giáng sinh tạm ngừng, hết ngày tự hiện lại.
+                    val birthdayFx = BirthdayFx.today(context)
+                    // Dòng chữ "Happy Birthday to ..." mờ dần khi cuộn xuống (hết hẳn sau khoảng 64dp)
+                    val birthdayFadePx = with(LocalDensity.current) { 64.dp.toPx() }
+                    val birthdayTextFade: () -> Float = remember(birthdayFadePx) {
+                        { if (mainListState.firstVisibleItemIndex > 0) 0f else (1f - mainListState.firstVisibleItemScrollOffset / birthdayFadePx).coerceIn(0f, 1f) }
                     }
-                    // Giáng sinh: từ 15/12 đến hết 25/12 dương lịch, lặp lại mỗi năm
-                    if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH))) {
-                        ChristmasCanvasEffect(
+                    if (birthdayFx != null) {
+                        BirthdayCanvasEffect(
+                            info = birthdayFx,
                             isDark = palette.isDark,
                             isActive = canAnimateVisuals,
                             isScrolling = fxScrollPaused,
+                            textAlpha = birthdayTextFade,
                             modifier = Modifier.fillMaxSize()
                         )
+                    } else {
+                        if (isTetSeason) {
+                            TetCanvasEffect(
+                                latitude = weather.latitude.toDouble(),
+                                isDark = palette.isDark,
+                                isActive = canAnimateVisuals,
+                                isScrolling = fxScrollPaused,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        // Giáng sinh: từ 15/12 đến hết 25/12 dương lịch, lặp lại mỗi năm
+                        if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH))) {
+                            ChristmasCanvasEffect(
+                                isDark = palette.isDark,
+                                isActive = canAnimateVisuals,
+                                isScrolling = fxScrollPaused,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
 
