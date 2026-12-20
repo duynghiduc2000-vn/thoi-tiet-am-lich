@@ -3560,7 +3560,8 @@ private val COMPACT_UTIL_GROUP = listOf(MainTab.CALENDAR, MainTab.REMINDERS, Mai
 private val TOOL_SUBPAGE_SECTIONS = setOf(
     ExpandableSection.LUNAR_LOOKUP, ExpandableSection.AGE_CALC, ExpandableSection.TUVI_CANCHI,
     ExpandableSection.TAROT, ExpandableSection.NATAL_CHART, ExpandableSection.BAT_TU,
-    ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY, ExpandableSection.MBTI
+    ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY, ExpandableSection.MBTI,
+    ExpandableSection.VAN_HAN
 )
 
 /** Giao diện gọn: các thẻ ở tab Nhắc nhở mở thành trang phụ. */
@@ -3614,7 +3615,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "bat_tu_section",
         "cung_phi_section",
         "numerology_section",
-        "mbti_section"
+        "mbti_section",
+        "van_han_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "ledger_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3733,6 +3735,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Kiểm tra MBTI", MainTab.CALENDAR, ExpandableSection.MBTI, "mbti_section",
         listOf("mbti", "tính cách", "trắc nghiệm", "bài test", "kiểm tra tính cách", "hướng ngoại", "hướng nội", "intj", "infp", "enfp", "16 tính cách", "16 personalities")
+    ),
+    FeatureSearchTarget(
+        "Kiểm tra Vận hạn", MainTab.CALENDAR, ExpandableSection.VAN_HAN, "van_han_section",
+        listOf("vận hạn", "van han", "kim lâu", "kim lau", "hoang ốc", "hoang oc", "tam tai", "xây nhà", "cưới hỏi", "cưới", "làm ăn", "tuổi mụ", "năm hạn", "phạm tuổi")
     ),
     FeatureSearchTarget(
         "Cung phi Bát trạch", MainTab.CALENDAR, ExpandableSection.CUNG_PHI, "cung_phi_section",
@@ -4759,6 +4765,7 @@ private enum class ExpandableSection {
     CUNG_PHI,
     NUMEROLOGY,
     MBTI,
+    VAN_HAN,
     AGE_CALC,
     BIRTHDAY,
     HOLIDAY,
@@ -14028,7 +14035,8 @@ fun ThoiTietAmLichApp() {
                                     BentoTile(ExpandableSection.BAT_TU, "Bát tự", null, "\u262F\uFE0F"),
                                     BentoTile(ExpandableSection.CUNG_PHI, "Cung phi", null, "\uD83E\uDDED"),
                                     BentoTile(ExpandableSection.NUMEROLOGY, "Thần số học", null, "\uD83D\uDD22"),
-                                    BentoTile(ExpandableSection.MBTI, "Kiểm tra MBTI", null, "\uD83E\uDDE9")
+                                    BentoTile(ExpandableSection.MBTI, "Kiểm tra MBTI", null, "\uD83E\uDDE9"),
+                                    BentoTile(ExpandableSection.VAN_HAN, "Kiểm tra Vận hạn", null, "\uD83E\uDDFF")
                                 ) else listOf(
                                     BentoTile(ExpandableSection.TODO, "Việc cần làm", "${todoTasks.size}", "\u2705"),
                                     BentoTile(
@@ -16415,6 +16423,14 @@ fun ThoiTietAmLichApp() {
                             MbtiSection(
                                 expanded = expandedSection == ExpandableSection.MBTI,
                                 onToggle = { toggleSection(ExpandableSection.MBTI) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                            )
+                        }
+                        if (showSub(ExpandableSection.VAN_HAN)) item(key = "van_han_section") {
+                            VanHanSection(
+                                expanded = expandedSection == ExpandableSection.VAN_HAN,
+                                onToggle = { toggleSection(ExpandableSection.VAN_HAN) },
                                 accentColor = accentCompose,
                                 palette = palette,
                             )

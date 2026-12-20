@@ -80,6 +80,13 @@ data class MorningBriefCardData(
     val rows: List<Pair<String, String>>
 )
 
+/** Nội dung thẻ ảnh "Kiểm tra Vận hạn" (Kim Lâu, Hoang Ốc, Tam Tai). */
+data class VanHanCardData(
+    val subtitle: String,
+    val summaryLine: String,
+    val rows: List<Pair<String, String>>
+)
+
 /**
  * Nội dung thẻ "Tử vi / Can chi hằng ngày". Cố ý KHÔNG chứa ngày sinh đầy đủ
  * để người dùng yên tâm khi chia sẻ ảnh.
@@ -1640,6 +1647,83 @@ object ShareCardHelper {
 
     suspend fun renderBriefAsync(context: Context, data: MorningBriefCardData): Bitmap =
         withContext(Dispatchers.Default) { renderBrief(context, data) }
+
+    // ---------------------------------------------------------------------
+    //  THẺ "KIỂM TRA VẬN HẠN"
+    // ---------------------------------------------------------------------
+
+    private fun buildVanHanBlocks(s: Float, d: VanHanCardData, glow: Int): List<XamBlock> {
+        val left = 90f
+        val contentW = W - 2 * left.toInt()
+        val blocks = mutableListOf<XamBlock>()
+
+        fun centered(layout: StaticLayout, gap: Float) {
+            blocks += XamBlock(layout.height.toFloat(), gap) { c, y -> drawLayoutAt(c, layout, left, y) }
+        }
+
+        centered(xamLayout("KIỂM TRA VẬN HẠN", 54f * s, contentW, bold = true, color = XAM_GOLD), 10f * s)
+        centered(xamLayout(d.subtitle, 34f * s, contentW, alpha = 225), 14f * s)
+        centered(xamLayout(d.summaryLine, 44f * s, contentW, bold = true), 26f * s)
+
+        val pad = 30f * s
+        val innerW = (contentW - 2 * pad).toInt()
+        val items = d.rows.map { (label, text) ->
+            xamLayout(label, 27f * s, innerW, bold = true, color = glow, align = Layout.Alignment.ALIGN_NORMAL) to
+                xamLayout(text, 30f * s, innerW, alpha = 240, align = Layout.Alignment.ALIGN_NORMAL)
+        }
+        val itemGap = 16f * s
+        val cardH = pad * 2 + items.sumOf { (a, b) -> (a.height + b.height).toDouble() }.toFloat() +
+            itemGap * (items.size - 1).coerceAtLeast(0)
+        blocks += XamBlock(cardH, 0f) { c, y ->
+            val r = RectF(left, y, left + contentW, y + cardH)
+            c.drawRoundRect(r, 44f * s, 44f * s, fillPaint(Color.WHITE, 40))
+            c.drawRoundRect(r, 44f * s, 44f * s, strokePaint(Color.WHITE, 90, 2.5f))
+            var cy = y + pad
+            items.forEach { (a, b) ->
+                drawLayoutAt(c, a, left + pad, cy); cy += a.height
+                drawLayoutAt(c, b, left + pad, cy); cy += b.height + itemGap
+            }
+        }
+        return blocks
+    }
+
+    /** Vẽ thẻ ảnh "Kiểm tra Vận hạn" (1080x1350). Nên gọi ở luồng nền. */
+    fun renderVanHan(context: Context, data: VanHanCardData, seed: Int = Random.nextInt()): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val rnd = Random(seed)
+        val theme = THEMES[rnd.nextInt(THEMES.size)]
+        drawBackgroundGradient(canvas, theme, rnd)
+        drawDecor(canvas, listOf(0, 1, 2, 8, 12, 13).random(rnd), rnd, theme)
+
+        val areaTop = 60f
+        val areaH = 1040f
+        var s = 1f
+        var blocks: List<XamBlock>
+        var total: Float
+        while (true) {
+            blocks = buildVanHanBlocks(s, data, theme.glow)
+            total = blocks.sumOf { (it.height + it.gapAfter).toDouble() }.toFloat() - (blocks.lastOrNull()?.gapAfter ?: 0f)
+            if (total <= areaH || s <= 0.5f) break
+            s -= 0.04f
+        }
+        var y = areaTop + (areaH - total).coerceAtLeast(0f) / 2f
+        blocks.forEach { b ->
+            b.draw(canvas, y)
+            y += b.height + b.gapAfter
+        }
+
+        val appName = try {
+            context.getString(R.string.app_name)
+        } catch (_: Exception) {
+            "Thời tiết và Âm lịch"
+        }
+        drawFooter(canvas, appName)
+        return bmp
+    }
+
+    suspend fun renderVanHanAsync(context: Context, data: VanHanCardData): Bitmap =
+        withContext(Dispatchers.Default) { renderVanHan(context, data) }
 
     // ---------------------------------------------------------------------
     //  THẺ "TỬ VI / CAN CHI HẰNG NGÀY"

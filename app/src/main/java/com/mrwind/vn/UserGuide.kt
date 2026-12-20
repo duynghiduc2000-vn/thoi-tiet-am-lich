@@ -248,6 +248,17 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "Thần số học",
                 body = "Nhập họ tên khai sinh (có dấu cũng được) và ngày sinh Dương lịch, bấm “Xem Thần số học” để biết số đường đời, sứ mệnh, linh hồn, nhân cách, trưởng thành, năm, tháng, ngày cá nhân, 4 đỉnh cao, 4 thách thức và biểu đồ ngày sinh (hệ Pythagoras).",
                 jumpLabel = "Thần số học"
+            ),
+            GuideEntry(
+                title = "Kiểm tra Vận hạn",
+                body = "Xem việc dự định có phạm Kim Lâu, Hoang Ốc, Tam Tai hay không, và năm gần nhất không phạm. Tuổi mụ tính theo năm sinh. Nội dung theo quan niệm dân gian, chỉ mang tính tham khảo.",
+                steps = listOf(
+                    "Chọn việc: Xây nhà (cả 3 hạn theo tuổi chủ nhà), Cưới (Kim Lâu theo tuổi cô dâu, Tam Tai xét cả cô dâu và chú rể) hoặc Làm ăn (Tam Tai).",
+                    "Nhập năm sinh (cưới thì nhập hai năm sinh: cô dâu và chú rể) và năm dự định, rồi bấm “Kiểm tra vận hạn”.",
+                    "Kết quả hiện từng hạn là Phạm hay Không phạm, kèm cách tính. Dải 6 năm liên tiếp cho biết năm nào ổn.",
+                    "Nếu năm đã chọn phạm hạn, app gợi ý năm gần nhất không phạm. Bấm “Tải ảnh” hoặc “Chia sẻ” để lưu hoặc gửi thẻ kết quả."
+                ),
+                jumpLabel = "Kiểm tra Vận hạn"
             )
         )
     ),
