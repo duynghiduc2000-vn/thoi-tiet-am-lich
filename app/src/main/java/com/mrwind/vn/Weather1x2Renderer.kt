@@ -118,10 +118,10 @@ object Weather1x2Renderer : StyleRenderer {
         for (i in 0 until ROWS) {
             val r = rows.getOrNull(i)
             if (r == null) {
-                // Chưa có dự báo nào: hàng đầu báo "Chưa có dự báo", các hàng còn lại ẩn
+                // Chưa có dự báo nào: hàng đầu báo "Chưa có", các hàng còn lại ẩn
                 if (i == 0 && forecast) {
                     views.setViewVisibility(ROW_IDS[i], View.VISIBLE)
-                    views.setTextViewText(HOUR_IDS[i], "Chưa có dự báo")
+                    views.setTextViewText(HOUR_IDS[i], "Chưa có")
                     views.setTextColor(HOUR_IDS[i], accent)
                     views.setTextViewText(ICON_IDS[i], "")
                     views.setTextViewText(TEMP_IDS[i], "")
