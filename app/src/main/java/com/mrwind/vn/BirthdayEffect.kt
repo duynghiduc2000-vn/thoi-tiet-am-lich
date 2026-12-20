@@ -43,7 +43,8 @@ import kotlin.math.sin
  *
  * Chạy trên Canvas, một vòng lặp 120s (mọi chuyển động dùng p * số nguyên nên lặp liền mạch).
  * Bố cục vẽ theo khung 250 đơn vị ngang rồi phóng theo chiều rộng màn hình.
- * Bánh kem đặt lệch trái, khoảng giữa đáy màn hình để trống vì nút "+" của tab Nhật kí nằm ở đó.
+ * Bánh kem đặt chính giữa đáy màn hình, thân bánh cao vừa đủ để nút "+" của tab Nhật kí nằm lọt bên trong
+ * (nút nằm đè lên bánh). Hai bên bánh là các chồng hộp quà.
  */
 
 /*
@@ -326,29 +327,29 @@ private fun DrawScope.bdGiftStack(
 
 private fun DrawScope.bdGifts(p: Float, gy: Float, isDark: Boolean) {
     val white = Color.White
-    // Bên trái (cạnh bánh kem)
+    // Bên trái bánh kem: hai chồng hộp quà
     bdGiftStack(
         p, 14f, gy, 22f, 18f, Color(0xFFF0997B), Color(0xFFFAC775),
         15f, 12f, Color(0xFF85B7EB), white, -1f, 12, 0f
     )
-    // Bên phải: hộp nhỏ dưới đất phía sau, hai chồng hộp phía trước
     bdGiftStack(
-        p, 198f, gy, 18f, 15f, Color(0xFFED93B1), Color(0xFFFAC775),
-        0f, 0f, white, white, 0f, 13, 0.4f
+        p, 38f, gy, 26f, 21f, Color(0xFFAFA9EC), Color(0xFFED93B1),
+        17f, 13f, Color(0xFF5DCAA5), white, 1.5f, 13, 0.35f
+    )
+    // Bên phải bánh kem: hai chồng hộp quà
+    bdGiftStack(
+        p, 203f, gy, 20f, 16f, Color(0xFFED93B1), Color(0xFFFAC775),
+        13f, 10f, Color(0xFF85B7EB), white, 1f, 14, 0.6f
     )
     bdGiftStack(
-        p, 172f, gy, 36f, 28f, Color(0xFFAFA9EC), Color(0xFFED93B1),
-        24f, 18f, Color(0xFF5DCAA5), white, 2f, 12, 0.15f
-    )
-    bdGiftStack(
-        p, 224f, gy, 28f, 22f, Color(0xFFFAC775), Color(0xFFAFA9EC),
-        18f, 14f, Color(0xFFED93B1), white, -2f, 14, 0.6f
+        p, 226f, gy, 30f, 24f, Color(0xFFFAC775), Color(0xFFAFA9EC),
+        19f, 15f, Color(0xFFED93B1), white, -2f, 12, 0.15f
     )
     // Sao lấp lánh phía trên các chồng quà
     val spark = if (isDark) Color(0xFFFFF3C4) else Color(0xFFE0A21B)
-    val sx = floatArrayOf(14f, 172f, 224f)
-    val sy = floatArrayOf(gy - 40f, gy - 64f, gy - 50f)
-    for (i in 0 until 3) {
+    val sx = floatArrayOf(14f, 38f, 203f, 226f)
+    val sy = floatArrayOf(gy - 40f, gy - 62f, gy - 46f, gy - 62f)
+    for (i in 0 until 4) {
         val a = max(0f, bdSin(p, 40 + i * 5, i * 0.3f))
         bdStar(sx[i], sy[i], 5f + a * 4f, spark.copy(alpha = a))
     }
@@ -395,49 +396,53 @@ private fun DrawScope.bdCake(
         // Đĩa + bóng đổ
         drawOval(
             if (isDark) Color.Black.copy(alpha = 0.25f) else Color(0xFF1E2846).copy(alpha = 0.12f),
-            Offset(-52f, -4f), Size(104f, 10f)
+            Offset(-58f, -4f), Size(116f, 10f)
         )
-        drawOval(Color(0xFFE8E4F0), Offset(-48f, -5f), Size(96f, 8f))
-        // Hai tầng bánh
-        drawRect(Color(0xFFED93B1), Offset(-35f, -22f), Size(70f, 20f))
-        drawRect(Color(0xFFFAC775), Offset(-24f, -38f), Size(48f, 16f))
+        drawOval(Color(0xFFE8E4F0), Offset(-54f, -5f), Size(108f, 8f))
+        // Hai tầng bánh: tầng dưới (thân bánh) cao để nút "+" của tab Nhật kí nằm lọt bên trong
+        drawRect(Color(0xFFED93B1), Offset(-42f, -36f), Size(84f, 35f))
+        drawRect(Color(0xFFFAC775), Offset(-30f, -56f), Size(60f, 20f))
+        // Viền ngọc trai ở chân bánh
+        for (i in 0 until 8) {
+            drawCircle(Color.White.copy(alpha = 0.7f), 1.8f, Offset(-36.5f + i * 10.4f, -6f))
+        }
         // Lớp kem chảy
         val drip1 = Path()
-        drip1.moveTo(-35f, -22f)
+        drip1.moveTo(-42f, -36f)
         for (i in 0 until 7) {
-            val x = -35f + i * 10f
-            drip1.bdQuad(x, -22f, x + 5f, -14f + (if (i % 2 == 1) 3f else 0f), x + 10f, -22f)
+            val x = -42f + i * 12f
+            drip1.bdQuad(x, -36f, x + 6f, -27f + (if (i % 2 == 1) 3f else 0f), x + 12f, -36f)
         }
-        drip1.lineTo(35f, -26f)
-        drip1.lineTo(-35f, -26f)
+        drip1.lineTo(42f, -40f)
+        drip1.lineTo(-42f, -40f)
         drip1.close()
         drawPath(drip1, Color.White)
         val drip2 = Path()
-        drip2.moveTo(-24f, -38f)
-        for (i in 0 until 4) {
-            val x = -24f + i * 12f
-            drip2.bdQuad(x, -38f, x + 6f, -31f + (if (i % 2 == 1) 2f else 0f), x + 12f, -38f)
+        drip2.moveTo(-30f, -56f)
+        for (i in 0 until 5) {
+            val x = -30f + i * 12f
+            drip2.bdQuad(x, -56f, x + 6f, -48f + (if (i % 2 == 1) 2f else 0f), x + 12f, -56f)
         }
-        drip2.lineTo(24f, -42f)
-        drip2.lineTo(-24f, -42f)
+        drip2.lineTo(30f, -60f)
+        drip2.lineTo(-30f, -60f)
         drip2.close()
         drawPath(drip2, Color.White)
 
         // Nến số tuổi: mỗi chữ số là một cây nến, có bấc và ngọn lửa cháy
         val n = age.length
-        val digitSize = if (n >= 3) 22f else 30f
+        val digitSize = if (n >= 3) 26f else 34f
         fp.textSize = digitSize
         val gap = 1.5f
         val widths = FloatArray(n) { fp.measureText(age, it, it + 1) }
         var total = gap * (n - 1)
         for (v in widths) total += v
         var x = -total / 2f
-        val baseline = -39f
-        val outline = Color(0xFF2A2350).copy(alpha = 0.6f)
+        val baseline = -57f
+        val outline = Color(0xFF2A2350).copy(alpha = 0.65f)
         for (i in 0 until n) {
             val ch = age.substring(i, i + 1)
             fp.getTextBounds(ch, 0, 1, rect)
-            bdText(ch, x, baseline, digitSize, BD_CANDLE[i % 3], outline, 1.3f, fp, sp)
+            bdText(ch, x, baseline, digitSize, BD_CANDLE[i % 3], outline, 1.6f, fp, sp)
             val gx = x + (rect.left + rect.right) / 2f
             val topY = baseline + rect.top
             drawLine(Color(0xFF3A3340), Offset(gx, topY), Offset(gx, topY - 3.5f), 1.2f)
@@ -502,7 +507,7 @@ fun BirthdayCanvasEffect(
                 for (i in BD_BALLOON_X.indices) bdBalloon(p, i, hd, isDark)
                 bdConfetti(p, hd)
                 bdGifts(p, gy, isDark)
-                bdCake(p, 66f, gy, 0.8f, age, isDark, fillPaint, strokePaint, bounds)
+                bdCake(p, 125f, gy, 1.3f, age, isDark, fillPaint, strokePaint, bounds)
                 bdBunting(p, isDark)
                 val fade = textAlpha().coerceIn(0f, 1f)
                 if (fade > 0.01f) {
