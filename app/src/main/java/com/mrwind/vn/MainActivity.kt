@@ -5579,7 +5579,7 @@ private val GREETINGS_NIGHT = listOf(
     "Cất điện thoại rồi đi ngủ sớm đi nhé, bạn yêu!",
     "Muốn mai trễ làm hay gì mà giờ này còn thức?",
     "Bỏ lại lo âu, ngủ một giấc thật sâu nào.",
-    "Tắt đèn, cất điện thoại, ngủ thôi!"
+    "Tắt đèn, cất điện thoại, ngủ thôi!",
     "Ngủ ngon nhé, mong đêm nay bạn không đột nhiên nhớ lại pha quê độ từ vài năm trước.",
     "Lên giường ngay đi, đừng để điện thoại rơi vào mặt lần thứ hai.",
     "Ngủ sớm đi, thức khuya cũng không làm deadline tự biến mất đâu.",
