@@ -49,11 +49,11 @@ import kotlin.math.sin
 
 /*
  * ===== BẢN TEST =====
- * BD_TEST_FORCE = true : hiệu ứng + nhạc sinh nhật luôn hiện, bất kể hôm nay là ngày nào.
- *                        (Chưa nhập Thông tin cá nhân thì dùng tên "Bạn", tuổi 25 để xem thử.)
- * Test xong: đổi dòng dưới thành false để khóa lại đúng ngày sinh nhật.
+ * BD_TEST_FORCE = false : ĐÃ KHÓA, hiệu ứng + nhạc chỉ hiện đúng ngày sinh nhật (lấy từ Thông tin cá nhân).
+ * BD_TEST_FORCE = true  : bản test, luôn hiện bất kể hôm nay là ngày nào
+ *                         (chưa nhập Thông tin cá nhân thì dùng tên "Bạn", tuổi 25 để xem thử).
  */
-private const val BD_TEST_FORCE = true
+private const val BD_TEST_FORCE = false
 private const val BD_TEST_NAME = "Bạn"
 private const val BD_TEST_AGE = 25
 
