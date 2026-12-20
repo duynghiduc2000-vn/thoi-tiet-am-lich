@@ -121,18 +121,18 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="☀️"
-                    android:textSize="20dp" />
+                    android:textSize="18dp" />
                 <TextView
                     android:id="@+id/w_w12_fc_temp"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
+                    android:layout_marginStart="3dp"
                     android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="31°"
                     android:textColor="#F4C95D"
-                    android:textSize="24dp"
+                    android:textSize="20dp"
                     android:textStyle="bold" />
             </LinearLayout>
             <FrameLayout
@@ -149,14 +149,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="0dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="4dp">
+            android:orientation="horizontal">
             <TextView
                 android:id="@+id/w_w12_h1"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -164,6 +161,10 @@
                 android:textColor="#F4C95D"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_i1"
                 android:layout_width="wrap_content"
@@ -172,12 +173,15 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="13dp" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_t1"
-                android:layout_width="30dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif"
-                android:gravity="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="31°"
@@ -192,14 +196,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="4dp">
+            android:orientation="horizontal">
             <TextView
                 android:id="@+id/w_w12_h2"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -207,6 +208,10 @@
                 android:textColor="#F4C95D"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_i2"
                 android:layout_width="wrap_content"
@@ -215,12 +220,15 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="13dp" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_t2"
-                android:layout_width="30dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif"
-                android:gravity="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="31°"
@@ -235,14 +243,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="4dp">
+            android:orientation="horizontal">
             <TextView
                 android:id="@+id/w_w12_h3"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -250,6 +255,10 @@
                 android:textColor="#F4C95D"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_i3"
                 android:layout_width="wrap_content"
@@ -258,12 +267,15 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="13dp" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_t3"
-                android:layout_width="30dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif"
-                android:gravity="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="31°"
@@ -278,14 +290,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="4dp">
+            android:orientation="horizontal">
             <TextView
                 android:id="@+id/w_w12_h4"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -293,6 +302,10 @@
                 android:textColor="#F4C95D"
                 android:textSize="11dp"
                 android:textStyle="bold" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_i4"
                 android:layout_width="wrap_content"
@@ -301,12 +314,15 @@
                 android:maxLines="1"
                 android:text="☀️"
                 android:textSize="13dp" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
             <TextView
                 android:id="@+id/w_w12_t4"
-                android:layout_width="30dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif"
-                android:gravity="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="31°"

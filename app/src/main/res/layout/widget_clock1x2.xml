@@ -13,7 +13,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingHorizontal="6dp"
+        android:paddingHorizontal="2dp"
         android:paddingBottom="8dp"
         android:paddingTop="8dp">
 
@@ -70,7 +70,7 @@
             android:maxLines="1"
             android:text="CN · 20/12"
             android:textColor="#F4C95D"
-            android:textSize="12dp"
+            android:textSize="10dp"
             android:textStyle="bold" />
 
         <TextView
@@ -85,7 +85,7 @@
             android:maxLines="1"
             android:text="11/11 ÂL"
             android:textColor="#F4C95D"
-            android:textSize="12dp"
+            android:textSize="10dp"
             android:textStyle="bold" />
     </LinearLayout>
 </FrameLayout>
