@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bí danh layout theo mức độ trong của nền cho Clock 1x2 và Thời tiết 1x2 (xem layout_aliases.xml + GlassLayouts.kt). -->
+<resources>
+    <item name="widget_clock1x2_g0" type="layout">@layout/widget_clock1x2</item>
+    <item name="widget_clock1x2_g1" type="layout">@layout/widget_clock1x2</item>
+    <item name="widget_clock1x2_g3" type="layout">@layout/widget_clock1x2</item>
+    <item name="widget_clock1x2_g4" type="layout">@layout/widget_clock1x2</item>
+    <item name="widget_weather1x2_g0" type="layout">@layout/widget_weather1x2</item>
+    <item name="widget_weather1x2_g1" type="layout">@layout/widget_weather1x2</item>
+    <item name="widget_weather1x2_g3" type="layout">@layout/widget_weather1x2</item>
+    <item name="widget_weather1x2_g4" type="layout">@layout/widget_weather1x2</item>
+</resources>
