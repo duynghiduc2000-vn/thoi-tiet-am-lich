@@ -399,7 +399,7 @@ private val FOOD_AND_DRINK_OPTIONS = listOf(
     "Bún nước tương",
     "Cơm chiên cá mặn",
     "Tổ yến",
-    "Rau má đậu xanh cốt dừa",
+    "Rau má đậu xanh",
     "Mì vịt tiềm",
     "Mì xá xíu",
     "Cơm bò lúc lắc",
@@ -5494,7 +5494,15 @@ private val GREETINGS_MORNING = listOf(
     "Chúc bạn ngày mới không nhầm người, không nhầm đường, không nhầm deadline.",
     "Sáng nay trời đẹp lắm, chỉ thiếu động lực thôi.",
     "Dậy đi, ước mơ không tự hoàn thành đâu!",
-    "Sáng rồi đó, cố gắng lên… tối còn ngủ tiếp."
+    "Cà phê ấm, tâm thế sẵn sàng — chúc bạn có một ngày làm việc hiệu quả!",
+    "Dậy thôi nào, nhớ ăn sáng đầy đủ nhé!",
+    "Nắng đã lên rồi, chúc bạn một ngày thật đẹp và bình an!",
+    "Đủ nắng hoa sẽ nở. Sáng rồi đó, dậy thôi!",
+    "Một, hai, ba, năm, sáng rồi, sáng rồi!",
+    "Chào buổi sáng, báo thức đã hoàn thành nhiệm vụ… còn bạn thì chưa!",
+    "Sáng nay mở mắt ra đã thấy yêu đời, cho đến khi nhớ ra hôm nay chưa phải thứ Sáu!",
+    "Bí bo, bí bo, sáng rồi, sáng rồi!",
+    "Sáng rồi đó, cố gắng lên… tối còn ngủ tiếp!"
 )
 
 private val GREETINGS_NOON = listOf(
@@ -5509,6 +5517,10 @@ private val GREETINGS_NOON = listOf(
     "Trưa nay không cần vội, cứ ăn ngon và thư giãn theo nhịp của riêng mình thôi.",
     "Chúc buổi trưa thư giãn, gác lại deadline một tiếng nhé.",
     "Ăn trưa vui vẻ, chiều nay chạy KPI mượt mà nha!",
+    "Trưa nay nhớ ăn đầy đủ đấy, đừng có mải việc mà bỏ bữa nha!",
+    "Ngủ trưa 15 phút là khoa học, ngủ trưa 2 tiếng là nghệ thuật.",
+    "Định chợp mắt 15 phút cho khoa học, ai ngờ mở mắt ra đã thấy sắp hết giờ hành chính.",
+    "Nắng trưa gắt thật, nhưng chưa gắt bằng deadline đầu giờ chiều!",
     "Bụng biểu tình rồi, chúc bạn ăn trưa ngon miệng trước khi... buồn ngủ.",
     "Nắng lên đỉnh đầu rồi, chúc bạn tìm được chỗ mát và món ngon.",
     "Bỏ bữa trưa là \"kẻ thù\" của năng lượng và sức khỏe đó, đi ăn ngay thôi!",
@@ -5521,6 +5533,10 @@ private val GREETINGS_AFTERNOON = listOf(
     "Chúc buổi chiều vui vẻ, mạnh khỏe, công việc suôn sẻ và vạn sự bình an.",
     "Cười lên rồi đón buổi chiều nào, mong mọi cố gắng hôm nay đều xứng đáng!",
     "Cố gắng lên, xíu nữa thôi là tan làm rồi!",
+    "Nắng chiều bắt đầu dịu rồi, mong tâm trạng của bạn cũng dịu lại theo nắng!",
+    "Chúc bạn buổi chiều tỉnh táo đủ để giả vờ bận rộn cho đến lúc tan ca!",
+    "Nắng chiều đã dịu, chỉ có đống việc chưa xong là vẫn gắt!",
+    "Còn vài tiếng nữa là tối rồi, chúc bạn giữ được năng lượng đến cuối ngày nha!",
     "Chiều rồi, làm việc vừa sức và nhớ uống thêm nước nhé.",
     "Gửi bạn chút năng lượng cho buổi chiều bớt mệt mỏi.",
     "Chúc buổi chiều dịu dàng, mong phần còn lại của ngày thật bình yên với bạn.",
@@ -5545,6 +5561,7 @@ private val GREETINGS_EVENING = listOf(
     "Hết giờ rồi, chúc bạn một buổi tối vui hết nấc và không bị ai làm phiền!",
     "Đèn đã lên, deadline đã tắt (hy vọng thế). Chúc bạn buổi tối tự do!",
     "Chúc buổi tối thư giãn, ví tiền không hao hụt vì chốt đơn quá tay.",
+    "Kết thúc một ngày dài cho tư bản, giờ là lúc cống hiến cho giường và điều hòa!",
     "Giờ này không ra đường tìm người yêu đi, còn vào đây làm gì 😁",
     "Có phải bạn không có người yêu nên giờ này mới tìm đến mình, phải không? 😁",
     "Phố lên đèn, lòng xuống nhịp. Chúc buổi tối bình an.",
@@ -5562,6 +5579,7 @@ private val GREETINGS_NIGHT = listOf(
     "Cất điện thoại rồi đi ngủ sớm đi nhé, bạn yêu!",
     "Muốn mai trễ làm hay gì mà giờ này còn thức?",
     "Bỏ lại lo âu, ngủ một giấc thật sâu nào.",
+    "Tắt đèn, cất điện thoại, ngủ thôi!"
     "Ngủ ngon nhé, mong đêm nay bạn không đột nhiên nhớ lại pha quê độ từ vài năm trước.",
     "Lên giường ngay đi, đừng để điện thoại rơi vào mặt lần thứ hai.",
     "Ngủ sớm đi, thức khuya cũng không làm deadline tự biến mất đâu.",
