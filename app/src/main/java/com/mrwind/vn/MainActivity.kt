@@ -6984,6 +6984,9 @@ internal val ACCENT_OPTIONS = listOf(
     AccentOption("Trắng ngà", 0xFFF5F5F5.toInt())
 )
 
+// Bảng "Màu riêng cho widget": giống bảng màu chủ đề nhưng có thêm màu Đen (chỉ dành cho widget, màu chủ đề của app không có màu đen).
+internal val WIDGET_OWN_COLOR_OPTIONS = ACCENT_OPTIONS + AccentOption("Đen", 0xFF000000.toInt())
+
 private data class LunarResultPopupData(
     val solarLabel: String,
     val lunarSummary: String,
@@ -14311,7 +14314,7 @@ fun ThoiTietAmLichApp() {
                                             )
                                             Spacer(Modifier.height(16.dp))
                                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                ACCENT_OPTIONS.chunked(5).forEach { rowOpts ->
+                                                WIDGET_OWN_COLOR_OPTIONS.chunked(5).forEach { rowOpts ->
                                                     Row(
                                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                         modifier = Modifier.fillMaxWidth()
@@ -14551,7 +14554,10 @@ fun ThoiTietAmLichApp() {
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
                                                 )
                                                 WidgetTextToneRow(
-                                                    visible = fixedBgTransparent[widgetStyle] == true,
+                                                    visible = fixedBgTransparent[widgetStyle] == true &&
+                                                        widgetStyle != WidgetStyle.CLOCK_2X1 &&
+                                                        widgetStyle != WidgetStyle.LOCATION_2X1 &&
+                                                        widgetStyle != WidgetStyle.DATE_2X1,
                                                     dark = fixedDarkText[widgetStyle] == true,
                                                     accent = accentCompose,
                                                     palette = palette,
