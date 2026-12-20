@@ -504,6 +504,31 @@ object AppPrefs {
         writeString(context, "last_lunar_useful_notify_date", dateStr, commitNow = commitNow)
     }
 
+    // Kiểm tra Vận hạn: lần nhập gần nhất (việc | năm sinh chủ | năm sinh cô dâu | năm sinh chú rể | năm dự định)
+    fun getVanHanInput(context: Context): List<String> {
+        val parts = (prefs(context).getString("van_han_input", "") ?: "").split("|")
+        return List(5) { parts.getOrElse(it) { "" } }
+    }
+
+    fun saveVanHanInput(context: Context, purposeIdx: Int, owner: String, bride: String, groom: String, target: String) {
+        writeString(context, "van_han_input", "$purposeIdx|$owner|$bride|$groom|$target")
+    }
+
+    // Nhắc ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật): công tắc riêng, mặc định TẮT
+    fun isKyNotifyEnabled(context: Context): Boolean =
+        prefs(context).getBoolean("ky_notify_enabled", false)
+
+    fun setKyNotifyEnabled(context: Context, enabled: Boolean) {
+        writeBoolean(context, "ky_notify_enabled", enabled)
+    }
+
+    fun getLastKyNotifyDate(context: Context): String =
+        prefs(context).getString("last_ky_notify_date", "") ?: ""
+
+    fun setLastKyNotifyDate(context: Context, dateStr: String, commitNow: Boolean = true) {
+        writeString(context, "last_ky_notify_date", dateStr, commitNow = commitNow)
+    }
+
     fun getLunarDayNote(context: Context, lunarDateKey: String): String =
         prefs(context).getString("lunar_day_note_$lunarDateKey", "") ?: ""
 

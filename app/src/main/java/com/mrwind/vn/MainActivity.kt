@@ -399,7 +399,7 @@ private val FOOD_AND_DRINK_OPTIONS = listOf(
     "Bún nước tương",
     "Cơm chiên cá mặn",
     "Tổ yến",
-    "Rau má đậu xanh cốt dừa",
+    "Rau má đậu xanh",
     "Mì vịt tiềm",
     "Mì xá xíu",
     "Cơm bò lúc lắc",
@@ -3560,7 +3560,8 @@ private val COMPACT_UTIL_GROUP = listOf(MainTab.CALENDAR, MainTab.REMINDERS, Mai
 private val TOOL_SUBPAGE_SECTIONS = setOf(
     ExpandableSection.LUNAR_LOOKUP, ExpandableSection.AGE_CALC, ExpandableSection.TUVI_CANCHI,
     ExpandableSection.TAROT, ExpandableSection.NATAL_CHART, ExpandableSection.BAT_TU,
-    ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY, ExpandableSection.MBTI
+    ExpandableSection.CUNG_PHI, ExpandableSection.NUMEROLOGY, ExpandableSection.MBTI,
+    ExpandableSection.VAN_HAN
 )
 
 /** Giao diện gọn: các thẻ ở tab Nhắc nhở mở thành trang phụ. */
@@ -3614,7 +3615,8 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "bat_tu_section",
         "cung_phi_section",
         "numerology_section",
-        "mbti_section"
+        "mbti_section",
+        "van_han_section"
     ),
     MainTab.REMINDERS to listOf("todo_section", "ledger_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
@@ -3733,6 +3735,10 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Kiểm tra MBTI", MainTab.CALENDAR, ExpandableSection.MBTI, "mbti_section",
         listOf("mbti", "tính cách", "trắc nghiệm", "bài test", "kiểm tra tính cách", "hướng ngoại", "hướng nội", "intj", "infp", "enfp", "16 tính cách", "16 personalities")
+    ),
+    FeatureSearchTarget(
+        "Kiểm tra Vận hạn", MainTab.CALENDAR, ExpandableSection.VAN_HAN, "van_han_section",
+        listOf("vận hạn", "van han", "kim lâu", "kim lau", "hoang ốc", "hoang oc", "tam tai", "xây nhà", "cưới hỏi", "cưới", "làm ăn", "tuổi mụ", "năm hạn", "phạm tuổi")
     ),
     FeatureSearchTarget(
         "Cung phi Bát trạch", MainTab.CALENDAR, ExpandableSection.CUNG_PHI, "cung_phi_section",
@@ -4560,7 +4566,8 @@ private fun TodayInfoRow(
                 fontSize = 13.5.sp,
                 lineHeight = 18.sp,
                 color = palette.textPrimary,
-                maxLines = 3,
+                // Mục "Ngày kỵ" có thể có 2 dòng (hôm nay + ngày mai) nên cho nhiều dòng hơn
+                maxLines = if (label == "Ngày kỵ") 6 else 3,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -4758,6 +4765,7 @@ private enum class ExpandableSection {
     CUNG_PHI,
     NUMEROLOGY,
     MBTI,
+    VAN_HAN,
     AGE_CALC,
     BIRTHDAY,
     HOLIDAY,
@@ -5486,7 +5494,15 @@ private val GREETINGS_MORNING = listOf(
     "Chúc bạn ngày mới không nhầm người, không nhầm đường, không nhầm deadline.",
     "Sáng nay trời đẹp lắm, chỉ thiếu động lực thôi.",
     "Dậy đi, ước mơ không tự hoàn thành đâu!",
-    "Sáng rồi đó, cố gắng lên… tối còn ngủ tiếp."
+    "Cà phê ấm, tâm thế sẵn sàng — chúc bạn có một ngày làm việc hiệu quả!",
+    "Dậy thôi nào, nhớ ăn sáng đầy đủ nhé!",
+    "Nắng đã lên rồi, chúc bạn một ngày thật đẹp và bình an!",
+    "Đủ nắng hoa sẽ nở. Sáng rồi đó, dậy thôi!",
+    "Một, hai, ba, năm, sáng rồi, sáng rồi!",
+    "Chào buổi sáng, báo thức đã hoàn thành nhiệm vụ… còn bạn thì chưa!",
+    "Sáng nay mở mắt ra đã thấy yêu đời, cho đến khi nhớ ra hôm nay chưa phải thứ Sáu!",
+    "Bí bo, bí bo, sáng rồi, sáng rồi!",
+    "Sáng rồi đó, cố gắng lên… tối còn ngủ tiếp!"
 )
 
 private val GREETINGS_NOON = listOf(
@@ -5501,6 +5517,10 @@ private val GREETINGS_NOON = listOf(
     "Trưa nay không cần vội, cứ ăn ngon và thư giãn theo nhịp của riêng mình thôi.",
     "Chúc buổi trưa thư giãn, gác lại deadline một tiếng nhé.",
     "Ăn trưa vui vẻ, chiều nay chạy KPI mượt mà nha!",
+    "Trưa nay nhớ ăn đầy đủ đấy, đừng có mải việc mà bỏ bữa nha!",
+    "Ngủ trưa 15 phút là khoa học, ngủ trưa 2 tiếng là nghệ thuật.",
+    "Định chợp mắt 15 phút cho khoa học, ai ngờ mở mắt ra đã thấy sắp hết giờ hành chính.",
+    "Nắng trưa gắt thật, nhưng chưa gắt bằng deadline đầu giờ chiều!",
     "Bụng biểu tình rồi, chúc bạn ăn trưa ngon miệng trước khi... buồn ngủ.",
     "Nắng lên đỉnh đầu rồi, chúc bạn tìm được chỗ mát và món ngon.",
     "Bỏ bữa trưa là \"kẻ thù\" của năng lượng và sức khỏe đó, đi ăn ngay thôi!",
@@ -5513,6 +5533,10 @@ private val GREETINGS_AFTERNOON = listOf(
     "Chúc buổi chiều vui vẻ, mạnh khỏe, công việc suôn sẻ và vạn sự bình an.",
     "Cười lên rồi đón buổi chiều nào, mong mọi cố gắng hôm nay đều xứng đáng!",
     "Cố gắng lên, xíu nữa thôi là tan làm rồi!",
+    "Nắng chiều bắt đầu dịu rồi, mong tâm trạng của bạn cũng dịu lại theo nắng!",
+    "Chúc bạn buổi chiều tỉnh táo đủ để giả vờ bận rộn cho đến lúc tan ca!",
+    "Nắng chiều đã dịu, chỉ có đống việc chưa xong là vẫn gắt!",
+    "Còn vài tiếng nữa là tối rồi, chúc bạn giữ được năng lượng đến cuối ngày nha!",
     "Chiều rồi, làm việc vừa sức và nhớ uống thêm nước nhé.",
     "Gửi bạn chút năng lượng cho buổi chiều bớt mệt mỏi.",
     "Chúc buổi chiều dịu dàng, mong phần còn lại của ngày thật bình yên với bạn.",
@@ -5537,6 +5561,7 @@ private val GREETINGS_EVENING = listOf(
     "Hết giờ rồi, chúc bạn một buổi tối vui hết nấc và không bị ai làm phiền!",
     "Đèn đã lên, deadline đã tắt (hy vọng thế). Chúc bạn buổi tối tự do!",
     "Chúc buổi tối thư giãn, ví tiền không hao hụt vì chốt đơn quá tay.",
+    "Kết thúc một ngày dài cho tư bản, giờ là lúc cống hiến cho giường và điều hòa!",
     "Giờ này không ra đường tìm người yêu đi, còn vào đây làm gì 😁",
     "Có phải bạn không có người yêu nên giờ này mới tìm đến mình, phải không? 😁",
     "Phố lên đèn, lòng xuống nhịp. Chúc buổi tối bình an.",
@@ -5554,6 +5579,7 @@ private val GREETINGS_NIGHT = listOf(
     "Cất điện thoại rồi đi ngủ sớm đi nhé, bạn yêu!",
     "Muốn mai trễ làm hay gì mà giờ này còn thức?",
     "Bỏ lại lo âu, ngủ một giấc thật sâu nào.",
+    "Tắt đèn, cất điện thoại, ngủ thôi!",
     "Ngủ ngon nhé, mong đêm nay bạn không đột nhiên nhớ lại pha quê độ từ vài năm trước.",
     "Lên giường ngay đi, đừng để điện thoại rơi vào mặt lần thứ hai.",
     "Ngủ sớm đi, thức khuya cũng không làm deadline tự biến mất đâu.",
@@ -5578,7 +5604,7 @@ private fun endsWithEmoji(text: String): Boolean {
 
 /**
  * Câu chào ở đầu Trang chủ: random theo khung giờ hiện tại (giờ Việt Nam), kèm 1 icon ở cuối câu.
- * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại và không trùng 4 câu gần nhất của cùng khung giờ; trong lúc app còn sống, mỗi khung giờ giữ một câu.
+ * Mỗi lần mở lại app (thoát hẳn khỏi đa nhiệm) sẽ random lại và không trùng 10 câu gần nhất của cùng khung giờ; trong lúc app còn sống, mỗi khung giờ giữ một câu.
  */
 private fun homeGreetingForNow(context: Context): String {
     val cal = trueCalendar(AppTz.local())
@@ -5601,7 +5627,7 @@ private fun homeGreetingForNow(context: Context): String {
         // Nhớ vài câu gần nhất của khung giờ này (lưu bền, qua nhiều lần mở app): các lần mở liên tiếp không trùng câu
         val prefs = context.getSharedPreferences("home_greeting_history", Context.MODE_PRIVATE)
         val key = "recent_slot_$slot"
-        val keep = minOf(4, pool.size - 1).coerceAtLeast(0)
+        val keep = minOf(10, pool.size - 1).coerceAtLeast(0)
         val recent = prefs.getString(key, "").orEmpty().split('\u001F').filter { it.isNotEmpty() }.takeLast(keep)
         val candidates = pool.filter { it !in recent }.ifEmpty { pool }
         val msg = candidates.random()
@@ -6975,6 +7001,9 @@ internal val ACCENT_OPTIONS = listOf(
     AccentOption("Xám lông chuột", 0xFF9E9E9E.toInt()),
     AccentOption("Trắng ngà", 0xFFF5F5F5.toInt())
 )
+
+// Bảng "Màu riêng cho widget": giống bảng màu chủ đề nhưng có thêm màu Đen (chỉ dành cho widget, màu chủ đề của app không có màu đen).
+internal val WIDGET_OWN_COLOR_OPTIONS = ACCENT_OPTIONS + AccentOption("Đen", 0xFF000000.toInt())
 
 private data class LunarResultPopupData(
     val solarLabel: String,
@@ -11654,6 +11683,8 @@ fun ThoiTietAmLichApp() {
     // Đang ở màn hình viết nhật kí: nhạc nền tạm dừng, thoát ra trang chọn thẻ thì phát tiếp
     var isDiaryEditing by remember { mutableStateOf(false) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    // Bài đang nạp trong trình phát là bài sinh nhật hay nhạc nền thường
+    var playerIsBirthday by remember { mutableStateOf(false) }
 
     fun releaseBgMusicPlayer() {
         val current = mediaPlayer
@@ -11670,9 +11701,12 @@ fun ThoiTietAmLichApp() {
     }
 
     fun getOrCreateBgMusicPlayer(): MediaPlayer? {
+        // Ngày sinh nhật: nhạc nền đổi sang bài chúc mừng sinh nhật; hết ngày tự trở về nhạc nền thường
+        val wantBirthday = BirthdayFx.today(appContext) != null
+        if (mediaPlayer != null && playerIsBirthday != wantBirthday) releaseBgMusicPlayer()
         mediaPlayer?.let { return it }
         return try {
-            MediaPlayer.create(appContext, R.raw.app_bg_music)?.apply {
+            MediaPlayer.create(appContext, if (wantBirthday) R.raw.happy_birthday else R.raw.app_bg_music)?.apply {
                 isLooping = true
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -11681,6 +11715,7 @@ fun ThoiTietAmLichApp() {
                         .build()
                 )
                 mediaPlayer = this
+                playerIsBirthday = wantBirthday
             }
         } catch (_: Exception) {
             null
@@ -11808,6 +11843,9 @@ fun ThoiTietAmLichApp() {
 
     val lunarInsight = remember(context) { BirthdayHelper.getLunarUsefulInsightForToday(context) }
     var dailyNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
+    // Nhắc ngày kỵ: công tắc riêng (mặc định tắt) + tình trạng kỵ của hôm nay / ngày mai
+    var kyNotifyEnabled by remember { mutableStateOf(AppPrefs.isKyNotifyEnabled(context)) }
+    val kyToday = remember(LunarCalendar.formatVietnameseSolarDate()) { KyDayHelper.forToday() }
     var morningBriefNotifyEnabled by remember { mutableStateOf(MorningBriefHelper.isNotifyEnabled(context)) }
     // Hộp chọn loại thẻ: null = đóng, 0 = đang chọn để chia sẻ, 1 = đang chọn để lưu
     var todayCardPickAction by remember { mutableStateOf<Int?>(null) }
@@ -12885,7 +12923,9 @@ fun ThoiTietAmLichApp() {
     // ----- Thẻ "Hôm nay cần biết" (Trang chủ) -----
     // Mốc giờ hiện tại: qua giờ mới thì "Gợi ý hôm nay" được tính lại (cùng cách với dải dự báo theo giờ)
     val tipHourKey = AppTz.weatherNowSlot(context)
-    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight, tipHourKey) {
+    // Mục "Ngày kỵ" trên thẻ ảnh theo chip "Ngày kỵ" ở tab Lịch (tắt chip thì không vẽ)
+    val kyChipOnForCard = mcKyChipOn(context)
+    val todayCardData = remember(weather, todoTasks, birthdays, solarToday, lunarInsight, tipHourKey, kyToday, kyChipOnForCard) {
         val vn = AppTz.local()
 
         val pending = todoTasks.filter { !it.isDone }
@@ -12969,7 +13009,8 @@ fun ThoiTietAmLichApp() {
             hoursLine = lunarInsight.auspiciousHours,
             todoLine = todoLine,
             birthdayLine = birthdayLine,
-            tipLine = tipLine
+            tipLine = tipLine,
+            kyLine = if (kyChipOnForCard) KyDayHelper.cardText(kyToday) else null
         )
     }
 
@@ -13611,23 +13652,42 @@ fun ThoiTietAmLichApp() {
                         )
                         tetIsTetSeason(lunar.day, lunar.month, lunar.leap)
                     }
-                    if (isTetSeason) {
-                        TetCanvasEffect(
-                            latitude = weather.latitude.toDouble(),
-                            isDark = palette.isDark,
-                            isActive = canAnimateVisuals,
-                            isScrolling = fxScrollPaused,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    // Sinh nhật (ngày sinh lấy từ Thông tin cá nhân): ưu tiên hơn Tết và Giáng sinh.
+                    // Đúng ngày sinh nhật thì Tết / Giáng sinh tạm ngừng, hết ngày tự hiện lại.
+                    val birthdayFx = BirthdayFx.today(context)
+                    // Dòng chữ "Happy Birthday to ..." mờ dần khi cuộn xuống (hết hẳn sau khoảng 64dp)
+                    val birthdayFadePx = with(LocalDensity.current) { 64.dp.toPx() }
+                    val birthdayTextFade: () -> Float = remember(birthdayFadePx) {
+                        { if (mainListState.firstVisibleItemIndex > 0) 0f else (1f - mainListState.firstVisibleItemScrollOffset / birthdayFadePx).coerceIn(0f, 1f) }
                     }
-                    // Giáng sinh: từ 15/12 đến hết 25/12 dương lịch, lặp lại mỗi năm
-                    if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH))) {
-                        ChristmasCanvasEffect(
+                    if (birthdayFx != null) {
+                        BirthdayCanvasEffect(
+                            info = birthdayFx,
                             isDark = palette.isDark,
                             isActive = canAnimateVisuals,
                             isScrolling = fxScrollPaused,
+                            textAlpha = birthdayTextFade,
                             modifier = Modifier.fillMaxSize()
                         )
+                    } else {
+                        if (isTetSeason) {
+                            TetCanvasEffect(
+                                latitude = weather.latitude.toDouble(),
+                                isDark = palette.isDark,
+                                isActive = canAnimateVisuals,
+                                isScrolling = fxScrollPaused,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        // Giáng sinh: từ 15/12 đến hết 25/12 dương lịch, lặp lại mỗi năm
+                        if (christmasIsSeason(festiveCal.get(Calendar.MONTH) + 1, festiveCal.get(Calendar.DAY_OF_MONTH))) {
+                            ChristmasCanvasEffect(
+                                isDark = palette.isDark,
+                                isActive = canAnimateVisuals,
+                                isScrolling = fxScrollPaused,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
 
@@ -14021,7 +14081,8 @@ fun ThoiTietAmLichApp() {
                                     BentoTile(ExpandableSection.BAT_TU, "Bát tự", null, "\u262F\uFE0F"),
                                     BentoTile(ExpandableSection.CUNG_PHI, "Cung phi", null, "\uD83E\uDDED"),
                                     BentoTile(ExpandableSection.NUMEROLOGY, "Thần số học", null, "\uD83D\uDD22"),
-                                    BentoTile(ExpandableSection.MBTI, "Kiểm tra MBTI", null, "\uD83E\uDDE9")
+                                    BentoTile(ExpandableSection.MBTI, "Kiểm tra MBTI", null, "\uD83E\uDDE9"),
+                                    BentoTile(ExpandableSection.VAN_HAN, "Kiểm tra Vận hạn", null, "\uD83E\uDDFF")
                                 ) else listOf(
                                     BentoTile(ExpandableSection.TODO, "Việc cần làm", "${todoTasks.size}", "\u2705"),
                                     BentoTile(
@@ -14184,6 +14245,22 @@ fun ThoiTietAmLichApp() {
                                     }
                                     )
                                 }
+                                val kyNotifySwitch: @Composable () -> Unit = {
+                                    FlatSwitchRow(
+                                    title = "Nhắc ngày kỵ",
+                                    subtitle = "Mỗi sáng, báo nếu hôm nay hoặc ngày mai là ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật)",
+                                    checked = kyNotifyEnabled,
+                                    accentColor = accentCompose,
+                                    palette = palette,
+                                    onCheckedChange = { checked ->
+                                        kyNotifyEnabled = checked
+                                        AppPrefs.setKyNotifyEnabled(context, checked)
+                                        if (checked) {
+                                            KyDayHelper.notifyOncePerDay(context)
+                                        }
+                                    }
+                                    )
+                                }
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                     StaticSectionCard(
                                         title = "Hôm nay cần biết",
@@ -14209,6 +14286,14 @@ fun ThoiTietAmLichApp() {
                                             accent = accentCompose
                                         ) { selectedMainTab = MainTab.CALENDAR }
                                         SectionHairline(palette)
+                                        // Ngày kỵ: chỉ hiện khi hôm nay hoặc ngày mai là ngày kỵ và chip "Ngày kỵ" ở tab Lịch đang bật
+                                        val kyCardText = if (mcKyChipOn(context)) KyDayHelper.cardText(kyToday) else null
+                                        kyCardText?.let { line ->
+                                            TodayInfoRow("⚠️", "Ngày kỵ", line, palette, accentCompose) {
+                                                selectedMainTab = MainTab.CALENDAR
+                                            }
+                                            SectionHairline(palette)
+                                        }
                                         HourChipsRow(
                                             hoursLine = todayCardData.hoursLine,
                                             palette = palette,
@@ -14226,6 +14311,8 @@ fun ThoiTietAmLichApp() {
                                         }
                                         SectionHairline(palette)
                                         dailyNotifySwitch()
+                                        SectionHairline(palette)
+                                        kyNotifySwitch()
                                     }
 
                                     // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu
@@ -14270,7 +14357,7 @@ fun ThoiTietAmLichApp() {
                                             )
                                             Spacer(Modifier.height(16.dp))
                                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                ACCENT_OPTIONS.chunked(5).forEach { rowOpts ->
+                                                WIDGET_OWN_COLOR_OPTIONS.chunked(5).forEach { rowOpts ->
                                                     Row(
                                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                         modifier = Modifier.fillMaxWidth()
@@ -14510,7 +14597,10 @@ fun ThoiTietAmLichApp() {
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
                                                 )
                                                 WidgetTextToneRow(
-                                                    visible = fixedBgTransparent[widgetStyle] == true,
+                                                    visible = fixedBgTransparent[widgetStyle] == true &&
+                                                        widgetStyle != WidgetStyle.CLOCK_2X1 &&
+                                                        widgetStyle != WidgetStyle.LOCATION_2X1 &&
+                                                        widgetStyle != WidgetStyle.DATE_2X1,
                                                     dark = fixedDarkText[widgetStyle] == true,
                                                     accent = accentCompose,
                                                     palette = palette,
@@ -16382,6 +16472,14 @@ fun ThoiTietAmLichApp() {
                             MbtiSection(
                                 expanded = expandedSection == ExpandableSection.MBTI,
                                 onToggle = { toggleSection(ExpandableSection.MBTI) },
+                                accentColor = accentCompose,
+                                palette = palette,
+                            )
+                        }
+                        if (showSub(ExpandableSection.VAN_HAN)) item(key = "van_han_section") {
+                            VanHanSection(
+                                expanded = expandedSection == ExpandableSection.VAN_HAN,
+                                onToggle = { toggleSection(ExpandableSection.VAN_HAN) },
                                 accentColor = accentCompose,
                                 palette = palette,
                             )

@@ -117,9 +117,10 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             ),
             GuideEntry(
                 title = "Hôm nay cần biết",
-                body = "Thẻ tóm tắt trong ngày: Âm lịch, ngày tốt xấu, giờ Hoàng đạo, sinh nhật hôm nay hoặc sắp tới (trong 30 ngày) và gợi ý theo thời tiết (mưa, dông, nóng, lạnh). Chạm vào một dòng để sang tab liên quan.",
+                body = "Thẻ tóm tắt trong ngày: Âm lịch, ngày tốt xấu, giờ Hoàng đạo, ngày kỵ (chỉ hiện khi hôm nay hoặc ngày mai là ngày kỵ), sinh nhật hôm nay hoặc sắp tới (trong 30 ngày) và gợi ý theo thời tiết (mưa, dông, nóng, lạnh). Chạm vào một dòng để sang tab liên quan.",
                 steps = listOf(
                     "Công tắc “Thông báo mỗi ngày”: gửi 1 lần mỗi ngày về ngày Âm lịch và ngày Hoàng đạo.",
+                    "Công tắc “Nhắc ngày kỵ” (mặc định tắt): mỗi sáng báo nếu hôm nay hoặc ngày mai là ngày Tam Nương, Nguyệt kỵ hoặc Dương công kỵ nhật. Không có ngày kỵ thì không gửi.",
                     "Biểu tượng chia sẻ ở góc thẻ: chọn “Chia sẻ thẻ” hoặc “Lưu thẻ vào ảnh”."
                 ),
                 jumpLabel = "Hôm nay cần biết"
@@ -148,9 +149,9 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
         entries = listOf(
             GuideEntry(
                 title = "Lưới lịch tháng",
-                body = "Vuốt trái hoặc phải để đổi tháng, bấm “Hôm nay” để quay về ngày hiện tại. Mỗi ô có ngày Dương và ngày Âm (mùng 1 ghi cả tháng). Các chấm màu cho biết Sự kiện, Sinh nhật, Kỷ niệm, Ngày lễ, Hoàng đạo, Tiết khí.",
+                body = "Vuốt trái hoặc phải để đổi tháng, bấm “Hôm nay” để quay về ngày hiện tại. Mỗi ô có ngày Dương và ngày Âm (mùng 1 ghi cả tháng). Các chấm màu cho biết Sự kiện, Sinh nhật, Kỷ niệm, Ngày lễ, Hoàng đạo, Tiết khí, Ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật).",
                 steps = listOf(
-                    "Chạm vào từng mục ở dưới lưới để ẩn hoặc hiện loại chấm đó.",
+                    "Chạm vào từng mục ở dưới lưới để ẩn hoặc hiện loại chấm đó. Tắt “Ngày kỵ” thì các dòng kỵ trong “Sự kiện trong tháng” và mục “Ngày kỵ” ở thẻ Hôm nay cần biết cũng ẩn theo.",
                     "Bên dưới lưới có mục “Sự kiện của bạn” (những gì bạn đã thêm) và mục “Sự kiện trong tháng” (ngày lễ, tiết khí, ngày giỗ, Rằm, Mùng 1)."
                 ),
                 jumpLabel = "Lịch tháng"
@@ -247,6 +248,17 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "Thần số học",
                 body = "Nhập họ tên khai sinh (có dấu cũng được) và ngày sinh Dương lịch, bấm “Xem Thần số học” để biết số đường đời, sứ mệnh, linh hồn, nhân cách, trưởng thành, năm, tháng, ngày cá nhân, 4 đỉnh cao, 4 thách thức và biểu đồ ngày sinh (hệ Pythagoras).",
                 jumpLabel = "Thần số học"
+            ),
+            GuideEntry(
+                title = "Kiểm tra Vận hạn",
+                body = "Xem việc dự định có phạm Kim Lâu, Hoang Ốc, Tam Tai hay không, và năm gần nhất không phạm. Tuổi mụ tính theo năm sinh. Nội dung theo quan niệm dân gian, chỉ mang tính tham khảo.",
+                steps = listOf(
+                    "Chọn việc: Xây nhà (cả 3 hạn theo tuổi chủ nhà), Cưới (Kim Lâu theo tuổi cô dâu, Tam Tai xét cả cô dâu và chú rể) hoặc Làm ăn (Tam Tai).",
+                    "Nhập năm sinh (cưới thì nhập hai năm sinh: cô dâu và chú rể) và năm dự định, rồi bấm “Kiểm tra vận hạn”.",
+                    "Kết quả hiện từng hạn là Phạm hay Không phạm, kèm cách tính. Dải 6 năm liên tiếp cho biết năm nào ổn.",
+                    "Nếu năm đã chọn phạm hạn, app gợi ý năm gần nhất không phạm. Bấm “Tải ảnh” hoặc “Chia sẻ” để lưu hoặc gửi thẻ kết quả."
+                ),
+                jumpLabel = "Kiểm tra Vận hạn"
             )
         )
     ),
