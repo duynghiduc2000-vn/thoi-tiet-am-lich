@@ -1,12 +1,12 @@
 name: Xóa file Fx thừa
 
-# Dành cho nhánh "test": chỉ cần COMMIT file này vào nhánh test là workflow tự chạy 1 lần (không cần bấm nút).
-# Nhớ chép đủ 40 file code + layout trong go-fx.zip vào nhánh test TRƯỚC khi commit file này.
+# Chạy trên MỌI nhánh (kể cả "Test" viết hoa): chỉ cần COMMIT file này vào nhánh đang làm là workflow tự chạy 1 lần (không cần bấm nút).
+# Nhớ chép đủ 40 file code + layout trong go-fx.zip vào nhánh đó TRƯỚC khi commit file này.
 # Xong thì xóa file workflow này đi (.github/workflows/xoa-fx.yml).
 # Chỉ xóa file Fx của WIDGET. Hiệu ứng thời tiết trong nền ứng dụng không bị đụng tới.
 on:
   push:
-    branches: [test]
+    branches: ["**"]
     paths: [".github/workflows/xoa-fx.yml"]
   workflow_dispatch:
 
