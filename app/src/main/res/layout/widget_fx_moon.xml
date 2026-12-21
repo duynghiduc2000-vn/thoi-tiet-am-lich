@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Trăng theo ngày âm: WeatherFx.attach() đặt hình fx_moon_N bằng setImageViewResource. -->
-<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/fx_moon"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:scaleType="centerCrop" android:src="@drawable/fx_moon_15"
-    android:importantForAccessibility="no" />
