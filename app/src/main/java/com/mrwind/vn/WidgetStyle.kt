@@ -28,6 +28,7 @@ enum class WidgetStyle(
     VIETNAM3("Việt Nam 3", "Bản đồ nhiệt độ cả nước: vùng màu loang theo nhiệt độ thật, ghim vị trí, chú giải 15°–35°", Vietnam3Widget::class.java, 250),
     TRONG_DONG("Trống đồng", "Mặt trống đồng nhạt theo màu chủ đề sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", TrongDongWidget::class.java, 250),
     TRONG_DONG2("Trống Đồng 2", "Bản đồ có chip địa danh, mặt trống đồng làm đồng hồ kim, ngày lớn, chip âm lịch theo màu chủ đề, dự báo 3 ngày, nền kính", TrongDong2Widget::class.java, 250),
+    SON_MAI("Sơn mài", "Tranh sơn mài vàng son, bản đồ Việt Nam, giờ bold, âm lịch, câu châm ngôn, thời tiết; toàn bộ chữ theo màu chủ đề", SonMaiWidget::class.java, 290),
     CHIM_LAC("Chim Lạc", "Kính 4x2: lời chào theo buổi, giờ serif, chim Lạc theo màu chủ đề, tục ngữ", ChimLacWidget::class.java, 176),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
@@ -90,6 +91,7 @@ enum class WidgetStyle(
             VIETNAM4 -> Vietnam4Renderer
             TRONG_DONG -> TrongDongRenderer
             TRONG_DONG2 -> TrongDong2Renderer
+            SON_MAI -> SonMaiRenderer
             CHIM_LAC -> ChimLacRenderer
             WEATHER -> WeatherRenderer
             PAINTING -> PaintingRenderer

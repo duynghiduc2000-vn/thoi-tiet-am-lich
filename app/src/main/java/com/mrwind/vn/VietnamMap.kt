@@ -310,7 +310,8 @@ object VietnamMap {
      */
     fun render(
         context: Context, accent: Int, lat: Double?, lon: Double?, name: String, darkText: Boolean,
-        labelScale: Float = 1f
+        labelScale: Float = 1f,
+        textColor: Int? = null // đổi màu mọi chữ trên bản đồ; null = như cũ
     ): Bitmap {
         val g = geo(context)
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
@@ -376,7 +377,7 @@ object VietnamMap {
 
         // Nhãn tên hai quần đảo (không vẽ khung; hsRect / tsRect chỉ dùng để đặt nhãn)
         val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = withAlpha(ink, 0xE0); textSize = 23f; textAlign = Paint.Align.CENTER
+            color = textColor ?: withAlpha(ink, 0xE0); textSize = 23f; textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         val hsRect = RectF(px(HS_FRAME[0]), py(HS_FRAME[1]), px(HS_FRAME[2]), py(HS_FRAME[3]))
@@ -401,7 +402,7 @@ object VietnamMap {
         )
 
         // Chấm định vị
-        if (isOnMap(lat, lon)) drawMarker(c, px(lon!!), py(lat!!), name, accent, darkText, reserved, labelScale)
+        if (isOnMap(lat, lon)) drawMarker(c, px(lon!!), py(lat!!), name, accent, darkText, reserved, labelScale, textColor)
         return bmp
     }
 
@@ -425,7 +426,7 @@ object VietnamMap {
 
     private fun drawMarker(
         c: Canvas, x: Float, y: Float, rawName: String, accent: Int, darkText: Boolean, reserved: List<RectF>,
-        k: Float = 1f
+        k: Float = 1f, textColor: Int? = null
     ) {
         // Vòng sáng bán trong suốt (hai lớp, tỏa mềm)
         val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -438,7 +439,7 @@ object VietnamMap {
 
         // Nhãn tên địa điểm: bo tròn, nền kính, viền màu chủ đề
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
+            color = textColor ?: if (darkText) 0xFF1C1B1F.toInt() else Color.WHITE
             textSize = 27f * k; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         }
         var name = shortenPlace(rawName)
