@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Sun 1x2" (1 ô ngang x 2 ô dọc): nền kính chuẩn (bg_w_glass_soft, kéo được độ trong).
+     Cung mặt trời (ImageView, Sun1x2Renderer vẽ bitmap), icon mọc / lặn, giờ mọc / lặn, độ dài ngày.
+     Mọi chữ BOLD; màu chữ do renderer đặt theo màu chủ đề. Đường kẻ dùng FrameLayout (RemoteViews không cho View trơn). Id chung: w_root. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_glass_soft">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingBottom="8dp"
+        android:paddingHorizontal="4dp"
+        android:paddingTop="8dp">
+
+        <TextView
+            android:id="@+id/w_sun_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Hôm nay"
+            android:textColor="#F4C95D"
+            android:textSize="11dp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/w_sun_arc"
+            android:layout_width="72dp"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:scaleType="fitCenter" />
+
+        <!-- Icon mọc / lặn (emoji của máy) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="🌅"
+                android:textSize="16dp" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="🌇"
+                android:textSize="16dp" />
+        </LinearLayout>
+
+        <!-- Giờ mọc / lặn -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp">
+            <TextView
+                android:id="@+id/w_sun_rise"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="06:12"
+                android:textColor="#F4C95D"
+                android:textSize="11dp"
+                android:textStyle="bold" />
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+            <TextView
+                android:id="@+id/w_sun_set"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="17:32"
+                android:textColor="#F4C95D"
+                android:textSize="11dp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/w_sun_line"
+            android:layout_width="34dp"
+            android:layout_height="1dp"
+            android:layout_marginBottom="8dp"
+            android:layout_marginTop="8dp"
+            android:background="#66F4C95D" />
+
+        <TextView
+            android:id="@+id/w_sun_len_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Ngày dài"
+            android:textColor="#F4C95D"
+            android:textSize="10dp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/w_sun_len"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="11g 20p"
+            android:textColor="#F4C95D"
+            android:textSize="15dp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>
