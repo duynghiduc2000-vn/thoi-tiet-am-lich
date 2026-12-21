@@ -278,6 +278,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.DATE_2X1 -> "Nền"
     WidgetStyle.CLOCK_1X2 -> "Nền"
     WidgetStyle.WEATHER_1X2 -> "Nền"
+    WidgetStyle.SUN_1X2 -> "Nền"
     else -> null
 }
 
@@ -584,14 +585,14 @@ internal fun WidgetGlassLevelRow(
  */
 internal fun WidgetStyle.textAlwaysAccent(): Boolean = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1,
-    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2 -> true
+    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2 -> true
     else -> false
 }
 
 /** Bề ngang khung xem trước (dp) cho kiểu hẹp 2x1 / 1x2; null = full bề ngang như các kiểu khác. */
 internal fun WidgetStyle.previewWidthDp(compact: Boolean = false): Int? = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.EVENT2, WidgetStyle.CLOCK_2X2 -> 164
-    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2 -> 82 // 1 ô ngang (1 ô = 82dp, 2 ô dọc = 164dp)
+    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2 -> 82 // 1 ô ngang (1 ô = 82dp, 2 ô dọc = 164dp)
     WidgetStyle.QR_CODE -> if (compact) 164 else null // bản 2x2 của Mã QR
     else -> null
 }
@@ -702,7 +703,7 @@ private fun describeError(t: Throwable): String {
  * `when` không có nhánh else: thêm kiểu mới vào enum mà quên khai báo ở đây thì build báo lỗi ngay.
  */
 internal fun WidgetStyle.sizeLabel(): String = when (this) {
-    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2 -> "1x2"
+    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2 -> "1x2"
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1 -> "2x1"
     WidgetStyle.EVENT2, WidgetStyle.CLOCK_2X2 -> "2x2"
     WidgetStyle.VIETNAM4 -> "4x4"
@@ -718,7 +719,7 @@ internal fun WidgetStyle.category(): String = when (this) {
     WidgetStyle.VIETNAM4, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.CHIM_LAC -> "Việt Nam"
     WidgetStyle.CLOCK, WidgetStyle.CLOCK2, WidgetStyle.CLASSIC, WidgetStyle.HTC_FLIP, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLOCK_2X1, WidgetStyle.CLOCK_2X2, WidgetStyle.CLOCK_1X2 -> "Đồng hồ"
     WidgetStyle.LUNAR_HERO, WidgetStyle.LUNAR_BG, WidgetStyle.CALENDAR2, WidgetStyle.MONTH_CAL, WidgetStyle.MONTH_CAL2, WidgetStyle.CAL_4X1, WidgetStyle.DATE_2X1 -> "Lịch"
-    WidgetStyle.WEATHER, WidgetStyle.CAL_4X1_TT, WidgetStyle.LOCATION_2X1, WidgetStyle.WEATHER_1X2 -> "Thời tiết"
+    WidgetStyle.WEATHER, WidgetStyle.CAL_4X1_TT, WidgetStyle.LOCATION_2X1, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2 -> "Thời tiết"
     WidgetStyle.WINDOW, WidgetStyle.ARCH, WidgetStyle.PAINTING, WidgetStyle.NEON -> "Phong cảnh"
     WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"
     WidgetStyle.EVENT, WidgetStyle.EVENT2, WidgetStyle.HPBD -> "Sự kiện"
