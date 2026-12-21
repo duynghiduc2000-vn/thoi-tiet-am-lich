@@ -177,12 +177,14 @@ object WidgetStyles {
     }
 
     /**
-     * Cập nhật mọi widget đang có trên màn hình.
+     * Cập nhật mọi widget đang có trên màn hình (only != null: chỉ các kiểu thỏa điều kiện; Mã QR 2x2 luôn được vẽ lại).
      * Được gọi từ WidgetHub.updateAllWidgets() (WeatherService, MainActivity...).
      */
-    fun updateAllFixedStyles(context: Context) {
+    fun updateAllFixedStyles(context: Context, only: ((WidgetStyle) -> Boolean)? = null) {
         val manager = AppWidgetManager.getInstance(context)
         for (style in WidgetStyle.values()) {
+            // only != null: chỉ vẽ lại các kiểu thỏa điều kiện (dùng cho chu kỳ người dùng chọn, xem WidgetRefresh)
+            if (only != null && !only(style)) continue
             val renderer = style.renderer
             val ids = manager.getAppWidgetIds(ComponentName(context, style.providerClass))
             if (ids.isEmpty()) continue

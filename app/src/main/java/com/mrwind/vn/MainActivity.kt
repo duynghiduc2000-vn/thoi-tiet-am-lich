@@ -6915,6 +6915,7 @@ class MainActivity : ComponentActivity() {
         CrashLogger.showPending(this)
 
         WeatherService.scheduleTwoHourlySync(this)
+        WidgetRefresh.scheduleIfNeeded(this)
         BirthdayHelper.runDailyBackgroundReminders(this)
         ManualEventHelper.ensureChannel(this)
         ManualEventHelper.rescheduleAll(this)
@@ -15193,6 +15194,10 @@ fun ThoiTietAmLichApp() {
                                                     color = palette.textSecondary
                                                 )
                                             }
+
+                                            SectionHairline(palette)
+
+                                            WidgetRefreshSetting(accent = accentCompose, palette = palette)
                                         }
                                     }
                                 }
