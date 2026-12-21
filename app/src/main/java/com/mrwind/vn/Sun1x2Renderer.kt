@@ -82,7 +82,7 @@ object Sun1x2Renderer : StyleRenderer {
             style = Paint.Style.STROKE
             strokeWidth = 5f
             strokeCap = Paint.Cap.ROUND
-            color = base or 0x99000000
+            color = base or 0x99000000.toInt()
         }
         c.drawLine(cx - r - 14f, cy, cx + r + 14f, cy, ground)
 
@@ -110,7 +110,7 @@ object Sun1x2Renderer : StyleRenderer {
             val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 5f
-                color = base or 0x99000000
+                color = base or 0x99000000.toInt()
             }
             c.drawCircle(px, py, 13f, ring)
         }
