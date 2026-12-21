@@ -171,4 +171,8 @@
     <item name="widget_trongdong_map_g1" type="layout">@layout/widget_trongdong_map</item>
     <item name="widget_trongdong_map_g3" type="layout">@layout/widget_trongdong_map</item>
     <item name="widget_trongdong_map_g4" type="layout">@layout/widget_trongdong_map</item>
+    <item name="widget_sonmai_g0" type="layout">@layout/widget_sonmai</item>
+    <item name="widget_sonmai_g1" type="layout">@layout/widget_sonmai</item>
+    <item name="widget_sonmai_g3" type="layout">@layout/widget_sonmai</item>
+    <item name="widget_sonmai_g4" type="layout">@layout/widget_sonmai</item>
 </resources>
