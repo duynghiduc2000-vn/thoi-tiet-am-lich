@@ -195,12 +195,4 @@
     </LinearLayout>
 </LinearLayout>
 
-    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
-    <FrameLayout
-        android:id="@+id/w_fx"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_w_fx_clip"
-        android:clipToOutline="true"
-        android:importantForAccessibility="no" />
 </FrameLayout>
