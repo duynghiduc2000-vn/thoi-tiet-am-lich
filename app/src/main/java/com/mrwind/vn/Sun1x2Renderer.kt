@@ -17,7 +17,6 @@ import kotlin.math.sin
 // Cung đường đi của mặt trời (vẽ bằng bitmap), giờ mọc / lặn, độ dài ngày. Giờ mọc / lặn tự tính theo
 // vĩ độ, kinh độ, ngày và múi giờ của địa điểm thời tiết (xem SunTimes), không cần mạng.
 // TOÀN BỘ chữ BOLD và theo MÀU CHỦ ĐỀ. Ban ngày: chấm mặt trời đặc trên cung. Ban đêm: chấm rỗng, mờ ở đầu cung.
-// Không hỗ trợ hiệu ứng Fx (xem WidgetStyle.FX_UNSUPPORTED).
 // =====================================================================================
 object Sun1x2Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_sun1x2

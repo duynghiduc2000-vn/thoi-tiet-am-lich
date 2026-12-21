@@ -47,8 +47,6 @@ interface StyleRenderer {
         // renderer ghi đè lên sau (RemoteViews áp dụng theo thứ tự), nên chữ màu chủ đề vẫn giữ màu chủ đề.
         WidgetStyle.values().firstOrNull { it.renderer === this }?.let { applyTextTone(context, views, it) }
         bind(context, views, WidgetSnapshot.load(context))
-        // Hiệu ứng thời tiết Fx (phủ lên toàn widget). Kiểu không hỗ trợ thì bỏ qua; layout không có w_fx thì RemoteViews tự bỏ qua.
-        if (ownStyle == null || ownStyle.supportsFx) WeatherFx.attach(context, views)
         attachClicks(context, views)
         return views
     }

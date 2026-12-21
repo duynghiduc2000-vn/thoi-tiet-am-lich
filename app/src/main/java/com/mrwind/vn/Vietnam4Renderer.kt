@@ -152,6 +152,5 @@ object Vietnam4Renderer : StyleRenderer {
         )
         attachMapClick(context, views, R.id.w_vn4_map, lat, lon, 7041)
 
-        // Hiệu ứng thời tiết Fx được gắn chung trong StyleRenderer.build() (WeatherFx.attach)
     }
 }

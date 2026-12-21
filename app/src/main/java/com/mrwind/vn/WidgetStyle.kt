@@ -67,13 +67,6 @@ enum class WidgetStyle(
     WEATHER_1X2("Thời tiết 1x2", "Thời tiết 1x2: kính, địa điểm, nhiệt độ lớn, icon, mô tả; nút Dự báo đổi sang 4 mốc giờ; toàn bộ chữ bold theo màu chủ đề", Weather1x2Widget::class.java, 164),
     SUN_1X2("Sun 1x2", "Sun 1x2: kính, cung đường đi của mặt trời, giờ mọc / lặn tự tính theo vị trí, độ dài ngày; toàn bộ chữ bold theo màu chủ đề", Sun1x2Widget::class.java, 164);
 
-    /**
-     * Kiểu có hỗ trợ hiệu ứng thời tiết Fx hay không. Kiểu không hỗ trợ thì nút "Fx" trong app tự ẩn
-     * và renderer không gắn hiệu ứng. Muốn thêm / bớt kiểu: sửa danh sách bên dưới.
-     */
-    val supportsFx: Boolean
-        get() = this !in FX_UNSUPPORTED
-
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
         get() = when (this) {
@@ -121,17 +114,6 @@ enum class WidgetStyle(
             WEATHER_1X2 -> Weather1x2Renderer
             SUN_1X2 -> Sun1x2Renderer
         }
-
-    private companion object {
-        /** Các kiểu KHÔNG có Fx: HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, Giáng sinh 2, Rừng thông, các widget 4x1 / 2x1 / Clock 2x2 / Clock 1x2 / Thời tiết 1x2 / Sun 1x2, Mã QR (Fx che mã khó quét). */
-        val FX_UNSUPPORTED = setOf(
-            WidgetStyle.HTC_FLIP, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.ARCH,
-            WidgetStyle.PAINTING, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.PINE,
-            WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1,
-            WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.CLOCK_2X2,
-            WidgetStyle.QR_CODE, WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2
-        )
-    }
 }
 
 object WidgetStyles {

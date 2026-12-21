@@ -12,7 +12,6 @@ import kotlin.math.roundToInt
 //   - Nút "Dự báo" dưới khung xem trước (dùng chung cờ WidgetBgPrefs.isTodoMode của kiểu này):
 //     đổi sang địa điểm, icon + nhiệt độ hiện tại, đường kẻ, 4 mốc giờ (cách nhau 3 giờ) kèm icon + nhiệt độ.
 // TOÀN BỘ chữ BOLD và theo MÀU CHỦ ĐỀ. Nền / Trong suốt / độ trong như các kiểu kính khác.
-// Không hỗ trợ hiệu ứng Fx (xem WidgetStyle.FX_UNSUPPORTED).
 // =====================================================================================
 object Weather1x2Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_weather1x2
