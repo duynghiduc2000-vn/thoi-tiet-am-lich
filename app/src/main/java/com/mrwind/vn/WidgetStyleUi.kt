@@ -147,6 +147,7 @@ internal fun WidgetStyleChips(
             ) {
                 items(styles, key = { it.name }) { style ->
                     val isSel = style == selected
+                    val need = WidgetLock.requiredIfLocked(androidx.compose.ui.platform.LocalContext.current, style.providerClass)
                     GlassPillButton(
                         onClick = { onSelect(style) },
                         accentColor = accent,
@@ -157,7 +158,7 @@ internal fun WidgetStyleChips(
                         labelTextStyle = false
                     ) {
                         Text(
-                            style.title,
+                            if (need != null) "🔒 ${style.title} · $need" else style.title,
                             fontSize = 12.5.sp,
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSel) accent else palette.textPrimary
@@ -188,6 +189,8 @@ internal fun WidgetStyleSwipePreview(
     modifier: Modifier = Modifier,
     /** Chừa lề quanh widget để bóng đổ không bị cắt (AnimatedContent cắt theo khung của nó khi chuyển cảnh). */
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    /** Đang chọn Mã QR bản 2x2 (widget riêng, có khóa riêng). */
+    compactQr: Boolean = false,
     content: @Composable (WidgetStyle) -> Unit
 ) {
     val styles = WidgetStyleFilter.visibleStyles() // vuốt đi theo danh sách đang lọc
@@ -229,7 +232,29 @@ internal fun WidgetStyleSwipePreview(
     ) {
         // key: mỗi kiểu được dựng mới hoàn toàn khi đổi (giống AnimatedContent trước đây)
         androidx.compose.runtime.key(selected) {
-            Box(Modifier.padding(contentPadding)) { content(selected) }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val provider = if (compactQr && selected == WidgetStyle.QR_CODE) QrCode2x2Widget::class.java else selected.providerClass
+            val need = WidgetLock.requiredIfLocked(context, provider)
+            Box(Modifier.padding(contentPadding)) {
+                content(selected)
+                if (need != null) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color.Black.copy(alpha = 0.6f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // Khung xem trước thấp (4x1) không đủ chỗ cho nhiều dòng nên gộp một dòng
+                        Text(
+                            "🔒 ${WidgetLock.badgeCount(context)}/$need huy hiệu",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
         }
     }
 }

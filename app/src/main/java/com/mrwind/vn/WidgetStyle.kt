@@ -179,7 +179,7 @@ object WidgetStyles {
             if (ids.isEmpty()) continue
             // Việt Nam 4: mỗi widget một cỡ (4x4 / 4x3 / 4x2) nên vẽ riêng từng cái
             if (style == WidgetStyle.VIETNAM4) {
-                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+                for (id in ids) WidgetLock.update(context, manager, Vietnam4Widget::class.java, intArrayOf(id)) { Vietnam4Renderer.buildFor(context, manager, id) }
                 continue
             }
             // Lịch xé cũng vậy (4x3 / 4x2 / 2x2)
@@ -189,7 +189,7 @@ object WidgetStyles {
             }
             // Trống đồng cũng vậy (4x3 / 4x2 / 2x2)
             if (style == WidgetStyle.TRONG_DONG) {
-                for (id in ids) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
+                for (id in ids) WidgetLock.update(context, manager, TrongDongWidget::class.java, intArrayOf(id)) { TrongDongRenderer.buildFor(context, manager, id) }
                 continue
             }
             WidgetLock.update(context, manager, style.providerClass, ids) { renderer.build(context) }
@@ -271,13 +271,13 @@ class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+        for (id in appWidgetIds) WidgetLock.update(context, manager, Vietnam4Widget::class.java, intArrayOf(id)) { Vietnam4Renderer.buildFor(context, manager, id) }
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     /** Người dùng kéo đổi cỡ => dựng lại đúng layout (4x4 / 4x3 / 4x2). */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
+        WidgetLock.update(context, manager, Vietnam4Widget::class.java, intArrayOf(appWidgetId)) { Vietnam4Renderer.buildFor(context, manager, appWidgetId) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {

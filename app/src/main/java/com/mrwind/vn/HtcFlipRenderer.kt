@@ -287,9 +287,9 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_FLIP -> {
-                val ids = widgetIds(context)
+                val ids = WidgetLock.openIds(context, HtcFlipWidget::class.java, widgetIds(context))
                 if (ids.isEmpty()) {
-                    cancelTick(context)
+                    if (widgetIds(context).isEmpty()) cancelTick(context) else scheduleNext(context)
                     return
                 }
                 val boundary = intent.getLongExtra(EXTRA_BOUNDARY, 0L)
@@ -323,7 +323,9 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = widgetIds(context)
-                if (ids.isNotEmpty()) manager.updateAppWidget(ids, WidgetStyle.HTC_FLIP.renderer.build(context))
+                WidgetLock.update(context, manager, HtcFlipWidget::class.java, ids) {
+                    WidgetStyle.HTC_FLIP.renderer.build(context)
+                }
             }
             else -> super.onReceive(context, intent)
         }

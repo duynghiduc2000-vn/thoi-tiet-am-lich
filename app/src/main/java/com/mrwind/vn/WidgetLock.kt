@@ -16,23 +16,28 @@ object WidgetLock {
     private const val PREFS = "widget_lock"
     private const val KEY_BEST = "best_badge_count"
     private const val KEY_KEPT = "kept_ids"
-    private const val KEY_MIGRATED = "migrated"
+    private const val KEY_SEEN = "migrated_providers"
 
     /** Widget bị khóa -> số huy hiệu cần có. Muốn khóa thêm thì sửa ở đây (và thêm android:configure). */
     private val REQUIRED: Map<Class<*>, Int> = mapOf(
         Clock1x2Widget::class.java to 1,
         Weather1x2Widget::class.java to 1,
         Sun1x2Widget::class.java to 1,
-        Clock2x2Widget::class.java to 2,
-        Event2Widget::class.java to 2,
-        QrCode2x2Widget::class.java to 2,
-        SonMaiWidget::class.java to 4
+        Clock2x1Widget::class.java to 1,
+        Date2x1Widget::class.java to 1,
+        Location2x1Widget::class.java to 1,
+        HtcFlipWidget::class.java to 3,
+        SonMaiWidget::class.java to 4,
+        Vietnam4Widget::class.java to 5, // "Việt Nam"
+        Vietnam2Widget::class.java to 5,
+        Vietnam3Widget::class.java to 5,
+        TrongDongWidget::class.java to 6
     )
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Số huy hiệu cao nhất từng có. */
-    private fun badgeCount(context: Context): Int {
+    fun badgeCount(context: Context): Int {
         val saved = prefs(context).getInt(KEY_BEST, 0)
         val now = BadgeHelper.load(context).unlocked.size
         if (now > saved) prefs(context).edit().putInt(KEY_BEST, now).apply()
@@ -43,14 +48,19 @@ object WidgetLock {
     @Synchronized
     fun migrate(context: Context, excludeId: Int = AppWidgetManager.INVALID_APPWIDGET_ID) {
         val p = prefs(context)
-        if (p.getBoolean(KEY_MIGRATED, false)) return
+        val seen = p.getStringSet(KEY_SEEN, emptySet()).orEmpty()
+        val added = REQUIRED.keys.filter { it.name !in seen }
+        if (added.isEmpty()) return
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         val manager = AppWidgetManager.getInstance(context)
-        val kept = if (info.firstInstallTime == info.lastUpdateTime) emptySet() else REQUIRED.keys
+        val found = if (info.firstInstallTime == info.lastUpdateTime) emptyList() else added
             .flatMap { c -> manager.getAppWidgetIds(ComponentName(context, c)).toList() }
             .filter { it != excludeId }
-            .map { it.toString() }.toSet()
-        p.edit().putStringSet(KEY_KEPT, kept).putBoolean(KEY_MIGRATED, true).commit()
+            .map { it.toString() }
+        p.edit()
+            .putStringSet(KEY_KEPT, p.getStringSet(KEY_KEPT, emptySet()).orEmpty() + found)
+            .putStringSet(KEY_SEEN, seen + added.map { it.name })
+            .commit()
     }
 
     fun isLocked(context: Context, provider: Class<*>): Boolean {
@@ -58,20 +68,27 @@ object WidgetLock {
         return badgeCount(context) < need
     }
 
+    /** Số huy hiệu cần có nếu kiểu này đang khóa, ngược lại null (dùng cho giao diện trong app). */
+    fun requiredIfLocked(context: Context, provider: Class<*>): Int? =
+        if (isLocked(context, provider)) REQUIRED[provider] else null
+
     fun message(context: Context, provider: Class<*>): String =
         "Cần ${REQUIRED[provider]} huy hiệu để mở khóa (bạn đang có ${badgeCount(context)})."
 
-    /** Vẽ widget: ID được giữ quyền hoặc đã đủ huy hiệu thì vẽ bình thường, còn lại vẽ giao diện khóa. */
-    fun update(context: Context, manager: AppWidgetManager, provider: Class<*>, ids: IntArray, views: () -> RemoteViews) {
-        if (!isLocked(context, provider)) {
-            manager.updateAppWidget(ids, views())
-            return
-        }
+    /** Các ID được dùng bình thường: đã đủ huy hiệu, hoặc được giữ quyền từ bản cũ. */
+    fun openIds(context: Context, provider: Class<*>, ids: IntArray): IntArray {
+        if (!isLocked(context, provider)) return ids
         migrate(context)
         val kept = prefs(context).getStringSet(KEY_KEPT, emptySet()).orEmpty()
-        val (open, locked) = ids.toList().partition { it.toString() in kept }
-        if (open.isNotEmpty()) manager.updateAppWidget(open.toIntArray(), views())
-        if (locked.isNotEmpty()) manager.updateAppWidget(locked.toIntArray(), lockedViews(context, provider))
+        return ids.filter { it.toString() in kept }.toIntArray()
+    }
+
+    /** Vẽ widget: ID được dùng thì vẽ bình thường, còn lại vẽ giao diện khóa. */
+    fun update(context: Context, manager: AppWidgetManager, provider: Class<*>, ids: IntArray, views: () -> RemoteViews) {
+        val open = openIds(context, provider, ids)
+        if (open.isNotEmpty()) manager.updateAppWidget(open, views())
+        val locked = ids.filter { it !in open }.toIntArray()
+        if (locked.isNotEmpty()) manager.updateAppWidget(locked, lockedViews(context, provider))
     }
 
     private fun lockedViews(context: Context, provider: Class<*>): RemoteViews {
