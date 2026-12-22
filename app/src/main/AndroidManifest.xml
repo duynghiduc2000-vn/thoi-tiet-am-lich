@@ -100,6 +100,20 @@
             android:name=".WeatherRefreshReceiver"
             android:exported="false" />
 
+        <!-- Khóa widget theo huy hiệu -->
+        <activity
+            android:name=".WidgetLockConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.ThoiTiet.Transparent" />
+        <receiver
+            android:name=".WidgetLockMigrationReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Widget kiểu "Âm lịch" -->
         <receiver
             android:name=".LunarHeroWidget"
