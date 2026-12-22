@@ -13,13 +13,13 @@ import android.graphics.Shader
 import android.view.View
 import android.widget.RemoteViews
 
-// Kiểu "Sơn mài" (4x3): nền kính chuẩn + tranh sơn mài phủ lên, chữ bên trái, bản đồ bên phải.
-// Thanh "Độ trong" đổi cả nền kính lẫn độ đậm của tranh. "Trong suốt" bỏ cả kính và tranh.
+// Kiểu "Sơn mài" (4x3): nền kính chuẩn, hoa văn sơn mài đã tách nền nằm trên, chữ bên trái, bản đồ bên phải.
+// Thanh "Độ trong" chỉ đổi nền kính. "Trong suốt" chỉ bỏ nền kính, hoa văn sơn mài vẫn giữ.
 object SonMaiRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_sonmai
 
-    /** Độ đậm của tranh theo 5 mức độ trong (0 = rất trong ... 4 = rất đục). */
-    private val ART_ALPHA = intArrayOf(80, 115, 150, 190, 230)
+    /** Độ đậm của hoa văn sơn mài (0-255), không phụ thuộc thanh "Độ trong". */
+    private const val ART_ALPHA = 215
 
     private fun mix(a: Int, b: Int, t: Float) = Color.rgb(
         (Color.red(a) * (1 - t) + Color.red(b) * t).toInt(),
@@ -69,10 +69,10 @@ object SonMaiRenderer : StyleRenderer {
         // Mọi chữ theo màu chủ đề: pha sáng trên nền tối, pha đậm khi bật "Chữ tối"
         val color = if (dark) mix(accent, Color.BLACK, 0.55f) else mix(accent, Color.WHITE, 0.3f)
 
-        val bg = if (transparent) null else art(context)
+        val bg = art(context)
         if (bg != null) {
             views.setImageViewBitmap(R.id.w_sm_bg, bg)
-            views.setInt(R.id.w_sm_bg, "setImageAlpha", ART_ALPHA[WidgetBgPrefs.getGlassLevel(context, style).coerceIn(0, 4)])
+            views.setInt(R.id.w_sm_bg, "setImageAlpha", ART_ALPHA)
         }
         views.setViewVisibility(R.id.w_sm_bg, if (bg != null) View.VISIBLE else View.GONE)
 
@@ -103,9 +103,8 @@ object SonMaiRenderer : StyleRenderer {
         text(R.id.w_sm_hilo, "${d.maxTemp.ifBlank { "--" }} / ${d.minTemp.ifBlank { "--" }}")
         views.setInt(R.id.w_sm_div, "setBackgroundColor", (color and 0x00FFFFFF) or (0x55 shl 24))
 
-        val kind = WeatherRenderer.kindOf(d.emoji)
-        views.setImageViewResource(R.id.w_sm_icon, if (kind != null) WeatherRenderer.drawableOf(kind) else R.drawable.ic_w_cloud)
-        views.setInt(R.id.w_sm_icon, "setColorFilter", color)
+        // Icon thời tiết hệ thống (emoji), giống các widget khác
+        views.setTextViewText(R.id.w_emoji, d.emoji)
     }
 }
 
