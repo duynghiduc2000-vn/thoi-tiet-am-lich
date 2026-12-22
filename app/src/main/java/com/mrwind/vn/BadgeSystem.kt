@@ -705,6 +705,7 @@ object BadgeHelper {
             .edit()
             .putString(KEY_STATE, toJson(state).toString())
             .commit()
+        WidgetLock.onBadgesChanged(context)
     }
 
     /** Ghi đè dữ liệu bằng dữ liệu đã kiểm tra từ file sao lưu. */

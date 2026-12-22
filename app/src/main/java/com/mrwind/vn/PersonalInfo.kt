@@ -223,8 +223,9 @@ object PersonalInfoStore {
             val ids2 = android.appwidget.AppWidgetManager.getInstance(app)
                 .getAppWidgetIds(android.content.ComponentName(app, QrCode2x2Widget::class.java))
             if (ids2.isNotEmpty()) {
-                android.appwidget.AppWidgetManager.getInstance(app)
-                    .updateAppWidget(ids2, QrCodeRenderer.buildCompact(app))
+                WidgetLock.update(app, android.appwidget.AppWidgetManager.getInstance(app), QrCode2x2Widget::class.java, ids2) {
+                    QrCodeRenderer.buildCompact(app)
+                }
             }
         } catch (_: Throwable) {
         }

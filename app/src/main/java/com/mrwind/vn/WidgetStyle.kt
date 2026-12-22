@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 
 /**
  * DANH MỤC KIỂU WIDGET — nơi DUY NHẤT cần sửa khi thêm kiểu mới.
@@ -155,6 +156,10 @@ object WidgetStyles {
             callbackIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        if (WidgetLock.isLocked(context, component.className.let { Class.forName(it) })) {
+            Toast.makeText(context, WidgetLock.message(context, Class.forName(component.className)), Toast.LENGTH_LONG).show()
+            return true // đã báo cho người dùng, không hiện thông báo "launcher không hỗ trợ"
+        }
         val requested = manager.requestPinAppWidget(component, null, successCallback)
         if (requested) setLastPinned(context, style)
         return requested
@@ -187,11 +192,13 @@ object WidgetStyles {
                 for (id in ids) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
                 continue
             }
-            manager.updateAppWidget(ids, renderer.build(context))
+            WidgetLock.update(context, manager, style.providerClass, ids) { renderer.build(context) }
         }
         // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
         val qrIds = manager.getAppWidgetIds(ComponentName(context, QrCode2x2Widget::class.java))
-        if (qrIds.isNotEmpty()) manager.updateAppWidget(qrIds, QrCodeRenderer.buildCompact(context))
+        if (qrIds.isNotEmpty()) WidgetLock.update(context, manager, QrCode2x2Widget::class.java, qrIds) {
+            QrCodeRenderer.buildCompact(context)
+        }
     }
 }
 
@@ -205,7 +212,7 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
     protected open fun buildViews(context: Context) = style.renderer.build(context)
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        manager.updateAppWidget(appWidgetIds, buildViews(context))
+        WidgetLock.update(context, manager, javaClass, appWidgetIds) { buildViews(context) }
         // Giữ nguyên hành vi cũ: mỗi lần widget cập nhật thì kiểm tra thông báo sinh nhật (mỗi ngày chỉ gửi 1 lần)
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
