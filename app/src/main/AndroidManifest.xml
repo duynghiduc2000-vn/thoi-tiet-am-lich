@@ -367,6 +367,19 @@
                 android:resource="@xml/widget_trongdong2_info" />
         </receiver>
 
+        <!-- Widget kiểu "Sơn mài" -->
+        <receiver
+            android:name=".SonMaiWidget"
+            android:label="Sơn mài"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sonmai_info" />
+        </receiver>
+
         <receiver
             android:name=".ChimLacWidget"
             android:label="Chim Lạc"
@@ -600,6 +613,54 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_clock2x2_info" />
+        </receiver>
+
+        <!-- Widget "Clock 1x2" (1x2) -->
+        <receiver
+            android:name=".Clock1x2Widget"
+            android:label="Clock 1x2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clock1x2_info" />
+        </receiver>
+
+        <!-- Widget "Thời tiết 1x2" (1x2) -->
+        <receiver
+            android:name=".Weather1x2Widget"
+            android:label="Thời tiết 1x2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_weather1x2_info" />
+        </receiver>
+
+        <!-- Widget "Sun 1x2" (1x2) -->
+        <receiver
+            android:name=".Sun1x2Widget"
+            android:label="Sun 1x2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sun1x2_info" />
         </receiver>
 
         <receiver

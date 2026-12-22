@@ -28,6 +28,7 @@ enum class WidgetStyle(
     VIETNAM3("Việt Nam 3", "Bản đồ nhiệt độ cả nước: vùng màu loang theo nhiệt độ thật, ghim vị trí, chú giải 15°–35°", Vietnam3Widget::class.java, 250),
     TRONG_DONG("Trống đồng", "Mặt trống đồng nhạt theo màu chủ đề sau bản đồ, giờ serif đậm, âm lịch, câu châm ngôn nghiêng, nền kính", TrongDongWidget::class.java, 250),
     TRONG_DONG2("Trống Đồng 2", "Bản đồ có chip địa danh, mặt trống đồng làm đồng hồ kim, ngày lớn, chip âm lịch theo màu chủ đề, dự báo 3 ngày, nền kính", TrongDong2Widget::class.java, 250),
+    SON_MAI("Sơn mài", "Tranh sơn mài vàng son, bản đồ Việt Nam, giờ bold, âm lịch, câu châm ngôn, thời tiết; toàn bộ chữ theo màu chủ đề", SonMaiWidget::class.java, 290),
     CHIM_LAC("Chim Lạc", "Kính 4x2: lời chào theo buổi, giờ serif, chim Lạc theo màu chủ đề, tục ngữ", ChimLacWidget::class.java, 176),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
@@ -62,14 +63,10 @@ enum class WidgetStyle(
     CLOCK_2X1("Đồng hồ 2x1", "Đồng hồ 2x1: chỉ có giờ trên nền kính", Clock2x1Widget::class.java, 76),
     CLOCK_2X2("Clock 2x2", "Clock 2x2: kính, giờ bold, ngày dương, chip âm lịch kính (chữ màu chủ đề), thời tiết hiện tại", Clock2x2Widget::class.java, 164),
     LOCATION_2X1("Địa điểm 2x1", "Địa điểm 2x1: dòng \"Bạn đang ở\" và địa điểm màu chủ đề bên dưới", Location2x1Widget::class.java, 76),
-    DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76);
-
-    /**
-     * Kiểu có hỗ trợ hiệu ứng thời tiết Fx hay không. Kiểu không hỗ trợ thì nút "Fx" trong app tự ẩn
-     * và renderer không gắn hiệu ứng. Muốn thêm / bớt kiểu: sửa danh sách bên dưới.
-     */
-    val supportsFx: Boolean
-        get() = this !in FX_UNSUPPORTED
+    DATE_2X1("Ngày tháng 2x1", "Ngày tháng 2x1: ngày dương ở trên, ngày âm màu chủ đề ở dưới", Date2x1Widget::class.java, 76),
+    CLOCK_1X2("Clock 1x2", "Clock 1x2: kính, giờ và phút xếp dọc, thứ + ngày dương, ngày âm; toàn bộ chữ bold theo màu chủ đề", Clock1x2Widget::class.java, 164),
+    WEATHER_1X2("Thời tiết 1x2", "Thời tiết 1x2: kính, địa điểm, nhiệt độ lớn, icon, mô tả; nút Dự báo đổi sang 4 mốc giờ; toàn bộ chữ bold theo màu chủ đề", Weather1x2Widget::class.java, 164),
+    SUN_1X2("Sun 1x2", "Sun 1x2: kính, cung đường đi của mặt trời, giờ mọc / lặn tự tính theo vị trí, độ dài ngày; toàn bộ chữ bold theo màu chủ đề", Sun1x2Widget::class.java, 164);
 
     /** Bộ vẽ của từng kiểu. */
     val renderer: StyleRenderer
@@ -94,6 +91,7 @@ enum class WidgetStyle(
             VIETNAM4 -> Vietnam4Renderer
             TRONG_DONG -> TrongDongRenderer
             TRONG_DONG2 -> TrongDong2Renderer
+            SON_MAI -> SonMaiRenderer
             CHIM_LAC -> ChimLacRenderer
             WEATHER -> WeatherRenderer
             PAINTING -> PaintingRenderer
@@ -114,18 +112,10 @@ enum class WidgetStyle(
             CLOCK_2X2 -> Clock2x2Renderer
             LOCATION_2X1 -> Location2x1Renderer
             DATE_2X1 -> Date2x1Renderer
+            CLOCK_1X2 -> Clock1x2Renderer
+            WEATHER_1X2 -> Weather1x2Renderer
+            SUN_1X2 -> Sun1x2Renderer
         }
-
-    private companion object {
-        /** Các kiểu KHÔNG có Fx: HTC lật, Lịch tháng 2, Cửa sổ, Ô vòm, Tranh, Neon, Giáng sinh 2, Rừng thông, các widget 4x1 / 2x1 / Clock 2x2, Mã QR (Fx che mã khó quét). */
-        val FX_UNSUPPORTED = setOf(
-            WidgetStyle.HTC_FLIP, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.ARCH,
-            WidgetStyle.PAINTING, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.PINE,
-            WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1,
-            WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1, WidgetStyle.CLOCK_2X2,
-            WidgetStyle.QR_CODE
-        )
-    }
 }
 
 object WidgetStyles {
@@ -171,12 +161,14 @@ object WidgetStyles {
     }
 
     /**
-     * Cập nhật mọi widget đang có trên màn hình.
+     * Cập nhật mọi widget đang có trên màn hình (only != null: chỉ các kiểu thỏa điều kiện; Mã QR 2x2 luôn được vẽ lại).
      * Được gọi từ WidgetHub.updateAllWidgets() (WeatherService, MainActivity...).
      */
-    fun updateAllFixedStyles(context: Context) {
+    fun updateAllFixedStyles(context: Context, only: ((WidgetStyle) -> Boolean)? = null) {
         val manager = AppWidgetManager.getInstance(context)
         for (style in WidgetStyle.values()) {
+            // only != null: chỉ vẽ lại các kiểu thỏa điều kiện (dùng cho chu kỳ người dùng chọn, xem WidgetRefresh)
+            if (only != null && !only(style)) continue
             val renderer = style.renderer
             val ids = manager.getAppWidgetIds(ComponentName(context, style.providerClass))
             if (ids.isEmpty()) continue
@@ -393,6 +385,57 @@ class Date2x1Widget : StyleWidgetProvider(WidgetStyle.DATE_2X1) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, Date2x1Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Clock 1x2": tự vẽ lại khi đổi ngày / giờ / múi giờ để thứ, ngày dương, ngày âm đổi đúng lúc 0h. */
+class Clock1x2Widget : StyleWidgetProvider(WidgetStyle.CLOCK_1X2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Clock1x2Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Sun 1x2": tự vẽ lại khi đổi ngày / giờ / múi giờ để giờ mọc / lặn và chấm mặt trời đổi đúng. */
+class Sun1x2Widget : StyleWidgetProvider(WidgetStyle.SUN_1X2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Sun1x2Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Thời tiết 1x2": tự vẽ lại khi đổi ngày / giờ / múi giờ để các mốc giờ dự báo dời đúng. */
+class Weather1x2Widget : StyleWidgetProvider(WidgetStyle.WEATHER_1X2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Weather1x2Widget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)

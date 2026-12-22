@@ -27,12 +27,4 @@
 <TextView android:id="@+id/w_cl_quote" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:textColor="#FBF3EE" android:textStyle="bold|italic" android:textSize="12dp" android:layout_marginTop="3dp" android:paddingEnd="2dp"/>
 </LinearLayout>
 
-    <!-- Hiệu ứng thời tiết (Fx): WeatherFx.attach() gắn ViewFlipper vào đây. Không nhận chạm; ẩn khi tắt Fx. -->
-    <FrameLayout
-        android:id="@+id/w_fx"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_w_fx_clip"
-        android:clipToOutline="true"
-        android:importantForAccessibility="no" />
 </FrameLayout>
