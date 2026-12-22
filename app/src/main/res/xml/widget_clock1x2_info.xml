@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget "Clock 1x2": 1 ô ngang x 2 ô dọc. -->
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+<appwidget-provider
+    android:configure="com.mrwind.vn.WidgetLockConfigActivity" xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_clock1x2"
     android:previewLayout="@layout/widget_clock1x2"
     android:minWidth="40dp"
