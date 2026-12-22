@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+<appwidget-provider
+    android:configure="com.mrwind.vn.WidgetLockConfigActivity" xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_htc_flip"
     android:previewLayout="@layout/widget_htc_flip"
     android:minWidth="250dp"
