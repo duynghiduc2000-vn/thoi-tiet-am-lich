@@ -95,7 +95,8 @@ object WidgetBgPrefs {
         if (style == WidgetStyle.MINIMAL) "transparent_bg" else "transparent_bg_${style.name}"
 
     fun isTransparent(context: Context, style: WidgetStyle): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(key(style), false)
+        style != WidgetStyle.SON_MAI && // Sơn mài luôn có nền, bỏ qua lựa chọn đã lưu trước đó
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(key(style), false)
 
     fun setTransparent(context: Context, style: WidgetStyle, value: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

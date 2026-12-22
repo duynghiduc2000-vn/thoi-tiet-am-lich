@@ -13,13 +13,13 @@ import android.graphics.Shader
 import android.view.View
 import android.widget.RemoteViews
 
-// Kiểu "Sơn mài" (4x3): nền kính chuẩn, hoa văn sơn mài đã tách nền nằm trên, chữ bên trái, bản đồ bên phải.
-// Thanh "Độ trong" chỉ đổi nền kính. "Trong suốt" chỉ bỏ nền kính, hoa văn sơn mài vẫn giữ.
+// Kiểu "Sơn mài" (4x3): luôn có nền kính + tranh sơn mài, chữ bên trái, bản đồ bên phải.
+// Thanh "Độ trong" đổi cả nền kính lẫn độ đậm của tranh.
 object SonMaiRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_sonmai
 
-    /** Độ đậm của hoa văn sơn mài (0-255), không phụ thuộc thanh "Độ trong". */
-    private const val ART_ALPHA = 215
+    /** Độ đậm của tranh theo 5 mức độ trong (0 = rất trong ... 4 = rất đục). */
+    private val ART_ALPHA = intArrayOf(60, 90, 125, 170, 220)
 
     private fun mix(a: Int, b: Int, t: Float) = Color.rgb(
         (Color.red(a) * (1 - t) + Color.red(b) * t).toInt(),
@@ -64,17 +64,15 @@ object SonMaiRenderer : StyleRenderer {
         applyWidgetBackground(context, views, style, R.drawable.bg_w_vietnam2_card)
 
         val accent = AppPrefs.getWidgetAccentColor(context)
-        val transparent = WidgetBgPrefs.isTransparent(context, style)
-        val dark = transparent && WidgetBgPrefs.isToneTouched(context, style) && WidgetBgPrefs.isDarkText(context, style)
-        // Mọi chữ theo màu chủ đề: pha sáng trên nền tối, pha đậm khi bật "Chữ tối"
-        val color = if (dark) mix(accent, Color.BLACK, 0.55f) else mix(accent, Color.WHITE, 0.3f)
+        // Mọi chữ theo màu chủ đề, pha sáng cho dễ đọc trên tranh
+        val dark = false
+        val color = mix(accent, Color.WHITE, 0.3f)
 
         val bg = art(context)
         if (bg != null) {
             views.setImageViewBitmap(R.id.w_sm_bg, bg)
-            views.setInt(R.id.w_sm_bg, "setImageAlpha", ART_ALPHA)
+            views.setInt(R.id.w_sm_bg, "setImageAlpha", ART_ALPHA[WidgetBgPrefs.getGlassLevel(context, style).coerceIn(0, 4)])
         }
-        views.setViewVisibility(R.id.w_sm_bg, if (bg != null) View.VISIBLE else View.GONE)
 
         val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
         val lat = weather?.latitude.asDouble()
