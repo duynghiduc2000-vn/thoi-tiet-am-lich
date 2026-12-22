@@ -8,6 +8,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuffXfermode
+import android.graphics.PorterDuff
+import android.graphics.LinearGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
@@ -28,7 +31,7 @@ object SonMaiRenderer : StyleRenderer {
     )
 
     /** Cắt tranh về khung 6:5 và bo góc sẵn trong Bitmap (chạy được trên mọi launcher). */
-    private fun art(context: Context): Bitmap? {
+    private fun art(context: Context, topAlpha: Int): Bitmap? {
         val src = BitmapFactory.decodeResource(context.resources, R.drawable.sonmai_bg) ?: return null
         val outW = 720
         val outH = 600
@@ -42,6 +45,15 @@ object SonMaiRenderer : StyleRenderer {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader }
         Canvas(out).drawRoundRect(RectF(0f, 0f, outW.toFloat(), outH.toFloat()), 60f, 60f, paint)
         src.recycle()
+        // Phần trên đậm nhẹ, phần dưới (sen, sóng) đậm dần
+        val fade = Paint().apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            this.shader = LinearGradient(
+                0f, outH * 0.48f, 0f, outH * 0.70f,
+                Color.argb(topAlpha, 0, 0, 0), Color.BLACK, Shader.TileMode.CLAMP
+            )
+        }
+        Canvas(out).drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), fade)
         return out
     }
 
@@ -68,10 +80,14 @@ object SonMaiRenderer : StyleRenderer {
         val dark = false
         val color = mix(accent, Color.WHITE, 0.3f)
 
-        val bg = art(context)
+        val baseAlpha = ART_ALPHA[WidgetBgPrefs.getGlassLevel(context, style).coerceIn(0, 4)]
+        val bottomAlpha = (baseAlpha * 4 / 3).coerceAtMost(255)
+        // Phần trên (núi) đậm thêm ít hơn phần dưới (sen)
+        val topAlpha = (baseAlpha * 23 / 20).coerceAtMost(bottomAlpha)
+        val bg = art(context, topAlpha * 255 / bottomAlpha)
         if (bg != null) {
             views.setImageViewBitmap(R.id.w_sm_bg, bg)
-            views.setInt(R.id.w_sm_bg, "setImageAlpha", ART_ALPHA[WidgetBgPrefs.getGlassLevel(context, style).coerceIn(0, 4)])
+            views.setInt(R.id.w_sm_bg, "setImageAlpha", bottomAlpha)
         }
 
         val weather = try { AppPrefs.getWeather(context) } catch (_: Exception) { null }
