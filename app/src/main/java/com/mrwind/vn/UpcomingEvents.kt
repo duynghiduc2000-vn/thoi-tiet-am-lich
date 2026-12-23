@@ -105,7 +105,7 @@ object UpcomingEvents {
         return best
     }
 
-    fun next(context: Context, limit: Int = 2): List<UpcomingEvent> {
+    fun next(context: Context, limit: Int = 2, includeMonthly: Boolean = true): List<UpcomingEvent> {
         val today = startOfToday()
         val todayMs = today.timeInMillis
         val out = mutableListOf<UpcomingEvent>()
@@ -177,7 +177,8 @@ object UpcomingEvents {
         }
 
         // 3b) Mùng 1 & Rằm hằng tháng (Âm lịch): luôn hiện như lễ mặc định, không phụ thuộc công tắc nhắc lễ
-        for ((lunarDay, title) in listOf(1 to "Mùng 1 Âm lịch", 15 to "Rằm Âm lịch")) {
+        val monthly = if (includeMonthly) listOf(1 to "Mùng 1 Âm lịch", 15 to "Rằm Âm lịch") else emptyList()
+        for ((lunarDay, title) in monthly) {
             val c = today.clone() as Calendar
             for (i in 0..31) {
                 val l = try {

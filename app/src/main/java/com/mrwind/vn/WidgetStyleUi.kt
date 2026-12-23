@@ -710,7 +710,7 @@ internal fun WidgetStyle.sizeLabel(): String = when (this) {
     WidgetStyle.VIETNAM4 -> "4x4"
     WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1 -> "4x1"
     WidgetStyle.CHIM_LAC, WidgetStyle.RONG_VIET, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD -> "4x2"
-    WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.SON_MAI, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE -> "4x3"
+    WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.SON_MAI, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE, WidgetStyle.TET -> "4x3"
 }
 
 /**
@@ -725,6 +725,7 @@ internal fun WidgetStyle.category(): String = when (this) {
     WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"
     WidgetStyle.EVENT, WidgetStyle.EVENT2, WidgetStyle.HPBD -> "Sự kiện"
     WidgetStyle.XMAS, WidgetStyle.XMAS2, WidgetStyle.PINE, WidgetStyle.SNOWMAN -> "Giáng sinh"
+    WidgetStyle.TET -> "Tết"
     WidgetStyle.QUOTE_4X1, WidgetStyle.QR_CODE -> "Khác"
 }
 
@@ -734,7 +735,7 @@ internal fun WidgetStyle.category(): String = when (this) {
  */
 internal object WidgetStyleFilter {
     const val ALL = "Tất cả"
-    private val CATEGORY_ORDER = listOf("Việt Nam", "Đồng hồ", "Lịch", "Thời tiết", "Phong cảnh", "Tổng hợp", "Sự kiện", "Giáng sinh", "Khác")
+    private val CATEGORY_ORDER = listOf("Việt Nam", "Đồng hồ", "Lịch", "Thời tiết", "Phong cảnh", "Tổng hợp", "Sự kiện", "Giáng sinh", "Tết", "Khác")
 
     var size by mutableStateOf(ALL)
     var category by mutableStateOf(ALL)

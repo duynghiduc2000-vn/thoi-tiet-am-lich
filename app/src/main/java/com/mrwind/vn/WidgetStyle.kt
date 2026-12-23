@@ -53,6 +53,7 @@ enum class WidgetStyle(
     EVENT2("Sự kiện 2", "Sự kiện 2 (2x2): 2 sự kiện trong 30 ngày tới, mỗi mục 2 dòng, chấm màu theo nhóm; nút Việc cần làm", Event2Widget::class.java, 164),
     XMAS("Giáng sinh", "Đồng hồ kim 12 bóng đèn, ngày âm, thời tiết, đếm ngày Giáng sinh", XmasWidget::class.java, 250),
     XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, 172),
+    TET("Tết", "Vườn đào ngày xuân: giờ bold, đèn lồng, bánh chưng, lì xì; miền Bắc hoa đào, miền Trung / Nam hoa mai; đếm ngược Tết", TetWidget::class.java, 272),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
@@ -102,6 +103,7 @@ enum class WidgetStyle(
             EVENT2 -> Event2Renderer
             XMAS -> XmasRenderer
             XMAS2 -> Xmas2Renderer
+            TET -> TetRenderer
             PINE -> PineRenderer
             SNOWMAN -> SnowmanRenderer
             QR_CODE -> QrCodeRenderer
@@ -308,6 +310,23 @@ class Event2Widget : StyleWidgetProvider(WidgetStyle.EVENT2) {
     }
 }
 class XmasWidget : StyleWidgetProvider(WidgetStyle.XMAS)
+
+/** Widget "Tết": tự vẽ lại khi đổi ngày / giờ / múi giờ để ngày âm và đếm ngược Tết đổi đúng ngày. */
+class TetWidget : StyleWidgetProvider(WidgetStyle.TET) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, TetWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
 class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
 class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
 class SnowmanWidget : StyleWidgetProvider(WidgetStyle.SNOWMAN)
