@@ -8,7 +8,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.widget.Toast
 
 /**
  * DANH MỤC KIỂU WIDGET — nơi DUY NHẤT cần sửa khi thêm kiểu mới.
@@ -158,10 +157,6 @@ object WidgetStyles {
             callbackIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        if (WidgetLock.isLocked(context, component.className.let { Class.forName(it) })) {
-            Toast.makeText(context, WidgetLock.message(context, Class.forName(component.className)), Toast.LENGTH_LONG).show()
-            return true // đã báo cho người dùng, không hiện thông báo "launcher không hỗ trợ"
-        }
         val requested = manager.requestPinAppWidget(component, null, successCallback)
         if (requested) setLastPinned(context, style)
         return requested
@@ -181,7 +176,7 @@ object WidgetStyles {
             if (ids.isEmpty()) continue
             // Việt Nam 4: mỗi widget một cỡ (4x4 / 4x3 / 4x2) nên vẽ riêng từng cái
             if (style == WidgetStyle.VIETNAM4) {
-                for (id in ids) WidgetLock.update(context, manager, Vietnam4Widget::class.java, intArrayOf(id)) { Vietnam4Renderer.buildFor(context, manager, id) }
+                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
                 continue
             }
             // Lịch xé cũng vậy (4x3 / 4x2 / 2x2)
@@ -191,16 +186,14 @@ object WidgetStyles {
             }
             // Trống đồng cũng vậy (4x3 / 4x2 / 2x2)
             if (style == WidgetStyle.TRONG_DONG) {
-                for (id in ids) WidgetLock.update(context, manager, TrongDongWidget::class.java, intArrayOf(id)) { TrongDongRenderer.buildFor(context, manager, id) }
+                for (id in ids) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
                 continue
             }
-            WidgetLock.update(context, manager, style.providerClass, ids) { renderer.build(context) }
+            manager.updateAppWidget(ids, renderer.build(context))
         }
         // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
         val qrIds = manager.getAppWidgetIds(ComponentName(context, QrCode2x2Widget::class.java))
-        if (qrIds.isNotEmpty()) WidgetLock.update(context, manager, QrCode2x2Widget::class.java, qrIds) {
-            QrCodeRenderer.buildCompact(context)
-        }
+        if (qrIds.isNotEmpty()) manager.updateAppWidget(qrIds, QrCodeRenderer.buildCompact(context))
     }
 }
 
@@ -214,7 +207,7 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
     protected open fun buildViews(context: Context) = style.renderer.build(context)
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        WidgetLock.update(context, manager, javaClass, appWidgetIds) { buildViews(context) }
+        manager.updateAppWidget(appWidgetIds, buildViews(context))
         // Giữ nguyên hành vi cũ: mỗi lần widget cập nhật thì kiểm tra thông báo sinh nhật (mỗi ngày chỉ gửi 1 lần)
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
@@ -273,13 +266,13 @@ class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) WidgetLock.update(context, manager, Vietnam4Widget::class.java, intArrayOf(id)) { Vietnam4Renderer.buildFor(context, manager, id) }
+        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     /** Người dùng kéo đổi cỡ => dựng lại đúng layout (4x4 / 4x3 / 4x2). */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        WidgetLock.update(context, manager, Vietnam4Widget::class.java, intArrayOf(appWidgetId)) { Vietnam4Renderer.buildFor(context, manager, appWidgetId) }
+        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
     }
 
     override fun onReceive(context: Context, intent: Intent) {

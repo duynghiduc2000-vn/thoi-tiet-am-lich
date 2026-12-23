@@ -14490,8 +14490,7 @@ fun ThoiTietAmLichApp() {
                                             WidgetStyleSwipePreview(
                                                 selected = widgetStyle,
                                                 onSelect = { selectedWidgetStyleName = it.name },
-                                                contentPadding = PaddingValues(8.dp),
-                                                compactQr = fixedTwelveHour[WidgetStyle.QR_CODE] == true
+                                                contentPadding = PaddingValues(8.dp)
                                             ) { pStyle ->
                                                 key(fixedTodoMode[pStyle] == true, fixedRainMap[pStyle] == true, widgetOwnOn, widgetOwnColor) {
                                                 WidgetStyleRemotePreview(

@@ -61,7 +61,7 @@ object TodoWidgetData {
                 if (!style.supportsTodoMode() || !WidgetBgPrefs.isTodoMode(app, style)) continue
                 val ids = mgr.getAppWidgetIds(ComponentName(app, style.providerClass))
                 if (ids.isEmpty()) continue
-                WidgetLock.update(app, mgr, style.providerClass, ids) { style.renderer.build(app) }
+                mgr.updateAppWidget(ids, style.renderer.build(app))
             }
         } catch (_: Throwable) {
         }

@@ -166,11 +166,11 @@ object TrongDongRenderer : StyleRenderer {
 class TrongDongWidget : StyleWidgetProvider(WidgetStyle.TRONG_DONG) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) WidgetLock.update(context, manager, TrongDongWidget::class.java, intArrayOf(id)) { TrongDongRenderer.buildFor(context, manager, id) }
+        for (id in appWidgetIds) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        WidgetLock.update(context, manager, TrongDongWidget::class.java, intArrayOf(appWidgetId)) { TrongDongRenderer.buildFor(context, manager, appWidgetId) }
+        manager.updateAppWidget(appWidgetId, TrongDongRenderer.buildFor(context, manager, appWidgetId))
     }
 }
