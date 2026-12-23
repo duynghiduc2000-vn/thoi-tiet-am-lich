@@ -150,7 +150,9 @@ private fun WallpaperCell(
     palette: AdaptivePalette
 ) {
     val context = LocalContext.current
-    val preview by produceState<ImageBitmap?>(null, item) {
+    // Đọc downloadingId ở dưới nên khi tải xong ô được vẽ lại và đổi sang ảnh rõ
+    val onDisk = WallpaperStore.isDownloaded(context, item)
+    val preview by produceState<ImageBitmap?>(null, item, onDisk) {
         value = WallpaperStore.loadPreview(context, item)
     }
     val downloading = state.downloadingId == item.id
@@ -190,7 +192,8 @@ private fun WallpaperCell(
             accentColor = accentColor,
             palette = palette,
             style = if (inUse) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-            enabled = state.downloadingId == null && !inUse,
+            // "Đang dùng" vẫn ấn được để mở lại khung căn ảnh
+            enabled = state.downloadingId == null,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(36.dp)

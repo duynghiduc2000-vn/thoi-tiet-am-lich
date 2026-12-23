@@ -1,5 +1,6 @@
 package com.mrwind.vn
 
+import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -76,6 +77,13 @@ private fun saveBackground(context: Context, bitmap: Bitmap): Boolean = try {
     false
 }
 
+/** Đặt [bitmap] làm hình nền máy. [target]: FLAG_SYSTEM, FLAG_LOCK hoặc cả hai. */
+private fun setDeviceWallpaper(context: Context, bitmap: Bitmap, target: Int): Boolean = try {
+    WallpaperManager.getInstance(context.applicationContext).setBitmap(bitmap, null, true, target) != 0
+} catch (_: Exception) {
+    false
+}
+
 @Stable
 internal class AppBackgroundState(context: Context) {
     private val appContext = context.applicationContext
@@ -92,6 +100,9 @@ internal class AppBackgroundState(context: Context) {
     var showReplaceWarning by mutableStateOf(false)
     var showWeatherBlocked by mutableStateOf(false)
     var showStore by mutableStateOf(false)
+    /** Pop-up chọn nơi đặt hình nền máy; [applyWallpaper] do khung căn ảnh gán. */
+    var showWallpaperChooser by mutableStateOf(false)
+    var applyWallpaper: (Int) -> Unit = {}
 
     /** Id ảnh trong kho đang dùng làm nền (null = ảnh người dùng tự chọn). */
     var storeId by mutableStateOf(prefs.getString(KEY_STORE_ID, null))
@@ -379,6 +390,55 @@ internal fun AppBackgroundPopups(
         val source = state.cropSource
         if (source != null) CropCard(state, source, accentColor, palette)
     }
+
+    // Đặt sau khung căn ảnh để hiện đè lên trên
+    AnimatedPopupOverlay(
+        visible = state.showWallpaperChooser && state.cropSource != null,
+        onDismiss = { state.showWallpaperChooser = false },
+        dismissOnBackdropClick = true
+    ) {
+        WallpaperTargetCard(state, accentColor, palette)
+    }
+}
+
+@Composable
+private fun WallpaperTargetCard(state: AppBackgroundState, accentColor: Color, palette: AdaptivePalette) {
+    LiquidGlassPopupSurface(palette = palette, moreOpaque = true) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(22.dp)
+        ) {
+            Text(
+                "Đặt hình này làm ảnh nền cho:",
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.popupTextPrimary,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            listOf(
+                "Màn hình khóa" to WallpaperManager.FLAG_LOCK,
+                "Màn hình chính" to WallpaperManager.FLAG_SYSTEM,
+                "Cả hai" to (WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
+            ).forEach { (label, target) ->
+                GlassPillButton(
+                    onClick = {
+                        state.showWallpaperChooser = false
+                        state.applyWallpaper(target)
+                    },
+                    accentColor = accentColor,
+                    palette = palette,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text(label, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold) }
+            }
+            GlassPopupOutlinedButton(
+                palette = palette,
+                accentColor = accentColor,
+                onClick = { state.showWallpaperChooser = false },
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) { Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.SemiBold) }
+        }
+    }
 }
 
 @Composable
@@ -433,6 +493,23 @@ private fun CropCard(
     val crop = rememberPhotoCropState(source)
     var saving by remember(source) { mutableStateOf(false) }
 
+    // Chỉ đổi hình nền máy, không đổi nền trong app
+    fun applyToDevice(target: Int) {
+        val cropped = crop.toBitmap(maxOf(root.width, 1080)) ?: return
+        saving = true
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { setDeviceWallpaper(context, cropped, target) }
+            Toast.makeText(
+                context,
+                if (ok) "Đã đặt hình nền máy" else "Không đặt được hình nền máy",
+                Toast.LENGTH_SHORT
+            ).show()
+            saving = false
+        }
+    }
+
+    state.applyWallpaper = ::applyToDevice
+
     // Mở ra là ảnh đã phủ kín khung
     LaunchedEffect(crop.frame) { crop.fillFrame() }
 
@@ -441,12 +518,22 @@ private fun CropCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(18.dp)
         ) {
-            Text(
-                "Căn ảnh nền",
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.popupTextPrimary,
-                fontWeight = FontWeight.Bold
-            )
+            Box(Modifier.fillMaxWidth()) {
+                Text(
+                    "Căn ảnh nền",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.popupTextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                GlassPillButton(
+                    onClick = { state.showWallpaperChooser = true },
+                    accentColor = accentColor,
+                    palette = palette,
+                    enabled = !saving,
+                    modifier = Modifier.align(Alignment.CenterEnd).width(52.dp).height(36.dp)
+                ) { Text("🖼️", fontSize = 16.sp, maxLines = 1) }
+            }
             Text(
                 "Kéo để di chuyển • Chụm hai ngón để phóng to",
                 style = MaterialTheme.typography.bodySmall,

@@ -114,10 +114,26 @@ internal object WallpaperStore {
         }
     }
 
+    /** Ảnh đã tải thì xem trước bằng ảnh rõ trong máy, chưa tải thì dùng ảnh mờ. */
     suspend fun loadPreview(context: Context, item: WallpaperItem): ImageBitmap? = withContext(Dispatchers.IO) {
+        if (isDownloaded(context, item)) {
+            val sharp = decodeThumbnail(imageFile(context, item))
+            if (sharp != null) return@withContext sharp
+        }
         val cache = File(context.cacheDir, "wallpaper_previews/${item.id}_${item.bytes}")
         val data = if (cache.exists()) cache.readBytes() else download(item.previewPath)?.also { write(cache, it) }
         data?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
+
+    /** Đọc ảnh ở cỡ nhỏ (rộng khoảng 360px trở lên) cho nhẹ bộ nhớ. */
+    private fun decodeThumbnail(file: File): ImageBitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        var sample = 1
+        while (options.outWidth / (sample * 2) >= 360) sample *= 2
+        options.inJustDecodeBounds = false
+        options.inSampleSize = sample
+        return BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
     }
 
     private fun imageFile(context: Context, item: WallpaperItem) =
