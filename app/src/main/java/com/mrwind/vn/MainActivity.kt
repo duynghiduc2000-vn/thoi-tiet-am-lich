@@ -3573,7 +3573,7 @@ private val REMINDER_SUBPAGE_SECTIONS = setOf(
 private val SETTINGS_SUBPAGE_SECTIONS = setOf(
     ExpandableSection.PERSONAL_INFO, ExpandableSection.ACCENT_COLOR, ExpandableSection.APP_APPEARANCE_AUDIO,
     ExpandableSection.LOCATION, ExpandableSection.WEATHER_SOURCE, ExpandableSection.PERMISSIONS,
-    ExpandableSection.BACKUP_RESTORE, ExpandableSection.BUG_REPORT
+    ExpandableSection.BACKUP_RESTORE
 )
 
 private fun subPageSectionsOf(tab: MainTab): Set<ExpandableSection> = when (tab) {
@@ -13505,6 +13505,42 @@ fun ThoiTietAmLichApp() {
 
     CompositionLocalProvider(LocalDensity provides lockedFontScaleDensity) {
         MaterialTheme(colorScheme = colorScheme) {
+            // Đã ngưng hỗ trợ: mở "Báo cáo lỗi và đề xuất" (từ ô Cài đặt hay tìm kiếm) chỉ hiện thông báo
+            if (expandedSection == ExpandableSection.BUG_REPORT) {
+                LiquidGlassDialog(
+                    palette = palette,
+                    onDismissRequest = { expandedSection = null }
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)
+                    ) {
+                        Text(
+                            "Thông báo",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.popupTextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "Xin lỗi, hiện app đã ngưng hỗ trợ cập nhật!",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = palette.popupTextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        GlassPopupFilledButton(
+                            onClick = { expandedSection = null },
+                            palette = palette,
+                            containerColor = accentCompose,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("OK")
+                        }
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -14561,6 +14597,22 @@ fun ThoiTietAmLichApp() {
                                                         fixedDarkText[widgetStyle] = value
                                                         WidgetStyles.updateAllFixedStyles(context)
                                                     },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
+                                            }
+
+                                            // Sơn mài luôn có nền (không có hai nút Nền / Trong suốt) nhưng vẫn chỉnh được độ trong đục
+                                            if (widgetStyle == WidgetStyle.SON_MAI) {
+                                                WidgetGlassLevelRow(
+                                                    visible = true,
+                                                    level = fixedGlassLevel[widgetStyle] ?: WidgetGlass.LEVEL_DEFAULT,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setGlassLevel(context, widgetStyle, value)
+                                                        fixedGlassLevel[widgetStyle] = value
+                                                    },
+                                                    onFinished = { WidgetStyles.updateAllFixedStyles(context) },
                                                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
                                                 )
                                             }
@@ -17098,7 +17150,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.BUG_REPORT)) {
+                        if (false) { // Form báo cáo lỗi đã tắt
                         item(key = "bug_report_section") {
                             Column(
                                 modifier = Modifier

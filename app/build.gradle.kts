@@ -21,8 +21,8 @@ android {
         applicationId = "com.mrwind.vn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 21
-        versionName = "13.8"
+        versionCode = 22
+        versionName = "14"
         resValue("string", "app_name", "Thời tiết và Âm lịch")
         // Chỉ giữ chuỗi tiếng Việt + tiếng Anh của các thư viện (androidx / Material mang theo hàng chục ngôn ngữ).
         // AGP 8.7.x dùng resourceConfigurations; androidResources.localeFilters chỉ có từ AGP 8.8.
