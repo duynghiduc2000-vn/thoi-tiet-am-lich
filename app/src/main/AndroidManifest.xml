@@ -524,6 +524,22 @@
                 android:resource="@xml/widget_tet_info" />
         </receiver>
 
+        <!-- Widget kiểu "Tết 2" (4x2). Nhận thêm đổi ngày / giờ / múi giờ để hoa nở / rụng đúng ngày. -->
+        <receiver
+            android:name=".Tet2Widget"
+            android:label="Tết 2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tet2_info" />
+        </receiver>
+
         <!-- Widget kiểu "Rừng thông" -->
         <receiver
             android:name=".PineWidget"
