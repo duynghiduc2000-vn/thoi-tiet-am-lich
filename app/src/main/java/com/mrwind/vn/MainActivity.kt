@@ -11944,6 +11944,18 @@ fun ThoiTietAmLichApp() {
         expandedSection = if (expandedSection == section) null else section
     }
 
+    // Đã ngưng hỗ trợ: mở "Báo cáo lỗi và đề xuất" (từ ô Cài đặt hay tìm kiếm) chỉ hiện thông báo
+    if (expandedSection == ExpandableSection.BUG_REPORT) {
+        AlertDialog(
+            onDismissRequest = { expandedSection = null },
+            title = { Text("Thông báo") },
+            text = { Text("Xin lỗi, hiện app đã ngưng hỗ trợ cập nhật!") },
+            confirmButton = {
+                TextButton(onClick = { expandedSection = null }) { Text("OK") }
+            }
+        )
+    }
+
     var selectedMainTab by rememberSaveable { mutableStateOf(MainTab.WEATHER) }
     val mainListState = rememberLazyListState()
 
@@ -17114,7 +17126,7 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.BUG_REPORT)) {
+                        if (false) { // Form báo cáo lỗi đã tắt
                         item(key = "bug_report_section") {
                             Column(
                                 modifier = Modifier
