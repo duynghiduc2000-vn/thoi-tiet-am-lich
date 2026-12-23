@@ -14566,6 +14566,22 @@ fun ThoiTietAmLichApp() {
                                                 )
                                             }
 
+                                            // Sơn mài luôn có nền (không có hai nút Nền / Trong suốt) nhưng vẫn chỉnh được độ trong đục
+                                            if (widgetStyle == WidgetStyle.SON_MAI) {
+                                                WidgetGlassLevelRow(
+                                                    visible = true,
+                                                    level = fixedGlassLevel[widgetStyle] ?: WidgetGlass.LEVEL_DEFAULT,
+                                                    accent = accentCompose,
+                                                    palette = palette,
+                                                    onChange = { value ->
+                                                        WidgetBgPrefs.setGlassLevel(context, widgetStyle, value)
+                                                        fixedGlassLevel[widgetStyle] = value
+                                                    },
+                                                    onFinished = { WidgetStyles.updateAllFixedStyles(context) },
+                                                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                                )
+                                            }
+
                                             // Nút "Việc cần làm": chip dưới widget đổi từ Sự kiện sang 3 việc cần làm gần nhất trong ngày
                                             if (widgetStyle.supportsTodoMode() || widgetStyle.supportsForecastMode()) {
                                                 WidgetTodoModeChip(
