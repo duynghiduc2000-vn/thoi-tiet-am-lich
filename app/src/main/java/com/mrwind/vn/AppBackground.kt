@@ -81,12 +81,14 @@ internal class AppBackgroundState(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    var enabled by mutableStateOf(prefs.getBoolean(KEY_ENABLED, false) && backgroundFile(appContext).exists())
+    var enabled by mutableStateOf(prefs.getBoolean(KEY_ENABLED, false))
         private set
     var image by mutableStateOf<ImageBitmap?>(null)
     var dim by mutableFloatStateOf(prefs.getFloat(KEY_DIM, DEFAULT_DIM).coerceIn(0f, MAX_DIM))
 
     var cropSource by mutableStateOf<Bitmap?>(null)
+    /** Id trong kho của ảnh đang căn chỉnh (null = ảnh chọn từ máy). */
+    var cropStoreId: String? = null
     var showReplaceWarning by mutableStateOf(false)
     var showWeatherBlocked by mutableStateOf(false)
     var showStore by mutableStateOf(false)
@@ -110,7 +112,6 @@ internal class AppBackgroundState(context: Context) {
     }
 
     val hasPopup: Boolean get() = cropSource != null || showReplaceWarning || showWeatherBlocked || showStore
-    val hasSavedPhoto: Boolean get() = backgroundFile(appContext).exists()
 
     fun enable() {
         disableWeatherFx()
@@ -142,11 +143,6 @@ internal class AppBackgroundState(context: Context) {
         pendingAction?.invoke()
         pendingAction = null
     }
-
-    /** Bật công tắc: dùng lại ảnh cũ, chưa có ảnh thì mở trình chọn. */
-    fun turnOn() {
-        if (hasSavedPhoto) enable() else launchPicker()
-    }
 }
 
 @Composable
@@ -163,6 +159,7 @@ internal fun rememberAppBackgroundState(disableWeatherFx: () -> Unit): AppBackgr
                 if (photo == null) {
                     Toast.makeText(context, "Không mở được ảnh này, hãy chọn ảnh khác", Toast.LENGTH_SHORT).show()
                 } else {
+                    state.cropStoreId = null
                     state.cropSource = photo
                 }
             }
@@ -177,16 +174,14 @@ internal fun rememberAppBackgroundState(disableWeatherFx: () -> Unit): AppBackgr
             state.downloadingId = item.id
             scope.launch {
                 val bitmap = WallpaperStore.fetchImage(context, item)?.let { file ->
-                    withContext(Dispatchers.IO) {
-                        BitmapFactory.decodeFile(file.absolutePath)?.takeIf {
-                            runCatching { file.copyTo(backgroundFile(context), overwrite = true) }.isSuccess
-                        }
-                    }
+                    withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.absolutePath) }
                 }
                 if (bitmap != null) {
-                    state.image = bitmap.asImageBitmap()
-                    state.markSource(item.id)
-                    state.enable()
+                    // Chưa áp dụng ngay: mở khung căn chỉnh, bấm "Xong" mới đặt làm nền
+                    if (state.showStore) {
+                        state.cropStoreId = item.id
+                        state.cropSource = bitmap
+                    }
                 } else {
                     Toast.makeText(context, "Không tải được ảnh, hãy kiểm tra mạng", Toast.LENGTH_SHORT).show()
                 }
@@ -203,7 +198,8 @@ internal fun rememberAppBackgroundState(disableWeatherFx: () -> Unit): AppBackgr
             val bitmap = withContext(Dispatchers.IO) {
                 BitmapFactory.decodeFile(backgroundFile(context).absolutePath)
             }
-            if (bitmap != null) state.image = bitmap.asImageBitmap() else state.disable()
+            // Chưa chọn ảnh lần nào: công tắc vẫn bật, nền giữ như cũ
+            if (bitmap != null) state.image = bitmap.asImageBitmap()
         }
     }
     return state
@@ -258,26 +254,26 @@ internal fun AppBackgroundSettings(
                 onCheckedChange = { checked ->
                     when {
                         !checked -> state.disable()
-                        else -> state.request(weatherFxEnabled) { state.turnOn() }
+                        else -> state.request(weatherFxEnabled) { state.enable() }
                     }
                 }
             )
         }
 
-        GlassPillButton(
-            onClick = { state.showStore = true },
-            accentColor = accentColor,
-            palette = palette,
-            cornerRadius = 12.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-        ) {
-            Text("🖼️ Kho ảnh theo chủ đề", fontSize = 13.sp, maxLines = 1)
-        }
-        Spacer(Modifier.height(8.dp))
-
         if (state.enabled) {
+            GlassPillButton(
+                onClick = { state.showStore = true },
+                accentColor = accentColor,
+                palette = palette,
+                cornerRadius = 12.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+            ) {
+                Text("🖼️ Kho ảnh theo chủ đề", fontSize = 13.sp, maxLines = 1)
+            }
+            Spacer(Modifier.height(8.dp))
+
             GlassPillButton(
                 onClick = { state.launchPicker() },
                 accentColor = accentColor,
@@ -287,23 +283,28 @@ internal fun AppBackgroundSettings(
                     .fillMaxWidth()
                     .height(38.dp)
             ) {
-                Text("📷 Đổi ảnh", fontSize = 13.sp, maxLines = 1)
+                Text(if (state.image == null) "📷 Chọn ảnh từ máy" else "📷 Đổi ảnh", fontSize = 13.sp, maxLines = 1)
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Độ mờ lớp phủ: ${(state.dim * 100).toInt()}%",
-                fontSize = 12.5.sp,
-                color = palette.textPrimary,
-                fontWeight = FontWeight.SemiBold
-            )
-            Slider(
-                value = state.dim,
-                onValueChange = { state.dim = it },
-                onValueChangeFinished = { state.saveDim() },
-                valueRange = 0f..MAX_DIM,
-                colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor)
-            )
-            Spacer(Modifier.height(4.dp))
+            // Thanh chỉnh độ mờ chỉ cần khi đã có ảnh
+            if (state.image != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Độ mờ lớp phủ: ${(state.dim * 100).toInt()}%",
+                    fontSize = 12.5.sp,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Slider(
+                    value = state.dim,
+                    onValueChange = { state.dim = it },
+                    onValueChangeFinished = { state.saveDim() },
+                    valueRange = 0f..MAX_DIM,
+                    colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor)
+                )
+                Spacer(Modifier.height(4.dp))
+            } else {
+                Spacer(Modifier.height(8.dp))
+            }
         }
     }
 }
@@ -484,7 +485,7 @@ private fun CropCard(
                                 val ok = withContext(Dispatchers.IO) { saveBackground(context, cropped) }
                                 if (ok) {
                                     state.image = cropped.asImageBitmap()
-                                    state.markSource(null)
+                                    state.markSource(state.cropStoreId)
                                     state.enable()
                                 } else {
                                     Toast.makeText(context, "Không lưu được ảnh nền", Toast.LENGTH_SHORT).show()
