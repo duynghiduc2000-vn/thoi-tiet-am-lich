@@ -175,4 +175,8 @@
     <item name="widget_sonmai_g1" type="layout">@layout/widget_sonmai</item>
     <item name="widget_sonmai_g3" type="layout">@layout/widget_sonmai</item>
     <item name="widget_sonmai_g4" type="layout">@layout/widget_sonmai</item>
+    <item name="widget_rongviet_g0" type="layout">@layout/widget_rongviet</item>
+    <item name="widget_rongviet_g1" type="layout">@layout/widget_rongviet</item>
+    <item name="widget_rongviet_g3" type="layout">@layout/widget_rongviet</item>
+    <item name="widget_rongviet_g4" type="layout">@layout/widget_rongviet</item>
 </resources>
