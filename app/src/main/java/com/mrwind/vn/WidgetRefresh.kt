@@ -33,6 +33,7 @@ object WidgetRefresh {
     /** Các kiểu luôn cập nhật mỗi 30 phút theo updatePeriodMillis của riêng chúng (không theo tùy chọn của người dùng). */
     private val FIXED_30_MIN = setOf(
         WidgetStyle.CHIM_LAC,
+        WidgetStyle.RONG_VIET,
         WidgetStyle.WINDOW,
         WidgetStyle.ARCH,
         WidgetStyle.PAINTING,

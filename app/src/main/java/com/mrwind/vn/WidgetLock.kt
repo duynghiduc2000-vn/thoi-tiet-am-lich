@@ -28,6 +28,7 @@ object WidgetLock {
         Location2x1Widget::class.java to 1,
         HtcFlipWidget::class.java to 3,
         SonMaiWidget::class.java to 4,
+        RongVietWidget::class.java to 4,
         Vietnam4Widget::class.java to 5, // "Việt Nam"
         Vietnam2Widget::class.java to 5,
         Vietnam3Widget::class.java to 5,
