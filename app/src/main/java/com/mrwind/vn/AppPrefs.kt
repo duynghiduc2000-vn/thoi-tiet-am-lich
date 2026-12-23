@@ -122,8 +122,15 @@ object AppPrefs {
     }
 
     // Hiệu ứng thời tiết trong nền ứng dụng (mặc định tắt)
-    fun isTopWeatherBgEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_TOP_WEATHER_BG, false)
+    fun isTopWeatherBgEnabled(context: Context): Boolean {
+        // Bản cũ lưu công tắc này ở "ui_prefs" nên sao lưu không thấy: chuyển sang đây một lần
+        val legacy = context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
+        if (legacy.contains("top_weather_bg")) {
+            setTopWeatherBgEnabled(context, legacy.getBoolean("top_weather_bg", false))
+            legacy.edit().remove("top_weather_bg").apply()
+        }
+        return prefs(context).getBoolean(KEY_TOP_WEATHER_BG, false)
+    }
 
     fun setTopWeatherBgEnabled(context: Context, enabled: Boolean) {
         writeBoolean(context, KEY_TOP_WEATHER_BG, enabled)

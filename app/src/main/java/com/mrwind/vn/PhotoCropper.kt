@@ -91,6 +91,13 @@ class PhotoCropState(val src: Bitmap) {
         clampOffsets()
     }
 
+    /** Phóng tới mức ảnh phủ kín khung (dùng cho ảnh nền ứng dụng). */
+    fun fillFrame(pan: Offset = Offset.Zero) {
+        if (frame.width == 0) return
+        val center = Offset(frame.width / 2f, frame.height / 2f)
+        transform(center, pan, coverScale() / fitScale() / zoom)
+    }
+
     fun reset() {
         zoom = 1f
         offX = 0f
@@ -165,15 +172,15 @@ class PhotoCropState(val src: Bitmap) {
 @Composable
 fun rememberPhotoCropState(src: Bitmap): PhotoCropState = remember(src) { PhotoCropState(src) }
 
-/** Khung 4:5 hiển thị ảnh, kéo để di chuyển, chụm để phóng to / thu nhỏ. */
+/** Khung hiển thị ảnh (mặc định 4:5), kéo để di chuyển, chụm để phóng to / thu nhỏ. */
 @Composable
-fun PhotoCropFrame(state: PhotoCropState, modifier: Modifier = Modifier) {
+fun PhotoCropFrame(state: PhotoCropState, modifier: Modifier = Modifier, aspect: Float = 0.8f) {
     val image = remember(state.src) { state.src.asImageBitmap() }
     val backdrop = remember(state.src) { state.backdrop.asImageBitmap() }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(0.8f)
+            .aspectRatio(aspect)
             .clip(RoundedCornerShape(18.dp))
             .background(Color.Black)
             .onSizeChanged { state.onFrameSize(it) }
