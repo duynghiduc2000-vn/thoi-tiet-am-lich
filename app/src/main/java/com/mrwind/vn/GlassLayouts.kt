@@ -64,6 +64,7 @@ object GlassLayouts {
             R.layout.widget_weather to intArrayOf(R.layout.widget_weather_g0, R.layout.widget_weather_g1, R.layout.widget_weather_g3, R.layout.widget_weather_g4),
             R.layout.widget_event to intArrayOf(R.layout.widget_event_g0, R.layout.widget_event_g1, R.layout.widget_event_g3, R.layout.widget_event_g4),
             R.layout.widget_xmas to intArrayOf(R.layout.widget_xmas_g0, R.layout.widget_xmas_g1, R.layout.widget_xmas_g3, R.layout.widget_xmas_g4),
+            R.layout.widget_tet2 to intArrayOf(R.layout.widget_tet2_g0, R.layout.widget_tet2_g1, R.layout.widget_tet2_g3, R.layout.widget_tet2_g4),
             R.layout.widget_xmas2 to intArrayOf(R.layout.widget_xmas2_g0, R.layout.widget_xmas2_g1, R.layout.widget_xmas2_g3, R.layout.widget_xmas2_g4),
             R.layout.widget_trongdong to intArrayOf(R.layout.widget_trongdong_g0, R.layout.widget_trongdong_g1, R.layout.widget_trongdong_g3, R.layout.widget_trongdong_g4),
             R.layout.widget_trongdong_compact to intArrayOf(R.layout.widget_trongdong_compact_g0, R.layout.widget_trongdong_compact_g1, R.layout.widget_trongdong_compact_g3, R.layout.widget_trongdong_compact_g4),

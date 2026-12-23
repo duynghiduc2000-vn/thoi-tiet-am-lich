@@ -54,6 +54,7 @@ enum class WidgetStyle(
     XMAS("Giáng sinh", "Đồng hồ kim 12 bóng đèn, ngày âm, thời tiết, đếm ngày Giáng sinh", XmasWidget::class.java, 250),
     XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, 172),
     TET("Tết", "Vườn đào ngày xuân: giờ bold, đèn lồng, bánh chưng, lì xì; miền Bắc hoa đào, miền Trung / Nam hoa mai; đếm ngược Tết", TetWidget::class.java, 272),
+    TET2("Tết 2", "Cành đào / mai 30 nụ nở dần từ 60 ngày trước Tết, rụng dần trong tháng Giêng; giờ bold, chữ theo màu chủ đề", Tet2Widget::class.java, 182),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
@@ -104,6 +105,7 @@ enum class WidgetStyle(
             XMAS -> XmasRenderer
             XMAS2 -> Xmas2Renderer
             TET -> TetRenderer
+            TET2 -> Tet2Renderer
             PINE -> PineRenderer
             SNOWMAN -> SnowmanRenderer
             QR_CODE -> QrCodeRenderer
@@ -321,6 +323,23 @@ class TetWidget : StyleWidgetProvider(WidgetStyle.TET) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, TetWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Tết 2": tự vẽ lại khi đổi ngày / giờ / múi giờ để hoa nở / rụng đúng ngày. */
+class Tet2Widget : StyleWidgetProvider(WidgetStyle.TET2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Tet2Widget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)
