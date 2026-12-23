@@ -179,4 +179,8 @@
     <item name="widget_rongviet_g1" type="layout">@layout/widget_rongviet</item>
     <item name="widget_rongviet_g3" type="layout">@layout/widget_rongviet</item>
     <item name="widget_rongviet_g4" type="layout">@layout/widget_rongviet</item>
+    <item name="widget_tet2_g0" type="layout">@layout/widget_tet2</item>
+    <item name="widget_tet2_g1" type="layout">@layout/widget_tet2</item>
+    <item name="widget_tet2_g3" type="layout">@layout/widget_tet2</item>
+    <item name="widget_tet2_g4" type="layout">@layout/widget_tet2</item>
 </resources>
