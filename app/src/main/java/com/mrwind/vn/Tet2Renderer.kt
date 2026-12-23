@@ -1,7 +1,6 @@
 package com.mrwind.vn
 
 import android.content.Context
-import android.graphics.Color
 import android.widget.RemoteViews
 import java.util.Calendar
 
@@ -12,30 +11,7 @@ import java.util.Calendar
 object Tet2Renderer : StyleRenderer {
     override val layoutRes = R.layout.widget_tet2
 
-    private val CARD = Color.parseColor("#0F4D45")
-
     private fun pad(n: Int) = n.toString().padStart(2, '0')
-
-    private fun luminance(c: Int): Double {
-        fun channel(v: Int): Double {
-            val s = v / 255.0
-            return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * channel(Color.red(c)) + 0.7152 * channel(Color.green(c)) + 0.0722 * channel(Color.blue(c))
-    }
-
-    /** Pha dần màu chủ đề với trắng cho tới khi đủ tương phản (4,5:1) trên nền xanh. */
-    private fun readableOnCard(accent: Int): Int {
-        var c = accent or 0xFF000000.toInt()
-        val bg = luminance(CARD)
-        var step = 0
-        while ((luminance(c) + 0.05) / (bg + 0.05) < 4.5 && step < 12) {
-            fun mix(v: Int) = v + ((255 - v) * 0.2).toInt()
-            c = Color.rgb(mix(Color.red(c)), mix(Color.green(c)), mix(Color.blue(c)))
-            step++
-        }
-        return c
-    }
 
     private fun weekday(c: Calendar) = c.get(Calendar.DAY_OF_WEEK).let { if (it == Calendar.SUNDAY) "CN" else "T$it" }
 
@@ -58,11 +34,9 @@ object Tet2Renderer : StyleRenderer {
     }
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        applyWidgetBackground(context, views, WidgetStyle.TET2, R.drawable.bg_w_tet2_card)
+        applyWidgetBackground(context, views, WidgetStyle.TET2, R.drawable.bg_w_glass_soft)
 
-        val accent = AppPrefs.getWidgetAccentColor(context)
-        // Trong suốt: giữ đúng màu chủ đề vì không biết hình nền phía sau
-        val textColor = if (WidgetBgPrefs.isTransparent(context, WidgetStyle.TET2)) accent else readableOnCard(accent)
+        val textColor = AppPrefs.getWidgetAccentColor(context)
 
         val c = trueCalendar(AppTz.local())
         views.setTextViewText(R.id.w_tet2_loc, "${d.location} · ${d.temp}")
