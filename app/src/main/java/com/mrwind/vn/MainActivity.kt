@@ -21385,7 +21385,7 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
-                AppBackgroundPopups(appBackground, accentCompose, palette)
+                AppBackgroundPopups(appBackground, topWeatherBgEnabled, accentCompose, palette)
 
                 AnimatedPopupOverlay(
                     visible = pendingBatteryWarningTarget != null,

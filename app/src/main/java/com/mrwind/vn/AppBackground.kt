@@ -60,6 +60,7 @@ import java.io.File
 private const val PREFS = "ui_prefs"
 private const val KEY_ENABLED = "app_bg_photo_enabled"
 private const val KEY_DIM = "app_bg_photo_dim"
+private const val KEY_STORE_ID = "app_bg_store_id"
 private const val FILE_NAME = "app_background.jpg"
 private const val DEFAULT_DIM = 0.45f
 private const val MAX_DIM = 0.8f
@@ -88,12 +89,27 @@ internal class AppBackgroundState(context: Context) {
     var cropSource by mutableStateOf<Bitmap?>(null)
     var showReplaceWarning by mutableStateOf(false)
     var showWeatherBlocked by mutableStateOf(false)
+    var showStore by mutableStateOf(false)
+
+    /** Id ảnh trong kho đang dùng làm nền (null = ảnh người dùng tự chọn). */
+    var storeId by mutableStateOf(prefs.getString(KEY_STORE_ID, null))
+        private set
+    var downloadingId by mutableStateOf<String?>(null)
+
+    /** Việc đang chờ người dùng đồng ý tắt hiệu ứng thời tiết. */
+    private var pendingAction: (() -> Unit)? = null
 
     /** Gán từ màn hình chính. */
     var disableWeatherFx: () -> Unit = {}
     var launchPicker: () -> Unit = {}
+    var useStoreImage: (WallpaperItem) -> Unit = {}
 
-    val hasPopup: Boolean get() = cropSource != null || showReplaceWarning || showWeatherBlocked
+    fun markSource(id: String?) {
+        storeId = id
+        prefs.edit().putString(KEY_STORE_ID, id).apply()
+    }
+
+    val hasPopup: Boolean get() = cropSource != null || showReplaceWarning || showWeatherBlocked || showStore
     val hasSavedPhoto: Boolean get() = backgroundFile(appContext).exists()
 
     fun enable() {
@@ -111,9 +127,24 @@ internal class AppBackgroundState(context: Context) {
         prefs.edit().putFloat(KEY_DIM, dim).apply()
     }
 
-    /** Đã qua cảnh báo (nếu có): dùng lại ảnh cũ, chưa có ảnh thì mở trình chọn. */
+    /** Chạy [action] ngay, hoặc hỏi trước nếu hiệu ứng thời tiết đang bật. */
+    fun request(weatherFxEnabled: Boolean, action: () -> Unit) {
+        if (weatherFxEnabled) {
+            pendingAction = action
+            showReplaceWarning = true
+        } else {
+            action()
+        }
+    }
+
     fun proceed() {
         showReplaceWarning = false
+        pendingAction?.invoke()
+        pendingAction = null
+    }
+
+    /** Bật công tắc: dùng lại ảnh cũ, chưa có ảnh thì mở trình chọn. */
+    fun turnOn() {
         if (hasSavedPhoto) enable() else launchPicker()
     }
 }
@@ -139,6 +170,29 @@ internal fun rememberAppBackgroundState(disableWeatherFx: () -> Unit): AppBackgr
     }
     state.launchPicker = {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    state.useStoreImage = { item ->
+        if (state.downloadingId == null) {
+            state.downloadingId = item.id
+            scope.launch {
+                val bitmap = WallpaperStore.fetchImage(context, item)?.let { file ->
+                    withContext(Dispatchers.IO) {
+                        BitmapFactory.decodeFile(file.absolutePath)?.takeIf {
+                            runCatching { file.copyTo(backgroundFile(context), overwrite = true) }.isSuccess
+                        }
+                    }
+                }
+                if (bitmap != null) {
+                    state.image = bitmap.asImageBitmap()
+                    state.markSource(item.id)
+                    state.enable()
+                } else {
+                    Toast.makeText(context, "Không tải được ảnh, hãy kiểm tra mạng", Toast.LENGTH_SHORT).show()
+                }
+                state.downloadingId = null
+            }
+        }
     }
 
     // Nạp ảnh đã lưu khi mở app
@@ -204,12 +258,24 @@ internal fun AppBackgroundSettings(
                 onCheckedChange = { checked ->
                     when {
                         !checked -> state.disable()
-                        weatherFxEnabled -> state.showReplaceWarning = true
-                        else -> state.proceed()
+                        else -> state.request(weatherFxEnabled) { state.turnOn() }
                     }
                 }
             )
         }
+
+        GlassPillButton(
+            onClick = { state.showStore = true },
+            accentColor = accentColor,
+            palette = palette,
+            cornerRadius = 12.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp)
+        ) {
+            Text("🖼️ Kho ảnh theo chủ đề", fontSize = 13.sp, maxLines = 1)
+        }
+        Spacer(Modifier.height(8.dp))
 
         if (state.enabled) {
             GlassPillButton(
@@ -244,7 +310,21 @@ internal fun AppBackgroundSettings(
 
 /** Các pop-up: cảnh báo, chặn bật hiệu ứng, và cắt ảnh. Đặt ở lớp pop-up của màn hình chính. */
 @Composable
-internal fun AppBackgroundPopups(state: AppBackgroundState, accentColor: Color, palette: AdaptivePalette) {
+internal fun AppBackgroundPopups(
+    state: AppBackgroundState,
+    weatherFxEnabled: Boolean,
+    accentColor: Color,
+    palette: AdaptivePalette
+) {
+    // Đặt trước để cảnh báo hiện đè lên trên kho ảnh
+    AnimatedPopupOverlay(
+        visible = state.showStore,
+        onDismiss = { state.showStore = false },
+        dismissOnBackdropClick = false
+    ) {
+        WallpaperStoreCard(state, weatherFxEnabled, accentColor, palette)
+    }
+
     AnimatedPopupOverlay(
         visible = state.showReplaceWarning,
         onDismiss = { state.showReplaceWarning = false },
@@ -404,6 +484,7 @@ private fun CropCard(
                                 val ok = withContext(Dispatchers.IO) { saveBackground(context, cropped) }
                                 if (ok) {
                                     state.image = cropped.asImageBitmap()
+                                    state.markSource(null)
                                     state.enable()
                                 } else {
                                     Toast.makeText(context, "Không lưu được ảnh nền", Toast.LENGTH_SHORT).show()
