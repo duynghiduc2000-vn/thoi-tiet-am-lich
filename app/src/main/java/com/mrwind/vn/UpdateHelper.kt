@@ -64,9 +64,9 @@ object UpdateHelper {
     private var checkedThisLaunch = false
     private const val KEY_LAST_ANNOUNCED = "last_announced_version"
     private const val RELEASES_API =
-        "https://api.github.com/repos/duynghiduc2000-vn/thoi-tiet-am-lich/releases?per_page=30"
+        "https://api.github.com/repos/duynghiduc2000-vn/thoi-tiet-updates/releases?per_page=30"
     private const val LATEST_API =
-        "https://api.github.com/repos/duynghiduc2000-vn/thoi-tiet-am-lich/releases/latest"
+        "https://api.github.com/repos/duynghiduc2000-vn/thoi-tiet-updates/releases/latest"
     private const val MAX_APK_BYTES = 200L * 1024L * 1024L
     private const val APK_MIME = "application/vnd.android.package-archive"
 
