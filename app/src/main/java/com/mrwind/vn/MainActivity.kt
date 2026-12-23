@@ -3573,7 +3573,7 @@ private val REMINDER_SUBPAGE_SECTIONS = setOf(
 private val SETTINGS_SUBPAGE_SECTIONS = setOf(
     ExpandableSection.PERSONAL_INFO, ExpandableSection.ACCENT_COLOR, ExpandableSection.APP_APPEARANCE_AUDIO,
     ExpandableSection.LOCATION, ExpandableSection.WEATHER_SOURCE, ExpandableSection.PERMISSIONS,
-    ExpandableSection.BACKUP_RESTORE, ExpandableSection.BUG_REPORT
+    ExpandableSection.BACKUP_RESTORE
 )
 
 private fun subPageSectionsOf(tab: MainTab): Set<ExpandableSection> = when (tab) {
@@ -11944,18 +11944,6 @@ fun ThoiTietAmLichApp() {
         expandedSection = if (expandedSection == section) null else section
     }
 
-    // Đã ngưng hỗ trợ: mở "Báo cáo lỗi và đề xuất" (từ ô Cài đặt hay tìm kiếm) chỉ hiện thông báo
-    if (expandedSection == ExpandableSection.BUG_REPORT) {
-        AlertDialog(
-            onDismissRequest = { expandedSection = null },
-            title = { Text("Thông báo") },
-            text = { Text("Xin lỗi, hiện app đã ngưng hỗ trợ cập nhật!") },
-            confirmButton = {
-                TextButton(onClick = { expandedSection = null }) { Text("OK") }
-            }
-        )
-    }
-
     var selectedMainTab by rememberSaveable { mutableStateOf(MainTab.WEATHER) }
     val mainListState = rememberLazyListState()
 
@@ -13517,6 +13505,42 @@ fun ThoiTietAmLichApp() {
 
     CompositionLocalProvider(LocalDensity provides lockedFontScaleDensity) {
         MaterialTheme(colorScheme = colorScheme) {
+            // Đã ngưng hỗ trợ: mở "Báo cáo lỗi và đề xuất" (từ ô Cài đặt hay tìm kiếm) chỉ hiện thông báo
+            if (expandedSection == ExpandableSection.BUG_REPORT) {
+                LiquidGlassDialog(
+                    palette = palette,
+                    onDismissRequest = { expandedSection = null }
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp)
+                    ) {
+                        Text(
+                            "Thông báo",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.popupTextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "Xin lỗi, hiện app đã ngưng hỗ trợ cập nhật!",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = palette.popupTextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        GlassPopupFilledButton(
+                            onClick = { expandedSection = null },
+                            palette = palette,
+                            containerColor = accentCompose,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("OK")
+                        }
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
