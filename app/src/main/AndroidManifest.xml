@@ -406,6 +406,18 @@
                 android:resource="@xml/widget_chimlac_info" />
         </receiver>
 
+        <receiver
+            android:name=".RongVietWidget"
+            android:label="Rồng Việt"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_rongviet_info" />
+        </receiver>
+
         <!-- Widget kiểu "Cửa sổ" -->
         <receiver
             android:name=".WindowWidget"
