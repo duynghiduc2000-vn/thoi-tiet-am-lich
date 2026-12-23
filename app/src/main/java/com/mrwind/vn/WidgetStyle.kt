@@ -31,7 +31,7 @@ enum class WidgetStyle(
     TRONG_DONG2("Trống Đồng 2", "Bản đồ có chip địa danh, mặt trống đồng làm đồng hồ kim, ngày lớn, chip âm lịch theo màu chủ đề, dự báo 3 ngày, nền kính", TrongDong2Widget::class.java, 250),
     SON_MAI("Sơn mài", "Tranh sơn mài vàng son, bản đồ Việt Nam, giờ bold, âm lịch, câu châm ngôn, thời tiết; toàn bộ chữ theo màu chủ đề", SonMaiWidget::class.java, 290),
     CHIM_LAC("Chim Lạc", "Kính 4x2: lời chào theo buổi, giờ serif, chim Lạc theo màu chủ đề, tục ngữ", ChimLacWidget::class.java, 176),
-    RONG_VIET("Rồng Việt", "Kính 4x2: lời chào theo buổi, giờ, rồng Việt sơn mài, tục ngữ", RongVietWidget::class.java),
+    RONG_VIET("Rồng Việt", "Kính 4x2: lời chào theo buổi, giờ, rồng Việt sơn mài, tục ngữ", RongVietWidget::class.java, 176),
     LUNAR_HERO("Âm lịch", "Ngày âm lớn làm tâm điểm", LunarHeroWidget::class.java, 172),
     CLOCK("Đồng hồ", "Đồng hồ dọc làm tâm điểm", ClockHeroWidget::class.java, 172),
     CLOCK2("Đồng hồ 2", "Giờ lớn, thẻ thời tiết kính, 7 ngày", Clock2Widget::class.java, 250),
