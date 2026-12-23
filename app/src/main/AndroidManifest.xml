@@ -508,6 +508,22 @@
                 android:resource="@xml/widget_xmas2_info" />
         </receiver>
 
+        <!-- Widget kiểu "Tết" (4x3). Nhận thêm đổi ngày / giờ / múi giờ để đếm ngược đổi đúng ngày. -->
+        <receiver
+            android:name=".TetWidget"
+            android:label="Tết"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tet_info" />
+        </receiver>
+
         <!-- Widget kiểu "Rừng thông" -->
         <receiver
             android:name=".PineWidget"
