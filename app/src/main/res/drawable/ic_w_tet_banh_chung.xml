@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget Tet: banh chung -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="62.7dp"
+    android:height="44.3dp"
+    android:viewportWidth="188"
+    android:viewportHeight="133">
+    <group android:translateX="0" android:translateY="0">
+        <path android:pathData="M9,0h91a9,9 0 0,1 9,9v85a9,9 0 0,1 -9,9h-91a9,9 0 0,1 -9,-9v-85a9,9 0 0,1 9,-9z"
+            android:fillColor="#3F7A2A" />
+        <path android:pathData="M36,0v103"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path android:pathData="M73,0v103"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path android:pathData="M0,33h109"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path android:pathData="M0,69h109"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path android:pathData="M88,30h91a9,9 0 0,1 9,9v85a9,9 0 0,1 -9,9h-91a9,9 0 0,1 -9,-9v-85a9,9 0 0,1 9,-9z"
+            android:fillColor="#3F7A2A" />
+        <path android:pathData="M115,30v103"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path android:pathData="M152,30v103"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path android:pathData="M79,63h109"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <path android:pathData="M79,99h109"
+            android:strokeColor="#E8D89A"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

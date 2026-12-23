@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget Tet: dai do sam duoi day (bo 2 goc duoi) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="363.3dp"
+    android:height="51dp"
+    android:viewportWidth="1090"
+    android:viewportHeight="153">
+    <group android:translateX="0" android:translateY="0">
+        <path android:pathData="M0,30 C90,6 200,-2 300,2 C480,10 620,62 800,60 C920,58 1020,35 1090,14 V69 A84,84 0 0,1 1006,153 H84 A84,84 0 0,1 0,69 Z"
+            android:fillColor="#7D0C12" />
+    </group>
+</vector>
