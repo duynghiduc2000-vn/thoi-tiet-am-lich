@@ -6471,29 +6471,6 @@ internal fun LiquidGlassVolumeSlider(
             val thumbSize = 52.dp // bề ngang nút viên số
             val knobHeight = 28.dp
 
-            // Dải màu "cực quang" suy ra từ màu chủ đề: lệch sắc độ hai phía
-            val auroraColors = remember(accentColor) {
-                val hsv = FloatArray(3)
-                android.graphics.Color.colorToHSV(accentColor.toArgb(), hsv)
-                fun shift(deg: Float) = Color(
-                    android.graphics.Color.HSVToColor(
-                        floatArrayOf((hsv[0] + deg + 360f) % 360f, hsv[1], maxOf(hsv[2], 0.85f))
-                    )
-                )
-                listOf(accentColor, shift(45f), accentColor, shift(-45f), accentColor)
-            }
-            val flow = androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
-                .animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                        androidx.compose.animation.core.tween(
-                            3000, easing = androidx.compose.animation.core.LinearEasing
-                        )
-                    ),
-                    label = "flow"
-                )
-
             BoxWithConstraints(
                 contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
@@ -6521,17 +6498,58 @@ internal fun LiquidGlassVolumeSlider(
                         }
                     }
             ) {
+                AuroraSliderBody(clamped, accentColor, palette.isDark, valueText ?: "$percent%")
+            }
+        }
+    }
+}
+
+/** Phần vẽ thanh trượt "cực quang" theo màu chủ đề, nút kéo viên số. Cử chỉ kéo do nơi gọi xử lý. */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.AuroraSliderBody(
+    fraction: Float,
+    accentColor: Color,
+    isDark: Boolean,
+    knobText: String,
+    steps: Int = 0
+) {
+    val density = LocalDensity.current
+    val thumbSize = 52.dp
+    val knobHeight = 28.dp
+    // Dải màu "cực quang" suy ra từ màu chủ đề: lệch sắc độ hai phía
+    val auroraColors = remember(accentColor) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(accentColor.toArgb(), hsv)
+        fun shift(deg: Float) = Color(
+            android.graphics.Color.HSVToColor(
+                floatArrayOf((hsv[0] + deg + 360f) % 360f, hsv[1], maxOf(hsv[2], 0.85f))
+            )
+        )
+        listOf(accentColor, shift(45f), accentColor, shift(-45f), accentColor)
+    }
+    val flow = androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
+        .animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(
+                    3000, easing = androidx.compose.animation.core.LinearEasing
+                )
+            ),
+            label = "flow"
+        )
+
                 val maxWidthPx = with(density) { maxWidth.toPx() }
                 val thumbPx = with(density) { thumbSize.toPx() }
                 val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
-                val thumbOffsetPx = (clamped * usableWidthPx).roundToInt()
+                val thumbOffsetPx = (fraction * usableWidthPx).roundToInt()
 
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     val trackH = 12.dp.toPx()
                     val top = (size.height - trackH) / 2f
                     val radius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
                     drawRoundRect(
-                        color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f),
+                        color = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f),
                         topLeft = androidx.compose.ui.geometry.Offset(0f, top),
                         size = androidx.compose.ui.geometry.Size(size.width, trackH),
                         cornerRadius = radius
@@ -6560,6 +6578,15 @@ internal fun LiquidGlassVolumeSlider(
                         size = androidx.compose.ui.geometry.Size(fillW, trackH),
                         cornerRadius = radius
                     )
+                    // Chấm đánh dấu từng nấc (thanh chia nấc)
+                    for (i in 0 until steps) {
+                        val cx = i.toFloat() / (steps - 1) * usableWidthPx + thumbPx / 2f
+                        drawCircle(
+                            color = if (isDark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.35f),
+                            radius = 2.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(cx, size.height / 2f)
+                        )
+                    }
                 }
 
                 Box(
@@ -6573,16 +6600,13 @@ internal fun LiquidGlassVolumeSlider(
                         .border(2.dp, accentColor, CircleShape)
                 ) {
                     Text(
-                        text = valueText ?: "$percent%",
+                        text = knobText,
                         fontSize = 12.sp,
                         color = Color(0xFF10202A),
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1
                     )
                 }
-            }
-        }
-    }
 }
 
 /**

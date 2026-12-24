@@ -492,8 +492,7 @@ internal fun WidgetGlassLevelRow(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val thumbSize = 20.dp
-                val trackHeight = 6.dp
+                val thumbSize = 52.dp // bằng bề ngang nút viên số
 
                 // Vị trí chạm -> nấc gần nhất
                 fun levelAt(x: Float, widthPx: Float): Int {
@@ -507,7 +506,7 @@ internal fun WidgetGlassLevelRow(
                     contentAlignment = Alignment.CenterStart,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(28.dp)
+                        .height(40.dp)
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
                                 currentOnChange(levelAt(offset.x, size.width.toFloat()))
@@ -524,57 +523,13 @@ internal fun WidgetGlassLevelRow(
                             }
                         }
                 ) {
-                    val maxWidthPx = with(density) { maxWidth.toPx() }
-                    val thumbPx = with(density) { thumbSize.toPx() }
-                    val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
-                    val fraction = (clamped - WidgetGlass.LEVEL_MIN).toFloat() / maxLevel
-                    val thumbOffsetPx = (fraction * usableWidthPx).roundToInt()
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(trackHeight)
-                            .clip(CircleShape)
-                            .background(if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f))
+                    AuroraSliderBody(
+                        fraction = (clamped - WidgetGlass.LEVEL_MIN).toFloat() / maxLevel,
+                        accentColor = accent,
+                        isDark = palette.isDark,
+                        knobText = "${clamped - WidgetGlass.LEVEL_MIN + 1}/${maxLevel + 1}",
+                        steps = maxLevel + 1
                     )
-                    Box(
-                        modifier = Modifier
-                            .width(with(density) { (thumbOffsetPx + thumbPx / 2f).toDp() })
-                            .height(trackHeight)
-                            .clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.72f), accent)))
-                    )
-                    // Chấm nhỏ đánh dấu từng nấc (nấc đã qua thì chìm vào phần màu)
-                    for (i in 0..maxLevel) {
-                        val cx = ((i.toFloat() / maxLevel) * usableWidthPx + thumbPx / 2f).roundToInt()
-                        Box(
-                            modifier = Modifier
-                                .offset { IntOffset(cx - 2.dp.roundToPx(), 0) }
-                                .size(4.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (i <= clamped - WidgetGlass.LEVEL_MIN) Color.White.copy(alpha = 0.55f)
-                                    else (if (palette.isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.25f))
-                                )
-                        )
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .offset { IntOffset(thumbOffsetPx, 0) }
-                            .size(thumbSize)
-                            .shadow(elevation = 4.dp, shape = CircleShape)
-                            .clip(CircleShape)
-                            .background(accent)
-                            .border(2.2.dp, Color.White, CircleShape)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.90f))
-                        )
-                    }
                 }
             }
         }
