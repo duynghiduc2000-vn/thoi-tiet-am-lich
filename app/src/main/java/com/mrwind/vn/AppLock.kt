@@ -14,6 +14,13 @@ import android.widget.RemoteViews
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -145,36 +151,85 @@ fun LockGate(content: @Composable () -> Unit) {
         )
     }
     val id = AppLock.displayId(context)
-    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFFFC857), onPrimary = Color(0xFF14100A))) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF0F1B33), contentColor = Color(0xFFF4F6FB)) {
+    val accent = Color(AppPrefs.getAccentColor(context))
+    val soft = Color(0xFFB7C0CE)
+    val field = RoundedCornerShape(16.dp)
+    val panel = RoundedCornerShape(28.dp)
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent, onPrimary = Color(0xFF061118))) {
+        CompositionLocalProvider(LocalContentColor provides Color(0xFFF7F4EC)) {
             Column(
-                Modifier.fillMaxSize().background(Color(0xFF0F1B33)).systemBarsPadding().imePadding()
-                    .verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color(0xFF0E171E), Color(0xFF09090B), Color(0xFF050507))))
+                    .systemBarsPadding().imePadding()
+                    .verticalScroll(rememberScrollState()).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Mở khóa ứng dụng", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("Bạn chỉ phải nhập mã một lần.", textAlign = TextAlign.Center)
-                Text("Mã máy của bạn")
-                Text(id, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = {
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                        .setPrimaryClip(ClipData.newPlainText("Mã máy", id))
-                }) { Text("Sao chép") }
-                OutlinedTextField(
-                    value = code, onValueChange = { code = it; error = "" },
-                    label = { Text("Mã mở khóa") }, modifier = Modifier.fillMaxWidth(), maxLines = 4
-                )
-                Button(
-                    onClick = { tryUnlock(code, "Mã không đúng với máy này.") },
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
-                ) { Text("Mở khóa") }
-                OutlinedButton(
-                    onClick = { picker.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
-                ) { Text("Chọn file sao lưu") }
-                if (error.isNotEmpty()) Text(error, color = Color(0xFFFF8A80))
-                Text("Chưa có mã? Gửi mã máy cho tác giả để nhận mã.", textAlign = TextAlign.Center)
+                Spacer(Modifier.height(32.dp))
+                Image(painterResource(R.drawable.app_icon), "Logo ứng dụng", Modifier.size(128.dp))
+                Spacer(Modifier.height(20.dp))
+                Text("Mở khóa ứng dụng", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(32.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(panel)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xC7232B3A), Color(0xAD14171F),
+                                    accent.copy(alpha = 0.14f), Color(0xCC0D0F14)
+                                )
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    accent.copy(alpha = 0.26f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            ),
+                            panel
+                        )
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Mã máy của bạn", fontSize = 13.sp, color = soft)
+                            Text(id, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                    .setPrimaryClip(ClipData.newPlainText("Mã máy", id))
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f), contentColor = accent
+                            )
+                        ) { Text("Sao chép") }
+                    }
+                    Text(
+                        "Gửi mã này cho tác giả để nhận mã mở khóa. Chỉ cần nhập một lần.",
+                        fontSize = 13.sp, color = soft
+                    )
+                    OutlinedTextField(
+                        value = code, onValueChange = { code = it; error = "" },
+                        placeholder = { Text("Dán mã mở khóa", color = soft) },
+                        modifier = Modifier.fillMaxWidth(), shape = field, maxLines = 4
+                    )
+                    if (error.isNotEmpty()) Text(error, color = Color(0xFFFF8A80), fontSize = 13.sp)
+                    Button(
+                        onClick = { tryUnlock(code, "Mã không đúng với máy này.") },
+                        modifier = Modifier.fillMaxWidth().height(56.dp), shape = field
+                    ) { Text("Mở khóa", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.height(24.dp))
+                TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
+                    Text(
+                        "Khôi phục từ file sao lưu",
+                        color = Color(0xFFF7F4EC), textDecoration = TextDecoration.Underline
+                    )
+                }
             }
         }
     }
