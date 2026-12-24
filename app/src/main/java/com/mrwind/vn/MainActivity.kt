@@ -22120,7 +22120,9 @@ internal fun Modifier.glassHeaderSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     expanded: Boolean,
-    shape: androidx.compose.ui.graphics.Shape
+    shape: androidx.compose.ui.graphics.Shape,
+    borderWidth: androidx.compose.ui.unit.Dp = 2.4.dp, // nửa ngoài bị cắt, nhìn thấy còn một nửa
+    borderAlpha: Float = 1f
 ): Modifier {
     val mono = palette.isMono
     // e: 0 = thẻ đóng, 1 = thẻ mở (chuyển mượt)
@@ -22203,7 +22205,7 @@ internal fun Modifier.glassHeaderSurface(
             val outline = shape.createOutline(size, layoutDirection, this)
             // Giao diện thường: viền không đổi màu khi mở (thẻ mở nổi bằng nền, tên và chấm).
             // Amoled: thẻ mở có viền màu chủ đề.
-            drawOutline(outline, closedBorder, alpha = 1f - (if (mono) e else 0f), style = Stroke(width = 2.4.dp.toPx()))
+            drawOutline(outline, closedBorder, alpha = borderAlpha * (1f - (if (mono) e else 0f)), style = Stroke(width = borderWidth.toPx()))
             if (mono && e > 0f) {
                 drawOutline(
                     outline,
@@ -24283,8 +24285,8 @@ private fun CompactBentoTile(
         color = Color.Transparent,
         contentColor = palette.textPrimary,
         modifier = modifier
-            .height(if (horizontal) 64.dp else 92.dp)
-            .glassHeaderSurface(palette, accentColor, false, shape)
+            .height(if (horizontal) 64.dp else 78.dp)
+            .glassHeaderSurface(palette, accentColor, false, shape, borderWidth = 1.4.dp, borderAlpha = 0.75f)
             .clickable(onClick = onClick)
     ) {
         if (horizontal) {
@@ -24309,7 +24311,7 @@ private fun CompactBentoTile(
         } else {
             Column(
                 verticalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 11.dp)
+                modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 9.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     iconBubble()
