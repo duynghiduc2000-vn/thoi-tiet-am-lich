@@ -186,24 +186,24 @@ object WidgetStyles {
             if (ids.isEmpty()) continue
             // Việt Nam 4: mỗi widget một cỡ (4x4 / 4x3 / 4x2) nên vẽ riêng từng cái
             if (style == WidgetStyle.VIETNAM4) {
-                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+                for (id in ids) manager.gatedUpdate(id, Vietnam4Renderer.buildFor(context, manager, id))
                 continue
             }
             // Lịch xé cũng vậy (4x3 / 4x2 / 2x2)
             if (style == WidgetStyle.CALENDAR2) {
-                for (id in ids) manager.updateAppWidget(id, CalendarPage2Renderer.buildFor(context, manager, id))
+                for (id in ids) manager.gatedUpdate(id, CalendarPage2Renderer.buildFor(context, manager, id))
                 continue
             }
             // Trống đồng cũng vậy (4x3 / 4x2 / 2x2)
             if (style == WidgetStyle.TRONG_DONG) {
-                for (id in ids) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
+                for (id in ids) manager.gatedUpdate(id, TrongDongRenderer.buildFor(context, manager, id))
                 continue
             }
-            manager.updateAppWidget(ids, renderer.build(context))
+            manager.gatedUpdate(ids, renderer.build(context))
         }
         // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
         val qrIds = manager.getAppWidgetIds(ComponentName(context, QrCode2x2Widget::class.java))
-        if (qrIds.isNotEmpty()) manager.updateAppWidget(qrIds, QrCodeRenderer.buildCompact(context))
+        if (qrIds.isNotEmpty()) manager.gatedUpdate(qrIds, QrCodeRenderer.buildCompact(context))
     }
 }
 
@@ -217,7 +217,7 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
     protected open fun buildViews(context: Context) = style.renderer.build(context)
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        manager.updateAppWidget(appWidgetIds, buildViews(context))
+        manager.gatedUpdate(appWidgetIds, buildViews(context))
         // Giữ nguyên hành vi cũ: mỗi lần widget cập nhật thì kiểm tra thông báo sinh nhật (mỗi ngày chỉ gửi 1 lần)
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
@@ -231,12 +231,12 @@ class Clock2Widget : StyleWidgetProvider(WidgetStyle.CLOCK2)
 class CalendarPage2Widget : StyleWidgetProvider(WidgetStyle.CALENDAR2) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, CalendarPage2Renderer.buildFor(context, manager, id))
+        for (id in appWidgetIds) manager.gatedUpdate(id, CalendarPage2Renderer.buildFor(context, manager, id))
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        manager.updateAppWidget(appWidgetId, CalendarPage2Renderer.buildFor(context, manager, appWidgetId))
+        manager.gatedUpdate(appWidgetId, CalendarPage2Renderer.buildFor(context, manager, appWidgetId))
     }
 }
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
@@ -276,13 +276,13 @@ class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+        for (id in appWidgetIds) manager.gatedUpdate(id, Vietnam4Renderer.buildFor(context, manager, id))
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     /** Người dùng kéo đổi cỡ => dựng lại đúng layout (4x4 / 4x3 / 4x2). */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
+        manager.gatedUpdate(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -616,7 +616,7 @@ class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC) {
             ACTION_AMPM_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, ClassicWidget::class.java))
-                if (ids.isNotEmpty()) manager.updateAppWidget(ids, WidgetStyle.CLASSIC.renderer.build(context))
+                if (ids.isNotEmpty()) manager.gatedUpdate(ids, WidgetStyle.CLASSIC.renderer.build(context))
             }
             else -> super.onReceive(context, intent)
         }

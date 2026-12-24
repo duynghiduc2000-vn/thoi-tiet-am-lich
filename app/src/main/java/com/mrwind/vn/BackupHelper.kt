@@ -183,6 +183,7 @@ object BackupHelper {
 
         val root = JSONObject()
         root.put("app", APP_ID)
+        root.put("unlockCode", AppLock.savedCode(context))
         root.put("format", FORMAT_VERSION)
         root.put("exportedAt", System.currentTimeMillis())
         try {

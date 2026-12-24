@@ -311,7 +311,7 @@ object MonthCalendar2Renderer : StyleRenderer {
         }
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, MonthCalendar2Widget::class.java))
-        if (ids.isNotEmpty()) manager.updateAppWidget(ids, build(context))
+        if (ids.isNotEmpty()) manager.gatedUpdate(ids, build(context))
     }
 }
 

@@ -218,13 +218,13 @@ object PersonalInfoStore {
                 .getAppWidgetIds(android.content.ComponentName(app, WidgetStyle.QR_CODE.providerClass))
             if (ids.isNotEmpty()) {
                 android.appwidget.AppWidgetManager.getInstance(app)
-                    .updateAppWidget(ids, WidgetStyle.QR_CODE.renderer.build(app))
+                    .gatedUpdate(ids, WidgetStyle.QR_CODE.renderer.build(app))
             }
             val ids2 = android.appwidget.AppWidgetManager.getInstance(app)
                 .getAppWidgetIds(android.content.ComponentName(app, QrCode2x2Widget::class.java))
             if (ids2.isNotEmpty()) {
                 android.appwidget.AppWidgetManager.getInstance(app)
-                    .updateAppWidget(ids2, QrCodeRenderer.buildCompact(app))
+                    .gatedUpdate(ids2, QrCodeRenderer.buildCompact(app))
             }
         } catch (_: Throwable) {
         }
