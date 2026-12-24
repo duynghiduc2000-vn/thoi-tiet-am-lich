@@ -10,7 +10,7 @@ import java.util.Calendar
 // Cành hoa đổi theo vị trí: miền Bắc = đào, miền Trung / Nam = mai vàng.
 // Màu KHÓA CỨNG: không có Nền / Trong suốt, không theo màu chủ đề (không khai báo trong backgroundOptionLabel()).
 // Chip dưới: đếm ngược Tết -> Đêm Giao Thừa -> Mùng 1..10 -> sự kiện gần nhất.
-// Trang trí riêng: "Chúc Mừng Năm Mới" + con giáp của năm Mùng 1..10; hoa rơi Mùng 1..5; pháo hoa đêm Giao Thừa + Mùng 1.
+// Trang trí riêng: "Chúc Mừng Năm Mới" + con giáp của năm Mùng 1..10; hoa rơi Mùng 1..10; pháo hoa đêm Giao Thừa + Mùng 1..10. Cành nở / rụng: TetBranchArt.
 // =====================================================================================
 object TetRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_tet
@@ -19,7 +19,10 @@ object TetRenderer : StyleRenderer {
     private const val DECOR_FORCE_ON_FOR_TEST = false
 
     /** Cánh hoa rơi hiện từ Mùng 1 đến hết ngày này. */
-    private const val PETALS_LAST_DAY = 5
+    private const val PETALS_LAST_DAY = 10
+
+    /** CHỈ ĐỂ TEST cành hoa: cộng thêm số ngày (44 = Mùng 1 nếu hôm nay 24/12/2026). Xong đặt lại 0. */
+    private const val TEST_DAY_OFFSET = 0
 
     private fun pad(n: Int) = n.toString().padStart(2, '0')
 
@@ -70,16 +73,17 @@ object TetRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val tree = treeRes(context)
-        views.setImageViewResource(R.id.w_tet_tree, tree)
 
         val c = trueCalendar(AppTz.local())
+        val day = (c.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, TEST_DAY_OFFSET) }
+        views.setImageViewBitmap(R.id.w_tet_tree, TetBranchArt.render(day, tree == R.drawable.ic_w_tet_mai))
         views.setTextViewText(
             R.id.w_tet_solar,
             "${d.weekdayFull}, ${pad(c.get(Calendar.DAY_OF_MONTH))}/${pad(c.get(Calendar.MONTH) + 1)}/${c.get(Calendar.YEAR)}"
         )
         views.setTextViewText(R.id.w_tet_lunar, "${d.lunarDay}/${d.lunarMonth} ${d.lunarYear}".trim())
         views.setTextViewText(R.id.w_tet_weather, "${d.location} · ${d.temp} ${d.desc}")
-        val state = try { TetCountdown.stateOf(c) } catch (_: Exception) { TetCountdown.State.Other }
+        val state = try { TetCountdown.stateOf(day) } catch (_: Exception) { TetCountdown.State.Other }
         views.setTextViewText(R.id.w_tet_chip, chipText(context, state))
 
         val force = DECOR_FORCE_ON_FOR_TEST
@@ -93,7 +97,7 @@ object TetRenderer : StyleRenderer {
         val showMascot = mascot != null && (force || tetDay != null)
         if (mascot != null) views.setImageViewResource(R.id.w_tet_mascot, mascot)
         show(R.id.w_tet_title, force || tetDay != null)
-        show(R.id.w_tet_fireworks, force || giaoThua || tetDay == 1)
+        show(R.id.w_tet_fireworks, force || giaoThua || tetDay != null)
         show(R.id.w_tet_mascot, showMascot)
         show(R.id.w_tet_lixi, !showMascot)
 

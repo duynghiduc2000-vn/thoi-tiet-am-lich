@@ -91,9 +91,31 @@ internal object ChoHoaArt {
         val lampsOn = sky.lampsOn
 
         drawSky(cv, period, wx)
-        drawStreet(cv, lampsOn)
+        drawStreet(cv)
+
+        // Phủ tối / u ám lên trời + phố TRƯỚC, rồi mới vẽ cửa sổ để đèn không bị tối theo
+        val dim = intArrayOf(0x14, 0x00, 0x22, 0x66)[period]
+        val dimColor = Color.argb(dim, 5, 10, 40)
+        val grayColor = if (wx.overcast >= 0.5f) Color.argb((wx.overcast * 70).toInt(), 60, 72, 100) else 0
+        cv.drawColor(dimColor)
+        cv.drawColor(grayColor)
+        // Khuya (23h - 6h): nhà tắt đèn, đèn lồng vẫn sáng, chậu cây lên dây đèn
+        val lateNight = minute >= PEOPLE_UNTIL || minute < PEOPLE_FROM
+        drawWindows(cv, lampsOn && !lateNight)
 
         val season = seasonOf(today)
+        // Pháo hoa: đêm Giao Thừa và các đêm Mùng 1..10, từ khi trời tối đến 6h sáng.
+        // Sau 0h vẫn tính là đêm hôm trước, nên rạng sáng Mùng 11 (since = 10) còn pháo hoa.
+        val since = season.since
+        val fireworks = if (minute < PEOPLE_FROM) {
+            since != null && since <= 10
+        } else {
+            minute >= 12 * 60 && period == 3 && (season.daysLeft == 1 || (since != null && since <= 9))
+        }
+        if (fireworks) {
+            val day = today.get(Calendar.YEAR) * 1000 + today.get(Calendar.DAY_OF_YEAR)
+            drawFireworks(cv, Random(day * 48 + minute / 30))
+        }
         // Vẽ chậu và người theo thứ tự xa -> gần để che nhau đúng phối cảnh
         val items = mutableListOf<Pair<Float, () -> Unit>>()
         for ((i, p) in POTS.withIndex()) items.add(p[1] to { drawPot(cv, i, p, season) })
@@ -113,12 +135,15 @@ internal object ChoHoaArt {
                 items.add(spot[1] to { drawPerson(cv, spot, seed, rainy, woman) })
             }
         }
+        // Chậu và người vẽ trên lớp riêng, phủ tối riêng (chỉ ăn vào nét vẽ, không đè lên cửa sổ)
+        val grayLayer = cv.saveLayer(null, tintPaint(grayColor))
+        val dimLayer = cv.saveLayer(null, tintPaint(dimColor))
         items.sortedBy { it.first }.forEach { it.second() }
+        cv.restoreToCount(dimLayer)
+        cv.restoreToCount(grayLayer)
 
-        // Phủ tối / u ám theo giờ và thời tiết
-        val dim = intArrayOf(0x14, 0x00, 0x22, 0x66)[period]
-        if (dim > 0) cv.drawColor(Color.argb(dim, 5, 10, 40))
-        if (wx.overcast >= 0.5f) cv.drawColor(Color.argb((wx.overcast * 70).toInt(), 60, 72, 100))
+        // Vẽ sau lớp phủ tối để đèn sáng rõ; hoa rụng hết thì cất dây đèn
+        if (lateNight && flowering) for (p in POTS) drawFairyLights(cv, p)
 
         drawLantern(cv, 24f, lampsOn)
         drawLantern(cv, 336f, lampsOn)
@@ -183,32 +208,47 @@ internal object ChoHoaArt {
         }
     }
 
-    private fun drawStreet(cv: Canvas, lampsOn: Boolean) {
-        val houses = arrayOf(
-            intArrayOf(0, 100, 66, 0xFFF0B35A.toInt()), intArrayOf(66, 118, 48, 0xFFD98A4E.toInt()),
-            intArrayOf(114, 138, 34, 0xFFB96A50.toInt()), intArrayOf(148, 152, 32, 0xFFC98660.toInt()),
-            intArrayOf(180, 152, 32, 0xFFB47458.toInt()), intArrayOf(212, 138, 34, 0xFFB96A50.toInt()),
-            intArrayOf(246, 118, 48, 0xFFE0A052.toInt()), intArrayOf(294, 100, 66, 0xFFD9824A.toInt())
-        )
-        val window = if (lampsOn) 0xFFFFE39A.toInt() else 0xFF6D3F3A.toInt()
-        for ((x, y, width, color) in houses.map { House(it[0], it[1], it[2], it[3]) }) {
+    private fun tintPaint(color: Int) = Paint().apply {
+        colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
+    }
+
+    /** x, y mái, bề ngang, màu tường. */
+    private val HOUSES = arrayOf(
+            House(0, 100, 66, 0xFFF0B35A.toInt()), House(66, 118, 48, 0xFFD98A4E.toInt()),
+            House(114, 138, 34, 0xFFB96A50.toInt()), House(148, 152, 32, 0xFFC98660.toInt()),
+            House(180, 152, 32, 0xFFB47458.toInt()), House(212, 138, 34, 0xFFB96A50.toInt()),
+            House(246, 118, 48, 0xFFE0A052.toInt()), House(294, 100, 66, 0xFFD9824A.toInt())
+    )
+
+    private fun drawStreet(cv: Canvas) {
+        for ((x, y, width, color) in HOUSES) {
             rect(cv, x.toFloat(), y.toFloat(), (x + width).toFloat(), 195f, color)
             poly(cv, 0xFF6E2F35.toInt(), x - 4f, y + 5f, x + 7f, y - 9f, x + width - 7f, y - 9f, x + width + 4f, y + 5f)
-            var wy = y + 14f
-            while (wy < 172f) {
-                var wX = x + 7f
-                while (wX < x + width - 10f) {
-                    rect(cv, wX, wy, wX + 10f, wy + 14f, window, 4f)
-                    wX += 18f
-                }
-                wy += 24f
-            }
         }
         rect(cv, 0f, 190f, 360f, 270f, 0xFF6D4258.toInt())
         poly(cv, 0xFF9A6272.toInt(), 148f, 190f, 212f, 190f, 300f, 270f, 60f, 270f)
     }
 
     private data class House(val x: Int, val y: Int, val width: Int, val color: Int)
+
+    private fun drawWindows(cv: Canvas, lit: Boolean) {
+        for ((x, y, width, _) in HOUSES) {
+            var wy = y + 14f
+            while (wy < 172f) {
+                var wX = x + 7f
+                while (wX < x + width - 10f) {
+                    if (lit) {
+                        rect(cv, wX - 2.5f, wy - 2.5f, wX + 12.5f, wy + 16.5f, 0x55FFC04A, 6f) // quầng sáng
+                        rect(cv, wX, wy, wX + 10f, wy + 14f, 0xFFFFE27A.toInt(), 4f)
+                    } else {
+                        rect(cv, wX, wy, wX + 10f, wy + 14f, 0x66200A10, 4f)
+                    }
+                    wX += 18f
+                }
+                wy += 24f
+            }
+        }
+    }
 
     private fun drawPot(cv: Canvas, index: Int, p: FloatArray, season: Season) {
         val (x, base, s, kind) = p
@@ -357,13 +397,79 @@ internal object ChoHoaArt {
         }
     }
 
+    /** Dây đèn quấn zic-zac quanh cây, từ miệng chậu lên ngọn, hẹp dần. */
+    private fun drawFairyLights(cv: Canvas, p: FloatArray) {
+        val (x, base, s) = p
+        val mouth = base - 30f * s
+        // x, độ cao so với miệng chậu (ở tỉ lệ 1)
+        val turns = floatArrayOf(-21f, 0f, 30f, 16f, -34f, 34f, 32f, 52f, -26f, 68f, 24f, 82f, -10f, 94f, 2f, 102f)
+        val colors = intArrayOf(0xFFFFE27A.toInt(), 0xFFFF5A4A.toInt(), 0xFF6CF0A0.toInt(), 0xFF6FC3FF.toInt())
+        var n = 0
+        for (i in 0 until turns.size - 2 step 2) {
+            val x1 = x + turns[i] * s
+            val y1 = mouth - turns[i + 1] * s
+            val x2 = x + turns[i + 2] * s
+            val y2 = mouth - turns[i + 3] * s
+            line.color = 0xAA1E3A2A.toInt()
+            line.strokeWidth = 1.1f * s
+            cv.drawLine(x1, y1, x2, y2, line)
+            for (k in 0..4) {
+                val t = k / 5f
+                val bx = x1 + (x2 - x1) * t
+                val by = y1 + (y2 - y1) * t
+                val color = colors[n++ % colors.size]
+                circle(cv, bx, by, 4.2f * s, (color and 0x00FFFFFF) or 0x55000000) // quầng
+                circle(cv, bx, by, 1.8f * s, color)
+            }
+        }
+    }
+
+    /** Pháo hoa tĩnh trên khoảng trời trống (tránh chip và mái nhà). Mỗi 30 phút đổi vị trí, màu. */
+    private fun drawFireworks(cv: Canvas, rnd: Random) {
+        // x, y, bán kính tối đa
+        val spots = listOf(
+            floatArrayOf(60f, 68f, 22f), floatArrayOf(300f, 66f, 22f),
+            floatArrayOf(92f, 93f, 14f), floatArrayOf(270f, 93f, 14f),
+            floatArrayOf(124f, 114f, 15f), floatArrayOf(236f, 114f, 15f),
+            floatArrayOf(180f, 122f, 21f)
+        )
+        val colors = intArrayOf(
+            0xFFFFD04D.toInt(), 0xFFFF5F8F.toInt(), 0xFF62E0D0.toInt(),
+            0xFFB98CFF.toInt(), 0xFF8CFF6A.toInt(), 0xFFFF8A3D.toInt()
+        )
+        for ((x, y, r) in spots.shuffled(rnd).take(4 + rnd.nextInt(3))) {
+            val color = colors[rnd.nextInt(colors.size)]
+            val radius = r * (0.75f + rnd.nextFloat() * 0.25f)
+            val rays = 14 + rnd.nextInt(5)
+            circle(cv, x, y, radius * 0.7f, (color and 0x00FFFFFF) or 0x26000000) // quầng
+            line.color = color
+            line.strokeWidth = 1.3f
+            for (i in 0 until rays) {
+                val a = 2.0 * Math.PI * i / rays
+                val cos = Math.cos(a).toFloat()
+                val sin = Math.sin(a).toFloat()
+                cv.drawLine(x + cos * radius * 0.3f, y + sin * radius * 0.3f,
+                    x + cos * radius * 0.78f, y + sin * radius * 0.78f, line)
+                circle(cv, x + cos * radius, y + sin * radius, 1.6f, color)
+            }
+            circle(cv, x, y, 2f, 0xFFFFF4C2.toInt())
+        }
+    }
+
     private fun drawLantern(cv: Canvas, x: Float, on: Boolean) {
         line.color = 0xFFE9B95A.toInt()
         line.strokeWidth = 1f
         cv.drawLine(x, 0f, x, 14f, line)
         cv.drawLine(x, 42f, x, 54f, line)
-        if (on) circle(cv, x, 27f, 23f, 0x4DFFB347)
-        circle(cv, x, 27f, 13f, 0xFFD8261C.toInt())
+        if (on) {
+            circle(cv, x, 27f, 30f, 0x33FFC04A)
+            circle(cv, x, 27f, 21f, 0x66FFB347)
+            circle(cv, x, 27f, 13f, 0xFFFF4A24.toInt())
+            circle(cv, x, 27f, 8f, 0xFFFF9A2E.toInt())
+            circle(cv, x, 27f, 4f, 0xFFFFE9A0.toInt()) // lõi đèn
+        } else {
+            circle(cv, x, 27f, 13f, 0xFFB01E16.toInt())
+        }
         rect(cv, x - 6f, 13f, x + 6f, 16f, 0xFFF4C04E.toInt())
         rect(cv, x - 6f, 39f, x + 6f, 42f, 0xFFF4C04E.toInt())
     }
