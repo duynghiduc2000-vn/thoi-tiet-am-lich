@@ -7,7 +7,7 @@ import kotlin.random.Random
 /**
  * Tranh tĩnh widget "Sum vầy", hệ tọa độ 360x180 (vẽ gấp đôi). Nửa trái để trống cho vòng tròn giờ.
  * 60 ngày trước Tết: ban ngày gói bánh / rửa lá / trẻ chơi; 18h-23h nấu bánh (mưa thì tắt lửa);
- * 23h-6h không người (trừ Giao Thừa). Mùng 1..10: chúc Tết / múa lân / lì xì. Còn lại: chậu hoa.
+ * 23h-6h không người (trừ Giao Thừa). Mùng 1..10: chúc Tết / múa lân / lì xì, tối có pháo hoa. Còn lại: chậu hoa, uống trà / thả diều.
  */
 internal object SumVayArt {
     private const val FLOWERS = 44
@@ -53,6 +53,11 @@ internal object SumVayArt {
         val daytime = minute in 360 until 1080
 
         drawBackground(cv, minute, wx)
+        // Pháo hoa: tối Đêm Giao Thừa (kéo sang 1h sáng Mùng 1) và tối Mùng 1..10 (18h-23h), mưa vẫn bắn
+        val evening = minute in 1080 until 1380
+        val newYearsEve = (season.daysLeft == 1 && minute >= 1080) || (season.since == 0 && minute < 60)
+        if (newYearsEve || (evening && season.since != null && season.since < 10)) fireworks(cv)
+
         drawTree(cv, 322f, 170f, 1f, season, mai, 0)
 
         val daySeed = today.get(Calendar.YEAR) * 1000 + today.get(Calendar.DAY_OF_YEAR)
@@ -64,12 +69,11 @@ internal object SumVayArt {
             since != null && since < 10 -> {
                 if (awake || (since == 0 && minute < 60)) {
                     if (rainy) porch(cv)
-                    // mưa thì không múa lân, không đốt pháo ngoài sân
-                    when (if (rainy) rnd.nextInt(2) else rnd.nextInt(4)) {
+                    // mưa thì không múa lân ngoài sân
+                    when (if (rainy) rnd.nextInt(2) else rnd.nextInt(3)) {
                         0 -> greeting(cv)
                         1 -> luckyMoney(cv)
-                        2 -> lionDance(cv)
-                        else -> fireworks(cv)
+                        else -> lionDance(cv)
                     }
                 } else {
                     drawTree(cv, 205f, 172f, 0.5f, season, mai, 1)
@@ -89,9 +93,16 @@ internal object SumVayArt {
                 }
             }
             else -> {
-                drawTree(cv, 185f, 172f, 0.45f, season, mai, 1)
-                drawTree(cv, 228f, 174f, 0.6f, season, mai, 2)
-                drawTree(cv, 272f, 172f, 0.45f, season, mai, 3)
+                // Ngoài mùa Tết: chậu hoa phía sau, 6h-23h có người uống trà / trẻ thả diều
+                drawTree(cv, 162f, 160f, 0.45f, season, mai, 1)
+                drawTree(cv, 282f, 160f, 0.4f, season, mai, 2)
+                if (awake) {
+                    if (rainy) porch(cv)
+                    // thả diều chỉ khi ban ngày, không mưa
+                    if (daytime && !rainy && rnd.nextBoolean()) kidsPlaying(cv) else teaTime(cv)
+                } else {
+                    drawTree(cv, 222f, 174f, 0.6f, season, mai, 3)
+                }
             }
         }
         drawRain(cv, wx)
@@ -278,6 +289,17 @@ internal object SumVayArt {
         for (dx in listOf(-12f, 0f, 12f)) oval(cv, 215f + dx, 150f, 225f + dx, 158f, GREEN)
     }
 
+    private fun teaTime(cv: Canvas) {
+        person(cv, 180f, 160f, 1f, PURPLE, 1, old = true)
+        person(cv, 262f, 160f, 1f, TEAL, -1)
+        mat(cv)
+        person(cv, 221f, 156f, 0.72f, ORANGE)
+        rect(cv, 198f, 152f, 244f, 164f, 0xFF6B3A24.toInt(), 3f) // bàn trà
+        oval(cv, 213f, 141f, 229f, 154f, 0xFFF5F0E6.toInt())     // ấm trà
+        stroke(cv, 228f, 147f, 234f, 143f, 2f, 0xFFF5F0E6.toInt())
+        for (x in listOf(204f, 238f)) rect(cv, x - 3f, 148f, x + 3f, 153f, 0xFFF5F0E6.toInt(), 1.5f)
+    }
+
     private fun kidsPlaying(cv: Canvas) {
         person(cv, 178f, 166f, 0.75f, RED, 2)
         person(cv, 222f, 162f, 0.7f, ORANGE, -1)
@@ -352,9 +374,6 @@ internal object SumVayArt {
                 stroke(cv, x + 6f * dx, y + 6f * dy, x + 17f * dx, y + 17f * dy, 1.6f, color)
             }
         }
-        person(cv, 190f, 166f, 1f, TEAL, 2)
-        person(cv, 228f, 168f, 0.72f, ORANGE, 2)
-        person(cv, 262f, 166f, 1f, PURPLE, 0, old = true)
     }
 
     private fun drawRain(cv: Canvas, wx: SkyWeather) {
