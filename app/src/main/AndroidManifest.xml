@@ -557,6 +557,22 @@
                 android:resource="@xml/widget_cho_hoa_info" />
         </receiver>
 
+        <!-- Widget kiểu "Sum vầy" (4x2) -->
+        <receiver
+            android:name=".SumVayWidget"
+            android:label="Sum vầy"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sum_vay_info" />
+        </receiver>
+
         <!-- Widget kiểu "Rừng thông" -->
         <receiver
             android:name=".PineWidget"
