@@ -32,6 +32,27 @@ internal object ChoHoaArt {
     )
     private const val FLOWERS = 34
 
+    // Người đi chợ hoa: chỉ có mặt trong khoảng giờ [PEOPLE_FROM, PEOPLE_UNTIL)
+    private const val PEOPLE_FROM = 6 * 60    // 6h sáng
+    private const val PEOPLE_UNTIL = 23 * 60  // 11h đêm
+    private const val PEOPLE_MIN = 3
+    private const val PEOPLE_MAX = 10
+
+    /** Chỗ đứng: x, y chân, tỉ lệ (càng xa phố càng nhỏ), tránh 2 chip. */
+    private val PEOPLE_SPOTS = arrayOf(
+        floatArrayOf(137f, 212f, 0.60f), floatArrayOf(155f, 204f, 0.50f),
+        floatArrayOf(172f, 212f, 0.58f), floatArrayOf(181f, 196f, 0.40f),
+        floatArrayOf(195f, 205f, 0.50f), floatArrayOf(210f, 212f, 0.60f),
+        floatArrayOf(224f, 202f, 0.47f), floatArrayOf(96f, 213f, 0.62f),
+        floatArrayOf(264f, 213f, 0.62f), floatArrayOf(58f, 240f, 0.80f),
+        floatArrayOf(302f, 240f, 0.80f), floatArrayOf(72f, 264f, 1.00f),
+        floatArrayOf(288f, 264f, 1.00f)
+    )
+    private val DRESS = intArrayOf(
+        0xFFD7263D.toInt(), 0xFFF2B705.toInt(), 0xFF12998E.toInt(), 0xFF7B4BB7.toInt(),
+        0xFFF26A9B.toInt(), 0xFF2F6FD0.toInt(), 0xFFF5F0E6.toInt()
+    )
+
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -75,7 +96,25 @@ internal object ChoHoaArt {
         drawStreet(cv, lampsOn)
 
         val season = seasonOf(today)
-        for ((i, p) in POTS.withIndex()) drawPot(cv, i, p, season)
+        // Vẽ chậu và người theo thứ tự xa -> gần để che nhau đúng phối cảnh
+        val items = mutableListOf<Pair<Float, () -> Unit>>()
+        for ((i, p) in POTS.withIndex()) items.add(p[1] to { drawPot(cv, i, p, season) })
+
+        // Có người khi đang có hoa nở: từ lúc bắt đầu nở tới trước khi rụng hết
+        val flowering = season.daysLeft != null || (season.since != null && season.since < 29)
+        if (flowering && minute >= PEOPLE_FROM && minute < PEOPLE_UNTIL) {
+            val rainy = wx == SkyWeather.DRIZZLE || wx == SkyWeather.RAIN || wx == SkyWeather.STORM
+            // Seed theo khung 30 phút: mỗi lần cập nhật đổi số người / chỗ đứng / động tác / màu áo.
+            // Vẽ lại trong cùng khung (vd vừa lấy thời tiết mới) thì giữ nguyên.
+            val daySeed = today.get(Calendar.YEAR) * 1000 + today.get(Calendar.DAY_OF_YEAR)
+            val rnd = Random(daySeed * 48 + minute / 30)
+            val count = PEOPLE_MIN + rnd.nextInt(PEOPLE_MAX - PEOPLE_MIN + 1)
+            for (spot in PEOPLE_SPOTS.toList().shuffled(rnd).take(count)) {
+                val seed = rnd.nextInt()
+                items.add(spot[1] to { drawPerson(cv, spot, seed, rainy) })
+            }
+        }
+        items.sortedBy { it.first }.forEach { it.second() }
 
         // Phủ tối / u ám theo giờ và thời tiết
         val dim = intArrayOf(0x14, 0x00, 0x22, 0x66)[period]
@@ -231,6 +270,80 @@ internal object ChoHoaArt {
         poly(cv, 0xFFC23A2A.toInt(), x - 19f * s, mouth, x + 19f * s, mouth, x + 13f * s, base, x - 13f * s, base)
         rect(cv, x - 21f * s, mouth - 3f * s, x + 21f * s, mouth + 3f * s, 0xFFF4C04E.toInt(), 2f * s)
         circle(cv, x, mouth + 15f * s, 5f * s, 0xFFF4C04E.toInt())
+    }
+
+    /** Người mặc áo dài (cao khoảng 62 đơn vị ở tỉ lệ 1), đứng xem hoặc đưa tay lựa hoa; mưa thì che ô. */
+    private fun drawPerson(cv: Canvas, spot: FloatArray, seed: Int, rainy: Boolean) {
+        val (x, base, s) = spot
+        val rnd = Random(seed)
+        val woman = rnd.nextInt(10) < 7
+        val dress = DRESS[rnd.nextInt(DRESS.size)]
+        val pose = rnd.nextInt(4) // 0 đứng ngắm, 1 lựa hoa, 2 chỉ lên cành, 3 cầm cành hoa vừa mua
+        val hat = woman && rnd.nextBoolean()
+        // Đứng sát hàng hoa thì quay ra phía hoa, đứng giữa đường thì quay ngẫu nhiên
+        val dir = when {
+            x < 110f -> -1f
+            x > 250f -> 1f
+            else -> if (rnd.nextBoolean()) 1f else -1f
+        }
+        val skin = 0xFFF1C29B.toInt()
+        val hair = 0xFF241713.toInt()
+        val trousers = if (woman) 0xFFF7F3EC.toInt() else 0xFF3A2E3F.toInt()
+
+        fun px(dx: Float) = x + dx * s
+        fun py(dy: Float) = base - dy * s
+        fun shape(color: Int, vararg p: Float) =
+            poly(cv, color, *FloatArray(p.size) { if (it % 2 == 0) px(p[it]) else py(p[it]) })
+        fun stroke(color: Int, width: Float, x1: Float, y1: Float, x2: Float, y2: Float) {
+            line.color = color
+            line.strokeWidth = width * s
+            cv.drawLine(px(x1), py(y1), px(x2), py(y2), line)
+        }
+
+        // Bóng dưới chân
+        fill.color = 0x40000000
+        cv.drawOval(px(-12f), py(2.5f), px(12f), py(-2.5f), fill)
+        // Tóc dài phía sau
+        if (woman) shape(hair, -6f, 52f, 6f, 52f, 7f, 36f, -7f, 36f)
+        // Quần
+        stroke(trousers, 5f, -3.5f, 18f, -3.5f, 2f)
+        stroke(trousers, 5f, 3.5f, 18f, 3.5f, 2f)
+        // Áo dài: ôm eo, tà xòe nhẹ
+        val hem = if (woman) 9f else 8f
+        shape(dress, -6f, 43f, 6f, 43f, 4f, 31f, hem, 10f, -hem, 10f, -4f, 31f)
+        // Đường xẻ tà
+        stroke(trousers, 1.2f, 3.5f * dir, 28f, 5.5f * dir, 10f)
+        // Tay phía sau
+        stroke(dress, 3.2f, -5f * dir, 41f, -8f * dir, 27f)
+        // Tay phía trước theo động tác; trời mưa thì tay này cầm ô
+        val handX = dir * if (rainy) 4f else floatArrayOf(8f, 17f, 15f, 11f)[pose]
+        val handY = if (rainy) 34f else floatArrayOf(27f, 39f, 55f, 32f)[pose]
+        stroke(dress, 3.2f, 5f * dir, 41f, handX, handY)
+        circle(cv, px(handX), py(handY), 1.9f * s, skin)
+        if (!rainy && pose == 3) {
+            stroke(0xFF5A3322.toInt(), 1.3f, handX, handY - 4f, handX + 7f * dir, handY + 24f)
+            val petal = if (x < 180f) 0xFFFF7FA2.toInt() else 0xFFFFD21F.toInt()
+            for (k in 1..4) {
+                val side = if (k % 2 == 0) 2.5f else -2.5f
+                circle(cv, px(handX + 1.7f * k * dir + side), py(handY + 6f * k), 2.6f * s, petal)
+            }
+        }
+        // Đầu, tóc hoặc khăn đóng
+        circle(cv, px(0f), py(50f), 6f * s, hair)
+        circle(cv, px(1.3f * dir), py(49f), 5f * s, skin)
+        if (!woman) stroke(dress, 3.4f, -4.5f, 54.5f, 4.5f, 54.5f)
+
+        if (rainy) {
+            // Cán ô + tán ô
+            val ux = 4f * dir
+            stroke(0xFF4A3A34.toInt(), 1.4f, ux, 34f, ux, 70f)
+            fill.color = DRESS[(DRESS.indexOf(dress) + 3) % DRESS.size]
+            cv.drawArc(px(ux - 18f), py(76f), px(ux + 18f), py(52f), 180f, 180f, true, fill)
+            stroke(0x66000000, 0.8f, ux, 76f, ux - 9f, 64f)
+            stroke(0x66000000, 0.8f, ux, 76f, ux + 9f, 64f)
+        } else if (hat) {
+            shape(0xFFEBD7A0.toInt(), -11f, 53f, 0f, 63f, 11f, 53f)
+        }
     }
 
     private fun drawLantern(cv: Canvas, x: Float, on: Boolean) {
