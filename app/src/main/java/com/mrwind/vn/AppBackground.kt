@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.roundToInt
 
 /*
  * Ảnh nền do người dùng chọn. Dùng chung được với "Hiệu ứng thời tiết trong nền ứng dụng";
@@ -278,18 +277,14 @@ internal fun AppBackgroundSettings(
             // Thanh chỉnh độ mờ chỉ cần khi đã có ảnh
             if (state.image != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "Độ mờ lớp phủ: ${(state.dim * 100).toInt()}%",
-                    fontSize = 12.5.sp,
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Slider(
-                    value = state.dim,
-                    onValueChange = { state.dim = it },
-                    onValueChangeFinished = { state.saveDim() },
-                    valueRange = 0f..MAX_DIM,
-                    colors = SliderDefaults.colors(thumbColor = accentColor, activeTrackColor = accentColor)
+                LiquidGlassVolumeSlider(
+                    volume = state.dim / MAX_DIM,
+                    accentColor = accentColor,
+                    palette = palette,
+                    onVolumeChange = { state.dim = it * MAX_DIM },
+                    title = "Độ mờ lớp phủ",
+                    valueText = "${(state.dim * 100).roundToInt()}%",
+                    onChangeFinished = { state.saveDim() }
                 )
                 Spacer(Modifier.height(4.dp))
             } else {

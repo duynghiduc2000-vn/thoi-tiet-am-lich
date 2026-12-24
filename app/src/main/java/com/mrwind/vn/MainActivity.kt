@@ -6395,15 +6395,19 @@ private fun TopWeatherCanvasEffect(
 }
 
 @Composable
-private fun LiquidGlassVolumeSlider(
+internal fun LiquidGlassVolumeSlider(
     volume: Float,
     accentColor: Color,
     palette: AdaptivePalette,
     onVolumeChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String = "Âm lượng nhạc nền",
+    valueText: String? = null,
+    onChangeFinished: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val currentOnVolumeChange by rememberUpdatedState(onVolumeChange)
+    val currentOnChangeFinished by rememberUpdatedState(onChangeFinished)
     val clamped = volume.coerceIn(0f, 1f)
     val percent = (clamped * 100f).roundToInt()
 
@@ -6455,50 +6459,60 @@ private fun LiquidGlassVolumeSlider(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Âm lượng nhạc nền",
+                    text = title,
                     fontSize = 12.5.sp,
                     color = palette.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = accentColor.copy(alpha = 0.18f),
-                    modifier = Modifier.border(
-                        width = 0.8.dp,
-                        color = accentColor.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(999.dp)
-                    )
-                ) {
-                    Text(
-                        text = "$percent%",
-                        fontSize = 11.5.sp,
-                        color = accentColor,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            val thumbSize = 20.dp
-            val trackHeight = 6.dp
+            val thumbSize = 52.dp // bề ngang nút viên số
+            val knobHeight = 28.dp
+
+            // Dải màu "cực quang" suy ra từ màu chủ đề: lệch sắc độ hai phía
+            val auroraColors = remember(accentColor) {
+                val hsv = FloatArray(3)
+                android.graphics.Color.colorToHSV(accentColor.toArgb(), hsv)
+                fun shift(deg: Float) = Color(
+                    android.graphics.Color.HSVToColor(
+                        floatArrayOf((hsv[0] + deg + 360f) % 360f, hsv[1], maxOf(hsv[2], 0.85f))
+                    )
+                )
+                listOf(accentColor, shift(45f), accentColor, shift(-45f), accentColor)
+            }
+            val flow = androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
+                .animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        androidx.compose.animation.core.tween(
+                            3000, easing = androidx.compose.animation.core.LinearEasing
+                        )
+                    ),
+                    label = "flow"
+                )
 
             BoxWithConstraints(
                 contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(28.dp)
+                    .height(40.dp)
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->
                             val thumbPx = with(density) { thumbSize.toPx() }
                             val usableWidth = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
                             val ratio = ((offset.x - thumbPx / 2f) / usableWidth).coerceIn(0f, 1f)
                             currentOnVolumeChange(ratio)
+                            currentOnChangeFinished()
                         }
                     }
                     .pointerInput(Unit) {
-                        detectDragGestures { change, _ ->
+                        detectDragGestures(
+                            onDragEnd = { currentOnChangeFinished() },
+                            onDragCancel = { currentOnChangeFinished() }
+                        ) { change, _ ->
                             change.consume()
                             val thumbPx = with(density) { thumbSize.toPx() }
                             val usableWidth = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
@@ -6512,47 +6526,58 @@ private fun LiquidGlassVolumeSlider(
                 val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
                 val thumbOffsetPx = (clamped * usableWidthPx).roundToInt()
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(trackHeight)
-                        .clip(CircleShape)
-                        .background(
-                            if (palette.isDark) Color.White.copy(alpha = 0.14f)
-                            else Color.Black.copy(alpha = 0.12f)
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val trackH = 12.dp.toPx()
+                    val top = (size.height - trackH) / 2f
+                    val radius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
+                    drawRoundRect(
+                        color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                        size = androidx.compose.ui.geometry.Size(size.width, trackH),
+                        cornerRadius = radius
+                    )
+                    val fillW = thumbOffsetPx + thumbPx / 2f
+                    // Quầng sáng quanh phần đã kéo
+                    for (i in 3 downTo 1) {
+                        val grow = i * 2.dp.toPx()
+                        drawRoundRect(
+                            color = accentColor.copy(alpha = 0.10f),
+                            topLeft = androidx.compose.ui.geometry.Offset(-grow, top - grow),
+                            size = androidx.compose.ui.geometry.Size(fillW + grow * 2, trackH + grow * 2),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f + grow)
                         )
-                )
-
-                Box(
-                    modifier = Modifier
-                        .width(with(density) { (thumbOffsetPx + thumbPx / 2f).toDp() })
-                        .height(trackHeight)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    accentColor.copy(alpha = 0.72f),
-                                    accentColor
-                                )
-                            )
-                        )
-                )
+                    }
+                    // Đọc flow ngay khi vẽ: chỉ vẽ lại, không recompose
+                    val start = flow.value * size.width
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            auroraColors,
+                            startX = start,
+                            endX = start + size.width,
+                            tileMode = androidx.compose.ui.graphics.TileMode.Repeated
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                        size = androidx.compose.ui.geometry.Size(fillW, trackH),
+                        cornerRadius = radius
+                    )
+                }
 
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .offset { IntOffset(thumbOffsetPx, 0) }
-                        .size(thumbSize)
-                        .shadow(elevation = 4.dp, shape = CircleShape)
+                        .size(thumbSize, knobHeight)
+                        .shadow(elevation = 10.dp, shape = CircleShape, ambientColor = accentColor, spotColor = accentColor)
                         .clip(CircleShape)
-                        .background(accentColor)
-                        .border(2.2.dp, Color.White, CircleShape)
+                        .background(Color.White)
+                        .border(2.dp, accentColor, CircleShape)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.90f))
+                    Text(
+                        text = valueText ?: "$percent%",
+                        fontSize = 12.sp,
+                        color = Color(0xFF10202A),
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
                     )
                 }
             }
