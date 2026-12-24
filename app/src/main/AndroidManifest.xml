@@ -541,6 +541,22 @@
                 android:resource="@xml/widget_tet2_info" />
         </receiver>
 
+        <!-- Widget kiểu "Chợ hoa" (4x3) -->
+        <receiver
+            android:name=".ChoHoaWidget"
+            android:label="Chợ hoa"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cho_hoa_info" />
+        </receiver>
+
         <!-- Widget kiểu "Rừng thông" -->
         <receiver
             android:name=".PineWidget"
