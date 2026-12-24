@@ -34,7 +34,7 @@ internal object TrangTetArt {
     }
 
     @Synchronized
-    fun render(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean): Bitmap {
+    fun render(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky): Bitmap {
         val bmp = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(2f, 2f)
@@ -50,16 +50,7 @@ internal object TrangTetArt {
         val newYearsEve = (season.daysLeft == 1 && minute >= 1080) || (since == 0 && minute < 60)
         val people = awake || newYearsEve
 
-        // Nền và các quầng trăng: ngày / tối / khuya, mưa thì xỉn hơn
-        val colors = when {
-            daytime -> intArrayOf(0xFFB5201F.toInt(), 0xFFC92F24.toInt(), 0xFFEE7A2E.toInt(), 0xFFFFE9A0.toInt())
-            awake -> intArrayOf(0xFF8F1418.toInt(), 0xFFA61E1E.toInt(), 0xFFD9542B.toInt(), CREAM)
-            else -> intArrayOf(0xFF420A14.toInt(), 0xFF561019.toInt(), 0xFF7E2A2A.toInt(), 0xFFE8CF9A.toInt())
-        }
-        cv.drawColor(colors[0])
-        circle(cv, 262f, 96f, 104f, colors[1])
-        circle(cv, 262f, 96f, 82f, colors[2])
-        circle(cv, 262f, 96f, 62f, colors[3])
+        drawSky(cv, sky.period, awake, wx)
         if (newYearsEve || (tetDays && minute in 1080 until 1380)) fireworks(cv)
 
         fill.color = 0xFF6B0D14.toInt()
@@ -123,6 +114,51 @@ internal object TrangTetArt {
         line.color = color
         line.strokeWidth = width
         cv.drawLine(x1, y1, x2, y2, line)
+    }
+
+    /** Ngày: mặt trời có tia + mây. Hoàng hôn: mặt trời cam hạ thấp sau đồi. Tối: trăng, quầng, sao. */
+    private fun drawSky(cv: Canvas, period: Int, awake: Boolean, wx: SkyWeather) {
+        val clear = wx.overcast < 0.45f
+        when (period) {
+            0, 1 -> {
+                cv.drawColor(if (clear) 0xFFC92A20.toInt() else 0xFFA83A34.toInt())
+                for (k in 0 until 16) {
+                    val a = Math.toRadians(22.5 * k)
+                    val dx = Math.cos(a).toFloat()
+                    val dy = Math.sin(a).toFloat()
+                    stroke(cv, 262f + 70f * dx, 96f + 70f * dy, 262f + 86f * dx, 96f + 86f * dy, 5f, GOLD)
+                }
+                circle(cv, 262f, 96f, 62f, 0xFFFFE066.toInt())
+                for ((x, y) in listOf(178f to 58f, 340f to 108f)) {
+                    val c = if (clear) 0xFFFFF4DA.toInt() else 0xFFD8CFCB.toInt()
+                    circle(cv, x - 11f, y, 8f, c)
+                    circle(cv, x, y - 5f, 11f, c)
+                    circle(cv, x + 12f, y + 1f, 7f, c)
+                }
+            }
+            2 -> {
+                cv.drawColor(0xFFA52A22.toInt())
+                circle(cv, 262f, 132f, 104f, 0xFFC4472A.toInt())
+                circle(cv, 262f, 132f, 82f, 0xFFE4662C.toInt())
+                circle(cv, 262f, 132f, 62f, 0xFFFFA53A.toInt())
+            }
+            else -> {
+                cv.drawColor(if (awake) 0xFF5A0F18.toInt() else 0xFF33081A.toInt())
+                circle(cv, 262f, 96f, 82f, if (awake) 0xFF6E1620.toInt() else 0xFF440C1E.toInt())
+                circle(cv, 262f, 96f, 70f, if (awake) 0xFF8A2A2A.toInt() else 0xFF5A1526.toInt())
+                circle(cv, 262f, 96f, 62f, if (awake) CREAM else 0xFFE8CF9A.toInt())
+                if (clear) {
+                    val star = Random(9)
+                    repeat(40) {
+                        val x = 150f + star.nextFloat() * 205f
+                        val y = 6f + star.nextFloat() * 100f
+                        val dx = x - 262f
+                        val dy = y - 96f
+                        if (dx * dx + dy * dy > 86f * 86f) circle(cv, x, y, 0.7f + star.nextFloat(), CREAM)
+                    }
+                }
+            }
+        }
     }
 
     private fun drawBranch(cv: Canvas, season: Season, mai: Boolean) {

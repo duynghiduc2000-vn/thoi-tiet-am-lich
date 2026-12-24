@@ -48,7 +48,7 @@ object TrangTetRenderer : StyleRenderer {
         val minute = hour * 60 + now.get(Calendar.MINUTE)
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
 
-        views.setImageViewBitmap(R.id.w_tt_scene, TrangTetArt.render(day, minute, code, isMai(context)))
+        views.setImageViewBitmap(R.id.w_tt_scene, TrangTetArt.render(day, minute, code, isMai(context), SkyTime.of(context, minute)))
         views.setTextViewText(R.id.w_tt_weather, "${d.location.substringBefore(",")} · ${d.temp}")
         views.setTextViewText(
             R.id.w_tt_date,
