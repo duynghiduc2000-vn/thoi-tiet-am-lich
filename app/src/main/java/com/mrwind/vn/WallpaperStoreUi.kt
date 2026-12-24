@@ -148,14 +148,12 @@ private fun WallpaperCell(
     palette: AdaptivePalette
 ) {
     val context = LocalContext.current
-    // Đọc downloadingId ở dưới nên khi tải xong ô được vẽ lại và đổi sang ảnh rõ
-    val onDisk = WallpaperStore.isDownloaded(context, item)
-    val preview by produceState<ImageBitmap?>(null, item, onDisk) {
+    val downloading = state.downloadingId == item.id
+    // Chỉ kiểm tra file khi trạng thái tải của ô này đổi, không kiểm tra mỗi lần vẽ lại
+    val downloaded = remember(item, downloading) { !downloading && WallpaperStore.isDownloaded(context, item) }
+    val preview by produceState(WallpaperStore.cachedPreview(item, downloaded), item, downloaded) {
         value = WallpaperStore.loadPreview(context, item)
     }
-    val downloading = state.downloadingId == item.id
-    // Đọc downloadingId ở trên nên khi tải xong ô này được vẽ lại và kiểm tra file lần nữa
-    val downloaded = !downloading && WallpaperStore.isDownloaded(context, item)
     val inUse = state.enabled && state.storeId == item.id
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

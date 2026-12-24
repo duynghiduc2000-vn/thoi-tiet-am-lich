@@ -3,6 +3,7 @@ package com.mrwind.vn
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -114,15 +115,34 @@ internal object WallpaperStore {
         }
     }
 
+    /** Giữ ảnh xem trước đã giải mã (tối đa 1/8 bộ nhớ app được cấp) để cuộn lại không phải đọc file. */
+    private val previewCache = object : android.util.LruCache<String, ImageBitmap>(
+        (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()
+    ) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount / 1024
+    }
+
+    private fun previewKey(item: WallpaperItem, sharp: Boolean) = "${item.id}_${item.bytes}_$sharp"
+
+    /** Ảnh đã có sẵn trong bộ nhớ (null = chưa có), gọi được ngay trên luồng giao diện. */
+    fun cachedPreview(item: WallpaperItem, downloaded: Boolean): ImageBitmap? =
+        previewCache.get(previewKey(item, downloaded))
+
     /** Ảnh đã tải thì xem trước bằng ảnh rõ trong máy, chưa tải thì dùng ảnh mờ. */
     suspend fun loadPreview(context: Context, item: WallpaperItem): ImageBitmap? = withContext(Dispatchers.IO) {
         if (isDownloaded(context, item)) {
+            previewCache.get(previewKey(item, true))?.let { return@withContext it }
             val sharp = decodeThumbnail(imageFile(context, item))
-            if (sharp != null) return@withContext sharp
+            if (sharp != null) {
+                previewCache.put(previewKey(item, true), sharp)
+                return@withContext sharp
+            }
         }
+        previewCache.get(previewKey(item, false))?.let { return@withContext it }
         val cache = File(context.cacheDir, "wallpaper_previews/${item.id}_${item.bytes}")
         val data = if (cache.exists()) cache.readBytes() else download(item.previewPath)?.also { write(cache, it) }
         data?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+            ?.also { previewCache.put(previewKey(item, false), it) }
     }
 
     /** Đọc ảnh ở cỡ nhỏ (rộng khoảng 360px trở lên) cho nhẹ bộ nhớ. */

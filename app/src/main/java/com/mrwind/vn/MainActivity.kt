@@ -6520,24 +6520,31 @@ internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.AuroraSl
     val auroraColors = remember(accentColor) {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(accentColor.toArgb(), hsv)
+        val vivid = hsv[1] >= 0.15f // chủ đề đơn sắc thì giữ đơn sắc
         fun shift(deg: Float) = Color(
             android.graphics.Color.HSVToColor(
-                floatArrayOf((hsv[0] + deg + 360f) % 360f, hsv[1], maxOf(hsv[2], 0.85f))
+                floatArrayOf((hsv[0] + deg) % 360f, if (vivid) maxOf(hsv[1], 0.75f) else hsv[1], 1f)
             )
         )
-        listOf(accentColor, shift(45f), accentColor, shift(-45f), accentColor)
+        // Màu chủ đề -> lệch 80° -> lệch 170°, rồi quay lại để nối liền mạch
+        listOf(accentColor, shift(80f), shift(170f), shift(80f), accentColor)
     }
-    val flow = androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
-        .animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                androidx.compose.animation.core.tween(
-                    3000, easing = androidx.compose.animation.core.LinearEasing
-                )
-            ),
-            label = "flow"
-        )
+    // Có pop-up (nền đang bị làm mờ) thì đứng yên, tránh bắt máy làm mờ lại liên tục
+    val flow: androidx.compose.runtime.State<Float> = if (PopupBlurState.count > 0) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
+            .animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    androidx.compose.animation.core.tween(
+                        2400, easing = androidx.compose.animation.core.LinearEasing
+                    )
+                ),
+                label = "flow"
+            )
+    }
 
                 val maxWidthPx = with(density) { maxWidth.toPx() }
                 val thumbPx = with(density) { thumbSize.toPx() }
@@ -6545,7 +6552,7 @@ internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.AuroraSl
                 val thumbOffsetPx = (fraction * usableWidthPx).roundToInt()
 
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val trackH = 12.dp.toPx()
+                    val trackH = 16.dp.toPx()
                     val top = (size.height - trackH) / 2f
                     val radius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
                     drawRoundRect(
@@ -6557,21 +6564,36 @@ internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.AuroraSl
                     val fillW = thumbOffsetPx + thumbPx / 2f
                     // Quầng sáng quanh phần đã kéo
                     for (i in 3 downTo 1) {
-                        val grow = i * 2.dp.toPx()
+                        val grow = i * 2.5.dp.toPx()
                         drawRoundRect(
-                            color = accentColor.copy(alpha = 0.10f),
+                            color = auroraColors[2].copy(alpha = 0.16f),
                             topLeft = androidx.compose.ui.geometry.Offset(-grow, top - grow),
                             size = androidx.compose.ui.geometry.Size(fillW + grow * 2, trackH + grow * 2),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f + grow)
                         )
                     }
                     // Đọc flow ngay khi vẽ: chỉ vẽ lại, không recompose
-                    val start = flow.value * size.width
+                    val period = size.width * 0.6f // chu kỳ ngắn để thấy nhiều màu cùng lúc
+                    val start = flow.value * period
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             auroraColors,
                             startX = start,
-                            endX = start + size.width,
+                            endX = start + period,
+                            tileMode = androidx.compose.ui.graphics.TileMode.Repeated
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                        size = androidx.compose.ui.geometry.Size(fillW, trackH),
+                        cornerRadius = radius
+                    )
+                    // Dải sáng trắng lướt ngược chiều, tạo cảm giác cực quang gợn sóng
+                    val glint = size.width * 0.35f
+                    val glintStart = (1f - flow.value) * glint * 2f
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent, Color.Transparent),
+                            startX = glintStart,
+                            endX = glintStart + glint * 2f,
                             tileMode = androidx.compose.ui.graphics.TileMode.Repeated
                         ),
                         topLeft = androidx.compose.ui.geometry.Offset(0f, top),
