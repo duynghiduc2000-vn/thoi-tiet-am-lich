@@ -317,11 +317,14 @@ object WeatherService {
             if (hcm) {
                 // Tên ngắn (widget, chip) của TP.HCM luôn là "Phường/Xã X, TP. HCM", không bao giờ là khu phố hay đường.
                 // Geocoder không có phường/xã thì hỏi thêm OpenStreetMap.
-                val ward = addresses.firstNotNullOfOrNull { hcmWardOf(it) }
-                    ?: fetchOsmPlace(lat, lon, "", "")?.wardFull
+                // Geocoder của máy có thể còn trả phường cũ đánh số (đã bỏ từ 1/7/2025):
+                // hỏi OpenStreetMap trước, Geocoder chỉ để dự phòng, và không nhận phường đánh số.
+                val ward = fetchOsmPlace(lat, lon, "", "")?.wardFull?.takeUnless { isOldHcmWard(it) }
+                    ?: addresses.firstNotNullOfOrNull { a -> hcmWardOf(a)?.takeUnless { isOldHcmWard(it) } }
                 if (ward != null) {
                     val short = "$ward, TP. HCM"
-                    return ResolvedLocation(short, ensureWard(buildDetail(addr), short))
+                    val detail = withoutOldHcmWard(buildDetail(addr))
+                    return ResolvedLocation(short, ensureWard(detail, short))
                 }
                 return ResolvedLocation("TP. HCM", "TP. HCM")
             }
@@ -340,6 +343,15 @@ object WeatherService {
             null
         }
     }
+
+    /** Phường đánh số ("Phường 13", "P.5") của TP.HCM trước ngày 1/7/2025. */
+    private fun isOldHcmWard(name: String): Boolean =
+        Regex("^(phường|p\\.)\\s*\\d+$", RegexOption.IGNORE_CASE).matches(name.trim())
+
+    private fun withoutOldHcmWard(detail: String): String =
+        detail.split(",").map { it.trim() }
+            .filter { it.isNotEmpty() && !isOldHcmWard(it) }
+            .joinToString(", ")
 
     private fun normalizeAreaName(raw: String): String =
         raw.trim().lowercase()
