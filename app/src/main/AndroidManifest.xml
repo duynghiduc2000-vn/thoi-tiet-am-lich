@@ -44,6 +44,7 @@
         android:maxSdkVersion="28" />
 
     <application
+        android:name=".LockApp"
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher_adaptive"
         android:roundIcon="@drawable/ic_launcher_adaptive"
