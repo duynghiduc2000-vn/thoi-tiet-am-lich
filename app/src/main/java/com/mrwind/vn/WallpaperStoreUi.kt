@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun WallpaperStoreCard(
     state: AppBackgroundState,
-    weatherFxEnabled: Boolean,
     accentColor: Color,
     palette: AdaptivePalette
 ) {
@@ -122,7 +121,7 @@ internal fun WallpaperStoreCard(
                         modifier = Modifier.heightIn(max = bodyHeight)
                     ) {
                         items(list[index].items, key = { it.id }) { item ->
-                            WallpaperCell(state, item, weatherFxEnabled, accentColor, palette)
+                            WallpaperCell(state, item, accentColor, palette)
                         }
                     }
                 }
@@ -145,7 +144,6 @@ internal fun WallpaperStoreCard(
 private fun WallpaperCell(
     state: AppBackgroundState,
     item: WallpaperItem,
-    weatherFxEnabled: Boolean,
     accentColor: Color,
     palette: AdaptivePalette
 ) {
@@ -188,7 +186,7 @@ private fun WallpaperCell(
             modifier = Modifier.padding(vertical = 4.dp)
         )
         GlassPillButton(
-            onClick = { state.request(weatherFxEnabled) { state.useStoreImage(item) } },
+            onClick = { state.useStoreImage(item) },
             accentColor = accentColor,
             palette = palette,
             style = if (inUse) GlassPillStyle.SOLID else GlassPillStyle.GLASS,

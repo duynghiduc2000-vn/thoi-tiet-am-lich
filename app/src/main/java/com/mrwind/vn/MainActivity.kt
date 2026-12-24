@@ -11670,11 +11670,8 @@ fun ThoiTietAmLichApp() {
         mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("top_weather_fx_hd", false))
     }
 
-    // Ảnh nền của người dùng: bật lên thì tắt hiệu ứng thời tiết nền
-    val appBackground = rememberAppBackgroundState(disableWeatherFx = {
-        topWeatherBgEnabled = false
-        AppPrefs.setTopWeatherBgEnabled(context, false)
-    })
+    // Ảnh nền của người dùng: dùng chung được với hiệu ứng thời tiết nền
+    val appBackground = rememberAppBackgroundState()
 
     var bgMusicEnabled by remember { mutableStateOf(AppPrefs.isBgMusicEnabled(context)) }
     var bgMusicVolume by remember {
@@ -13669,11 +13666,11 @@ fun ThoiTietAmLichApp() {
                         }
                         .then(if (popupBlurRadius > 0.dp) Modifier.blur(popupBlurRadius) else Modifier)
                 ) {
-                // Ảnh nền người dùng chọn (không chạy cùng hiệu ứng thời tiết)
+                // Ảnh nền người dùng chọn, nằm dưới hiệu ứng thời tiết
                 AppBackgroundLayer(appBackground, palette.isDark)
 
                 // Hiệu ứng thời tiết nền: phủ toàn màn hình, dùng chung cho mọi tab
-                if (topWeatherBgEnabled && !appBackground.enabled) {
+                if (topWeatherBgEnabled) {
                     // Tạm dừng các hiệu ứng nền khi đang cuộn để nhường tài nguyên cho việc vuốt; thôi cuộn thì chạy tiếp đúng chỗ cũ
                     val fxScrollPaused: () -> Boolean = remember { { mainListState.isScrollInProgress } }
                     TopWeatherCanvasEffect(
@@ -15033,9 +15030,7 @@ fun ThoiTietAmLichApp() {
                                                     accentColor = accentCompose,
                                                     palette = palette,
                                                     onCheckedChange = { checked ->
-                                                        if (checked && appBackground.enabled) {
-                                                            appBackground.showWeatherBlocked = true
-                                                        } else if (checked) {
+                                                        if (checked) {
                                                             pendingBatteryWarningTarget = BatteryWarningTarget.TOP_WEATHER_BG
                                                         } else {
                                                             topWeatherBgEnabled = false
@@ -15097,7 +15092,6 @@ fun ThoiTietAmLichApp() {
 
                                             AppBackgroundSettings(
                                                 state = appBackground,
-                                                weatherFxEnabled = topWeatherBgEnabled,
                                                 accentColor = accentCompose,
                                                 palette = palette
                                             )
@@ -21385,7 +21379,7 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
-                AppBackgroundPopups(appBackground, topWeatherBgEnabled, accentCompose, palette)
+                AppBackgroundPopups(appBackground, accentCompose, palette)
 
                 AnimatedPopupOverlay(
                     visible = pendingBatteryWarningTarget != null,
@@ -21482,6 +21476,7 @@ fun ThoiTietAmLichApp() {
                                             pendingBatteryWarningTarget == BatteryWarningTarget.TOP_WEATHER_BG -> {
                                                 topWeatherBgEnabled = true
                                                 AppPrefs.setTopWeatherBgEnabled(context, true)
+                                                if (appBackground.enabled) appBackground.maximizeDim()
                                             }
                                             pendingBatteryWarningTarget == BatteryWarningTarget.BG_MUSIC -> {
                                                 bgMusicEnabled = true

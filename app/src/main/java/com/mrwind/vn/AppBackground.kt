@@ -53,8 +53,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /*
- * Ảnh nền do người dùng chọn. Loại trừ lẫn nhau với "Hiệu ứng thời tiết trong nền ứng dụng"
- * (kéo theo cả hiệu ứng Tết / Giáng sinh / sinh nhật vì dùng chung công tắc).
+ * Ảnh nền do người dùng chọn. Dùng chung được với "Hiệu ứng thời tiết trong nền ứng dụng";
+ * khi kết hợp, độ mờ lớp phủ tự tăng lên mức cao nhất (người dùng vẫn chỉnh lại được).
  * Ảnh được chép vào bộ nhớ riêng của app, KHÔNG nằm trong file sao lưu.
  */
 
@@ -97,8 +97,6 @@ internal class AppBackgroundState(context: Context) {
     var cropSource by mutableStateOf<Bitmap?>(null)
     /** Id trong kho của ảnh đang căn chỉnh (null = ảnh chọn từ máy). */
     var cropStoreId: String? = null
-    var showReplaceWarning by mutableStateOf(false)
-    var showWeatherBlocked by mutableStateOf(false)
     var showStore by mutableStateOf(false)
     /** Pop-up chọn nơi đặt hình nền máy; [applyWallpaper] do khung căn ảnh gán. */
     var showWallpaperChooser by mutableStateOf(false)
@@ -109,11 +107,7 @@ internal class AppBackgroundState(context: Context) {
         private set
     var downloadingId by mutableStateOf<String?>(null)
 
-    /** Việc đang chờ người dùng đồng ý tắt hiệu ứng thời tiết. */
-    private var pendingAction: (() -> Unit)? = null
-
     /** Gán từ màn hình chính. */
-    var disableWeatherFx: () -> Unit = {}
     var launchPicker: () -> Unit = {}
     var useStoreImage: (WallpaperItem) -> Unit = {}
 
@@ -122,10 +116,10 @@ internal class AppBackgroundState(context: Context) {
         prefs.edit().putString(KEY_STORE_ID, id).apply()
     }
 
-    val hasPopup: Boolean get() = cropSource != null || showReplaceWarning || showWeatherBlocked || showStore
+    val hasPopup: Boolean get() = cropSource != null || showStore
 
     fun enable() {
-        disableWeatherFx()
+        if (AppPrefs.isTopWeatherBgEnabled(appContext)) maximizeDim()
         enabled = true
         prefs.edit().putBoolean(KEY_ENABLED, true).apply()
     }
@@ -135,33 +129,21 @@ internal class AppBackgroundState(context: Context) {
         prefs.edit().putBoolean(KEY_ENABLED, false).apply()
     }
 
+    fun maximizeDim() {
+        dim = MAX_DIM
+        saveDim()
+    }
+
     fun saveDim() {
         prefs.edit().putFloat(KEY_DIM, dim).apply()
-    }
-
-    /** Chạy [action] ngay, hoặc hỏi trước nếu hiệu ứng thời tiết đang bật. */
-    fun request(weatherFxEnabled: Boolean, action: () -> Unit) {
-        if (weatherFxEnabled) {
-            pendingAction = action
-            showReplaceWarning = true
-        } else {
-            action()
-        }
-    }
-
-    fun proceed() {
-        showReplaceWarning = false
-        pendingAction?.invoke()
-        pendingAction = null
     }
 }
 
 @Composable
-internal fun rememberAppBackgroundState(disableWeatherFx: () -> Unit): AppBackgroundState {
+internal fun rememberAppBackgroundState(): AppBackgroundState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state = remember { AppBackgroundState(context) }
-    state.disableWeatherFx = disableWeatherFx
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -203,8 +185,6 @@ internal fun rememberAppBackgroundState(disableWeatherFx: () -> Unit): AppBackgr
 
     // Nạp ảnh đã lưu khi mở app
     LaunchedEffect(state.enabled) {
-        // Khôi phục sao lưu có thể bật lại hiệu ứng trong khi đang dùng ảnh nền: ảnh nền được ưu tiên
-        if (state.enabled) state.disableWeatherFx()
         if (state.enabled && state.image == null) {
             val bitmap = withContext(Dispatchers.IO) {
                 BitmapFactory.decodeFile(backgroundFile(context).absolutePath)
@@ -240,7 +220,6 @@ internal fun AppBackgroundLayer(state: AppBackgroundState, isDark: Boolean) {
 @Composable
 internal fun AppBackgroundSettings(
     state: AppBackgroundState,
-    weatherFxEnabled: Boolean,
     accentColor: Color,
     palette: AdaptivePalette
 ) {
@@ -265,7 +244,7 @@ internal fun AppBackgroundSettings(
                 onCheckedChange = { checked ->
                     when {
                         !checked -> state.disable()
-                        else -> state.request(weatherFxEnabled) { state.enable() }
+                        else -> state.enable()
                     }
                 }
             )
@@ -320,65 +299,19 @@ internal fun AppBackgroundSettings(
     }
 }
 
-/** Các pop-up: cảnh báo, chặn bật hiệu ứng, và cắt ảnh. Đặt ở lớp pop-up của màn hình chính. */
+/** Các pop-up: kho ảnh, cắt ảnh và chọn nơi đặt hình nền. Đặt ở lớp pop-up của màn hình chính. */
 @Composable
 internal fun AppBackgroundPopups(
     state: AppBackgroundState,
-    weatherFxEnabled: Boolean,
     accentColor: Color,
     palette: AdaptivePalette
 ) {
-    // Đặt trước để cảnh báo hiện đè lên trên kho ảnh
     AnimatedPopupOverlay(
         visible = state.showStore,
         onDismiss = { state.showStore = false },
         dismissOnBackdropClick = false
     ) {
-        WallpaperStoreCard(state, weatherFxEnabled, accentColor, palette)
-    }
-
-    AnimatedPopupOverlay(
-        visible = state.showReplaceWarning,
-        onDismiss = { state.showReplaceWarning = false },
-        dismissOnBackdropClick = true
-    ) {
-        NoticeCard(
-            palette = palette,
-            title = "Tắt hiệu ứng thời tiết?",
-            message = "Dùng ảnh nền sẽ tắt hiệu ứng thời tiết trong nền ứng dụng (kể cả hiệu ứng lễ, Tết, sinh nhật)."
-        ) {
-            GlassPopupOutlinedButton(
-                palette = palette,
-                accentColor = accentColor,
-                onClick = { state.showReplaceWarning = false },
-                modifier = Modifier.weight(1f).height(48.dp)
-            ) { Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.SemiBold) }
-            GlassPopupFilledButton(
-                palette = palette,
-                containerColor = accentColor,
-                onClick = { state.proceed() },
-                modifier = Modifier.weight(1f).height(48.dp)
-            ) { Text("Tiếp tục", fontWeight = FontWeight.Bold) }
-        }
-    }
-
-    AnimatedPopupOverlay(
-        visible = state.showWeatherBlocked,
-        onDismiss = { state.showWeatherBlocked = false },
-        dismissOnBackdropClick = true
-    ) {
-        NoticeCard(
-            palette = palette,
-            title = "Đang dùng ảnh nền",
-            message = "Hãy tắt \"Ảnh nền của bạn\" trước khi bật hiệu ứng thời tiết."
-        ) {
-            GlassPopupFilledButton(
-                palette = palette,
-                containerColor = accentColor,
-                onClick = { state.showWeatherBlocked = false },
-                modifier = Modifier.weight(1f).height(48.dp)
-            ) { Text("Đã hiểu", fontWeight = FontWeight.Bold) }
-        }
+        WallpaperStoreCard(state, accentColor, palette)
     }
 
     AnimatedPopupOverlay(
@@ -437,42 +370,6 @@ private fun WallpaperTargetCard(state: AppBackgroundState, accentColor: Color, p
                 onClick = { state.showWallpaperChooser = false },
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) { Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.SemiBold) }
-        }
-    }
-}
-
-@Composable
-private fun NoticeCard(
-    palette: AdaptivePalette,
-    title: String,
-    message: String,
-    buttons: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
-) {
-    LiquidGlassPopupSurface(palette = palette) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(22.dp)
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.popupTextPrimary,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.popupTextSecondary,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-                content = buttons
-            )
         }
     }
 }
