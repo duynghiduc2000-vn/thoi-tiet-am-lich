@@ -57,6 +57,7 @@ enum class WidgetStyle(
     TET2("Tết 2", "Cành đào / mai 30 nụ nở dần từ 60 ngày trước Tết, rụng dần trong tháng Giêng; giờ bold, chữ theo màu chủ đề", Tet2Widget::class.java, 182),
     CHO_HOA("Chợ hoa", "Phố hoa ngày Tết đổi theo giờ và thời tiết, chậu đào mai nở dần, rụng sau Tết; giờ bold, chip kính", ChoHoaWidget::class.java, 272),
     SUM_VAY("Sum vầy", "Cả nhà chuẩn bị Tết, cảnh đổi theo giờ, thời tiết, ngày; chậu đào / mai nở dần; giờ bold", SumVayWidget::class.java, 182),
+    TRANG_TET("Trăng Tết", "Tranh cắt giấy: gia đình trong vầng trăng, cành đào / mai nở dần, đổi theo giờ, thời tiết, ngày; giờ bold", TrangTetWidget::class.java, 182),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
@@ -110,6 +111,7 @@ enum class WidgetStyle(
             TET2 -> Tet2Renderer
             CHO_HOA -> ChoHoaRenderer
             SUM_VAY -> SumVayRenderer
+            TRANG_TET -> TrangTetRenderer
             PINE -> PineRenderer
             SNOWMAN -> SnowmanRenderer
             QR_CODE -> QrCodeRenderer
@@ -377,6 +379,22 @@ class SumVayWidget : StyleWidgetProvider(WidgetStyle.SUM_VAY) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, SumVayWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+/** Widget "Trăng Tết": cập nhật 30 phút, thêm vẽ lại khi đổi ngày / giờ / múi giờ. */
+class TrangTetWidget : StyleWidgetProvider(WidgetStyle.TRANG_TET) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, TrangTetWidget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)
