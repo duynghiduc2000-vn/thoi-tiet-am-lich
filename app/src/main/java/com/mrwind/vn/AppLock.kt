@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.media.MediaDrm
 import android.net.Uri
 import android.provider.Settings
 import android.util.Base64
@@ -38,6 +39,7 @@ import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
+import java.util.UUID
 
 class LockApp : Application() {
     override fun onCreate() {
@@ -57,10 +59,28 @@ object AppLock {
 
     @Volatile private var unlocked = false
 
-    private fun machineId(context: Context): String {
-        val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
-        val hash = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
-        return (0 until 12).map { ALPHABET[(hash[it].toInt() and 0xFF) % ALPHABET.length] }.joinToString("")
+    @Volatile private var cachedId: String? = null
+
+    // Mã Widevine thường giữ nguyên sau khi khôi phục cài đặt gốc
+    private fun widevineId(): ByteArray? = try {
+        val drm = MediaDrm(UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L))
+        try {
+            drm.getPropertyByteArray(MediaDrm.PROPERTY_DEVICE_UNIQUE_ID)
+        } finally {
+            @Suppress("DEPRECATION")
+            drm.release()
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun machineId(context: Context): String = cachedId ?: run {
+        // Máy không có Widevine thì dùng ANDROID_ID
+        val raw = widevineId() ?: Settings.Secure.getString(
+            context.contentResolver, Settings.Secure.ANDROID_ID
+        ).orEmpty().toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(raw)
+        return (0 until 12).map { ALPHABET[(hash[it].toInt() and 0xFF) % ALPHABET.length] }.joinToString("").also { cachedId = it }
     }
 
     fun displayId(context: Context) = machineId(context).chunked(4).joinToString("-")
@@ -196,7 +216,7 @@ fun LockGate(content: @Composable () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Mã máy của bạn", fontSize = 13.sp, color = soft)
-                            Text(id, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text(id, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                         FilledTonalButton(
                             onClick = {
@@ -211,6 +231,11 @@ fun LockGate(content: @Composable () -> Unit) {
                     Text(
                         "Gửi mã này cho tác giả để nhận mã mở khóa. Chỉ cần nhập một lần.",
                         fontSize = 13.sp, color = soft
+                    )
+                    Text(
+                        "Nếu sau khi khôi phục cài đặt gốc mà không thể mở khóa app bằng file sao lưu, " +
+                            "hãy liên hệ tác giả để nhận mã mới.",
+                        fontSize = 11.sp, lineHeight = 16.sp, color = soft
                     )
                     OutlinedTextField(
                         value = code, onValueChange = { code = it; error = "" },
