@@ -1,0 +1,263 @@
+package com.mrwind.vn
+
+import android.graphics.*
+import java.util.Calendar
+import kotlin.random.Random
+
+/**
+ * Tranh widget "Chợ hoa", hệ tọa độ 360x270 (vẽ gấp đôi = 720x540).
+ * Hoa: trước Tết hơn 60 ngày chỉ có nụ; 60 ngày cuối nở dần ngẫu nhiên; Mùng 1 nở hết;
+ * sau Mùng 1 rụng dần, đến ngày thứ 29 rụng hết; từ ngày thứ 30 dọn sạch sàn và trở lại nụ.
+ * "Ngẫu nhiên" dùng seed cố định theo năm nên vẽ lại mỗi 30 phút hoa không nhảy chỗ.
+ */
+internal object ChoHoaArt {
+    private const val SCALE = 2f
+
+    /** Mỗi chậu: x, y đáy, tỉ lệ, 1 = mai / 0 = đào. Xếp từ XA tới GẦN để chậu gần đè lên chậu xa. */
+    private val POTS = arrayOf(
+        floatArrayOf(132f, 196f, 0.26f, 0f), floatArrayOf(228f, 196f, 0.26f, 1f),
+        floatArrayOf(108f, 208f, 0.40f, 0f), floatArrayOf(252f, 208f, 0.40f, 1f),
+        floatArrayOf(76f, 228f, 0.62f, 0f), floatArrayOf(284f, 228f, 0.62f, 1f),
+        floatArrayOf(36f, 263f, 1.00f, 0f), floatArrayOf(324f, 263f, 1.00f, 1f)
+    )
+
+    /** Cành (chậu tỉ lệ 1, gốc ở miệng chậu 0,0): đầu, điểm điều khiển, cuối. */
+    private val BRANCHES = arrayOf(
+        floatArrayOf(0f, 0f, -6f, -40f, 2f, -88f),
+        floatArrayOf(0f, -20f, -22f, -34f, -30f, -66f),
+        floatArrayOf(0f, -30f, 24f, -40f, 30f, -74f),
+        floatArrayOf(-2f, -48f, -26f, -66f, -14f, -90f),
+        floatArrayOf(0f, -56f, 20f, -68f, 20f, -96f),
+        floatArrayOf(0f, -10f, 20f, -18f, 34f, -40f)
+    )
+    private const val FLOWERS = 34
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    private class Season(val daysLeft: Int?, val since: Int?, val year: Int)
+
+    private fun seasonOf(today: Calendar): Season {
+        // since = số ngày kể từ Mùng 1 (0..29)
+        val c = (today.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 12) }
+        for (i in 0..29) {
+            val l = LunarCalendar.convertSolarToLunar(
+                c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)
+            )
+            if (!l.isLeap && l.month == 1 && l.day == 1) return Season(null, i, c.get(Calendar.YEAR))
+            c.add(Calendar.DAY_OF_MONTH, -1)
+        }
+        val left = TetCountdown.daysToTet(today, TetCountdown.BLOOM_DAYS)
+        val tet = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, left ?: 0) }
+        return Season(left, null, tet.get(Calendar.YEAR))
+    }
+
+    @Synchronized
+    fun render(today: Calendar, minute: Int, weatherCode: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(720, 540, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        cv.scale(SCALE, SCALE)
+        cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 270f, 24f, 24f, Path.Direction.CW) })
+
+        val period = when (minute) {
+            in 300 until 600 -> 0   // sáng
+            in 600 until 960 -> 1   // trưa
+            in 960 until 1110 -> 2  // chiều
+            else -> 3               // tối
+        }
+        val wx = SkyWeather.of(weatherCode)
+        val lampsOn = minute >= 1020 || minute < 360
+
+        drawSky(cv, period, wx)
+        drawStreet(cv, lampsOn)
+
+        val season = seasonOf(today)
+        for ((i, p) in POTS.withIndex()) drawPot(cv, i, p, season)
+
+        // Phủ tối / u ám theo giờ và thời tiết
+        val dim = intArrayOf(0x14, 0x00, 0x22, 0x66)[period]
+        if (dim > 0) cv.drawColor(Color.argb(dim, 5, 10, 40))
+        if (wx.overcast >= 0.5f) cv.drawColor(Color.argb((wx.overcast * 70).toInt(), 60, 72, 100))
+
+        drawLantern(cv, 24f, lampsOn)
+        drawLantern(cv, 336f, lampsOn)
+        drawFalling(cv, wx)
+        return bmp
+    }
+
+    private fun circle(cv: Canvas, x: Float, y: Float, r: Float, color: Int) {
+        fill.color = color
+        cv.drawCircle(x, y, r, fill)
+    }
+
+    private fun rect(cv: Canvas, l: Float, t: Float, r: Float, b: Float, color: Int, radius: Float = 0f) {
+        fill.color = color
+        cv.drawRoundRect(l, t, r, b, radius, radius, fill)
+    }
+
+    private fun poly(cv: Canvas, color: Int, vararg p: Float) {
+        val path = Path()
+        path.moveTo(p[0], p[1])
+        for (i in 2 until p.size step 2) path.lineTo(p[i], p[i + 1])
+        path.close()
+        fill.color = color
+        cv.drawPath(path, fill)
+    }
+
+    private fun drawSky(cv: Canvas, period: Int, wx: SkyWeather) {
+        val sky = arrayOf(
+            intArrayOf(0xFF7FB6E8.toInt(), 0xFFFFD9B0.toInt()),
+            intArrayOf(0xFF2F86D6.toInt(), 0xFFA9D8F5.toInt()),
+            intArrayOf(0xFF48286E.toInt(), 0xFFF79A5E.toInt()),
+            intArrayOf(0xFF070B26.toInt(), 0xFF26306A.toInt())
+        )[period]
+        fill.color = Color.BLACK
+        fill.shader = LinearGradient(0f, 0f, 0f, 190f, sky[0], sky[1], Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, 360f, 270f, fill)
+        fill.shader = null
+
+        if (period == 3) {
+            val rnd = Random(7)
+            repeat(50) { circle(cv, rnd.nextFloat() * 360f, rnd.nextFloat() * 120f, 0.4f + rnd.nextFloat(), 0x99FFFFFF.toInt()) }
+        }
+        if (wx.overcast < 0.45f) {
+            when (period) {
+                0 -> circle(cv, 62f, 130f, 22f, 0xFFFFE08A.toInt())
+                1 -> circle(cv, 318f, 84f, 20f, 0xFFFFF3B0.toInt())
+                2 -> circle(cv, 180f, 160f, 34f, 0xFFFFD58A.toInt())
+                else -> circle(cv, 318f, 84f, 14f, 0xFFF4F1D8.toInt())
+            }
+        }
+        if (wx != SkyWeather.CLEAR) {
+            val color = when {
+                period == 3 -> 0xCC465082.toInt()
+                wx.overcast >= 0.6f -> 0xEE9AA3B8.toInt()
+                else -> 0xCCFFFFFF.toInt()
+            }
+            for ((x, y) in listOf(48f to 112f, 300f to 72f)) {
+                circle(cv, x - 18f, y, 16f, color)
+                circle(cv, x, y - 7f, 20f, color)
+                circle(cv, x + 21f, y + 2f, 14f, color)
+            }
+        }
+    }
+
+    private fun drawStreet(cv: Canvas, lampsOn: Boolean) {
+        val houses = arrayOf(
+            intArrayOf(0, 100, 66, 0xFFF0B35A.toInt()), intArrayOf(66, 118, 48, 0xFFD98A4E.toInt()),
+            intArrayOf(114, 138, 34, 0xFFB96A50.toInt()), intArrayOf(148, 152, 32, 0xFFC98660.toInt()),
+            intArrayOf(180, 152, 32, 0xFFB47458.toInt()), intArrayOf(212, 138, 34, 0xFFB96A50.toInt()),
+            intArrayOf(246, 118, 48, 0xFFE0A052.toInt()), intArrayOf(294, 100, 66, 0xFFD9824A.toInt())
+        )
+        val window = if (lampsOn) 0xFFFFE39A.toInt() else 0xFF6D3F3A.toInt()
+        for ((x, y, width, color) in houses.map { House(it[0], it[1], it[2], it[3]) }) {
+            rect(cv, x.toFloat(), y.toFloat(), (x + width).toFloat(), 195f, color)
+            poly(cv, 0xFF6E2F35.toInt(), x - 4f, y + 5f, x + 7f, y - 9f, x + width - 7f, y - 9f, x + width + 4f, y + 5f)
+            var wy = y + 14f
+            while (wy < 172f) {
+                var wX = x + 7f
+                while (wX < x + width - 10f) {
+                    rect(cv, wX, wy, wX + 10f, wy + 14f, window, 4f)
+                    wX += 18f
+                }
+                wy += 24f
+            }
+        }
+        rect(cv, 0f, 190f, 360f, 270f, 0xFF6D4258.toInt())
+        poly(cv, 0xFF9A6272.toInt(), 148f, 190f, 212f, 190f, 300f, 270f, 60f, 270f)
+    }
+
+    private data class House(val x: Int, val y: Int, val width: Int, val color: Int)
+
+    private fun drawPot(cv: Canvas, index: Int, p: FloatArray, season: Season) {
+        val (x, base, s, kind) = p
+        val mai = kind > 0.5f
+        val mouth = base - 30f * s
+        val petal = if (mai) 0xFFFFD21F.toInt() else 0xFFFF7FA2.toInt()
+        val bud = if (mai) 0xFFC9A53A.toInt() else 0xFFD94F77.toInt()
+
+        line.color = 0xFF5A3322.toInt()
+        for ((n, b) in BRANCHES.withIndex()) {
+            line.strokeWidth = (if (n == 0) 6f else 3.2f) * s
+            val path = Path()
+            path.moveTo(x + b[0] * s, mouth + b[1] * s)
+            path.quadTo(x + b[2] * s, mouth + b[3] * s, x + b[4] * s, mouth + b[5] * s)
+            cv.drawPath(path, line)
+        }
+
+        val place = Random(1000 + index)                  // vị trí cố định
+        val timing = Random(season.year * 31 + index)     // ngày nở / rụng đổi theo năm
+        for (i in 0 until FLOWERS) {
+            val b = BRANCHES[i % BRANCHES.size]
+            val t = 0.3f + 0.7f * place.nextFloat()
+            val u = 1f - t
+            val fx = x + (u * u * b[0] + 2 * u * t * b[2] + t * t * b[4] + place.nextFloat() * 14f - 7f) * s
+            val fy = mouth + (u * u * b[1] + 2 * u * t * b[3] + t * t * b[5] + place.nextFloat() * 14f - 7f) * s
+            val bloomAt = 1 + timing.nextInt(TetCountdown.BLOOM_DAYS) // nở khi số ngày còn lại <= bloomAt
+            val fallAt = 1 + timing.nextInt(29)                       // rụng vào ngày thứ 1..29 sau Mùng 1
+            val litter = 2 + timing.nextInt(3)
+
+            val fallen = season.since != null && fallAt <= season.since
+            val open = !fallen && (season.since != null || (season.daysLeft != null && season.daysLeft <= bloomAt))
+            when {
+                fallen -> {
+                    circle(cv, fx, fy, 1.3f * s, 0xFF8A4A30.toInt())
+                    val floor = Random(index * 100 + i)
+                    repeat(litter) {
+                        val px = x + (floor.nextFloat() - 0.5f) * 84f * s
+                        val py = base - 4f * s + floor.nextFloat() * 10f * s
+                        fill.color = petal
+                        cv.save()
+                        cv.rotate(floor.nextFloat() * 180f, px, py)
+                        cv.drawOval(px - 3.4f * s, py - 1.8f * s, px + 3.4f * s, py + 1.8f * s, fill)
+                        cv.restore()
+                    }
+                }
+                open -> {
+                    for (k in 0..4) {
+                        val a = Math.toRadians(72.0 * k + i * 23)
+                        circle(cv, fx + 3.3f * s * Math.cos(a).toFloat(), fy + 3.3f * s * Math.sin(a).toFloat(), 3.1f * s, petal)
+                    }
+                    circle(cv, fx, fy, 1.9f * s, if (mai) 0xFFC2410C.toInt() else 0xFFFFD54A.toInt())
+                }
+                else -> circle(cv, fx, fy, 2.3f * s, bud)
+            }
+        }
+
+        // Chậu vẽ sau cùng phần gốc: thân chậu + vành vàng
+        poly(cv, 0xFFC23A2A.toInt(), x - 19f * s, mouth, x + 19f * s, mouth, x + 13f * s, base, x - 13f * s, base)
+        rect(cv, x - 21f * s, mouth - 3f * s, x + 21f * s, mouth + 3f * s, 0xFFF4C04E.toInt(), 2f * s)
+        circle(cv, x, mouth + 15f * s, 5f * s, 0xFFF4C04E.toInt())
+    }
+
+    private fun drawLantern(cv: Canvas, x: Float, on: Boolean) {
+        line.color = 0xFFE9B95A.toInt()
+        line.strokeWidth = 1f
+        cv.drawLine(x, 0f, x, 14f, line)
+        cv.drawLine(x, 42f, x, 54f, line)
+        if (on) circle(cv, x, 27f, 23f, 0x4DFFB347)
+        circle(cv, x, 27f, 13f, 0xFFD8261C.toInt())
+        rect(cv, x - 6f, 13f, x + 6f, 16f, 0xFFF4C04E.toInt())
+        rect(cv, x - 6f, 39f, x + 6f, 42f, 0xFFF4C04E.toInt())
+    }
+
+    private fun drawFalling(cv: Canvas, wx: SkyWeather) {
+        val (count, dx, dy) = when (wx) {
+            SkyWeather.DRIZZLE -> Triple(110, -1f, 4f)
+            SkyWeather.RAIN, SkyWeather.STORM -> Triple(90, -4f, 15f)
+            SkyWeather.SNOW -> Triple(70, 0f, 0.5f)
+            else -> return
+        }
+        line.color = 0xA6DBEAFF.toInt()
+        line.strokeWidth = if (wx == SkyWeather.SNOW) 2.4f else 1f
+        val rnd = Random(3)
+        repeat(count) {
+            val x = rnd.nextFloat() * 370f
+            val y = rnd.nextFloat() * 260f
+            cv.drawLine(x, y, x + dx, y + dy, line)
+        }
+    }
+}

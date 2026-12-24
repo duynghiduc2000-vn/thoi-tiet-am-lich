@@ -37,6 +37,7 @@ object WidgetRefresh {
         WidgetStyle.WINDOW,
         WidgetStyle.ARCH,
         WidgetStyle.PAINTING,
+        WidgetStyle.CHO_HOA,
         WidgetStyle.NEON,
         WidgetStyle.SUN_1X2
     )

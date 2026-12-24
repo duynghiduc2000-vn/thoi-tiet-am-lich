@@ -22,7 +22,7 @@ object Tet2Renderer : StyleRenderer {
     private fun chipText(context: Context, today: Calendar): String {
         val state = TetCountdown.stateOf(today)
         if (state is TetCountdown.State.InTet) return "Hôm nay là Mùng ${state.day} Tết"
-        TetCountdown.daysToTet(today, TetCountdown.BLOOM_DAYS)?.let { return "$it ngày nữa là Tết" }
+        TetCountdown.daysToTet(today, TetCountdown.BLOOM_DAYS)?.let { return if (it == 1) "Đêm Giao Thừa" else "$it ngày nữa là Tết" }
         val e = try {
             UpcomingEvents.next(context, 1, includeMonthly = false).firstOrNull()
         } catch (_: Exception) { null }
