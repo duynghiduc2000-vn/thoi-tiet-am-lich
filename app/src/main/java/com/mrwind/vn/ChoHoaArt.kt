@@ -48,6 +48,9 @@ internal object ChoHoaArt {
         floatArrayOf(302f, 240f, 0.80f), floatArrayOf(72f, 264f, 1.00f),
         floatArrayOf(288f, 264f, 1.00f)
     )
+    private val MEN_DRESS = intArrayOf(
+        0xFF1F3A6E.toInt(), 0xFF2E6B4F.toInt(), 0xFF7A1F2B.toInt(), 0xFF5A4632.toInt(), 0xFF23232B.toInt()
+    )
     private val DRESS = intArrayOf(
         0xFFD7263D.toInt(), 0xFFF2B705.toInt(), 0xFF12998E.toInt(), 0xFF7B4BB7.toInt(),
         0xFFF26A9B.toInt(), 0xFF2F6FD0.toInt(), 0xFFF5F0E6.toInt()
@@ -109,9 +112,10 @@ internal object ChoHoaArt {
             val daySeed = today.get(Calendar.YEAR) * 1000 + today.get(Calendar.DAY_OF_YEAR)
             val rnd = Random(daySeed * 48 + minute / 30)
             val count = PEOPLE_MIN + rnd.nextInt(PEOPLE_MAX - PEOPLE_MIN + 1)
-            for (spot in PEOPLE_SPOTS.toList().shuffled(rnd).take(count)) {
+            for ((n, spot) in PEOPLE_SPOTS.toList().shuffled(rnd).take(count).withIndex()) {
                 val seed = rnd.nextInt()
-                items.add(spot[1] to { drawPerson(cv, spot, seed, rainy) })
+                val woman = n % 5 != 1 && n % 5 != 3 // cứ 5 người có 2 nam, nhóm nào cũng có nam
+                items.add(spot[1] to { drawPerson(cv, spot, seed, rainy, woman) })
             }
         }
         items.sortedBy { it.first }.forEach { it.second() }
@@ -272,12 +276,13 @@ internal object ChoHoaArt {
         circle(cv, x, mouth + 15f * s, 5f * s, 0xFFF4C04E.toInt())
     }
 
-    /** Người mặc áo dài (cao khoảng 62 đơn vị ở tỉ lệ 1), đứng xem hoặc đưa tay lựa hoa; mưa thì che ô. */
-    private fun drawPerson(cv: Canvas, spot: FloatArray, seed: Int, rainy: Boolean) {
+    /** Người mặc áo dài nhìn từ sau lưng (cao khoảng 62 đơn vị ở tỉ lệ 1), đứng xem hoặc đưa tay lựa hoa; mưa thì che ô. */
+    private fun drawPerson(cv: Canvas, spot: FloatArray, seed: Int, rainy: Boolean, woman: Boolean) {
         val (x, base, s) = spot
         val rnd = Random(seed)
-        val woman = rnd.nextInt(10) < 7
-        val dress = DRESS[rnd.nextInt(DRESS.size)]
+        val colors = if (woman) DRESS else MEN_DRESS
+        val dress = colors[rnd.nextInt(colors.size)]
+        val bun = rnd.nextInt(3) == 0 // nữ: búi tóc thay vì xõa dài
         val pose = rnd.nextInt(4) // 0 đứng ngắm, 1 lựa hoa, 2 chỉ lên cành, 3 cầm cành hoa vừa mua
         val hat = woman && rnd.nextBoolean()
         // Đứng sát hàng hoa thì quay ra phía hoa, đứng giữa đường thì quay ngẫu nhiên
@@ -288,7 +293,7 @@ internal object ChoHoaArt {
         }
         val skin = 0xFFF1C29B.toInt()
         val hair = 0xFF241713.toInt()
-        val trousers = if (woman) 0xFFF7F3EC.toInt() else 0xFF3A2E3F.toInt()
+        val trousers = if (woman) 0xFFF7F3EC.toInt() else 0xFFD9CDB8.toInt()
 
         fun px(dx: Float) = x + dx * s
         fun py(dy: Float) = base - dy * s
@@ -303,16 +308,19 @@ internal object ChoHoaArt {
         // Bóng dưới chân
         fill.color = 0x40000000
         cv.drawOval(px(-12f), py(2.5f), px(12f), py(-2.5f), fill)
-        // Tóc dài phía sau
-        if (woman) shape(hair, -6f, 52f, 6f, 52f, 7f, 36f, -7f, 36f)
         // Quần
         stroke(trousers, 5f, -3.5f, 18f, -3.5f, 2f)
         stroke(trousers, 5f, 3.5f, 18f, 3.5f, 2f)
-        // Áo dài: ôm eo, tà xòe nhẹ
-        val hem = if (woman) 9f else 8f
-        shape(dress, -6f, 43f, 6f, 43f, 4f, 31f, hem, 10f, -hem, 10f, -4f, 31f)
-        // Đường xẻ tà
-        stroke(trousers, 1.2f, 3.5f * dir, 28f, 5.5f * dir, 10f)
+        if (woman) {
+            // Áo dài nữ: ôm eo, tà xòe nhẹ
+            shape(dress, -6f, 43f, 6f, 43f, 4f, 31f, 9f, 10f, -9f, 10f, -4f, 31f)
+        } else {
+            // Áo dài nam: vai rộng, dáng suông, tà ngắn hơn
+            shape(dress, -8.5f, 43f, 8.5f, 43f, 7f, 14f, -7f, 14f)
+        }
+        // Đường xẻ tà hai bên
+        stroke(trousers, 1.1f, -4.5f, 27f, -6.5f, if (woman) 10f else 14f)
+        stroke(trousers, 1.1f, 4.5f, 27f, 6.5f, if (woman) 10f else 14f)
         // Tay phía sau
         stroke(dress, 3.2f, -5f * dir, 41f, -8f * dir, 27f)
         // Tay phía trước theo động tác; trời mưa thì tay này cầm ô
@@ -328,10 +336,18 @@ internal object ChoHoaArt {
                 circle(cv, px(handX + 1.7f * k * dir + side), py(handY + 6f * k), 2.6f * s, petal)
             }
         }
-        // Đầu, tóc hoặc khăn đóng
+        // Đầu nhìn từ sau: cổ + tóc, không thấy mặt
+        stroke(skin, 3f, 0f, 45f, 0f, 42.5f)
         circle(cv, px(0f), py(50f), 6f * s, hair)
-        circle(cv, px(1.3f * dir), py(49f), 5f * s, skin)
-        if (!woman) stroke(dress, 3.4f, -4.5f, 54.5f, 4.5f, 54.5f)
+        if (woman) {
+            if (bun) circle(cv, px(0f), py(45.5f), 3.6f * s, hair)
+            else shape(hair, -6f, 50f, 6f, 50f, 4.5f, 32f, 0f, 29f, -4.5f, 32f)
+        } else {
+            // Tai + khăn đóng
+            circle(cv, px(-6f), py(49f), 1.5f * s, skin)
+            circle(cv, px(6f), py(49f), 1.5f * s, skin)
+            stroke(dress, 3.6f, -5f, 53.5f, 5f, 53.5f)
+        }
 
         if (rainy) {
             // Cán ô + tán ô
