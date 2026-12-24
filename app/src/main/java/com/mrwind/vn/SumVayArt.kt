@@ -41,7 +41,7 @@ internal object SumVayArt {
     }
 
     @Synchronized
-    fun render(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean): Bitmap {
+    fun render(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky): Bitmap {
         val bmp = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(2f, 2f)
@@ -52,7 +52,7 @@ internal object SumVayArt {
         val season = seasonOf(today)
         val daytime = minute in 360 until 1080
 
-        drawBackground(cv, minute, wx)
+        drawBackground(cv, sky, wx)
         // Pháo hoa: tối Đêm Giao Thừa (kéo sang 1h sáng Mùng 1) và tối Mùng 1..10 (18h-23h), mưa vẫn bắn
         val evening = minute in 1080 until 1380
         val newYearsEve = (season.daysLeft == 1 && minute >= 1080) || (season.since == 0 && minute < 60)
@@ -142,13 +142,8 @@ internal object SumVayArt {
     }
 
     // ---------- Nền ----------
-    private fun drawBackground(cv: Canvas, minute: Int, wx: SkyWeather) {
-        val period = when (minute) {
-            in 300 until 600 -> 0
-            in 600 until 960 -> 1
-            in 960 until 1110 -> 2
-            else -> 3
-        }
+    private fun drawBackground(cv: Canvas, time: SkyTime.Sky, wx: SkyWeather) {
+        val period = time.period
         val sky = arrayOf(
             intArrayOf(0xFF7FB6E8.toInt(), 0xFFFFD9B0.toInt()),
             intArrayOf(0xFF2F86D6.toInt(), 0xFFA9D8F5.toInt()),
@@ -173,7 +168,7 @@ internal object SumVayArt {
         }
 
         // Mái nhà và cửa sổ
-        val lit = period >= 2
+        val lit = time.lampsOn
         for ((x, top) in listOf(146f to 98f, 182f to 112f, 232f to 84f, 280f to 108f, 328f to 94f)) {
             rect(cv, x - 24f, top, x + 24f, 150f, 0xFF4A1822.toInt())
             poly(cv, 0xFF2A0D14.toInt(), x - 34f, top + 3f, x - 18f, top - 13f, x + 18f, top - 13f, x + 34f, top + 3f)

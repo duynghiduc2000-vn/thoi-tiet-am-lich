@@ -48,7 +48,7 @@ object SumVayRenderer : StyleRenderer {
         val minute = hour * 60 + now.get(Calendar.MINUTE)
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
 
-        views.setImageViewBitmap(R.id.w_sv_scene, SumVayArt.render(day, minute, code, isMai(context)))
+        views.setImageViewBitmap(R.id.w_sv_scene, SumVayArt.render(day, minute, code, isMai(context), SkyTime.of(context, minute)))
         views.setTextViewText(R.id.w_sv_weather, "${d.location.substringBefore(",")} · ${d.temp}")
         views.setTextViewText(
             R.id.w_sv_date,

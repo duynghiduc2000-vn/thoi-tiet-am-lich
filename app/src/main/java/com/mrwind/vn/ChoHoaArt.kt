@@ -80,20 +80,15 @@ internal object ChoHoaArt {
     }
 
     @Synchronized
-    fun render(today: Calendar, minute: Int, weatherCode: Int): Bitmap {
+    fun render(today: Calendar, minute: Int, weatherCode: Int, sky: SkyTime.Sky): Bitmap {
         val bmp = Bitmap.createBitmap(720, 540, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(SCALE, SCALE)
         cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 270f, 24f, 24f, Path.Direction.CW) })
 
-        val period = when (minute) {
-            in 300 until 600 -> 0   // sáng
-            in 600 until 960 -> 1   // trưa
-            in 960 until 1110 -> 2  // chiều
-            else -> 3               // tối
-        }
+        val period = sky.period
         val wx = SkyWeather.of(weatherCode)
-        val lampsOn = minute >= 1020 || minute < 360
+        val lampsOn = sky.lampsOn
 
         drawSky(cv, period, wx)
         drawStreet(cv, lampsOn)

@@ -39,7 +39,7 @@ object ChoHoaRenderer : StyleRenderer {
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
 
-        views.setImageViewBitmap(R.id.w_ch_scene, ChoHoaArt.render(day, minute, code))
+        views.setImageViewBitmap(R.id.w_ch_scene, ChoHoaArt.render(day, minute, code, SkyTime.of(context, minute)))
         views.setTextViewText(
             R.id.w_ch_date,
             "${d.weekdayFull}, ${pad(c.get(Calendar.DAY_OF_MONTH))}/${pad(c.get(Calendar.MONTH) + 1)} · Âm ${d.lunarDay}/${d.lunarMonth}"
