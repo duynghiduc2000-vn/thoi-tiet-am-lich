@@ -94,14 +94,17 @@ internal object ChoHoaArt {
         drawStreet(cv)
 
         // Phủ tối / u ám lên trời + phố TRƯỚC, rồi mới vẽ cửa sổ để đèn không bị tối theo
-        val dim = intArrayOf(0x14, 0x00, 0x22, 0x66)[period]
+        val dim = intArrayOf(0x08, 0x00, 0x10, 0x2E)[period] // độ tối của trời + phố
         val dimColor = Color.argb(dim, 5, 10, 40)
+        val itemDimColor = Color.argb(dim / 3, 5, 10, 40) // hoa và người tối rất nhẹ để giữ màu
         val grayColor = if (wx.overcast >= 0.5f) Color.argb((wx.overcast * 70).toInt(), 60, 72, 100) else 0
         cv.drawColor(dimColor)
         cv.drawColor(grayColor)
         // Khuya (23h - 6h): nhà tắt đèn, đèn lồng vẫn sáng, chậu cây lên dây đèn
         val lateNight = minute >= PEOPLE_UNTIL || minute < PEOPLE_FROM
         drawWindows(cv, lampsOn && !lateNight)
+
+        if (lampsOn) drawStreetGlow(cv)
 
         val season = seasonOf(today)
         // Pháo hoa: đêm Giao Thừa và các đêm Mùng 1..10, từ khi trời tối đến 6h sáng.
@@ -137,7 +140,7 @@ internal object ChoHoaArt {
         }
         // Chậu và người vẽ trên lớp riêng, phủ tối riêng (chỉ ăn vào nét vẽ, không đè lên cửa sổ)
         val grayLayer = cv.saveLayer(null, tintPaint(grayColor))
-        val dimLayer = cv.saveLayer(null, tintPaint(dimColor))
+        val dimLayer = cv.saveLayer(null, tintPaint(itemDimColor))
         items.sortedBy { it.first }.forEach { it.second() }
         cv.restoreToCount(dimLayer)
         cv.restoreToCount(grayLayer)
@@ -175,7 +178,7 @@ internal object ChoHoaArt {
             intArrayOf(0xFF7FB6E8.toInt(), 0xFFFFD9B0.toInt()),
             intArrayOf(0xFF2F86D6.toInt(), 0xFFA9D8F5.toInt()),
             intArrayOf(0xFF48286E.toInt(), 0xFFF79A5E.toInt()),
-            intArrayOf(0xFF070B26.toInt(), 0xFF26306A.toInt())
+            intArrayOf(0xFF1B2A6B.toInt(), 0xFF5560B0.toInt())
         )[period]
         fill.color = Color.BLACK
         fill.shader = LinearGradient(0f, 0f, 0f, 190f, sky[0], sky[1], Shader.TileMode.CLAMP)
@@ -248,6 +251,19 @@ internal object ChoHoaArt {
                 wy += 24f
             }
         }
+    }
+
+    /** Quầng sáng ấm hắt xuống đường và hai dãy chậu hoa khi đèn bật. */
+    private fun drawStreetGlow(cv: Canvas) {
+        fun glow(x: Float, y: Float, r: Float, color: Int) {
+            fill.color = Color.BLACK
+            fill.shader = RadialGradient(x, y, r, color, color and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            cv.drawCircle(x, y, r, fill)
+            fill.shader = null
+        }
+        glow(180f, 222f, 110f, 0x80FFC56A.toInt())
+        glow(40f, 215f, 95f, 0x66FFB45A)
+        glow(320f, 215f, 95f, 0x66FFB45A)
     }
 
     private fun drawPot(cv: Canvas, index: Int, p: FloatArray, season: Season) {
