@@ -11982,6 +11982,7 @@ fun ThoiTietAmLichApp() {
         mutableStateOf(WeatherAlertHelper.getAlertsForToday(context))
     }
     var showWeatherAlertPopup by remember { mutableStateOf(false) }
+    var showWeatherDetail by remember { mutableStateOf(false) }
 
     var showShareCardPopup by remember { mutableStateOf(false) }
     var shareCardSpec by remember { mutableStateOf<ShareCardSpec?>(null) }
@@ -14276,7 +14277,8 @@ fun ThoiTietAmLichApp() {
                                             syncing = isSyncing,
                                             accentColor = accentCompose,
                                             palette = palette,
-                                            onRefresh = { triggerManualWeatherSync() }
+                                            onRefresh = { triggerManualWeatherSync() },
+                                            onOpenDetail = { showWeatherDetail = true }
                                         )
                                 }
                             }
@@ -19916,6 +19918,17 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
+                if (showWeatherDetail) {
+                    WeatherDetailScreen(
+                        weather = weather,
+                        hereName = AppPrefs.getLocationDetail(context, weather.locationName),
+                        palette = palette,
+                        accentColor = accentCompose,
+                        background = { AppBackgroundLayer(appBackground, palette.isDark) },
+                        onDismiss = { showWeatherDetail = false }
+                    )
+                }
+
                 AnimatedPopupOverlay(
                     visible = showWeatherAlertPopup && activeWeatherAlerts.isNotEmpty(),
                     onDismiss = { showWeatherAlertPopup = false },
@@ -23949,14 +23962,11 @@ private fun CompactWeatherHero(
     syncing: Boolean,
     accentColor: Color,
     palette: AdaptivePalette,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onOpenDetail: () -> Unit
 ) {
     val shape = RoundedCornerShape(30.dp)
     val ctx = LocalContext.current
-    var showDetail by remember { mutableStateOf(false) }
-    if (showDetail) {
-        WeatherDetailDialog(weather, AppPrefs.getLocationDetail(ctx, weather.locationName)) { showDetail = false }
-    }
     // Dự báo 24 giờ liên tiếp: ô đầu là "Bây giờ" (giờ hiện tại), các ô sau là từng giờ kế tiếp.
     // Lấy từ dự báo theo giờ đã lưu (cùng nguồn Open-Meteo, có sẵn nhiệt độ + mã thời tiết từng giờ).
     val nowHourKey = AppTz.weatherNowSlot(ctx)
@@ -24038,7 +24048,7 @@ private fun CompactWeatherHero(
                     .padding(start = 8.dp)
                     .size(28.dp)
                     .glassSurface(palette, accentColor, 14.dp)
-                    .clickable(onClickLabel = "Xem thời tiết chi tiết") { showDetail = true },
+                    .clickable(onClickLabel = "Xem thời tiết chi tiết") { onOpenDetail() },
                 contentAlignment = Alignment.Center
             ) {
                 Text("i", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
