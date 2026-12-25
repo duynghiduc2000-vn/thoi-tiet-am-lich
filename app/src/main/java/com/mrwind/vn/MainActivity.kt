@@ -19936,6 +19936,7 @@ fun ThoiTietAmLichApp() {
                                 modifier = Modifier.fillMaxSize()
                             )
                         },
+                        onRefreshHere = { triggerManualWeatherSync() },
                         onDismiss = { showWeatherDetail = false }
                     )
                 }

@@ -1,6 +1,12 @@
 package com.mrwind.vn
 
 import android.content.Context
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.PI
@@ -104,6 +110,7 @@ internal fun WeatherDetailScreen(
     palette: AdaptivePalette,
     accentColor: Color,
     background: @Composable (weatherCode: Int) -> Unit,
+    onRefreshHere: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -113,6 +120,7 @@ internal fun WeatherDetailScreen(
     var reload by remember { mutableStateOf(0) }
     var detail by remember { mutableStateOf<Detail?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var updatedAt by remember { mutableStateOf(0L) }
 
     BackHandler { if (managing) managing = false else onDismiss() }
     LaunchedEffect(city, reload) {
@@ -122,6 +130,64 @@ internal fun WeatherDetailScreen(
             try { fetchDetail(city, AppPrefs.getWeatherModel(context)) } catch (_: Exception) { null }
         }
         failed = detail == null
+        if (!failed) updatedAt = System.currentTimeMillis()
+    }
+
+    // Kéo xuống và giữ khoảng nửa giây thì tải lại, số cũ vẫn hiện trong lúc tải
+    val scope = rememberCoroutineScope()
+    var pull by remember { mutableStateOf(0f) }
+    var refreshing by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val threshold = with(LocalDensity.current) { 64.dp.toPx() }
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (pull <= 0f || available.y >= 0f) return Offset.Zero
+                val used = maxOf(available.y, -pull)
+                pull += used
+                return Offset(0f, used)
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.Drag || available.y <= 0f) return Offset.Zero
+                pull = minOf(pull + available.y * 0.5f, threshold * 1.5f)
+                return Offset(0f, available.y)
+            }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                val wasPulled = pull > 0f
+                pull = 0f // nhả tay
+                return if (wasPulled) available else Velocity.Zero
+            }
+        }
+    }
+    val armed = pull >= threshold
+    LaunchedEffect(armed) {
+        if (!armed || refreshing) return@LaunchedEffect
+        delay(500)
+        val target = city
+        refreshing = true
+        // Chạy ở scope riêng để nhả tay không hủy việc tải
+        scope.launch {
+            if (target == here) onRefreshHere() // đồng bộ luôn thẻ Trang chủ và widget
+            val fresh = withContext(Dispatchers.IO) {
+                try { fetchDetail(target, AppPrefs.getWeatherModel(context)) } catch (_: Exception) { null }
+            }
+            if (fresh != null && city == target) {
+                detail = fresh
+                failed = false
+                updatedAt = System.currentTimeMillis()
+            }
+            result = if (fresh != null) "Đã cập nhật thành công" else "Cập nhật thất bại"
+            refreshing = false
+            delay(1500)
+            result = null
+        }
+    }
+    val status = when {
+        refreshing -> "Đang cập nhật…"
+        result != null -> result
+        pull <= 0f -> null
+        System.currentTimeMillis() - updatedAt < 60_000 -> "Vừa cập nhật"
+        else -> "Cập nhật lúc " + SimpleDateFormat("HH:mm", Locale.US).format(Date(updatedAt))
     }
 
     Box(
@@ -137,10 +203,13 @@ internal fun WeatherDetailScreen(
                     Column(Modifier.fillMaxSize()) {
                         // Tiêu đề đứng yên, chỉ nội dung bên dưới cuộn
                         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(city.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, color = palette.accentText(accentColor), modifier = Modifier.weight(1f).padding(end = 10.dp))
+                            Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(city.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, color = palette.accentText(accentColor))
+                                status?.let { Text(it, fontSize = 11.sp, color = palette.textSecondary) }
+                            }
                             RoundButton("✕", onDismiss)
                         }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f).nestedScroll(connection).verticalScroll(rememberScrollState()).graphicsLayer { translationY = pull }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             val d = detail
                             if (d != null) DetailBody(d)
                             else if (failed) TextButton(onClick = { reload++ }) { Text("Không tải được. Chạm để thử lại", color = palette.textPrimary) }
