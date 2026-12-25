@@ -23953,6 +23953,10 @@ private fun CompactWeatherHero(
 ) {
     val shape = RoundedCornerShape(30.dp)
     val ctx = LocalContext.current
+    var showDetail by remember { mutableStateOf(false) }
+    if (showDetail) {
+        WeatherDetailDialog(weather, AppPrefs.getLocationDetail(ctx, weather.locationName)) { showDetail = false }
+    }
     // Dự báo 24 giờ liên tiếp: ô đầu là "Bây giờ" (giờ hiện tại), các ô sau là từng giờ kế tiếp.
     // Lấy từ dự báo theo giờ đã lưu (cùng nguồn Open-Meteo, có sẵn nhiệt độ + mã thời tiết từng giờ).
     val nowHourKey = AppTz.weatherNowSlot(ctx)
@@ -24009,6 +24013,7 @@ private fun CompactWeatherHero(
             .clip(shape)
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
             // Địa chỉ chi tiết (thôn, xã/phường...) nếu có, không thì tên ngắn; dài quá thì chữ tự chạy ngang
             Text(
                 "📍 ${AppPrefs.getLocationDetail(ctx, weather.locationName)}",
@@ -24019,7 +24024,7 @@ private fun CompactWeatherHero(
                 softWrap = false,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .clipToBounds()
                     .basicMarquee(
                         iterations = Int.MAX_VALUE,
@@ -24027,6 +24032,18 @@ private fun CompactWeatherHero(
                         velocity = 28.dp
                     )
             )
+            // Nút ⓘ mở trang thời tiết chi tiết
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(28.dp)
+                    .glassSurface(palette, accentColor, 14.dp)
+                    .clickable(onClickLabel = "Xem thời tiết chi tiết") { showDetail = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("i", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
+            }
+            }
             Spacer(modifier = Modifier.height(0.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
