@@ -72,8 +72,10 @@ private fun fetchDetail(city: City, model: String): Detail {
             (if (model.isNotEmpty()) "&models=$model" else "")
     )
     if (model.isNotEmpty()) try {
-        val auto = getJson("https://api.open-meteo.com/v1/forecast?$at&forecast_days=5&hourly=precipitation_probability")
-        f.getJSONObject("hourly").put("precipitation_probability", auto.getJSONObject("hourly").getJSONArray("precipitation_probability"))
+        val auto = getJson("https://api.open-meteo.com/v1/forecast?$at&forecast_days=5&hourly=precipitation_probability,uv_index")
+        listOf("precipitation_probability", "uv_index").forEach { key ->
+            f.getJSONObject("hourly").put(key, auto.getJSONObject("hourly").getJSONArray(key))
+        }
     } catch (_: Exception) { }
     val aqi = try {
         getJson("https://air-quality-api.open-meteo.com/v1/air-quality?$at&current=us_aqi")
@@ -101,7 +103,7 @@ internal fun WeatherDetailScreen(
     hereName: String,
     palette: AdaptivePalette,
     accentColor: Color,
-    background: @Composable () -> Unit,
+    background: @Composable (weatherCode: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -126,7 +128,7 @@ internal fun WeatherDetailScreen(
         Modifier.fillMaxSize().background(palette.screenBg).background(palette.screenBrush)
             .pointerInput(Unit) { detectTapGestures { } } // không cho chạm xuyên xuống trang dưới
     ) {
-        background()
+        background(detail?.forecast?.optJSONObject("current")?.optInt("weather_code") ?: weather.weatherCode)
         CompositionLocalProvider(LocalContentColor provides palette.textPrimary, LocalLook provides Look(palette, accentColor)) {
             Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 14.dp)) {
                 if (managing) {
@@ -143,12 +145,12 @@ internal fun WeatherDetailScreen(
                             if (d != null) DetailBody(d)
                             else if (failed) TextButton(onClick = { reload++ }) { Text("Không tải được. Chạm để thử lại", color = palette.textPrimary) }
                             else CircularProgressIndicator(color = accentColor, modifier = Modifier.align(Alignment.CenterHorizontally))
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(72.dp)) // cuộn hết vẫn không bị nút che
                         }
-                        // Nút danh sách nằm thành hàng riêng ở đáy, không đè lên nội dung
-                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            RoundButton("☰") { managing = true }
-                        }
+                    }
+                    // Nút danh sách lơ lửng trên nội dung
+                    Box(Modifier.align(Alignment.BottomStart).padding(bottom = 10.dp)) {
+                        RoundButton("☰") { managing = true }
                     }
                 }
             }
@@ -261,7 +263,7 @@ private fun DetailBody(d: Detail) {
     GaugeTiles(d.forecast, start)
 }
 
-private val TileModifier = Modifier.height(180.dp)
+private val TileModifier = Modifier.height(200.dp)
 
 @Composable
 private fun GaugeTiles(f: JSONObject, start: Int) {
@@ -310,6 +312,10 @@ private fun GaugeTiles(f: JSONObject, start: Int) {
         InfoCard(title, TileModifier.weight(1f)) {
             Text(shown.takeLast(5), fontSize = 34.sp)
             SunCurve(minutes(local), minutes(rise), minutes(set), Modifier.fillMaxWidth().weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("↑ ${rise.takeLast(5)}", fontSize = 12.sp, maxLines = 1)
+                Text("↓ ${set.takeLast(5)}", fontSize = 12.sp, maxLines = 1)
+            }
         }
         InfoCard("Áp suất", TileModifier.weight(1f)) {
             PressureDial(now.optDouble("pressure_msl", 1013.0).toFloat(), now.num("pressure_msl"))
@@ -411,6 +417,15 @@ private fun SunCurve(now: Int, rise: Int, set: Int, modifier: Modifier) {
         }
         drawPath(path, ink.copy(alpha = 0.45f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
         drawLine(ink.copy(alpha = 0.3f), Offset(0f, horizon), Offset(size.width, horizon), 1.dp.toPx())
+        // Đoạn sáng: phần ban ngày còn lại, từ mặt trời đến hoàng hôn
+        if (now in rise until set) {
+            val rest = Path().apply {
+                moveTo(point(now.toFloat()).x, point(now.toFloat()).y)
+                for (m in now..set step 10) lineTo(point(m.toFloat()).x, point(m.toFloat()).y)
+                lineTo(point(set.toFloat()).x, point(set.toFloat()).y)
+            }
+            drawPath(rest, ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        }
         val sun = point(now.toFloat())
         val color = if (now in rise until set) Color(0xFFFFD45A) else Color(0xFF9AA4B8)
         drawCircle(color.copy(alpha = 0.3f), 10.dp.toPx(), sun)

@@ -13749,7 +13749,7 @@ fun ThoiTietAmLichApp() {
                         weatherCode = weather.weatherCode,
                         accentColor = accentCompose,
                         isDark = palette.isDark,
-                        isActive = canAnimateVisuals,
+                        isActive = canAnimateVisuals && !showWeatherDetail,
                         isScrolling = fxScrollPaused,
                         fullScreen = true,
                         hd = topWeatherFxHd,
@@ -19924,7 +19924,18 @@ fun ThoiTietAmLichApp() {
                         hereName = AppPrefs.getLocationDetail(context, weather.locationName),
                         palette = palette,
                         accentColor = accentCompose,
-                        background = { AppBackgroundLayer(appBackground, palette.isDark) },
+                        background = { code ->
+                            AppBackgroundLayer(appBackground, palette.isDark)
+                            TopWeatherCanvasEffect(
+                                weatherCode = code,
+                                accentColor = accentCompose,
+                                isDark = palette.isDark,
+                                isActive = canAnimateVisuals,
+                                fullScreen = true,
+                                hd = topWeatherFxHd,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
                         onDismiss = { showWeatherDetail = false }
                     )
                 }
