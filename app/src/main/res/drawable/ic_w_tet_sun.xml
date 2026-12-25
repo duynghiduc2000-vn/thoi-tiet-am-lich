@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget Tet: vang tron phia sau dong ho -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="363.3dp"
+    android:height="272.7dp"
+    android:viewportWidth="1090"
+    android:viewportHeight="818">
+    <group android:translateX="0" android:translateY="0">
+        <path android:pathData="M248,339a297,297 0 1,0 594,0a297,297 0 1,0 -594,0z"
+            android:fillColor="#C92A22" />
+        <path android:pathData="M309,339a236,236 0 1,0 472,0a236,236 0 1,0 -472,0z"
+            android:fillColor="#D63A27" />
+    </group>
+</vector>

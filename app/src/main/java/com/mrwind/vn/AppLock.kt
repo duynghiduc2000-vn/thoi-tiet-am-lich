@@ -1,0 +1,261 @@
+package com.mrwind.vn
+
+import android.app.Application
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.media.MediaDrm
+import android.net.Uri
+import android.provider.Settings
+import android.util.Base64
+import android.widget.RemoteViews
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.json.JSONObject
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.UUID
+
+class LockApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        AppLock.app = this
+    }
+}
+
+object AppLock {
+    lateinit var app: Context
+
+    private const val PUBLIC_KEY =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEtkS2FuPYYZ2Un84RZv9spb5j2lHLb9amwAR2qEtfkjoO01cTZv+npuYcijbhzXCxNHUXndlM+r346l1GLHdFfg=="
+    private const val PREFS = "app_lock"
+    private const val KEY = "code"
+    private const val ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+    @Volatile private var unlocked = false
+
+    @Volatile private var cachedId: String? = null
+
+    // Mã Widevine thường giữ nguyên sau khi khôi phục cài đặt gốc
+    private fun widevineId(): ByteArray? = try {
+        val drm = MediaDrm(UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L))
+        try {
+            drm.getPropertyByteArray(MediaDrm.PROPERTY_DEVICE_UNIQUE_ID)
+        } finally {
+            @Suppress("DEPRECATION")
+            drm.release()
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun machineId(context: Context): String = cachedId ?: run {
+        // Máy không có Widevine thì dùng ANDROID_ID
+        val raw = widevineId() ?: Settings.Secure.getString(
+            context.contentResolver, Settings.Secure.ANDROID_ID
+        ).orEmpty().toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(raw)
+        return (0 until 12).map { ALPHABET[(hash[it].toInt() and 0xFF) % ALPHABET.length] }.joinToString("").also { cachedId = it }
+    }
+
+    fun displayId(context: Context) = machineId(context).chunked(4).joinToString("-")
+
+    private fun verify(context: Context, code: String): Boolean = try {
+        val key = KeyFactory.getInstance("EC")
+            .generatePublic(X509EncodedKeySpec(Base64.decode(PUBLIC_KEY, Base64.DEFAULT)))
+        Signature.getInstance("SHA256withECDSA").run {
+            initVerify(key)
+            update("TTAL1:${machineId(context)}".toByteArray())
+            verify(Base64.decode(code.filterNot { it.isWhitespace() }, Base64.DEFAULT))
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    fun savedCode(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "").orEmpty()
+
+    fun isUnlocked(context: Context): Boolean {
+        if (!unlocked) unlocked = verify(context, savedCode(context))
+        return unlocked
+    }
+
+    fun unlock(context: Context, code: String): Boolean {
+        if (!verify(context, code)) return false
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY, code.filterNot { it.isWhitespace() }).apply()
+        unlocked = true
+        return true
+    }
+
+    fun codeFromBackup(context: Context, uri: Uri): String = try {
+        context.contentResolver.openInputStream(uri)!!.use { input ->
+            val bytes = ByteArray(2 * 1024 * 1024)
+            var n = 0
+            while (n < bytes.size) {
+                val r = input.read(bytes, n, bytes.size - n)
+                if (r < 0) break
+                n += r
+            }
+            JSONObject(String(bytes, 0, n, Charsets.UTF_8)).optString("unlockCode")
+        }
+    } catch (_: Exception) {
+        ""
+    }
+
+    fun lockedViews(): RemoteViews = RemoteViews(app.packageName, R.layout.widget_locked).apply {
+        val open = PendingIntent.getActivity(
+            app, 0, Intent(app, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        setOnClickPendingIntent(R.id.widget_locked_root, open)
+    }
+}
+
+// Mọi cập nhật widget đi qua đây: chưa mở khóa thì chỉ hiện ô "chạm để mở khóa"
+fun AppWidgetManager.gatedUpdate(id: Int, views: RemoteViews) =
+    updateAppWidget(id, if (AppLock.isUnlocked(AppLock.app)) views else AppLock.lockedViews())
+
+fun AppWidgetManager.gatedUpdate(ids: IntArray, views: RemoteViews) =
+    updateAppWidget(ids, if (AppLock.isUnlocked(AppLock.app)) views else AppLock.lockedViews())
+
+fun AppWidgetManager.gatedPartial(ids: IntArray, views: RemoteViews) {
+    if (AppLock.isUnlocked(AppLock.app)) partiallyUpdateAppWidget(ids, views)
+}
+
+@Composable
+fun LockGate(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(AppLock.isUnlocked(context)) }
+    if (open) {
+        content()
+        return
+    }
+    var code by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    fun tryUnlock(value: String, failMessage: String) {
+        if (AppLock.unlock(context, value)) {
+            WidgetHub.updateAllWidgets(context)
+            open = true
+        } else error = failMessage
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) tryUnlock(
+            AppLock.codeFromBackup(context, uri),
+            "File này không có mã dùng được cho máy này."
+        )
+    }
+    val id = AppLock.displayId(context)
+    val accent = Color(AppPrefs.getAccentColor(context))
+    val soft = Color(0xFFB7C0CE)
+    val field = RoundedCornerShape(16.dp)
+    val panel = RoundedCornerShape(28.dp)
+    MaterialTheme(colorScheme = darkColorScheme(primary = accent, onPrimary = Color(0xFF061118))) {
+        CompositionLocalProvider(LocalContentColor provides Color(0xFFF7F4EC)) {
+            Column(
+                Modifier.fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color(0xFF0E171E), Color(0xFF09090B), Color(0xFF050507))))
+                    .systemBarsPadding().imePadding()
+                    .verticalScroll(rememberScrollState()).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(32.dp))
+                Image(painterResource(R.drawable.app_icon), "Logo ứng dụng", Modifier.size(128.dp))
+                Spacer(Modifier.height(20.dp))
+                Text("Mở khóa ứng dụng", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(32.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(panel)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xC7232B3A), Color(0xAD14171F),
+                                    accent.copy(alpha = 0.14f), Color(0xCC0D0F14)
+                                )
+                            )
+                        )
+                        .border(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    accent.copy(alpha = 0.26f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            ),
+                            panel
+                        )
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Mã máy của bạn", fontSize = 13.sp, color = soft)
+                            Text(id, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                    .setPrimaryClip(ClipData.newPlainText("Mã máy", id))
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.10f), contentColor = accent
+                            )
+                        ) { Text("Sao chép") }
+                    }
+                    Text(
+                        "Gửi mã này cho tác giả để nhận mã mở khóa. Chỉ cần nhập một lần.",
+                        fontSize = 13.sp, color = soft
+                    )
+                    Text(
+                        "Nếu sau khi khôi phục cài đặt gốc mà không thể mở khóa app bằng file sao lưu, " +
+                            "hãy liên hệ tác giả để nhận mã mới.",
+                        fontSize = 11.sp, lineHeight = 16.sp, color = soft
+                    )
+                    OutlinedTextField(
+                        value = code, onValueChange = { code = it; error = "" },
+                        placeholder = { Text("Dán mã mở khóa", color = soft) },
+                        modifier = Modifier.fillMaxWidth(), shape = field, maxLines = 4
+                    )
+                    if (error.isNotEmpty()) Text(error, color = Color(0xFFFF8A80), fontSize = 13.sp)
+                    Button(
+                        onClick = { tryUnlock(code, "Mã không đúng với máy này.") },
+                        modifier = Modifier.fillMaxWidth().height(56.dp), shape = field
+                    ) { Text("Mở khóa", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.height(24.dp))
+                TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
+                    Text(
+                        "Khôi phục từ file sao lưu",
+                        color = Color(0xFFF7F4EC), textDecoration = TextDecoration.Underline
+                    )
+                }
+            }
+        }
+    }
+}

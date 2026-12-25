@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Tết" (4x3). Màu khóa cứng. Cành đào / mai đổi bằng code (w_tet_tree).
+     Id chung: w_root, w_weather_block, w_clock. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_tet_card">
+
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_tet_sun" />
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="51dp"
+        android:layout_gravity="bottom"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/ic_w_tet_hill" />
+    <ImageView
+        android:id="@+id/w_tet_tree"
+        android:layout_width="140dp"
+        android:layout_height="128dp"
+        android:layout_gravity="top|start"
+        android:importantForAccessibility="no"
+        android:scaleType="fitStart"
+        android:src="@drawable/ic_w_tet_dao" />
+    <ImageView
+        android:layout_width="90dp"
+        android:layout_height="117dp"
+        android:layout_gravity="top|end"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_tet_lantern" />
+    <ImageView
+        android:layout_width="63dp"
+        android:layout_height="45dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginBottom="12dp"
+        android:layout_marginStart="20dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_tet_banh_chung" />
+    <ImageView
+        android:id="@+id/w_tet_lixi"
+        android:layout_width="47dp"
+        android:layout_height="50dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="18dp"
+        android:layout_marginEnd="17dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_tet_lixi" />
+    <!-- Pháo hoa tĩnh: đêm Giao Thừa và Mùng 1 -->
+    <ImageView
+        android:id="@+id/w_tet_fireworks"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_tet_fireworks"
+        android:visibility="gone" />
+
+    <!-- Linh vật con giáp của năm (đổi bằng code), đứng thay chỗ lì xì trong Mùng 1 - Mùng 10 -->
+    <ImageView
+        android:id="@+id/w_tet_mascot"
+        android:layout_width="64dp"
+        android:layout_height="69dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="10dp"
+        android:layout_marginEnd="12dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_tet_giap_mui"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/w_tet_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="10dp"
+        android:fontFamily="sans-serif"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="2"
+        android:text="Chúc Mừng\nNăm Mới"
+        android:textColor="#FFD36B"
+        android:textSize="17dp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- Cánh hoa rơi (ảnh tĩnh), chỉ hiện Mùng 1 - Mùng 5 -->
+    <ImageView
+        android:id="@+id/w_tet_petals"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_w_tet_petals_dao"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingBottom="18dp"
+        android:paddingTop="52dp">
+
+        <TextClock
+            android:id="@+id/w_clock"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:autoSizeMaxTextSize="68dp"
+            android:autoSizeMinTextSize="28dp"
+            android:autoSizeStepGranularity="1dp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif"
+            android:format12Hour="HH:mm"
+            android:format24Hour="HH:mm"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FFF0D0"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_tet_solar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Thứ Tư, 23/12/2026"
+            android:textColor="#FFF0D0"
+            android:textSize="13dp" />
+        <TextView
+            android:id="@+id/w_tet_lunar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:layout_marginTop="6dp"
+            android:text="15/11 Bính Ngọ"
+            android:textColor="#FFD36B"
+            android:textSize="13dp" />
+        <FrameLayout
+            android:id="@+id/w_weather_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="7dp">
+            <TextView
+                android:id="@+id/w_tet_weather"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Hà Nội · 22° Nhiều mây"
+                android:textColor="#FFF0D0"
+                android:textSize="13dp" />
+        </FrameLayout>
+
+        <!-- Chừa 2 bên cho bánh chưng và lì xì; tên sự kiện dài thì xuống dòng thứ hai -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:paddingHorizontal="88dp">
+            <TextView
+                android:id="@+id/w_tet_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_w_tet_chip"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:minHeight="28dp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="5dp"
+                android:text="Còn 45 ngày đến Tết"
+                android:textColor="#7A0C10"
+                android:textSize="12dp" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

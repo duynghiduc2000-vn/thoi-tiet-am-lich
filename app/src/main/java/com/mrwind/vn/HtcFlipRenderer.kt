@@ -302,7 +302,7 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
                 val hourChanged = Calendar.getInstance().apply { timeInMillis = boundary }.get(Calendar.MINUTE) == 0
                 val manager = AppWidgetManager.getInstance(context)
                 try {
-                    manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildStart(context, boundary, hourChanged))
+                    manager.gatedPartial(ids, HtcFlipRenderer.buildStart(context, boundary, hourChanged))
                 } catch (_: Exception) {
                     return
                 }
@@ -312,7 +312,7 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
                 val delay = maxOf(MIN_RUN_MS, boundary + AFTER_BOUNDARY_MS - startedAt)
                 Handler(Looper.getMainLooper()).postDelayed({
                     try {
-                        manager.partiallyUpdateAppWidget(ids, HtcFlipRenderer.buildEnd(appContext, hourChanged))
+                        manager.gatedPartial(ids, HtcFlipRenderer.buildEnd(appContext, hourChanged))
                     } catch (_: Exception) {
                     } finally {
                         pending.finish()
@@ -323,7 +323,7 @@ class HtcFlipWidget : StyleWidgetProvider(WidgetStyle.HTC_FLIP) {
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = widgetIds(context)
-                if (ids.isNotEmpty()) manager.updateAppWidget(ids, WidgetStyle.HTC_FLIP.renderer.build(context))
+                if (ids.isNotEmpty()) manager.gatedUpdate(ids, WidgetStyle.HTC_FLIP.renderer.build(context))
             }
             else -> super.onReceive(context, intent)
         }

@@ -16,6 +16,7 @@
         </intent>
     </queries>
 
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -43,6 +44,7 @@
         android:maxSdkVersion="28" />
 
     <application
+        android:name=".LockApp"
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher_adaptive"
         android:roundIcon="@drawable/ic_launcher_adaptive"
@@ -506,6 +508,86 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_xmas2_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Tết" (4x3). Nhận thêm đổi ngày / giờ / múi giờ để đếm ngược đổi đúng ngày. -->
+        <receiver
+            android:name=".TetWidget"
+            android:label="Tết"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tet_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Tết 2" (4x2). Nhận thêm đổi ngày / giờ / múi giờ để hoa nở / rụng đúng ngày. -->
+        <receiver
+            android:name=".Tet2Widget"
+            android:label="Tết 2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tet2_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Chợ hoa" (4x3) -->
+        <receiver
+            android:name=".ChoHoaWidget"
+            android:label="Chợ hoa"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cho_hoa_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Sum vầy" (4x2) -->
+        <receiver
+            android:name=".SumVayWidget"
+            android:label="Sum vầy"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sum_vay_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Trăng Tết" (4x2) -->
+        <receiver
+            android:name=".TrangTetWidget"
+            android:label="Trăng Tết"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_trang_tet_info" />
         </receiver>
 
         <!-- Widget kiểu "Rừng thông" -->

@@ -53,6 +53,11 @@ enum class WidgetStyle(
     EVENT2("Sự kiện 2", "Sự kiện 2 (2x2): 2 sự kiện trong 30 ngày tới, mỗi mục 2 dòng, chấm màu theo nhóm; nút Việc cần làm", Event2Widget::class.java, 164),
     XMAS("Giáng sinh", "Đồng hồ kim 12 bóng đèn, ngày âm, thời tiết, đếm ngày Giáng sinh", XmasWidget::class.java, 250),
     XMAS2("Giáng sinh 2", "Đêm đèn lấp lánh: dây đèn nhấp nháy, giờ lớn, ngày âm, thời tiết", Xmas2Widget::class.java, 172),
+    TET("Tết", "Vườn đào ngày xuân: giờ bold, đèn lồng, bánh chưng, lì xì; miền Bắc hoa đào, miền Trung / Nam hoa mai; đếm ngược Tết", TetWidget::class.java, 272),
+    TET2("Tết 2", "Cành đào / mai 30 nụ nở dần từ 60 ngày trước Tết, rụng dần trong tháng Giêng; giờ bold, chữ theo màu chủ đề", Tet2Widget::class.java, 182),
+    CHO_HOA("Chợ hoa", "Phố hoa ngày Tết đổi theo giờ và thời tiết, chậu đào mai nở dần, rụng sau Tết; giờ bold, chip kính", ChoHoaWidget::class.java, 272),
+    SUM_VAY("Sum vầy", "Cả nhà chuẩn bị Tết, cảnh đổi theo giờ, thời tiết, ngày; chậu đào / mai nở dần; giờ bold", SumVayWidget::class.java, 182),
+    TRANG_TET("Trăng Tết", "Tranh cắt giấy: gia đình trong vầng trăng, cành đào / mai nở dần, đổi theo giờ, thời tiết, ngày; giờ bold", TrangTetWidget::class.java, 182),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
@@ -102,6 +107,11 @@ enum class WidgetStyle(
             EVENT2 -> Event2Renderer
             XMAS -> XmasRenderer
             XMAS2 -> Xmas2Renderer
+            TET -> TetRenderer
+            TET2 -> Tet2Renderer
+            CHO_HOA -> ChoHoaRenderer
+            SUM_VAY -> SumVayRenderer
+            TRANG_TET -> TrangTetRenderer
             PINE -> PineRenderer
             SNOWMAN -> SnowmanRenderer
             QR_CODE -> QrCodeRenderer
@@ -176,24 +186,24 @@ object WidgetStyles {
             if (ids.isEmpty()) continue
             // Việt Nam 4: mỗi widget một cỡ (4x4 / 4x3 / 4x2) nên vẽ riêng từng cái
             if (style == WidgetStyle.VIETNAM4) {
-                for (id in ids) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+                for (id in ids) manager.gatedUpdate(id, Vietnam4Renderer.buildFor(context, manager, id))
                 continue
             }
             // Lịch xé cũng vậy (4x3 / 4x2 / 2x2)
             if (style == WidgetStyle.CALENDAR2) {
-                for (id in ids) manager.updateAppWidget(id, CalendarPage2Renderer.buildFor(context, manager, id))
+                for (id in ids) manager.gatedUpdate(id, CalendarPage2Renderer.buildFor(context, manager, id))
                 continue
             }
             // Trống đồng cũng vậy (4x3 / 4x2 / 2x2)
             if (style == WidgetStyle.TRONG_DONG) {
-                for (id in ids) manager.updateAppWidget(id, TrongDongRenderer.buildFor(context, manager, id))
+                for (id in ids) manager.gatedUpdate(id, TrongDongRenderer.buildFor(context, manager, id))
                 continue
             }
-            manager.updateAppWidget(ids, renderer.build(context))
+            manager.gatedUpdate(ids, renderer.build(context))
         }
         // Mã QR bản 2x2 là widget riêng nên cập nhật riêng
         val qrIds = manager.getAppWidgetIds(ComponentName(context, QrCode2x2Widget::class.java))
-        if (qrIds.isNotEmpty()) manager.updateAppWidget(qrIds, QrCodeRenderer.buildCompact(context))
+        if (qrIds.isNotEmpty()) manager.gatedUpdate(qrIds, QrCodeRenderer.buildCompact(context))
     }
 }
 
@@ -207,7 +217,7 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
     protected open fun buildViews(context: Context) = style.renderer.build(context)
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        manager.updateAppWidget(appWidgetIds, buildViews(context))
+        manager.gatedUpdate(appWidgetIds, buildViews(context))
         // Giữ nguyên hành vi cũ: mỗi lần widget cập nhật thì kiểm tra thông báo sinh nhật (mỗi ngày chỉ gửi 1 lần)
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
@@ -221,12 +231,12 @@ class Clock2Widget : StyleWidgetProvider(WidgetStyle.CLOCK2)
 class CalendarPage2Widget : StyleWidgetProvider(WidgetStyle.CALENDAR2) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, CalendarPage2Renderer.buildFor(context, manager, id))
+        for (id in appWidgetIds) manager.gatedUpdate(id, CalendarPage2Renderer.buildFor(context, manager, id))
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        manager.updateAppWidget(appWidgetId, CalendarPage2Renderer.buildFor(context, manager, appWidgetId))
+        manager.gatedUpdate(appWidgetId, CalendarPage2Renderer.buildFor(context, manager, appWidgetId))
     }
 }
 class MinimalWidget : StyleWidgetProvider(WidgetStyle.MINIMAL)
@@ -266,13 +276,13 @@ class Vietnam3Widget : StyleWidgetProvider(WidgetStyle.VIETNAM3)
 class Vietnam4Widget : StyleWidgetProvider(WidgetStyle.VIETNAM4) {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (id in appWidgetIds) manager.updateAppWidget(id, Vietnam4Renderer.buildFor(context, manager, id))
+        for (id in appWidgetIds) manager.gatedUpdate(id, Vietnam4Renderer.buildFor(context, manager, id))
         BirthdayHelper.notifyTodayBirthdaysOncePerDay(context)
     }
 
     /** Người dùng kéo đổi cỡ => dựng lại đúng layout (4x4 / 4x3 / 4x2). */
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
-        manager.updateAppWidget(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
+        manager.gatedUpdate(appWidgetId, Vietnam4Renderer.buildFor(context, manager, appWidgetId))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -308,6 +318,89 @@ class Event2Widget : StyleWidgetProvider(WidgetStyle.EVENT2) {
     }
 }
 class XmasWidget : StyleWidgetProvider(WidgetStyle.XMAS)
+
+/** Widget "Tết": tự vẽ lại khi đổi ngày / giờ / múi giờ để ngày âm và đếm ngược Tết đổi đúng ngày. */
+class TetWidget : StyleWidgetProvider(WidgetStyle.TET) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, TetWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Tết 2": tự vẽ lại khi đổi ngày / giờ / múi giờ để hoa nở / rụng đúng ngày. */
+class Tet2Widget : StyleWidgetProvider(WidgetStyle.TET2) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, Tet2Widget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+
+/** Widget "Chợ hoa": cập nhật 30 phút, thêm vẽ lại khi đổi ngày / giờ / múi giờ. */
+class ChoHoaWidget : StyleWidgetProvider(WidgetStyle.CHO_HOA) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, ChoHoaWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+/** Widget "Sum vầy": cập nhật 30 phút, thêm vẽ lại khi đổi ngày / giờ / múi giờ. */
+class SumVayWidget : StyleWidgetProvider(WidgetStyle.SUM_VAY) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, SumVayWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+/** Widget "Trăng Tết": cập nhật 30 phút, thêm vẽ lại khi đổi ngày / giờ / múi giờ. */
+class TrangTetWidget : StyleWidgetProvider(WidgetStyle.TRANG_TET) {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, TrangTetWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
 class Xmas2Widget : StyleWidgetProvider(WidgetStyle.XMAS2)
 class PineWidget : StyleWidgetProvider(WidgetStyle.PINE)
 class SnowmanWidget : StyleWidgetProvider(WidgetStyle.SNOWMAN)
@@ -523,7 +616,7 @@ class ClassicWidget : StyleWidgetProvider(WidgetStyle.CLASSIC) {
             ACTION_AMPM_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, ClassicWidget::class.java))
-                if (ids.isNotEmpty()) manager.updateAppWidget(ids, WidgetStyle.CLASSIC.renderer.build(context))
+                if (ids.isNotEmpty()) manager.gatedUpdate(ids, WidgetStyle.CLASSIC.renderer.build(context))
             }
             else -> super.onReceive(context, intent)
         }

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kiểu "Sum vầy" (4x2). Tranh vẽ bằng code (SumVayArt). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_w_sum_vay">
+
+    <ImageView
+        android:id="@+id/w_sv_scene"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="10dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="124dp"
+            android:layout_height="124dp"
+            android:background="@drawable/bg_w_sum_vay_sun"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/w_sv_weather"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#6E1B1B"
+                android:textSize="10dp"
+                android:ellipsize="end"
+                android:maxWidth="96dp"
+                android:text="Hà Nội · 22°" />
+            <TextClock
+                android:id="@+id/w_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#6E1B1B"
+                android:textSize="36dp"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/w_sv_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#6E1B1B"
+                android:textSize="11dp"
+                android:text="Thứ Năm, 24/12" />
+            <TextView
+                android:id="@+id/w_sv_lunar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#6E1B1B"
+                android:textSize="11dp"
+                android:text="Âm 16/11 Bính Ngọ" />
+        </LinearLayout>
+
+            <TextView
+                android:id="@+id/w_sv_countdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#6E1B1B"
+                android:textSize="11dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_w_sum_vay_chip"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:text="44 ngày nữa là Tết"
+                android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

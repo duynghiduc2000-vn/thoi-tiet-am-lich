@@ -6395,15 +6395,19 @@ private fun TopWeatherCanvasEffect(
 }
 
 @Composable
-private fun LiquidGlassVolumeSlider(
+internal fun LiquidGlassVolumeSlider(
     volume: Float,
     accentColor: Color,
     palette: AdaptivePalette,
     onVolumeChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String = "Âm lượng nhạc nền",
+    valueText: String? = null,
+    onChangeFinished: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val currentOnVolumeChange by rememberUpdatedState(onVolumeChange)
+    val currentOnChangeFinished by rememberUpdatedState(onChangeFinished)
     val clamped = volume.coerceIn(0f, 1f)
     val percent = (clamped * 100f).roundToInt()
 
@@ -6455,50 +6459,37 @@ private fun LiquidGlassVolumeSlider(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Âm lượng nhạc nền",
+                    text = title,
                     fontSize = 12.5.sp,
                     color = palette.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = accentColor.copy(alpha = 0.18f),
-                    modifier = Modifier.border(
-                        width = 0.8.dp,
-                        color = accentColor.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(999.dp)
-                    )
-                ) {
-                    Text(
-                        text = "$percent%",
-                        fontSize = 11.5.sp,
-                        color = accentColor,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            val thumbSize = 20.dp
-            val trackHeight = 6.dp
+            val thumbSize = 52.dp // bề ngang nút viên số
+            val knobHeight = 28.dp
 
             BoxWithConstraints(
                 contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(28.dp)
+                    .height(40.dp)
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->
                             val thumbPx = with(density) { thumbSize.toPx() }
                             val usableWidth = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
                             val ratio = ((offset.x - thumbPx / 2f) / usableWidth).coerceIn(0f, 1f)
                             currentOnVolumeChange(ratio)
+                            currentOnChangeFinished()
                         }
                     }
                     .pointerInput(Unit) {
-                        detectDragGestures { change, _ ->
+                        detectDragGestures(
+                            onDragEnd = { currentOnChangeFinished() },
+                            onDragCancel = { currentOnChangeFinished() }
+                        ) { change, _ ->
                             change.consume()
                             val thumbPx = with(density) { thumbSize.toPx() }
                             val usableWidth = (size.width.toFloat() - thumbPx).coerceAtLeast(1f)
@@ -6507,57 +6498,137 @@ private fun LiquidGlassVolumeSlider(
                         }
                     }
             ) {
+                AuroraSliderBody(clamped, accentColor, palette.isDark, valueText ?: "$percent%")
+            }
+        }
+    }
+}
+
+/** Phần vẽ thanh trượt "cực quang" theo màu chủ đề, nút kéo viên số. Cử chỉ kéo do nơi gọi xử lý. */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.AuroraSliderBody(
+    fraction: Float,
+    accentColor: Color,
+    isDark: Boolean,
+    knobText: String,
+    steps: Int = 0
+) {
+    val density = LocalDensity.current
+    val thumbSize = 52.dp
+    val knobHeight = 28.dp
+    // Dải màu "cực quang" suy ra từ màu chủ đề: lệch sắc độ hai phía
+    val auroraColors = remember(accentColor) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(accentColor.toArgb(), hsv)
+        val vivid = hsv[1] >= 0.15f // chủ đề đơn sắc thì giữ đơn sắc
+        fun shift(deg: Float) = Color(
+            android.graphics.Color.HSVToColor(
+                floatArrayOf((hsv[0] + deg) % 360f, if (vivid) maxOf(hsv[1], 0.75f) else hsv[1], 1f)
+            )
+        )
+        // Màu chủ đề -> lệch 80° -> lệch 170°, rồi quay lại để nối liền mạch
+        listOf(accentColor, shift(80f), shift(170f), shift(80f), accentColor)
+    }
+    // Có pop-up (nền đang bị làm mờ) thì đứng yên, tránh bắt máy làm mờ lại liên tục
+    val flow: androidx.compose.runtime.State<Float> = if (PopupBlurState.count > 0) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "aurora")
+            .animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    androidx.compose.animation.core.tween(
+                        2400, easing = androidx.compose.animation.core.LinearEasing
+                    )
+                ),
+                label = "flow"
+            )
+    }
+
                 val maxWidthPx = with(density) { maxWidth.toPx() }
                 val thumbPx = with(density) { thumbSize.toPx() }
                 val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
-                val thumbOffsetPx = (clamped * usableWidthPx).roundToInt()
+                val thumbOffsetPx = (fraction * usableWidthPx).roundToInt()
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(trackHeight)
-                        .clip(CircleShape)
-                        .background(
-                            if (palette.isDark) Color.White.copy(alpha = 0.14f)
-                            else Color.Black.copy(alpha = 0.12f)
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val trackH = 16.dp.toPx()
+                    val top = (size.height - trackH) / 2f
+                    val radius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
+                    drawRoundRect(
+                        color = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                        size = androidx.compose.ui.geometry.Size(size.width, trackH),
+                        cornerRadius = radius
+                    )
+                    val fillW = thumbOffsetPx + thumbPx / 2f
+                    // Quầng sáng quanh phần đã kéo
+                    for (i in 3 downTo 1) {
+                        val grow = i * 2.5.dp.toPx()
+                        drawRoundRect(
+                            color = auroraColors[2].copy(alpha = 0.16f),
+                            topLeft = androidx.compose.ui.geometry.Offset(-grow, top - grow),
+                            size = androidx.compose.ui.geometry.Size(fillW + grow * 2, trackH + grow * 2),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f + grow)
                         )
-                )
-
-                Box(
-                    modifier = Modifier
-                        .width(with(density) { (thumbOffsetPx + thumbPx / 2f).toDp() })
-                        .height(trackHeight)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    accentColor.copy(alpha = 0.72f),
-                                    accentColor
-                                )
-                            )
+                    }
+                    // Đọc flow ngay khi vẽ: chỉ vẽ lại, không recompose
+                    val period = size.width * 0.6f // chu kỳ ngắn để thấy nhiều màu cùng lúc
+                    val start = flow.value * period
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            auroraColors,
+                            startX = start,
+                            endX = start + period,
+                            tileMode = androidx.compose.ui.graphics.TileMode.Repeated
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                        size = androidx.compose.ui.geometry.Size(fillW, trackH),
+                        cornerRadius = radius
+                    )
+                    // Dải sáng trắng lướt ngược chiều, tạo cảm giác cực quang gợn sóng
+                    val glint = size.width * 0.35f
+                    val glintStart = (1f - flow.value) * glint * 2f
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent, Color.Transparent),
+                            startX = glintStart,
+                            endX = glintStart + glint * 2f,
+                            tileMode = androidx.compose.ui.graphics.TileMode.Repeated
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                        size = androidx.compose.ui.geometry.Size(fillW, trackH),
+                        cornerRadius = radius
+                    )
+                    // Chấm đánh dấu từng nấc (thanh chia nấc)
+                    for (i in 0 until steps) {
+                        val cx = i.toFloat() / (steps - 1) * usableWidthPx + thumbPx / 2f
+                        drawCircle(
+                            color = if (isDark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.35f),
+                            radius = 2.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(cx, size.height / 2f)
                         )
-                )
+                    }
+                }
 
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .offset { IntOffset(thumbOffsetPx, 0) }
-                        .size(thumbSize)
-                        .shadow(elevation = 4.dp, shape = CircleShape)
+                        .size(thumbSize, knobHeight)
+                        .shadow(elevation = 10.dp, shape = CircleShape, ambientColor = accentColor, spotColor = accentColor)
                         .clip(CircleShape)
-                        .background(accentColor)
-                        .border(2.2.dp, Color.White, CircleShape)
+                        .background(Color.White)
+                        .border(2.dp, accentColor, CircleShape)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.90f))
+                    Text(
+                        text = knobText,
+                        fontSize = 12.sp,
+                        color = Color(0xFF10202A),
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
                     )
                 }
-            }
-        }
-    }
 }
 
 /**
@@ -6931,7 +7002,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            InternetGate { ThoiTietAmLichApp() }
+            LockGate { InternetGate { ThoiTietAmLichApp() } }
         }
         // Gọi lại sau setContent để chắc chắn không bị theme/ROM đặt lại lớp nền thanh điều hướng
         applyTransparentSystemBars()
@@ -11663,12 +11734,15 @@ fun ThoiTietAmLichApp() {
 
     var appThemeMode by remember { mutableIntStateOf(AppPrefs.getAppThemeMode(context)) }
     var topWeatherBgEnabled by remember {
-        mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("top_weather_bg", false))
+        mutableStateOf(AppPrefs.isTopWeatherBgEnabled(context))
     }
     // Mức hiệu ứng thời tiết nền: false = Thường (như cũ), true = HD (lấp lánh, rực rỡ hơn)
     var topWeatherFxHd by remember {
         mutableStateOf(context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE).getBoolean("top_weather_fx_hd", false))
     }
+
+    // Ảnh nền của người dùng: dùng chung được với hiệu ứng thời tiết nền
+    val appBackground = rememberAppBackgroundState()
 
     var bgMusicEnabled by remember { mutableStateOf(AppPrefs.isBgMusicEnabled(context)) }
     var bgMusicVolume by remember {
@@ -12535,7 +12609,8 @@ fun ThoiTietAmLichApp() {
         badgeUnlockQueue,
         bdayCardName,
         showBdayWishInput,
-        showAddManualEvent
+        showAddManualEvent,
+        appBackground.hasPopup
     ) {
         isOptimizingBattery ||
             isSearchingFood ||
@@ -12580,7 +12655,8 @@ fun ThoiTietAmLichApp() {
             bdayCardName != null ||
             showBdayWishInput ||
             // Pop-up Thêm sự kiện / hóa đơn: tạm dừng hiệu ứng nền phía sau để vuốt trong pop-up không bị lag
-            showAddManualEvent
+            showAddManualEvent ||
+            appBackground.hasPopup
     }
 
     val canAnimateVisuals = isAppResumed && !hasBlockingPopup
@@ -13661,6 +13737,9 @@ fun ThoiTietAmLichApp() {
                         }
                         .then(if (popupBlurRadius > 0.dp) Modifier.blur(popupBlurRadius) else Modifier)
                 ) {
+                // Ảnh nền người dùng chọn, nằm dưới hiệu ứng thời tiết
+                AppBackgroundLayer(appBackground, palette.isDark)
+
                 // Hiệu ứng thời tiết nền: phủ toàn màn hình, dùng chung cho mọi tab
                 if (topWeatherBgEnabled) {
                     // Tạm dừng các hiệu ứng nền khi đang cuộn để nhường tài nguyên cho việc vuốt; thôi cuộn thì chạy tiếp đúng chỗ cũ
@@ -15026,8 +15105,7 @@ fun ThoiTietAmLichApp() {
                                                             pendingBatteryWarningTarget = BatteryWarningTarget.TOP_WEATHER_BG
                                                         } else {
                                                             topWeatherBgEnabled = false
-                                                            context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
-                                                                .edit().putBoolean("top_weather_bg", false).apply()
+                                                            AppPrefs.setTopWeatherBgEnabled(context, false)
                                                         }
                                                     }
                                                 )
@@ -15080,6 +15158,14 @@ fun ThoiTietAmLichApp() {
                                                     )
                                                 }
                                             }
+
+                                            SectionHairline(palette)
+
+                                            AppBackgroundSettings(
+                                                state = appBackground,
+                                                accentColor = accentCompose,
+                                                palette = palette
+                                            )
 
                                             SectionHairline(palette)
 
@@ -21364,6 +21450,8 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
+                AppBackgroundPopups(appBackground, accentCompose, palette)
+
                 AnimatedPopupOverlay(
                     visible = pendingBatteryWarningTarget != null,
                     onDismiss = {
@@ -21458,8 +21546,8 @@ fun ThoiTietAmLichApp() {
                                         when {
                                             pendingBatteryWarningTarget == BatteryWarningTarget.TOP_WEATHER_BG -> {
                                                 topWeatherBgEnabled = true
-                                                context.getSharedPreferences("ui_prefs", Context.MODE_PRIVATE)
-                                                    .edit().putBoolean("top_weather_bg", true).apply()
+                                                AppPrefs.setTopWeatherBgEnabled(context, true)
+                                                if (appBackground.enabled) appBackground.maximizeDim()
                                             }
                                             pendingBatteryWarningTarget == BatteryWarningTarget.BG_MUSIC -> {
                                                 bgMusicEnabled = true
@@ -22032,7 +22120,9 @@ internal fun Modifier.glassHeaderSurface(
     palette: AdaptivePalette,
     accentColor: Color,
     expanded: Boolean,
-    shape: androidx.compose.ui.graphics.Shape
+    shape: androidx.compose.ui.graphics.Shape,
+    borderWidth: androidx.compose.ui.unit.Dp = 2.4.dp, // nửa ngoài bị cắt, nhìn thấy còn một nửa
+    borderAlpha: Float = 1f
 ): Modifier {
     val mono = palette.isMono
     // e: 0 = thẻ đóng, 1 = thẻ mở (chuyển mượt)
@@ -22115,7 +22205,7 @@ internal fun Modifier.glassHeaderSurface(
             val outline = shape.createOutline(size, layoutDirection, this)
             // Giao diện thường: viền không đổi màu khi mở (thẻ mở nổi bằng nền, tên và chấm).
             // Amoled: thẻ mở có viền màu chủ đề.
-            drawOutline(outline, closedBorder, alpha = 1f - (if (mono) e else 0f), style = Stroke(width = 2.4.dp.toPx()))
+            drawOutline(outline, closedBorder, alpha = borderAlpha * (1f - (if (mono) e else 0f)), style = Stroke(width = borderWidth.toPx()))
             if (mono && e > 0f) {
                 drawOutline(
                     outline,
@@ -24195,8 +24285,8 @@ private fun CompactBentoTile(
         color = Color.Transparent,
         contentColor = palette.textPrimary,
         modifier = modifier
-            .height(if (horizontal) 64.dp else 92.dp)
-            .glassHeaderSurface(palette, accentColor, false, shape)
+            .height(if (horizontal) 64.dp else 78.dp)
+            .glassHeaderSurface(palette, accentColor, false, shape, borderWidth = 1.4.dp, borderAlpha = 0.75f)
             .clickable(onClick = onClick)
     ) {
         if (horizontal) {
@@ -24221,7 +24311,7 @@ private fun CompactBentoTile(
         } else {
             Column(
                 verticalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 11.dp)
+                modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 9.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     iconBubble()

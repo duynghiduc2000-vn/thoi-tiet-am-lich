@@ -47,6 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
@@ -87,6 +88,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -667,6 +669,156 @@ private fun rememberMcScorer(state: McMonthState): McScorer? {
     }
 }
 
+/** Ngày dương của mùng 1 tháng âm [month] năm âm [year]; không có (vd. năm đó không nhuận tháng này) -> null. */
+private fun mcSolarOfLunarMonth(year: Int, month: Int, leap: Boolean): McDate? {
+    val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(year, Calendar.JANUARY, 1, 12, 0)
+    }
+    // Năm âm Y nằm gọn từ tháng 1 dương năm Y tới hết tháng 2 dương năm Y+1
+    repeat(430) {
+        val d = McDate(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+        val l = LunarCalendar.convertSolarToLunar(d.day, d.month, d.year)
+        if (l.day == 1 && l.month == month && l.year == year && l.isLeap == leap) return d
+        cal.add(Calendar.DAY_OF_MONTH, 1)
+    }
+    return null
+}
+
+/**
+ * Nội dung pop-up nhập Tháng / Năm theo Dương lịch (mặc định) hoặc Âm lịch.
+ * Ok chỉ nhận tháng 1-12, năm trong khoảng lịch hỗ trợ (1901-2099).
+ * [onConfirm] trả (năm dương, tháng dương) cần nhảy tới; nhập theo Âm lịch thì là tháng chứa mùng 1 của tháng âm đó.
+ */
+@Composable
+private fun McMonthJumpContent(
+    palette: AdaptivePalette,
+    accent: Color,
+    year: Int,
+    month: Int,
+    onCancel: () -> Unit,
+    onConfirm: (Int, Int) -> Unit
+) {
+    var lunarMode by rememberSaveable { mutableStateOf(false) }
+    var leap by rememberSaveable { mutableStateOf(false) }
+    var mText by rememberSaveable { mutableStateOf(month.toString()) }
+    var yText by rememberSaveable { mutableStateOf(year.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    // Chỉ hiện nút "Tháng nhuận" khi năm âm đang nhập thật sự nhuận đúng tháng đó
+    val hasLeap = remember(lunarMode, mText, yText) {
+        val m = mText.toIntOrNull()
+        val y = yText.toIntOrNull()
+        lunarMode && m != null && m in 1..12 && y != null && y in 1901..2099 &&
+            mcSolarOfLunarMonth(y, m, true) != null
+    }
+
+    fun switchMode(toLunar: Boolean) {
+        if (toLunar == lunarMode) return
+        lunarMode = toLunar
+        leap = false
+        error = null
+        // Điền lại theo lịch vừa chọn, tương ứng với tháng đang xem (lấy ngày 15 làm mốc)
+        if (toLunar) {
+            val l = LunarCalendar.convertSolarToLunar(15, month, year)
+            mText = l.month.toString()
+            yText = l.year.toString()
+            leap = l.isLeap
+        } else {
+            mText = month.toString()
+            yText = year.toString()
+        }
+    }
+
+    fun submit() {
+        val m = mText.toIntOrNull()
+        val y = yText.toIntOrNull()
+        when {
+            m == null || y == null -> error = "Hãy nhập đủ tháng và năm"
+            m !in 1..12 -> error = "Tháng phải từ 1 đến 12"
+            y !in 1901..2099 -> error = "Năm phải từ 1901 đến 2099"
+            !lunarMode -> onConfirm(y, m)
+            else -> {
+                val d = mcSolarOfLunarMonth(y, m, leap && hasLeap)
+                if (d == null || d.year > 2099) {
+                    error = "Tháng này nằm ngoài khoảng lịch hỗ trợ"
+                } else {
+                    onConfirm(d.year, d.month)
+                }
+            }
+        }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp)
+    ) {
+        Text(
+            "Chọn tháng / năm",
+            color = palette.popupTextPrimary,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(16.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            GlassPopupButton("Dương lịch", { switchMode(false) }, palette, accent, Modifier.weight(1f), filled = !lunarMode)
+            GlassPopupButton("Âm lịch", { switchMode(true) }, palette, accent, Modifier.weight(1f), filled = lunarMode)
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            GlassInputField(
+                value = mText,
+                onValueChange = { mText = it.filter { ch -> ch.isDigit() }.take(2); error = null },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                label = { Text("Tháng", maxLines = 1) },
+                modifier = Modifier.weight(1f)
+            )
+            GlassInputField(
+                value = yText,
+                onValueChange = { yText = it.filter { ch -> ch.isDigit() }.take(4); error = null },
+                accentColor = accent,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                label = { Text("Năm", maxLines = 1) },
+                modifier = Modifier.weight(1.4f)
+            )
+        }
+
+        if (hasLeap) {
+            Spacer(Modifier.height(10.dp))
+            GlassPopupButton(
+                if (leap) "✓ Tháng nhuận" else "Tháng nhuận",
+                { leap = !leap },
+                palette,
+                accent,
+                Modifier.fillMaxWidth(),
+                filled = leap
+            )
+        }
+
+        error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = Color(0xFFFF8A80), fontSize = 12.5.sp, textAlign = TextAlign.Center)
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            GlassPopupButton("Hủy", onCancel, palette, accent, Modifier.weight(1f), filled = false)
+            GlassPopupButton("Ok", { submit() }, palette, accent, Modifier.weight(1f))
+        }
+    }
+}
+
 internal fun LazyListScope.monthCalendarItems(
     state: McMonthState,
     palette: AdaptivePalette,
@@ -709,6 +861,26 @@ internal fun LazyListScope.monthCalendarItems(
             listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
         } else {
             listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7")
+        }
+
+        // ---------- Pop-up nhảy nhanh tới tháng / năm ----------
+        var showMonthJump by rememberSaveable { mutableStateOf(false) }
+        if (showMonthJump) {
+            // Vuốt Back / bấm ra ngoài / Hủy đều chỉ đóng pop-up
+            LiquidGlassDialog(palette = palette, onDismissRequest = { showMonthJump = false }) {
+                McMonthJumpContent(
+                    palette = palette,
+                    accent = accent,
+                    year = viewYear,
+                    month = viewMonth,
+                    onCancel = { showMonthJump = false },
+                    onConfirm = { y, m ->
+                        state.viewYear = y
+                        state.viewMonth = m
+                        showMonthJump = false
+                    }
+                )
+            }
         }
 
         // ---------- Thẻ lưới tháng ----------
@@ -791,7 +963,11 @@ internal fun LazyListScope.monthCalendarItems(
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = palette.textPrimary,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showMonthJump = true }
+                            .padding(horizontal = 12.dp)
                     )
                     Text(
                         lunarRangeLabel,

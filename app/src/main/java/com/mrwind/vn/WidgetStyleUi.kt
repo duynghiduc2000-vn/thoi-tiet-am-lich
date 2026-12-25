@@ -264,6 +264,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.EVENT -> "Nền"
     WidgetStyle.XMAS -> "Nền"
     WidgetStyle.XMAS2 -> "Nền"
+    WidgetStyle.TET2 -> "Nền"
     WidgetStyle.PINE -> "Nền"
     WidgetStyle.SNOWMAN -> "Nền"
     WidgetStyle.QR_CODE -> "Nền"
@@ -491,8 +492,7 @@ internal fun WidgetGlassLevelRow(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val thumbSize = 20.dp
-                val trackHeight = 6.dp
+                val thumbSize = 52.dp // bằng bề ngang nút viên số
 
                 // Vị trí chạm -> nấc gần nhất
                 fun levelAt(x: Float, widthPx: Float): Int {
@@ -506,7 +506,7 @@ internal fun WidgetGlassLevelRow(
                     contentAlignment = Alignment.CenterStart,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(28.dp)
+                        .height(40.dp)
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
                                 currentOnChange(levelAt(offset.x, size.width.toFloat()))
@@ -523,57 +523,13 @@ internal fun WidgetGlassLevelRow(
                             }
                         }
                 ) {
-                    val maxWidthPx = with(density) { maxWidth.toPx() }
-                    val thumbPx = with(density) { thumbSize.toPx() }
-                    val usableWidthPx = (maxWidthPx - thumbPx).coerceAtLeast(1f)
-                    val fraction = (clamped - WidgetGlass.LEVEL_MIN).toFloat() / maxLevel
-                    val thumbOffsetPx = (fraction * usableWidthPx).roundToInt()
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(trackHeight)
-                            .clip(CircleShape)
-                            .background(if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f))
+                    AuroraSliderBody(
+                        fraction = (clamped - WidgetGlass.LEVEL_MIN).toFloat() / maxLevel,
+                        accentColor = accent,
+                        isDark = palette.isDark,
+                        knobText = "${clamped - WidgetGlass.LEVEL_MIN + 1}/${maxLevel + 1}",
+                        steps = maxLevel + 1
                     )
-                    Box(
-                        modifier = Modifier
-                            .width(with(density) { (thumbOffsetPx + thumbPx / 2f).toDp() })
-                            .height(trackHeight)
-                            .clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.72f), accent)))
-                    )
-                    // Chấm nhỏ đánh dấu từng nấc (nấc đã qua thì chìm vào phần màu)
-                    for (i in 0..maxLevel) {
-                        val cx = ((i.toFloat() / maxLevel) * usableWidthPx + thumbPx / 2f).roundToInt()
-                        Box(
-                            modifier = Modifier
-                                .offset { IntOffset(cx - 2.dp.roundToPx(), 0) }
-                                .size(4.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (i <= clamped - WidgetGlass.LEVEL_MIN) Color.White.copy(alpha = 0.55f)
-                                    else (if (palette.isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.25f))
-                                )
-                        )
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .offset { IntOffset(thumbOffsetPx, 0) }
-                            .size(thumbSize)
-                            .shadow(elevation = 4.dp, shape = CircleShape)
-                            .clip(CircleShape)
-                            .background(accent)
-                            .border(2.2.dp, Color.White, CircleShape)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.90f))
-                        )
-                    }
                 }
             }
         }
@@ -586,7 +542,7 @@ internal fun WidgetGlassLevelRow(
  */
 internal fun WidgetStyle.textAlwaysAccent(): Boolean = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1,
-    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2 -> true
+    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2, WidgetStyle.TET2 -> true
     else -> false
 }
 
@@ -709,8 +665,8 @@ internal fun WidgetStyle.sizeLabel(): String = when (this) {
     WidgetStyle.EVENT2, WidgetStyle.CLOCK_2X2 -> "2x2"
     WidgetStyle.VIETNAM4 -> "4x4"
     WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1 -> "4x1"
-    WidgetStyle.CHIM_LAC, WidgetStyle.RONG_VIET, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD -> "4x2"
-    WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.SON_MAI, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE -> "4x3"
+    WidgetStyle.CHIM_LAC, WidgetStyle.RONG_VIET, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD, WidgetStyle.TET2, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET -> "4x2"
+    WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.SON_MAI, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE, WidgetStyle.TET, WidgetStyle.CHO_HOA -> "4x3"
 }
 
 /**
@@ -725,6 +681,7 @@ internal fun WidgetStyle.category(): String = when (this) {
     WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"
     WidgetStyle.EVENT, WidgetStyle.EVENT2, WidgetStyle.HPBD -> "Sự kiện"
     WidgetStyle.XMAS, WidgetStyle.XMAS2, WidgetStyle.PINE, WidgetStyle.SNOWMAN -> "Giáng sinh"
+    WidgetStyle.TET, WidgetStyle.TET2, WidgetStyle.CHO_HOA, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET -> "Tết"
     WidgetStyle.QUOTE_4X1, WidgetStyle.QR_CODE -> "Khác"
 }
 
@@ -734,7 +691,7 @@ internal fun WidgetStyle.category(): String = when (this) {
  */
 internal object WidgetStyleFilter {
     const val ALL = "Tất cả"
-    private val CATEGORY_ORDER = listOf("Việt Nam", "Đồng hồ", "Lịch", "Thời tiết", "Phong cảnh", "Tổng hợp", "Sự kiện", "Giáng sinh", "Khác")
+    private val CATEGORY_ORDER = listOf("Việt Nam", "Đồng hồ", "Lịch", "Thời tiết", "Phong cảnh", "Tổng hợp", "Sự kiện", "Giáng sinh", "Tết", "Khác")
 
     var size by mutableStateOf(ALL)
     var category by mutableStateOf(ALL)
