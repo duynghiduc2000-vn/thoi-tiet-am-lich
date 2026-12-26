@@ -5,7 +5,7 @@ import android.widget.RemoteViews
 import java.util.Calendar
 
 // =====================================================================================
-// Kiểu "Pháo hoa" (4x2): nền tự vẽ đổi theo giờ, thời tiết và tỉnh (cảnh theo 63 tỉnh cũ, tên theo 34 tỉnh mới).
+// Kiểu "Pháo hoa" (4x2): nền tự vẽ đổi theo giờ, thời tiết và tỉnh (cảnh theo 63 tỉnh cũ, phân theo 34 tỉnh mới).
 // Pháo hoa chỉ hiện ban đêm. Cập nhật 30 phút; đồng hồ là TextClock nên luôn đúng phút.
 // =====================================================================================
 object PhaoHoaRenderer : StyleRenderer {
@@ -35,15 +35,8 @@ object PhaoHoaRenderer : StyleRenderer {
             )
         )
 
-        // "Phường X, Lâm Đồng"; tên phường trùng tên tỉnh (hoặc không có) thì chỉ ghi tỉnh
-        val place = d.location.substringBefore(",").trim()
-        val where = when {
-            province == null -> place
-            place.isEmpty() || place == "Chưa có vị trí" || place.endsWith(province.newName) ||
-                place.endsWith(province.name) || place == "TP. HCM" -> province.newName
-            else -> "$place, ${province.newName}"
-        }
-        views.setTextViewText(R.id.w_ph_weather, "$where · ${d.temp} · ${d.desc}")
+        // Chỉ ghi tên phường / xã như các widget Tết khác; tỉnh chỉ dùng để chọn cảnh
+        views.setTextViewText(R.id.w_ph_weather, "${d.location.substringBefore(",")} · ${d.temp} · ${d.desc}")
         views.setTextViewText(
             R.id.w_ph_date,
             "${d.weekdayFull}, ${today.get(Calendar.DAY_OF_MONTH)}/${today.get(Calendar.MONTH) + 1}"
@@ -54,9 +47,9 @@ object PhaoHoaRenderer : StyleRenderer {
         // Trời sáng (sáng, trưa) dùng chữ đậm màu; hoàng hôn, tối dùng chữ sáng
         val bright = period <= 1
         val ink = if (bright) 0xFF0F2244.toInt() else 0xFFFFFFFF.toInt()
-        val accent = if (bright) 0xFF7A1210.toInt() else 0xFFFFD04A.toInt()
         for (id in intArrayOf(R.id.w_clock, R.id.w_ph_weather, R.id.w_ph_date, R.id.w_ph_lunar)) views.setTextColor(id, ink)
-        views.setTextColor(R.id.w_ph_countdown, accent)
+        // Đếm ngược nằm trên chip kính tối nên luôn là chữ vàng
+        views.setTextColor(R.id.w_ph_countdown, 0xFFFFD04A.toInt())
     }
 
     // Cùng logic đếm ngược với các widget Tết: trong Tết ghi Mùng; còn tối đa 60 ngày thì đếm tới Tết;

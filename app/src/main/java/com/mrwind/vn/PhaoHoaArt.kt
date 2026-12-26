@@ -45,6 +45,7 @@ internal object PhaoHoaArt {
     private var far = 0       // núi xa
     private var light = 0     // ô cửa (sáng đèn khi tối)
     private var water = 0
+    private var dark = false   // đang vẽ cảnh đêm
 
     @Synchronized
     fun render(s: Scene): Bitmap {
@@ -53,6 +54,7 @@ internal object PhaoHoaArt {
         cv.scale(2f, 2f)
         cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 24f, 24f, Path.Direction.CW) })
         val p = s.period.coerceIn(0, 3)
+        dark = p == 3
         land = intArrayOf(0xFF4A3F68.toInt(), 0xFF2F5D62.toInt(), 0xFF2A1236.toInt(), 0xFF07051A.toInt())[p]
         far = intArrayOf(0xFF8D86B4.toInt(), 0xFF86B7B0.toInt(), 0xFF6B3A66.toInt(), 0xFF3D3478.toInt())[p]
         light = if (p >= 2) 0xFFFFD98A.toInt() else 0xFFF4E9CF.toInt()
@@ -274,13 +276,100 @@ internal object PhaoHoaArt {
         }
     }
 
+    /** Cây dừa: thân cong thuôn dần có đốt, tàu lá xẻ rủ xuống, chùm trái dưới ngọn. */
     private fun coconut(x: Float, base: Float, h: Float, lean: Float) {
         val tx = x + lean; val ty = base - h
-        curve(land, 4f, x, base, x, base - h * .6f, tx, ty)
-        for ((dx, dy) in listOf(-24f to 6f, -18f to -9f, 0f to -15f, 19f to -8f, 24f to 7f)) {
-            curve(GREEN, 4.5f, tx, ty, tx + dx * .6f, ty + dy - 6, tx + dx, ty + dy)
+        val cx = x - lean * .25f; val cy = base - h * .55f   // điểm uốn của thân
+        fun bx(t: Float) = (1 - t) * (1 - t) * x + 2 * (1 - t) * t * cx + t * t * tx
+        fun by(t: Float) = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * cy + t * t * ty
+        val trunk = shade(0xFF8A6239.toInt(), dark)
+        val ring = shade(0xFF5C3F24.toInt(), dark)
+        val wide = (h * .085f).coerceIn(3.4f, 6f)
+        val n = (h / 4.5f).toInt().coerceAtLeast(8)
+        for (i in 0 until n) {
+            val t = i / n.toFloat()
+            val w = wide * (1f - t * .45f)
+            stroke(bx(t), by(t), bx((i + 1f) / n), by((i + 1f) / n), w, trunk)
+            stroke(bx(t) - w * .45f, by(t), bx(t) + w * .45f, by(t) - .6f, .8f, ring)
         }
-        dot(tx - 3, ty + 4, 3f, 0xFF8A5A2B.toInt()); dot(tx + 4, ty + 4, 3f, 0xFF8A5A2B.toInt())
+        val len = (h * .46f).coerceIn(17f, 32f)
+        val deep = shade(0xFF2E7D45.toInt(), dark)
+        val fresh = shade(0xFF57A94B.toInt(), dark)
+        // Lá sau đậm, lá trước sáng: (độ vươn ngang, độ cao đầu lá) theo tỉ lệ chiều dài lá
+        frond(tx, ty, -len * .55f, -len * .62f, deep)
+        frond(tx, ty, len * .5f, -len * .66f, deep)
+        frond(tx, ty, -len, len * .34f, deep)
+        frond(tx, ty, len, len * .38f, deep)
+        frond(tx, ty, -len * .98f, -len * .2f, fresh)
+        frond(tx, ty, len * .98f, -len * .16f, fresh)
+        frond(tx, ty, len * .06f, -len * .82f, fresh)
+        val nut = shade(0xFF9C7A2E.toInt(), dark)
+        val nutLight = shade(0xFFC9A94A.toInt(), dark)
+        for ((dx, dy) in listOf(-3.4f to 3.4f, 3.4f to 3.6f, 0f to 6f)) {
+            dot(tx + dx, ty + dy, 3.1f, nut)
+            dot(tx + dx - .9f, ty + dy - .9f, 1.1f, nutLight)
+        }
+    }
+
+    /** Một tàu lá dừa: sống lá cong, hai hàng lá con xuôi về phía đầu lá và rủ xuống. */
+    private fun frond(x: Float, y: Float, dx: Float, dy: Float, c: Int) {
+        val qx = x + dx * .52f
+        val qy = y + minOf(dy, 0f) - kotlin.math.abs(dx) * .34f - 3f
+        val ex = x + dx; val ey = y + dy
+        val len = kotlin.math.hypot(dx, dy)
+        var t = .14f
+        while (t < .97f) {
+            val u = 1 - t
+            val px = u * u * x + 2 * u * t * qx + t * t * ex
+            val py = u * u * y + 2 * u * t * qy + t * t * ey
+            var gx = u * (qx - x) + t * (ex - qx)
+            var gy = u * (qy - y) + t * (ey - qy)
+            val g = kotlin.math.hypot(gx, gy).coerceAtLeast(.01f)
+            gx /= g; gy /= g
+            val leaf = len * .3f * (1f - t * .55f)
+            for (side in intArrayOf(-1, 1)) {
+                val lx = px + (gx * .7f - gy * side * .6f) * leaf
+                val ly = py + (gy * .7f + gx * side * .6f) * leaf + leaf * .38f
+                stroke(px, py, lx, ly, 1.7f * (1f - t * .4f), c)
+            }
+            t += .075f
+        }
+        curve(c, 1.6f, x, y, qx, qy, ex, ey)
+    }
+
+    /** Bụi tre: nhiều thân có đốt, ngọn cong, lá nhọn mọc thành chùm. */
+    private fun bamboo(x: Float, base: Float) {
+        val stem = shade(0xFF8DA63A.toInt(), dark)
+        val node = shade(0xFF54661F.toInt(), dark)
+        // (lệch gốc, chiều cao, độ ngả ngọn)
+        for ((off, h, bend) in listOf(Triple(-9f, 66f, -20f), Triple(-3f, 86f, -10f), Triple(3f, 76f, 16f), Triple(9f, 92f, 24f), Triple(13f, 54f, 22f))) {
+            val sx = x + off
+            val qx = sx; val qy = base - h * .8f
+            val ex = sx + bend; val ey = base - h
+            fun px(t: Float) = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * qx + t * t * ex
+            fun py(t: Float) = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * qy + t * t * ey
+            for (i in 0 until 10) {
+                val t = i / 10f
+                stroke(px(t), py(t), px(t + .1f), py(t + .1f), 2.8f * (1f - t * .55f), stem)
+                if (i in 1..7) stroke(px(t) - 1.8f, py(t), px(t) + 1.8f, py(t), 1f, node)
+            }
+            for (t in floatArrayOf(.55f, .72f, .86f, 1f)) {
+                val side = if (bend < 0) -1f else 1f
+                leafCluster(px(t), py(t), if (t > .8f) side else -side)
+            }
+        }
+    }
+
+    private fun leafCluster(x: Float, y: Float, side: Float) {
+        val colors = intArrayOf(0xFF4E9A45.toInt(), 0xFF78B84E.toInt(), 0xFF3C8040.toInt())
+        for ((i, v) in listOf(13f to 1f, 11f to 7f, 6f to 11f).withIndex()) {
+            val ex = x + v.first * side; val ey = y + v.second
+            val mx = (x + ex) / 2; val my = (y + ey) / 2
+            val p = Path().apply {
+                moveTo(x, y); quadTo(mx + 1.5f * side, my - 3.2f, ex, ey); quadTo(mx - 1.5f * side, my + 1.6f, x, y); close()
+            }
+            fill.color = shade(colors[i], dark); cv.drawPath(p, fill)
+        }
     }
 
     /** Cây tán tròn có chấm hoa / quả. */
@@ -527,7 +616,7 @@ internal object PhaoHoaArt {
             "NA" -> { // Làng Sen: nhà tranh, tre, đầm sen
                 house(268f, 66f, 26f, 0xFFB08A4E.toInt(), 148f)
                 box(248f, 134f, 8f, 10f, light); box(282f, 134f, 8f, 10f, light)
-                for (x in floatArrayOf(196f, 205f, 213f)) { curve(GREEN, 3f, x, 150f, x - 4, 110f, x + 6, 84f); oval(x + 9, 86f, 9f, 3f, LEAF) }
+                bamboo(207f, 150f)
                 lake(148f)
                 for ((x, k) in listOf(228f to 1f, 306f to 1.1f, 342f to .8f)) lotus(x, 160f, k)
             }
