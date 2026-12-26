@@ -2,6 +2,8 @@ package com.mrwind.vn
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -183,7 +185,6 @@ object BackupHelper {
 
         val root = JSONObject()
         root.put("app", APP_ID)
-        root.put("unlockCode", AppLock.savedCode(context))
         root.put("format", FORMAT_VERSION)
         root.put("exportedAt", System.currentTimeMillis())
         try {
@@ -840,8 +841,9 @@ object BackupHelper {
 
 /**
  * Sao lưu thẳng vào thư mục cố định trên máy, không hiện hộp thoại chọn nơi lưu:
- *  - Dữ liệu chung  -> Download/backup_weather
- *  - Nhật kí        -> Download/diary
+ *  - Dữ liệu chung  -> Download/mrwind-app/main
+ *  - Nhật kí        -> Download/mrwind-app/diary
+ *  - Mã mở khóa     -> Download/mrwind-app/unlock-code
  * Mỗi thư mục chỉ giữ 1 file mới nhất: sao lưu xong thành công thì bản cũ bị xóa.
  * Nếu người dùng tích chọn "Tự động sao lưu", [WeatherSyncWorker] (chạy nền mỗi giờ) sẽ gọi [runIfDue]
  * và sao lưu khi đã đủ [INTERVAL_DAYS] ngày. Dùng SharedPreferences riêng nên không lẫn vào file sao lưu.
@@ -854,10 +856,40 @@ object AutoBackupHelper {
         val folder: String,
         val filePrefix: String,
         val keyEnabled: String,
-        val keyLast: String
+        val keyLast: String,
+        /** Thư mục của bản cũ (trước khi gom vào mrwind-app), dọn sau khi lưu được bản mới. */
+        val oldFolder: String? = null
     ) {
-        MAIN("backup_weather", "ThoiTietAmLich_SaoLuu_", "enabled", "last_success"),
-        DIARY("diary", "ThoiTietAmLich_NhatKi_", "diary_enabled", "diary_last_success")
+        MAIN("mrwind-app/main", "ThoiTietAmLich_SaoLuu_", "enabled", "last_success", "backup_weather"),
+        DIARY("mrwind-app/diary", "ThoiTietAmLich_NhatKi_", "diary_enabled", "diary_last_success", "diary"),
+        UNLOCK("mrwind-app/unlock-code", "ThoiTietAmLich_MaMoKhoa_", "unlock_enabled", "unlock_last_success")
+    }
+
+    private val unlockMutex = Mutex()
+
+    /**
+     * Lưu mã mở khóa khi vừa nhập mã hoặc vừa lên phiên bản mới.
+     * Trả về true nếu lần gọi này có ghi file.
+     */
+    suspend fun saveUnlockCodeIfNeeded(context: Context): Boolean = unlockMutex.withLock {
+        val code = AppLock.savedCode(context)
+        if (code.isBlank()) return@withLock false
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        @Suppress("DEPRECATION")
+        val stamp = "${info.versionCode}:$code"
+        // noBackupFilesDir không bị Android khôi phục lại khi cài lại app
+        val marker = java.io.File(context.noBackupFilesDir, "unlock_code_saved")
+        if (marker.exists() && marker.readText() == stamp) return@withLock false
+        val ok = runNow(context, Kind.UNLOCK)
+        if (ok) marker.writeText(stamp)
+        ok
+    }
+
+    private fun writeUnlockCode(context: Context, uri: android.net.Uri): Boolean {
+        val json = JSONObject().put("unlockCode", AppLock.savedCode(context)).toString()
+        val out = context.contentResolver.openOutputStream(uri, "wt") ?: return false
+        out.use { it.write(json.toByteArray()) }
+        return true
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
@@ -915,6 +947,7 @@ object AutoBackupHelper {
         when (kind) {
             Kind.MAIN -> BackupHelper.exportToUri(context, uri)
             Kind.DIARY -> DiaryStore.exportAllToUri(context, uri)
+            Kind.UNLOCK -> writeUnlockCode(context, uri)
         }
 
     @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
@@ -972,7 +1005,22 @@ object AutoBackupHelper {
             }
         } catch (_: Exception) {
         }
+        kind.oldFolder?.let { deleteOld(context, kind, it) }
         return true
+    }
+
+    /** Xóa bản sao lưu ở thư mục cũ (chỉ xóa được file do chính app tạo). */
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
+    private fun deleteOld(context: Context, kind: Kind, folder: String) {
+        try {
+            context.contentResolver.delete(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                "${android.provider.MediaStore.Downloads.RELATIVE_PATH} = ? AND " +
+                    "${android.provider.MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
+                arrayOf(android.os.Environment.DIRECTORY_DOWNLOADS + "/" + folder + "/", "${kind.filePrefix}%")
+            )
+        } catch (_: Exception) {
+        }
     }
 
     /** Android 9 trở xuống: ghi thẳng vào Download/<thư mục>, cần quyền ghi bộ nhớ đã được cấp. */
@@ -994,6 +1042,12 @@ object AutoBackupHelper {
             return false
         }
         dir.listFiles { f -> f.name.startsWith(kind.filePrefix) && f.name != name }?.forEach { it.delete() }
+        kind.oldFolder?.let { old ->
+            java.io.File(
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                old
+            ).listFiles { f -> f.name.startsWith(kind.filePrefix) }?.forEach { it.delete() }
+        }
         return true
     }
 }

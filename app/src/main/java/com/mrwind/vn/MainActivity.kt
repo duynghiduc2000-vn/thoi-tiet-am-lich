@@ -17198,6 +17198,11 @@ fun ThoiTietAmLichApp() {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
+                                Text(
+                                    "Mã mở khóa đã tự động sao lưu vào Download/${AutoBackupHelper.Kind.UNLOCK.folder}. Vui lòng giữ file cẩn thận.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary
+                                )
                             }
                         }
                         }

@@ -9,9 +9,16 @@ import android.content.Context
 import android.content.Intent
 import android.media.MediaDrm
 import android.net.Uri
+import android.os.SystemClock
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import android.provider.Settings
 import android.util.Base64
 import android.widget.RemoteViews
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -57,7 +64,38 @@ object AppLock {
     private const val KEY = "code"
     private const val ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
-    @Volatile private var unlocked = false
+    @Volatile private var until = 0L
+
+    // Giờ mạng trừ đi thời gian máy đã chạy; null khi chưa lấy được giờ mạng
+    @Volatile private var netBase: Long? = null
+
+    // Có giờ mạng thì dùng giờ mạng, không thì lấy mốc lớn nhất từng thấy để chặn chỉnh lùi giờ
+    private fun now(context: Context): Long {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val seen = prefs.getLong("seen", 0L)
+        val time = netBase?.let { it + SystemClock.elapsedRealtime() }
+            ?: maxOf(System.currentTimeMillis(), seen)
+        if (kotlin.math.abs(time - seen) > 60_000) prefs.edit().putLong("seen", time).apply()
+        return time
+    }
+
+    /** Gọi ở luồng nền. */
+    fun syncTime() {
+        if (netBase != null) return
+        try {
+            val http = URL("https://www.google.com").openConnection() as HttpURLConnection
+            http.requestMethod = "HEAD"
+            http.connectTimeout = 8_000
+            http.readTimeout = 8_000
+            http.useCaches = false
+            http.connect()
+            if (http.date > 0) netBase = http.date - SystemClock.elapsedRealtime()
+            http.disconnect()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun isLimited(context: Context) = '.' in savedCode(context)
 
     @Volatile private var cachedId: String? = null
 
@@ -85,31 +123,37 @@ object AppLock {
 
     fun displayId(context: Context) = machineId(context).chunked(4).joinToString("-")
 
-    private fun verify(context: Context, code: String): Boolean = try {
+    // Trả về thời điểm hết hạn (ms) của mã; 0 nếu mã sai
+    private fun expiryOf(context: Context, code: String): Long = try {
+        val clean = code.filterNot { it.isWhitespace() }
+        val expiry = if ('.' in clean) clean.substringBefore('.').toLong() else null
+        val message = if (expiry == null) "TTAL1:${machineId(context)}" else "TTAL2:${machineId(context)}:$expiry"
         val key = KeyFactory.getInstance("EC")
             .generatePublic(X509EncodedKeySpec(Base64.decode(PUBLIC_KEY, Base64.DEFAULT)))
         Signature.getInstance("SHA256withECDSA").run {
             initVerify(key)
-            update("TTAL1:${machineId(context)}".toByteArray())
-            verify(Base64.decode(code.filterNot { it.isWhitespace() }, Base64.DEFAULT))
+            update(message.toByteArray())
+            if (!verify(Base64.decode(clean.substringAfter('.'), Base64.DEFAULT))) 0L
+            else expiry?.times(1000) ?: Long.MAX_VALUE
         }
     } catch (_: Exception) {
-        false
+        0L
     }
 
     fun savedCode(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "").orEmpty()
 
     fun isUnlocked(context: Context): Boolean {
-        if (!unlocked) unlocked = verify(context, savedCode(context))
-        return unlocked
+        if (until == 0L) until = expiryOf(context, savedCode(context))
+        return until == Long.MAX_VALUE || now(context) < until
     }
 
     fun unlock(context: Context, code: String): Boolean {
-        if (!verify(context, code)) return false
+        val expiry = expiryOf(context, code)
+        if (expiry == 0L || (expiry != Long.MAX_VALUE && now(context) >= expiry)) return false
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, code.filterNot { it.isWhitespace() }).apply()
-        unlocked = true
+        until = expiry
         return true
     }
 
@@ -148,16 +192,46 @@ fun AppWidgetManager.gatedPartial(ids: IntArray, views: RemoteViews) {
     if (AppLock.isUnlocked(AppLock.app)) partiallyUpdateAppWidget(ids, views)
 }
 
+// Tự lưu mã mở khóa. Android 9 trở xuống cần xin quyền ghi bộ nhớ trước.
+@Composable
+private fun SaveUnlockCode() {
+    val context = LocalContext.current
+    var canWrite by remember { mutableStateOf(AutoBackupHelper.canWriteSilently(context)) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { canWrite = it }
+    LaunchedEffect(canWrite) {
+        if (!canWrite) {
+            permission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else if (AutoBackupHelper.saveUnlockCodeIfNeeded(context)) {
+            Toast.makeText(context, "Đã tự động sao lưu mã mở khóa", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
 @Composable
 fun LockGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(AppLock.isUnlocked(context)) }
+    // Mã có hạn: lấy giờ mạng rồi kiểm tra mỗi phút
+    LaunchedEffect(open) {
+        while (AppLock.isLimited(context)) {
+            withContext(Dispatchers.IO) { AppLock.syncTime() }
+            val valid = AppLock.isUnlocked(context)
+            if (valid != open) {
+                open = valid
+                WidgetHub.updateAllWidgets(context)
+            }
+            delay(60_000)
+        }
+    }
     if (open) {
+        SaveUnlockCode()
         content()
         return
     }
     var code by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf("") }
+    var error by remember {
+        mutableStateOf(if (AppLock.isLimited(context)) "Mã đã hết hạn. Hãy liên hệ tác giả để nhận mã mới." else "")
+    }
     fun tryUnlock(value: String, failMessage: String) {
         if (AppLock.unlock(context, value)) {
             WidgetHub.updateAllWidgets(context)
@@ -229,11 +303,11 @@ fun LockGate(content: @Composable () -> Unit) {
                         ) { Text("Sao chép") }
                     }
                     Text(
-                        "Gửi mã này cho tác giả để nhận mã mở khóa. Chỉ cần nhập một lần.",
+                        "Gửi mã này cho tác giả để nhận mã mở khóa. Mã có thời hạn sẽ cần nhập mã mới khi hết hạn.",
                         fontSize = 13.sp, color = soft
                     )
                     Text(
-                        "Nếu sau khi khôi phục cài đặt gốc mà không thể mở khóa app bằng file sao lưu, " +
+                        "Nếu sau khi khôi phục cài đặt gốc mà không thể mở khóa app bằng file mã mở khóa, " +
                             "hãy liên hệ tác giả để nhận mã mới.",
                         fontSize = 11.sp, lineHeight = 16.sp, color = soft
                     )
@@ -244,14 +318,14 @@ fun LockGate(content: @Composable () -> Unit) {
                     )
                     if (error.isNotEmpty()) Text(error, color = Color(0xFFFF8A80), fontSize = 13.sp)
                     Button(
-                        onClick = { tryUnlock(code, "Mã không đúng với máy này.") },
+                        onClick = { tryUnlock(code, "Mã không đúng với máy này hoặc đã hết hạn.") },
                         modifier = Modifier.fillMaxWidth().height(56.dp), shape = field
                     ) { Text("Mở khóa", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                 }
                 Spacer(Modifier.height(24.dp))
                 TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
                     Text(
-                        "Khôi phục từ file sao lưu",
+                        "Chọn file mã trong Download/mrwind-app/unlock-code",
                         color = Color(0xFFF7F4EC), textDecoration = TextDecoration.Underline
                     )
                 }
