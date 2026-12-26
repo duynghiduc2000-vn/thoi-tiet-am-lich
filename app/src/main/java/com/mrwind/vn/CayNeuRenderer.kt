@@ -64,7 +64,10 @@ object CayNeuRenderer : StyleRenderer {
         }
     }
 
-    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
+    override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) = bindScene(context, views, d, glass = false)
+
+    /** Dùng chung cho "Cây nêu" và "Cây nêu 2" (nền kính). */
+    fun bindScene(context: Context, views: RemoteViews, d: WidgetSnapshot, glass: Boolean) {
         val today = trueCalendar(AppTz.local())
         val day = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, TEST_DAY_OFFSET) }
         val now = Calendar.getInstance() // theo giờ máy, khớp TextClock
@@ -123,7 +126,8 @@ object CayNeuRenderer : StyleRenderer {
             period = sky.period,
             lampsOn = sky.lampsOn,
             sunProgress = (minute - rise).toFloat() / (set - rise).coerceAtLeast(1),
-            seed = day.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30
+            seed = day.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30,
+            glass = glass
         )
         views.setImageViewBitmap(R.id.w_cn_scene, CayNeuArt.render(scene))
 
@@ -139,14 +143,13 @@ object CayNeuRenderer : StyleRenderer {
         views.setTextViewText(R.id.w_cn_box_unit, box.unit)
         views.setTextViewText(R.id.w_cn_quote, quoteOf(day))
 
-        // Khóa cứng màu như mẫu
+        // Chip đếm ngược luôn giữ màu cố định; chữ còn lại: bản tranh khóa cứng, bản kính theo màu chủ đề
         val cream = 0xFFFFF3DC.toInt()
         val gold = 0xFFFFD76A.toInt()
-        for (id in intArrayOf(R.id.w_clock, R.id.w_cn_date, R.id.w_cn_box_title, R.id.w_cn_quote)) {
-            views.setTextColor(id, cream)
-        }
-        for (id in intArrayOf(R.id.w_cn_weather, R.id.w_cn_lunar, R.id.w_cn_box_value, R.id.w_cn_box_unit)) {
-            views.setTextColor(id, gold)
-        }
+        val accent = if (glass) AppPrefs.getWidgetAccentColor(context) else null
+        for (id in intArrayOf(R.id.w_clock, R.id.w_cn_date, R.id.w_cn_quote)) views.setTextColor(id, accent ?: cream)
+        for (id in intArrayOf(R.id.w_cn_weather, R.id.w_cn_lunar)) views.setTextColor(id, accent ?: gold)
+        views.setTextColor(R.id.w_cn_box_title, cream)
+        for (id in intArrayOf(R.id.w_cn_box_value, R.id.w_cn_box_unit)) views.setTextColor(id, gold)
     }
 }

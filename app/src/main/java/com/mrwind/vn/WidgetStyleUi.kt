@@ -265,6 +265,7 @@ internal fun WidgetStyle.backgroundOptionLabel(): String? = when (this) {
     WidgetStyle.XMAS -> "Nền"
     WidgetStyle.XMAS2 -> "Nền"
     WidgetStyle.TET2 -> "Nền"
+    WidgetStyle.CAY_NEU2 -> "Nền"
     WidgetStyle.PINE -> "Nền"
     WidgetStyle.SNOWMAN -> "Nền"
     WidgetStyle.QR_CODE -> "Nền"
@@ -542,7 +543,7 @@ internal fun WidgetGlassLevelRow(
  */
 internal fun WidgetStyle.textAlwaysAccent(): Boolean = when (this) {
     WidgetStyle.CLOCK_2X1, WidgetStyle.LOCATION_2X1, WidgetStyle.DATE_2X1,
-    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2, WidgetStyle.TET2 -> true
+    WidgetStyle.CLOCK_1X2, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2, WidgetStyle.TET2, WidgetStyle.CAY_NEU2 -> true
     else -> false
 }
 
@@ -666,7 +667,7 @@ internal fun WidgetStyle.sizeLabel(): String = when (this) {
     WidgetStyle.VIETNAM4 -> "4x4"
     WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1 -> "4x1"
     WidgetStyle.CHIM_LAC, WidgetStyle.RONG_VIET, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD, WidgetStyle.TET2, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET -> "4x2"
-    WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.SON_MAI, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE, WidgetStyle.TET, WidgetStyle.CHO_HOA, WidgetStyle.CAY_NEU -> "4x3"
+    WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.SON_MAI, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE, WidgetStyle.TET, WidgetStyle.CHO_HOA, WidgetStyle.CAY_NEU, WidgetStyle.CAY_NEU2 -> "4x3"
 }
 
 /**
@@ -681,7 +682,7 @@ internal fun WidgetStyle.category(): String = when (this) {
     WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"
     WidgetStyle.EVENT, WidgetStyle.EVENT2, WidgetStyle.HPBD -> "Sự kiện"
     WidgetStyle.XMAS, WidgetStyle.XMAS2, WidgetStyle.PINE, WidgetStyle.SNOWMAN -> "Giáng sinh"
-    WidgetStyle.TET, WidgetStyle.TET2, WidgetStyle.CHO_HOA, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET, WidgetStyle.CAY_NEU -> "Tết"
+    WidgetStyle.TET, WidgetStyle.TET2, WidgetStyle.CHO_HOA, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET, WidgetStyle.CAY_NEU, WidgetStyle.CAY_NEU2 -> "Tết"
     WidgetStyle.QUOTE_4X1, WidgetStyle.QR_CODE -> "Khác"
 }
 

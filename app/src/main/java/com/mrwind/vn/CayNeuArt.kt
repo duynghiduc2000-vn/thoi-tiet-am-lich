@@ -26,7 +26,8 @@ internal object CayNeuArt {
         val period: Int,           // theo SkyTime: 0 sáng, 1 trưa, 2 hoàng hôn, 3 tối
         val lampsOn: Boolean,
         val sunProgress: Float,    // 0 = vừa mọc, 1 = lặn
-        val seed: Int
+        val seed: Int,
+        val glass: Boolean = false // nền kính: không vẽ trời, đồi, nhà, mưa
     )
 
     const val FLOWERS = 16
@@ -47,13 +48,13 @@ internal object CayNeuArt {
         val cv = Canvas(bmp)
         cv.scale(2f, 2f)
         cv.clipPath(Path().apply { addRoundRect(0f, 0f, 340f, 260f, 26f, 26f, Path.Direction.CW) })
-        sky(cv, s)
+        if (!s.glass) sky(cv, s)
         if (s.fireworks) fireworks(cv, s.seed)
-        land(cv, s)
+        if (!s.glass) land(cv, s)
         branch(cv, s)
         if (s.pole == Pole.GROUND) stalks(cv) else pole(cv, s)
         if (s.lion) lionDance(cv, s.seed)
-        weather(cv, s.wx)
+        if (!s.glass) weather(cv, s.wx)
         return bmp
     }
 
