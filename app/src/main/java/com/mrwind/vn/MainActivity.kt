@@ -11982,6 +11982,7 @@ fun ThoiTietAmLichApp() {
         mutableStateOf(WeatherAlertHelper.getAlertsForToday(context))
     }
     var showWeatherAlertPopup by remember { mutableStateOf(false) }
+    var showWeatherDetail by remember { mutableStateOf(false) }
 
     var showShareCardPopup by remember { mutableStateOf(false) }
     var shareCardSpec by remember { mutableStateOf<ShareCardSpec?>(null) }
@@ -13748,7 +13749,7 @@ fun ThoiTietAmLichApp() {
                         weatherCode = weather.weatherCode,
                         accentColor = accentCompose,
                         isDark = palette.isDark,
-                        isActive = canAnimateVisuals,
+                        isActive = canAnimateVisuals && !showWeatherDetail,
                         isScrolling = fxScrollPaused,
                         fullScreen = true,
                         hd = topWeatherFxHd,
@@ -14276,7 +14277,8 @@ fun ThoiTietAmLichApp() {
                                             syncing = isSyncing,
                                             accentColor = accentCompose,
                                             palette = palette,
-                                            onRefresh = { triggerManualWeatherSync() }
+                                            onRefresh = { triggerManualWeatherSync() },
+                                            onOpenDetail = { showWeatherDetail = true }
                                         )
                                 }
                             }
@@ -19916,6 +19918,29 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
+                if (showWeatherDetail) {
+                    WeatherDetailScreen(
+                        weather = weather,
+                        hereName = AppPrefs.getLocationDetail(context, weather.locationName),
+                        palette = palette,
+                        accentColor = accentCompose,
+                        background = { code ->
+                            AppBackgroundLayer(appBackground, palette.isDark)
+                            TopWeatherCanvasEffect(
+                                weatherCode = code,
+                                accentColor = accentCompose,
+                                isDark = palette.isDark,
+                                isActive = canAnimateVisuals,
+                                fullScreen = true,
+                                hd = topWeatherFxHd,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        },
+                        onRefreshHere = { triggerManualWeatherSync() },
+                        onDismiss = { showWeatherDetail = false }
+                    )
+                }
+
                 AnimatedPopupOverlay(
                     visible = showWeatherAlertPopup && activeWeatherAlerts.isNotEmpty(),
                     onDismiss = { showWeatherAlertPopup = false },
@@ -23949,7 +23974,8 @@ private fun CompactWeatherHero(
     syncing: Boolean,
     accentColor: Color,
     palette: AdaptivePalette,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onOpenDetail: () -> Unit
 ) {
     val shape = RoundedCornerShape(30.dp)
     val ctx = LocalContext.current
@@ -24009,6 +24035,7 @@ private fun CompactWeatherHero(
             .clip(shape)
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
             // Địa chỉ chi tiết (thôn, xã/phường...) nếu có, không thì tên ngắn; dài quá thì chữ tự chạy ngang
             Text(
                 "📍 ${AppPrefs.getLocationDetail(ctx, weather.locationName)}",
@@ -24019,7 +24046,7 @@ private fun CompactWeatherHero(
                 softWrap = false,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .clipToBounds()
                     .basicMarquee(
                         iterations = Int.MAX_VALUE,
@@ -24027,6 +24054,18 @@ private fun CompactWeatherHero(
                         velocity = 28.dp
                     )
             )
+            // Nút ⓘ mở trang thời tiết chi tiết
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(28.dp)
+                    .glassSurface(palette, accentColor, 14.dp)
+                    .clickable(onClickLabel = "Xem thời tiết chi tiết") { onOpenDetail() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("i", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accentColor))
+            }
+            }
             Spacer(modifier = Modifier.height(0.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {

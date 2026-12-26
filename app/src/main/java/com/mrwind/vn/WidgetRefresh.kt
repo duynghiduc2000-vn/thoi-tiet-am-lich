@@ -40,6 +40,8 @@ object WidgetRefresh {
         WidgetStyle.CHO_HOA,
         WidgetStyle.SUM_VAY,
         WidgetStyle.TRANG_TET,
+        WidgetStyle.CAY_NEU,
+        WidgetStyle.CAY_NEU2,
         WidgetStyle.NEON,
         WidgetStyle.SUN_1X2
     )

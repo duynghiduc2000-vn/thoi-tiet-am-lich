@@ -590,6 +590,38 @@
                 android:resource="@xml/widget_trang_tet_info" />
         </receiver>
 
+        <!-- Widget kiểu "Cây nêu" (4x3) -->
+        <receiver
+            android:name=".CayNeuWidget"
+            android:label="Cây nêu"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cay_neu_info" />
+        </receiver>
+
+        <!-- Widget kiểu "Cây nêu 2" (4x3) -->
+        <receiver
+            android:name=".CayNeu2Widget"
+            android:label="Cây nêu 2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cay_neu2_info" />
+        </receiver>
+
         <!-- Widget kiểu "Rừng thông" -->
         <receiver
             android:name=".PineWidget"
