@@ -183,4 +183,8 @@
     <item name="widget_tet2_g1" type="layout">@layout/widget_tet2</item>
     <item name="widget_tet2_g3" type="layout">@layout/widget_tet2</item>
     <item name="widget_tet2_g4" type="layout">@layout/widget_tet2</item>
+    <item name="widget_cay_neu2_g0" type="layout">@layout/widget_cay_neu2</item>
+    <item name="widget_cay_neu2_g1" type="layout">@layout/widget_cay_neu2</item>
+    <item name="widget_cay_neu2_g3" type="layout">@layout/widget_cay_neu2</item>
+    <item name="widget_cay_neu2_g4" type="layout">@layout/widget_cay_neu2</item>
 </resources>
