@@ -14,7 +14,7 @@ import android.graphics.Typeface
 object QrCodeGen {
 
     /** Liên kết tải app được mã hoá trong QR. */
-    const val DOWNLOAD_URL = "https://github.com/duynghiduc2000-vn/thoi-tiet-updates/releases"
+    const val DOWNLOAD_URL = "https://duynghiduc2000-vn.github.io/mrwind-thoitiet/"
 
     // ---------------------------------------------------------------------
     //  BẢNG THÔNG SỐ (mức sửa lỗi M)
