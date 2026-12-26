@@ -46,6 +46,7 @@ jobs:
         with:
           name: ThoiTietVaAmLich-APK
           path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
 
       # R8 đổi tên class / hàm cho gọn. File mapping.txt dùng để dịch ngược log lỗi (retrace), mỗi lần build một bản khác nhau
       # nên lưu kèm theo số lần chạy (khớp với versionCode của APK vừa build).
@@ -54,3 +55,4 @@ jobs:
         with:
           name: mapping-${{ github.run_number }}
           path: app/build/outputs/mapping/release/mapping.txt
+          retention-days: 7
