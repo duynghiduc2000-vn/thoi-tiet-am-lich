@@ -45,6 +45,10 @@ internal object PhaoHoaArt {
     private var far = 0       // núi xa
     private var light = 0     // ô cửa (sáng đèn khi tối)
     private var water = 0
+    private var softLeft = false
+    private val WATER_SCENES = setOf(
+        "HN", "HP", "QNI", "NB", "HNA", "HB", "BK", "CB", "NA", "QB", "QT", "DN", "QNA", "QNG", "GL", "PY", "KH", "LD", "DNO", "BTH", "VT", "DNA", "LA", "DT", "VL", "BT", "TV", "CT", "AG", "KG", "CM", "BL"
+    )
     private var dark = false   // đang vẽ cảnh đêm
 
     @Synchronized
@@ -209,15 +213,26 @@ internal object PhaoHoaArt {
         for (i in 0 until n) p.quadTo(x1 + step * (i + .5f), peak + (i % 2) * 12f, x1 + step * (i + 1), y)
         p.lineTo(x2, 160f); p.close()
         fill.color = c
+        // Cảnh có nước: đồi sát mép trái cũng mờ dần, nếu không vẫn lộ một cạnh thẳng trên mặt nước
+        if (softLeft && x1 <= 184f) fill.shader = LinearGradient(x1, 0f, x1 + 55f, 0f, alpha(c, 0), c, Shader.TileMode.CLAMP)
         cv.drawPath(p, fill)
+        fill.shader = null
     }
 
     /** Mặt nước dưới chân cảnh, có vài gợn sáng. */
     private fun lake(top: Float = 148f) {
-        box(178f, top, 182f, 180f - top, water)
+        waterArea(top)
         for ((x, y) in listOf(196f to top + 8, 262f to top + 12, 322f to top + 7, 226f to top + 19, 292f to top + 22)) {
             stroke(x, y, x + 24f, y, 1.6f, 0x66FFE7B0)
         }
+    }
+
+    /** Mặt nước, mép trái mờ dần vào nền để không lộ cạnh thẳng. */
+    private fun waterArea(top: Float) {
+        fill.color = 0xFF000000.toInt()
+        fill.shader = LinearGradient(178f, 0f, 238f, 0f, alpha(water, 0), water, Shader.TileMode.CLAMP)
+        cv.drawRect(178f, top, 360f, 180f, fill)
+        fill.shader = null
     }
 
     private fun windows(y: Float, h: Float, vararg xs: Float) { for (x in xs) box(x, y, 6f, h, light, 3f) }
@@ -448,6 +463,7 @@ internal object PhaoHoaArt {
 
     // ================= Cảnh từng tỉnh cũ =================
     private fun scene(id: String?, night: Boolean) {
+        softLeft = id in WATER_SCENES
         when (id) {
             "HN" -> { // Tháp Rùa giữa hồ
                 lake()
@@ -633,7 +649,7 @@ internal object PhaoHoaArt {
                 lake(146f)
                 oval(272f, 146f, 52f, 36f, 0xFF10262E.toInt())
                 for ((x, h) in listOf(236f to 14f, 250f to 24f, 268f to 17f, 288f to 27f, 306f to 13f)) poly(far, x - 6, 112f, x + 6, 112f, x, 112f + h)
-                box(178f, 146f, 182f, 34f, water)
+                waterArea(146f)
                 boat(266f, 156f, 40f); person(262f, 150f, .7f); dot(278f, 146f, 2.5f, YELLOW)
             }
             "QT" -> { // Cầu Hiền Lương và cột cờ
@@ -791,7 +807,10 @@ internal object PhaoHoaArt {
                 lake(132f)
                 val sand = 0xFFE4A45A.toInt()
                 val a = Path().apply { moveTo(178f, 160f); quadTo(230f, 92f, 292f, 150f); lineTo(292f, 180f); lineTo(178f, 180f); close() }
-                fill.color = sand; cv.drawPath(a, fill)
+                fill.color = sand
+                fill.shader = LinearGradient(178f, 0f, 228f, 0f, alpha(sand, 0), sand, Shader.TileMode.CLAMP)
+                cv.drawPath(a, fill)
+                fill.shader = null
                 val b = Path().apply { moveTo(236f, 180f); quadTo(304f, 100f, 360f, 138f); lineTo(360f, 180f); close() }
                 fill.color = 0xFFC9823F.toInt(); cv.drawPath(b, fill)
                 coconut(336f, 134f, 56f, -12f); coconut(354f, 140f, 42f, 2f)
