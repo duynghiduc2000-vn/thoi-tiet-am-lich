@@ -2,6 +2,11 @@ name: Delete All Artifacts
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - Test
+    paths:
+      - .github/workflows/cleanup_artifacts.yml
 
 permissions:
   actions: write
