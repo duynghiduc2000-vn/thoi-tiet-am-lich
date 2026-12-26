@@ -12,6 +12,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Base64
 import android.widget.RemoteViews
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -148,11 +149,27 @@ fun AppWidgetManager.gatedPartial(ids: IntArray, views: RemoteViews) {
     if (AppLock.isUnlocked(AppLock.app)) partiallyUpdateAppWidget(ids, views)
 }
 
+// Tự lưu mã mở khóa. Android 9 trở xuống cần xin quyền ghi bộ nhớ trước.
+@Composable
+private fun SaveUnlockCode() {
+    val context = LocalContext.current
+    var canWrite by remember { mutableStateOf(AutoBackupHelper.canWriteSilently(context)) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { canWrite = it }
+    LaunchedEffect(canWrite) {
+        if (!canWrite) {
+            permission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else if (AutoBackupHelper.saveUnlockCodeIfNeeded(context)) {
+            Toast.makeText(context, "Đã tự động sao lưu mã mở khóa", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
 @Composable
 fun LockGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(AppLock.isUnlocked(context)) }
     if (open) {
+        SaveUnlockCode()
         content()
         return
     }
@@ -233,7 +250,7 @@ fun LockGate(content: @Composable () -> Unit) {
                         fontSize = 13.sp, color = soft
                     )
                     Text(
-                        "Nếu sau khi khôi phục cài đặt gốc mà không thể mở khóa app bằng file sao lưu, " +
+                        "Nếu sau khi khôi phục cài đặt gốc mà không thể mở khóa app bằng file mã mở khóa, " +
                             "hãy liên hệ tác giả để nhận mã mới.",
                         fontSize = 11.sp, lineHeight = 16.sp, color = soft
                     )
@@ -251,7 +268,7 @@ fun LockGate(content: @Composable () -> Unit) {
                 Spacer(Modifier.height(24.dp))
                 TextButton(onClick = { picker.launch(arrayOf("*/*")) }) {
                     Text(
-                        "Khôi phục từ file sao lưu",
+                        "Chọn file mã trong Download/mrwind-app/unlock-code",
                         color = Color(0xFFF7F4EC), textDecoration = TextDecoration.Underline
                     )
                 }
