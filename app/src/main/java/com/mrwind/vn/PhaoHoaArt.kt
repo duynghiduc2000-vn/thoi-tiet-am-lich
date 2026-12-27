@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
@@ -21,6 +22,7 @@ import kotlin.random.Random
  *   d| / n|        chỉ vẽ ban ngày / chỉ vẽ khi lên đèn (hoàng hôn, tối)
  *   R/E/P|màu|độ mờ|tọa độ            chữ nhật, elip, đa giác
  *   D|màu|độ mờ|màu nét|bề rộng|đường  đường cong
+ *   U|từ|số dòng|a b c d e f   vẽ lại các dòng trước đó của cảnh, biến đổi x' = ax+by+c, y' = dx+ey+f
  *   màu "-" = không tô; "~c1,a1,c2,a2,h|v" = chuyển màu; đuôi "!" = đèn, không bị tối đi
  */
 internal object PhaoHoaArt {
@@ -71,6 +73,7 @@ internal object PhaoHoaArt {
         var inside = false
         var ground = false
         tintScale = 1f
+        val done = ArrayList<String>()   // các dòng đã đọc của cảnh, để dòng U dùng lại
         context.resources.openRawResource(R.raw.phao_hoa_canh).bufferedReader().useLines { lines ->
             for (raw in lines) {
                 if (raw.startsWith("@")) {
@@ -79,12 +82,22 @@ internal object PhaoHoaArt {
                     continue
                 }
                 if (!inside || raw.isEmpty()) continue
+                done.add(raw)
                 var text = raw
                 if (text.startsWith("d|")) { if (period >= 2) continue; text = text.substring(2) }
                 else if (text.startsWith("n|")) { if (period < 2) continue; text = text.substring(2) }
                 // Dải nước góc trái: tô nhạt cho hòa vào trời
                 if (text.startsWith("D|#2f5d62|1|-|1|M 0 166")) { shore(period); continue }
                 val f = text.split('|')
+                if (f[0] == "U") {
+                    val v = floats(f[3])
+                    val m = Matrix().apply { setValues(floatArrayOf(v[0], v[1], v[2], v[3], v[4], v[5], 0f, 0f, 1f)) }
+                    val from = f[1].toInt()
+                    for (k in from until from + f[2].toInt()) {
+                        shape(done[k].removePrefix("d|").removePrefix("n|").split('|'), period, m)
+                    }
+                    continue
+                }
                 if (!ground && !isMountain(f)) {
                     ground = true
                     // Sương giữa núi và cảnh, quầng đèn ấm khi lên đèn
@@ -140,7 +153,7 @@ internal object PhaoHoaArt {
         return alpha(c, (opacity * 255).toInt())
     }
 
-    private fun shape(f: List<String>, period: Int) {
+    private fun shape(f: List<String>, period: Int, matrix: Matrix? = null) {
         val kind = f[0]
         val paint = f[1]
         val opacity = f[2].toFloat()
@@ -163,6 +176,8 @@ internal object PhaoHoaArt {
             }
             "D" -> parse(f[5], path)
         }
+
+        if (matrix != null) path.transform(matrix)
 
         if (paint != "-") {
             if (paint.startsWith("~")) {
