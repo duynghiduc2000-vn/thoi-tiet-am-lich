@@ -26,6 +26,7 @@ object PhaoHoaRenderer : StyleRenderer {
         views.setImageViewBitmap(
             R.id.w_ph_scene,
             PhaoHoaArt.render(
+                context,
                 PhaoHoaArt.Scene(
                     provinceId = province?.id,
                     period = period,
