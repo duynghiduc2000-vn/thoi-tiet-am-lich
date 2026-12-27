@@ -32,7 +32,8 @@ object PhaoHoaRenderer : StyleRenderer {
                     period = period,
                     wx = SkyWeather.of(weather.weatherCode),
                     seed = today.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30,
-                    fireworks = fireworksNight(today, minute)
+                    fireworks = fireworksNight(today, minute),
+                    hour = minute / 60
                 )
             )
         )

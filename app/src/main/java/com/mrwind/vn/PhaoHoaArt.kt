@@ -32,6 +32,7 @@ internal object PhaoHoaArt {
         val period: Int,           // theo SkyTime: 0 sáng, 1 trưa, 2 hoàng hôn, 3 tối
         val wx: SkyWeather,
         val seed: Int,
+        val hour: Int,             // giờ hiện tại, cho đồng hồ chợ Bến Thành
         val fireworks: Boolean   // đêm Giao thừa đến hết đêm mùng 10
     )
 
@@ -63,13 +64,13 @@ internal object PhaoHoaArt {
 
         sky(s)
         if (p == 3 && s.fireworks) fireworks(s)
-        scene(context, s.provinceId ?: "LQ", p)
+        scene(context, s.provinceId ?: "LQ", p, s.hour)
         weather(s.wx)
         return bmp
     }
 
     // ================= Cảnh tỉnh =================
-    private fun scene(context: Context, id: String, period: Int) {
+    private fun scene(context: Context, id: String, period: Int, hour: Int) {
         var inside = false
         var ground = false
         tintScale = 1f
@@ -112,7 +113,17 @@ internal object PhaoHoaArt {
                 if (f[1].startsWith("~#5aa79a")) glow(268f, 166f, 60f, 9f, 0xFFFFD98A.toInt(), if (period >= 2) 0.5f else 0.15f)
             }
         }
+        if (id == "HCM") clockHands(period, hour)
         tintScale = 1f
+    }
+
+    /** Đồng hồ chợ Bến Thành: kim giờ theo giờ hiện tại, kim phút cố định ở số 12. */
+    private fun clockHands(period: Int, hour: Int) {
+        val ang = (hour % 12) * Math.PI / 6
+        val x = 259f + 5.5f * sin(ang).toFloat()
+        val y = 106f - 5.5f * cos(ang).toFloat()
+        shape("D|-|1|#2f5d62|1.2|M 259 106 L 259 97.5".split('|'), period)
+        shape("D|-|1|#2f5d62|2.2|M 259 106 L $x $y".split('|'), period)
     }
 
     private fun isMountain(f: List<String>) =
