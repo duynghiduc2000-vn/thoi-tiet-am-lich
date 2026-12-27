@@ -48,7 +48,9 @@ object PhaoHoaRenderer : StyleRenderer {
         // Trời sáng (sáng, trưa) dùng chữ đậm màu; hoàng hôn, tối dùng chữ sáng
         val bright = period <= 1
         val ink = if (bright) 0xFF0F2244.toInt() else 0xFFFFFFFF.toInt()
-        for (id in intArrayOf(R.id.w_clock, R.id.w_ph_weather, R.id.w_ph_date, R.id.w_ph_lunar)) views.setTextColor(id, ink)
+        for (id in intArrayOf(R.id.w_clock, R.id.w_ph_date, R.id.w_ph_lunar)) views.setTextColor(id, ink)
+        // Dòng địa điểm nằm trên chip kính tối nên luôn là chữ trắng
+        views.setTextColor(R.id.w_ph_weather, 0xFFFFFFFF.toInt())
         // Đếm ngược nằm trên chip kính tối nên luôn là chữ vàng
         views.setTextColor(R.id.w_ph_countdown, 0xFFFFD04A.toInt())
     }
