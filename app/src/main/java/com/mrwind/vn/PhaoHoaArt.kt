@@ -15,7 +15,7 @@ import kotlin.random.Random
 
 /**
  * Tranh nền widget "Pháo hoa" (4x2): hệ tọa độ 360 x 180, xuất bitmap gấp đôi.
- * Các lớp: trời theo buổi -> mặt trời / sao -> mây -> pháo hoa (chỉ ban đêm) -> cảnh tỉnh -> mưa / sương.
+ * Các lớp: trời theo buổi -> mặt trời / sao, trăng -> mây -> pháo hoa (đêm Giao thừa đến mùng 10) -> cảnh tỉnh -> mưa / sương.
  * Nét vẽ 63 cảnh + làng quê nằm trong res/raw/phao_hoa_canh.txt:
  *   @ID            bắt đầu một cảnh (LQ = làng quê)
  *   d| / n|        chỉ vẽ ban ngày / chỉ vẽ khi lên đèn (hoàng hôn, tối)
@@ -29,7 +29,8 @@ internal object PhaoHoaArt {
         val provinceId: String?,   // null = làng quê có cây nêu
         val period: Int,           // theo SkyTime: 0 sáng, 1 trưa, 2 hoàng hôn, 3 tối
         val wx: SkyWeather,
-        val seed: Int
+        val seed: Int,
+        val fireworks: Boolean   // đêm Giao thừa đến hết đêm mùng 10
     )
 
     private const val YELLOW = 0xFFFFD04A.toInt()
@@ -42,10 +43,13 @@ internal object PhaoHoaArt {
         strokeJoin = Paint.Join.ROUND
     }
     private lateinit var cv: Canvas
+    private var tintScale = 1f   // công trình phía trước ít bị phủ tối hơn lớp núi
 
     // Màu phủ lên cảnh theo buổi: sáng, trưa, hoàng hôn, tối
     private val TINT = intArrayOf(0x7A6AA0, 0x000000, 0x3A1A4A, 0x141240)
     private val TINT_AMOUNT = floatArrayOf(0.12f, 0f, 0.34f, 0.56f)
+
+    private val SKY_BOTTOM = intArrayOf(0xFFFFD2B0.toInt(), 0xFFD8F1FF.toInt(), 0xFFD9703F.toInt(), 0xFF33205E.toInt())
 
     @Synchronized
     fun render(context: Context, s: Scene): Bitmap {
@@ -56,7 +60,7 @@ internal object PhaoHoaArt {
         val p = s.period.coerceIn(0, 3)
 
         sky(s)
-        if (p == 3) fireworks(s)
+        if (p == 3 && s.fireworks) fireworks(s)
         scene(context, s.provinceId ?: "LQ", p)
         weather(s.wx)
         return bmp
@@ -65,6 +69,8 @@ internal object PhaoHoaArt {
     // ================= Cảnh tỉnh =================
     private fun scene(context: Context, id: String, period: Int) {
         var inside = false
+        var ground = false
+        tintScale = 1f
         context.resources.openRawResource(R.raw.phao_hoa_canh).bufferedReader().useLines { lines ->
             for (raw in lines) {
                 if (raw.startsWith("@")) {
@@ -76,9 +82,45 @@ internal object PhaoHoaArt {
                 var text = raw
                 if (text.startsWith("d|")) { if (period >= 2) continue; text = text.substring(2) }
                 else if (text.startsWith("n|")) { if (period < 2) continue; text = text.substring(2) }
-                shape(text.split('|'), period)
+                // Dải nước góc trái: tô nhạt cho hòa vào trời
+                if (text.startsWith("D|#2f5d62|1|-|1|M 0 166")) { shore(period); continue }
+                val f = text.split('|')
+                if (!ground && !isMountain(f)) {
+                    ground = true
+                    // Sương giữa núi và cảnh, quầng đèn ấm khi lên đèn
+                    glow(250f, 150f, 170f, 20f, WHITE, if (period < 3) 0.3f else 0.14f)
+                    if (period >= 2) {
+                        glow(270f, 128f, 105f, 70f, 0xFFFFC46B.toInt(), 0.42f)
+                        tintScale = 0.55f
+                    }
+                }
+                shape(f, period)
+                // Ánh phản chiếu trên mặt nước
+                if (f[1].startsWith("~#5aa79a")) glow(268f, 166f, 60f, 9f, 0xFFFFD98A.toInt(), if (period >= 2) 0.5f else 0.15f)
             }
         }
+        tintScale = 1f
+    }
+
+    private fun isMountain(f: List<String>) =
+        f[0] == "D" && (f[2] == "0.35" || (f[1].startsWith("~") && f[5].contains(" C ") && f[5].endsWith("160 Z")))
+
+    private fun shore(period: Int) {
+        val path = Path()
+        parse("M 0 168 Q 90 158 190 174 L 190 180 L 0 180 Z", path)
+        fill.color = alpha(SKY_BOTTOM[period], 46)
+        cv.drawPath(path, fill)
+    }
+
+    private fun glow(x: Float, y: Float, rx: Float, ry: Float, color: Int, strength: Float) {
+        cv.save()
+        cv.translate(x, y)
+        cv.scale(1f, ry / rx)
+        fill.color = WHITE
+        fill.shader = RadialGradient(0f, 0f, rx, alpha(color, (strength * 255).toInt()), alpha(color, 0), Shader.TileMode.CLAMP)
+        cv.drawCircle(0f, 0f, rx, fill)
+        fill.shader = null
+        cv.restore()
     }
 
     private fun floats(s: String) = s.split(' ').map { it.toFloat() }.toFloatArray()
@@ -87,7 +129,7 @@ internal object PhaoHoaArt {
         val glow = s.endsWith("!")
         var c = s.substring(1, 7).toInt(16)
         if (!glow && TINT_AMOUNT[period] > 0f) {
-            val t = TINT_AMOUNT[period]
+            val t = TINT_AMOUNT[period] * tintScale
             fun mix(shift: Int): Int {
                 val a = (c shr shift) and 255
                 val b = (TINT[period] shr shift) and 255
@@ -169,7 +211,7 @@ internal object PhaoHoaArt {
     // ================= Trời =================
     private fun sky(s: Scene) {
         val top = intArrayOf(0xFF9DB6EA.toInt(), 0xFF5BB4F0.toInt(), 0xFF432463.toInt(), 0xFF090720.toInt())[s.period.coerceIn(0, 3)]
-        val bottom = intArrayOf(0xFFFFD2B0.toInt(), 0xFFD8F1FF.toInt(), 0xFFD9703F.toInt(), 0xFF33205E.toInt())[s.period.coerceIn(0, 3)]
+        val bottom = SKY_BOTTOM[s.period.coerceIn(0, 3)]
         fill.shader = LinearGradient(0f, 0f, 0f, 180f, top, bottom, Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, 360f, 180f, fill)
         fill.shader = null
@@ -179,6 +221,13 @@ internal object PhaoHoaArt {
             if (s.period == 3) {
                 val r = Random(11)
                 repeat(36) { dot(4f + r.nextFloat() * 352f, 4f + r.nextFloat() * 118f, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
+                // Đêm thường có trăng; đêm pháo hoa nhường trời cho pháo
+                if (!s.fireworks) {
+                    glow(178f, 30f, 30f, 30f, 0xFFFFF3C9.toInt(), 0.45f)
+                    dot(178f, 30f, 12f, 0xFFFFF3C9.toInt())
+                    dot(174f, 27f, 2.5f, 0xFFE8D9A8.toInt())
+                    dot(182f, 34f, 1.8f, 0xFFE8D9A8.toInt())
+                }
             } else {
                 val y = if (s.period == 1) 32f else 74f
                 val c = if (s.period == 2) 0xFFFFB347.toInt() else 0xFFFFD84D.toInt()
@@ -216,9 +265,9 @@ internal object PhaoHoaArt {
         val r = Random(s.seed)
         val colors = intArrayOf(YELLOW, 0xFFFF5F8F.toInt(), 0xFF55E0CF.toInt(), 0xFFB58CFF.toInt(), 0xFF8FE36A.toInt()).toMutableList()
         colors.shuffle(r)
-        burst(266f + r.nextInt(-6, 7), 52f + r.nextInt(-4, 5), 42f, colors[0], 28, dim)
-        burst(326f + r.nextInt(-4, 5), 92f + r.nextInt(-5, 6), 28f, colors[1], 22, dim)
-        burst(208f + r.nextInt(-6, 7), 40f + r.nextInt(-4, 5), 24f, colors[2], 20, dim)
+        burst(270f + r.nextInt(-6, 7), 48f + r.nextInt(-4, 5), 42f, colors[0], 28, dim)
+        willow(330f + r.nextInt(-4, 5), 62f + r.nextInt(-5, 6), 27f, colors[1], dim)
+        ring(205f + r.nextInt(-6, 7), 44f + r.nextInt(-4, 5), 25f, colors[2], dim)
         // Vệt pháo đang bay lên
         for (x in floatArrayOf(238f, 310f)) {
             var y = 146f
@@ -239,6 +288,31 @@ internal object PhaoHoaArt {
             curve(alpha(color, a), 1.3f, x + c * radius * .26f, y + sn * radius * .26f, x + c * radius * k * .64f, y + sn * radius * k * .64f, ex, ey)
             dot(ex, ey, 1.6f, alpha(0xFFFFF4D6.toInt(), a))
             if (i % 2 == 0) dot(x + cos(ang + 0.2).toFloat() * radius * .46f, y + sin(ang + 0.2).toFloat() * radius * .46f, 1.1f, alpha(color, a))
+        }
+        dot(x, y, 2.4f, alpha(WHITE, a))
+    }
+
+    /** Pháo kiểu liễu rủ. */
+    private fun willow(x: Float, y: Float, radius: Float, color: Int, a: Int) {
+        glow(x, y, radius * 1.3f, radius * 1.3f, color, a * 0.4f / 255f)
+        for (i in 0 until 16) {
+            val ang = i * 2.0 * Math.PI / 16
+            val ex = x + cos(ang).toFloat() * radius
+            val rise = sin(ang).toFloat() * radius
+            val ey = y + rise + radius * 0.6f
+            curve(alpha(color, a), 1.1f, x, y, ex, y + rise - radius * 0.2f, ex, ey)
+            dot(ex, ey, 1.3f, alpha(0xFFFFF4D6.toInt(), a))
+        }
+        dot(x, y, 2.4f, alpha(WHITE, a))
+    }
+
+    /** Pháo kiểu hai vòng chấm. */
+    private fun ring(x: Float, y: Float, radius: Float, color: Int, a: Int) {
+        glow(x, y, radius * 1.3f, radius * 1.3f, color, a * 0.4f / 255f)
+        for (i in 0 until 24) {
+            val ang = i * 2.0 * Math.PI / 24
+            val k = if (i % 2 == 0) 1f else 0.6f
+            dot(x + cos(ang).toFloat() * radius * k, y + sin(ang).toFloat() * radius * k, 1.8f, alpha(color, a))
         }
         dot(x, y, 2.4f, alpha(WHITE, a))
     }
