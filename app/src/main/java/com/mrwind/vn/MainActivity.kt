@@ -4771,7 +4771,8 @@ private enum class ExpandableSection {
     HOLIDAY,
     PERMISSIONS,
     BACKUP_RESTORE,
-    BUG_REPORT
+    BUG_REPORT,
+    LOCK_SCREEN
 }
 
 private enum class BatteryWarningTarget {
@@ -12014,6 +12015,16 @@ fun ThoiTietAmLichApp() {
     var feedbackError by remember { mutableStateOf<String?>(null) }
 
     var expandedSection by remember { mutableStateOf<ExpandableSection?>(null) }
+    var showLockScreen by remember { mutableStateOf(false) }
+    // Rời app là vẽ lại màn hình khóa để việc / sự kiện vừa sửa được cập nhật
+    DisposableEffect(Unit) {
+        val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+        val observer = object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = LockCalendar.refreshAsync(context)
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     // Tăng mỗi lần app hiện lại / sau khi thanh toán hóa đơn: thẻ Đếm ngược tải lại danh sách
     var countdownTick by remember { mutableStateOf(0) }
     fun toggleSection(section: ExpandableSection) {
@@ -14877,15 +14888,16 @@ fun ThoiTietAmLichApp() {
                                         BentoTile(ExpandableSection.PERSONAL_INFO, "Thông tin cá nhân", personalBadge, "\uD83D\uDC64"),
                                         BentoTile(ExpandableSection.ACCENT_COLOR, "Màu chủ đề", selectedAccentName, "\uD83C\uDFA8"),
                                         BentoTile(ExpandableSection.APP_APPEARANCE_AUDIO, "Giao diện & Nhạc nền", themeLabelsBento.getOrElse(appThemeMode) { "Hệ thống" }, "\uD83C\uDFB6"),
+                                        BentoTile(ExpandableSection.LOCK_SCREEN, "Màn hình khóa", if (LockCalendar.isEnabled(context)) "Bật" else "Tắt", "\uD83D\uDDBC\uFE0F"),
                                         BentoTile(ExpandableSection.LOCATION, "Vị trí", if (autoLocation) "GPS" else "Tùy chọn", "\uD83D\uDCCD"),
                                         BentoTile(ExpandableSection.WEATHER_SOURCE, "Nguồn thời tiết", WeatherModel.fromId(weatherModelId).shortLabel, "\u26C5"),
                                         BentoTile(ExpandableSection.PERMISSIONS, "Quyền", "Cho phép", "\uD83D\uDD10"),
                                         BentoTile(ExpandableSection.BACKUP_RESTORE, "Sao lưu & khôi phục", "File", "\uD83D\uDCBE"),
-                                        BentoTile(ExpandableSection.BUG_REPORT, "Báo cáo lỗi & đề xuất", "Email", "\uD83D\uDC1E")
+                                        BentoTile(ExpandableSection.BUG_REPORT, "Báo cáo lỗi & đề xuất", "Email", "\uD83D\uDC1E", wide = true)
                                     ),
                                     accentColor = accentCompose,
                                     palette = palette,
-                                    onOpen = { sec -> expandedSection = sec }
+                                    onOpen = { sec -> if (sec == ExpandableSection.LOCK_SCREEN) showLockScreen = true else expandedSection = sec }
                                 )
                             }
                         }
@@ -14948,6 +14960,20 @@ fun ThoiTietAmLichApp() {
                                     }
                                 }
                             }
+                        }
+                        }
+
+                        // Giao diện đầy đủ (không dùng lưới): thẻ mở trang Màn hình khóa
+                        if (!bentoMode && contentTab == MainTab.SETTINGS) {
+                        item(key = "lock_screen_section") {
+                            CompactDualCard(
+                                title = "Màn hình khóa",
+                                badgeText = if (LockCalendar.isEnabled(context)) "Bật" else "Tắt",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                expanded = false,
+                                onToggle = { showLockScreen = true }
+                            )
                         }
                         }
 
@@ -21469,6 +21495,10 @@ fun ThoiTietAmLichApp() {
                             }
                         }
                     }
+                }
+
+                if (showLockScreen) {
+                    LockCalendarPage(accentCompose, palette) { showLockScreen = false }
                 }
 
                 AppBackgroundPopups(appBackground, accentCompose, palette)
