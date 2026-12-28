@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +75,7 @@ private fun fetchDetail(city: City, model: String): Detail {
     val f = getJson(
         "https://api.open-meteo.com/v1/forecast?$at&forecast_days=5" +
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl" +
-            "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m,uv_index" +
+            "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m,uv_index,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset" +
             (if (model.isNotEmpty()) "&models=$model" else "")
     )
@@ -92,12 +94,86 @@ private fun fetchDetail(city: City, model: String): Detail {
 
 private fun JSONObject.num(key: String): String = optDouble(key).let { if (it.isNaN()) "--" else it.roundToInt().toString() }
 private fun JSONArray.num(i: Int): String = optDouble(i).let { if (it.isNaN()) "--" else it.roundToInt().toString() }
-private fun icon(code: Int) = when (code) {
-    0 -> "☀️"; 1, 2 -> "⛅"; 3 -> "☁️"; 45, 48 -> "🌫️"
+private fun icon(code: Int, day: Boolean = true) = when (code) {
+    0 -> if (day) "☀️" else "🌙"; 1, 2 -> if (day) "⛅" else "☁️"; 3 -> "☁️"; 45, 48 -> "🌫️"
     in 51..67, in 80..82 -> "🌧️"; in 95..99 -> "⛈️"; else -> "❄️"
 }
 private fun windName(deg: Double) =
     listOf("Bắc", "Đông Bắc", "Đông", "Đông Nam", "Nam", "Tây Nam", "Tây", "Tây Bắc")[((deg + 22.5) / 45).toInt() % 8]
+
+/** % mưa cao nhất trong các giờ của một ngày; null nếu không có số liệu. */
+private fun rainMax(hourly: JSONObject, date: String): Int? {
+    val t = hourly.getJSONArray("time")
+    val p = hourly.getJSONArray("precipitation_probability")
+    return (0 until t.length()).filter { t.getString(it).startsWith(date) }
+        .map { p.optDouble(it) }.filter { !it.isNaN() }.maxOrNull()?.roundToInt()
+}
+
+private fun rainSummary(hourly: JSONObject, start: Int, dates: JSONArray): String? {
+    val t = hourly.getJSONArray("time")
+    val p = hourly.getJSONArray("precipitation_probability")
+    val rest = (start until t.length())
+        .filter { t.getString(it).startsWith(dates.getString(0)) && !p.optDouble(it).isNaN() }
+    val wet = rest.firstOrNull { p.optDouble(it) >= 50 }
+    val today = when {
+        rest.isEmpty() -> null
+        wet == start -> "Lúc này dễ có mưa, nhớ mang áo mưa."
+        wet != null -> "Khoảng ${t.getString(wet).substring(11, 16)} hôm nay dễ có mưa, nhớ mang áo mưa."
+        rest.any { p.optDouble(it) >= 30 } -> "Hôm nay có thể mưa rải rác."
+        else -> "Từ giờ đến hết ngày ít khả năng mưa."
+    }
+    val tomorrow = if (dates.length() > 1) rainMax(hourly, dates.getString(1))?.let {
+        when { it >= 50 -> "Ngày mai dễ có mưa."; it >= 30 -> "Ngày mai có thể mưa rải rác."; else -> "Ngày mai ít khả năng mưa." }
+    } else null
+    return listOfNotNull(today, tomorrow).joinToString(" ").ifEmpty { null }
+}
+
+/** Tối đa 3 câu, ưu tiên: dông, mưa, UV, nóng, không khí, so với ngày mai. Bình thường thì không nhắc. */
+private fun daySummary(f: JSONObject, aqi: Int?, start: Int): String? {
+    val now = f.getJSONObject("current")
+    val daily = f.getJSONObject("daily")
+    val hourly = f.getJSONObject("hourly")
+    val t = hourly.getJSONArray("time")
+    val dates = daily.getJSONArray("time")
+    val rest = (start until t.length()).filter { t.getString(it).startsWith(dates.getString(0)) }
+    fun hour(i: Int) = t.getString(i).substring(11, 16)
+    val lines = mutableListOf<String>()
+
+    val codes = hourly.getJSONArray("weather_code")
+    rest.firstOrNull { codes.optInt(it) >= 95 }?.let {
+        lines += if (it == start) "Đang có dông, hạn chế ở ngoài trời." else "Khoảng ${hour(it)} có thể có dông, hạn chế ở ngoài trời."
+    }
+    rainSummary(hourly, start, dates)?.let { lines += it }
+
+    val uv = hourly.getJSONArray("uv_index")
+    rest.firstOrNull { uv.optDouble(it, 0.0) >= 6 }?.let {
+        lines += if (it == start) "UV đang cao, ra ngoài nhớ che chắn." else "Từ ${hour(it)} UV cao, ra ngoài nhớ che chắn."
+    }
+    val feels = now.optDouble("apparent_temperature")
+    if (feels >= 35) lines += "Trời oi, cảm giác như ${feels.roundToInt()}°, nhớ uống đủ nước."
+    if (aqi != null && aqi > 100) lines += "Không khí ${aqiLevel(aqi).lowercase()}, nên đeo khẩu trang."
+
+    val max = daily.getJSONArray("temperature_2m_max")
+    val diff = max.optDouble(1) - max.optDouble(0)
+    if (!diff.isNaN() && kotlin.math.abs(diff) >= 3) {
+        lines += "Mai ${if (diff > 0) "nóng" else "mát"} hơn hôm nay khoảng ${kotlin.math.abs(diff).roundToInt()}°."
+    }
+    return lines.take(3).joinToString("\n").ifEmpty { null }
+}
+
+private fun aqiLevel(v: Int) = when {
+    v <= 50 -> "Tốt"; v <= 100 -> "Trung bình"; v <= 150 -> "Kém cho người nhạy cảm"
+    v <= 200 -> "Xấu"; v <= 300 -> "Rất xấu"; else -> "Nguy hại"
+}
+
+/** Kính có lót nền mờ để chữ dễ đọc trên tranh nền. */
+@Composable
+private fun Modifier.glassChip(radius: Dp, dim: Float = 0.38f): Modifier {
+    val look = LocalLook.current
+    return clip(RoundedCornerShape(radius))
+        .background(look.palette.cardBg.copy(alpha = dim))
+        .glassSurface(look.palette, look.accent, radius)
+}
 
 private class Look(val palette: AdaptivePalette, val accent: Color)
 private val LocalLook = staticCompositionLocalOf<Look> { error("no look") }
@@ -207,7 +283,7 @@ internal fun WeatherDetailScreen(
                                 Text(city.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, color = palette.accentText(accentColor))
                                 status?.let { Text(it, fontSize = 11.sp, color = palette.textSecondary) }
                             }
-                            RoundButton("✕", onDismiss)
+                            RoundButton("✕", onClick = onDismiss)
                         }
                         Column(Modifier.weight(1f).nestedScroll(connection).verticalScroll(rememberScrollState()).graphicsLayer { translationY = pull }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             val d = detail
@@ -219,7 +295,7 @@ internal fun WeatherDetailScreen(
                     }
                     // Nút danh sách lơ lửng trên nội dung
                     Box(Modifier.align(Alignment.BottomStart).padding(bottom = 10.dp)) {
-                        RoundButton("☰") { managing = true }
+                        RoundButton("☰", dim = 0.65f) { managing = true }
                     }
                 }
             }
@@ -228,10 +304,10 @@ internal fun WeatherDetailScreen(
 }
 
 @Composable
-private fun RoundButton(label: String, onClick: () -> Unit) {
+private fun RoundButton(label: String, dim: Float = 0.38f, onClick: () -> Unit) {
     val look = LocalLook.current
     Box(
-        Modifier.size(48.dp).glassSurface(look.palette, look.accent, 16.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        Modifier.size(48.dp).glassChip(16.dp, dim).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Text(label, fontSize = 22.sp, color = look.palette.accentText(look.accent)) }
 }
@@ -260,9 +336,13 @@ private fun DetailBody(d: Detail) {
     Column(Modifier.padding(12.dp)) {
         Text("${now.num("temperature_2m")}°", fontSize = 72.sp, lineHeight = 80.sp, fontWeight = FontWeight.ExtraBold)
         Text("${WeatherService.describeWeatherCode(now.optInt("weather_code"))}  ${max.num(0)}°/${min.num(0)}°", fontSize = 17.sp)
-        d.aqi?.let { Text("AQI $it", Modifier.padding(top = 8.dp).clip(CircleShape).background(LocalLook.current.palette.subtleBg).padding(14.dp, 6.dp), fontSize = 13.sp) }
+        d.aqi?.let { Text("AQI $it · ${aqiLevel(it)}", Modifier.padding(top = 8.dp).glassChip(50.dp).padding(14.dp, 6.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+    }
+    daySummary(d.forecast, d.aqi, start)?.let { summary ->
+        InfoCard("Tóm tắt") { Text(summary, fontSize = 15.sp, lineHeight = 22.sp) }
     }
     InfoCard("Dự báo 5 ngày") {
+        Text("Thấp nhất – Cao nhất", Modifier.align(Alignment.End), fontSize = 11.sp)
         val dates = daily.getJSONArray("time")
         val low = (0 until dates.length()).minOf { min.optDouble(it, 0.0) }
         val span = ((0 until dates.length()).maxOf { max.optDouble(it, 0.0) } - low).coerceAtLeast(1.0)
@@ -271,8 +351,12 @@ private fun DetailBody(d: Detail) {
             val label = when (i) { 0 -> "Hôm nay"; 1 -> "Ngày mai"; else -> "${date.substring(8, 10)}/${date.substring(5, 7)}" }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.width(86.dp))
-                Text(icon(daily.getJSONArray("weather_code").optInt(i)), Modifier.weight(1f))
-                Text("${min.num(i)}°")
+                Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(icon(daily.getJSONArray("weather_code").optInt(i)))
+                    rainMax(hourly, date)?.let { Text("$it%", fontSize = 11.sp) }
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${min.num(i)}°", Modifier.width(36.dp), textAlign = TextAlign.End)
                 val from = ((min.optDouble(i, low) - low) / span).toFloat()
                 val to = ((max.optDouble(i, low) - low) / span).toFloat()
                 Canvas(Modifier.padding(horizontal = 10.dp).width(80.dp).height(6.dp)) {
@@ -283,7 +367,7 @@ private fun DetailBody(d: Detail) {
                         Offset(size.width * from, y), Offset(size.width * to, y), size.height, StrokeCap.Round
                     )
                 }
-                Text("${max.num(i)}°", fontWeight = FontWeight.Bold)
+                Text("${max.num(i)}°", Modifier.width(36.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -321,7 +405,7 @@ private fun DetailBody(d: Detail) {
             Row {
                 for (i in start until end) {
                     Column(Modifier.width(66.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(icon(hourly.getJSONArray("weather_code").optInt(i)), fontSize = 22.sp)
+                        Text(icon(hourly.getJSONArray("weather_code").optInt(i), hourly.optJSONArray("is_day")?.optInt(i, 1) != 0), fontSize = 22.sp)
                         Text("💧${hourly.getJSONArray("precipitation_probability").num(i)}%", fontSize = 11.sp)
                         Text("${hourly.getJSONArray("wind_speed_10m").num(i)} km/h", fontSize = 11.sp)
                     }
@@ -346,11 +430,18 @@ private fun GaugeTiles(f: JSONObject, start: Int) {
     Row(horizontalArrangement = gap) {
         InfoCard("UV", TileModifier.weight(1f)) {
             Text(uv.num(start), fontSize = 34.sp)
+            val level = uv.optDouble(start).takeIf { !it.isNaN() }?.roundToInt()
+            if (level != null) Text(when {
+                level < 3 -> "Thấp"; level < 6 -> "Trung bình · nên che nắng"
+                level < 8 -> "Cao · nên che nắng"; level < 11 -> "Rất cao · hạn chế ra nắng"
+                else -> "Cực cao · tránh ra nắng"
+            }, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             LevelBar(uv.optDouble(start, 0.0).toFloat() / 11f, listOf(Color(0xFF6EE08A), Color(0xFFF2D84B), Color(0xFFEF6A5B), Color(0xFFB06CF0)))
         }
         InfoCard("Độ ẩm", TileModifier.weight(1f)) {
             Text("${now.num("relative_humidity_2m")}%", fontSize = 34.sp)
+            Text(when { humidity < 40f -> "Khô"; humidity <= 70f -> "Dễ chịu"; else -> "Ẩm" }, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             LevelBar(humidity / 100f, listOf(Color(0xFF8AD8FF), Color(0xFF4FB8F5)))
         }
@@ -358,6 +449,12 @@ private fun GaugeTiles(f: JSONObject, start: Int) {
     Row(horizontalArrangement = gap) {
         InfoCard("Cảm giác như", TileModifier.weight(1f)) {
             Text("${now.num("apparent_temperature")}°", fontSize = 34.sp)
+            val diff = feels.roundToInt() - now.optDouble("temperature_2m", feels.toDouble()).roundToInt()
+            Text(when {
+                diff >= 2 -> "Nóng hơn thực tế $diff°"
+                diff <= -2 -> "Mát hơn thực tế ${-diff}°"
+                else -> "Gần với nhiệt độ thực"
+            }, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             LevelBar((feels - 10f) / 35f, listOf(Color(0xFF64C3F5), Color(0xFF80EFC0), Color(0xFFA8DC80), Color(0xFFEC6B35)))
         }
@@ -416,6 +513,7 @@ private fun polar(center: Offset, radius: Float, degrees: Float): Offset {
 @Composable
 private fun Compass(fromDegrees: Float, speed: String) {
     val ink = LocalContentColor.current
+    val accent = LocalLook.current.palette.accentText(LocalLook.current.accent)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.size(114.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -423,20 +521,20 @@ private fun Compass(fromDegrees: Float, speed: String) {
                 for (deg in 0 until 360 step 6) {
                     drawLine(ink.copy(alpha = if (deg % 90 == 0) 0.9f else 0.3f), polar(center, r, deg.toFloat()), polar(center, r - 6.dp.toPx(), deg.toFloat()), 1.5.dp.toPx())
                 }
-                // Đuôi tròn ở hướng gió đến, mũi tên chỉ hướng gió thổi đi
-                val tail = polar(center, r - 6.dp.toPx(), fromDegrees)
-                val tip = polar(center, r, fromDegrees + 180)
-                drawLine(ink, tail, polar(center, r * 0.45f, fromDegrees), 3.dp.toPx())
-                drawCircle(ink, 4.dp.toPx(), tail, style = Stroke(2.dp.toPx()))
-                drawLine(ink, polar(center, r * 0.45f, fromDegrees + 180), tip, 3.dp.toPx())
+                // Kim nằm gọn giữa số ở tâm và chữ B, N, T, Đ
+                val outer = r * 0.62f
+                val tail = polar(center, outer, fromDegrees)
+                val tip = polar(center, outer, fromDegrees + 180)
+                drawLine(accent, tail, polar(center, r * 0.42f, fromDegrees), 3.dp.toPx())
+                drawCircle(accent, 3.5.dp.toPx(), tail)
                 drawPath(Path().apply {
                     moveTo(tip.x, tip.y)
-                    val left = polar(center, r - 12.dp.toPx(), fromDegrees + 171)
-                    val right = polar(center, r - 12.dp.toPx(), fromDegrees + 189)
+                    val left = polar(center, r * 0.42f, fromDegrees + 166)
+                    val right = polar(center, r * 0.42f, fromDegrees + 194)
                     lineTo(left.x, left.y)
                     lineTo(right.x, right.y)
                     close()
-                }, ink)
+                }, accent)
             }
             Text("B", Modifier.align(Alignment.TopCenter).padding(top = 8.dp), fontSize = 10.sp)
             Text("N", Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), fontSize = 10.sp)
@@ -467,7 +565,7 @@ private fun PressureDial(value: Float, label: String) {
             Text(label, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("hPa", fontSize = 11.sp)
         }
-        Text("Thấp      Cao", Modifier.align(Alignment.BottomCenter), fontSize = 11.sp)
+        Text(when { value < 1009f -> "Thấp"; value > 1018f -> "Cao"; else -> "Bình thường" }, Modifier.align(Alignment.BottomCenter), fontSize = 12.sp)
     }
 }
 
@@ -524,7 +622,7 @@ private fun CityManager(here: City, onClose: () -> Unit, onPick: (City) -> Unit)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundButton("✕", onClose)
+            RoundButton("✕", onClick = onClose)
             Text("Quản lý thành phố", Modifier.padding(start = 16.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -539,7 +637,7 @@ private fun CityManager(here: City, onClose: () -> Unit, onPick: (City) -> Unit)
             )
             val look = LocalLook.current
             Box(
-                Modifier.padding(start = 8.dp).glassSurface(look.palette, look.accent, 50.dp)
+                Modifier.padding(start = 8.dp).glassChip(50.dp)
                     .clip(CircleShape).clickable { search() }.padding(horizontal = 18.dp, vertical = 12.dp)
             ) { Text("Tìm", fontWeight = FontWeight.Bold, color = look.palette.accentText(look.accent)) }
         }
