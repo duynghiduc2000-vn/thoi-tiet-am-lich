@@ -24081,7 +24081,7 @@ private fun CompactWeatherHero(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(forecastEmojiForCode(weather.weatherCode), fontSize = 36.sp)
+                Text(hours.first().second, fontSize = 36.sp) // cùng icon ngày/đêm với ô "Bây giờ"
             }
             Spacer(modifier = Modifier.height(5.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
