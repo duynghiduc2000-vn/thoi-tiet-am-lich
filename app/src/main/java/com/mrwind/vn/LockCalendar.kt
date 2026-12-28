@@ -25,6 +25,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,6 +72,12 @@ object LockCalendar {
     fun setMode(c: Context, v: Int) = prefs(c).edit().putInt("mode", v).apply()
     fun dim(c: Context) = prefs(c).getFloat("dim", 0.3f)
     fun setDim(c: Context, v: Float) = prefs(c).edit().putFloat("dim", v).apply()
+    fun atBottom(c: Context) = prefs(c).getBoolean("bottom", false)
+    fun setAtBottom(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bottom", v).apply()
+    fun blur(c: Context) = prefs(c).getBoolean("blur", true)
+    fun setBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("blur", v).apply()
+    fun storeId(c: Context): String? = prefs(c).getString("store_id", null)
+    fun setStoreId(c: Context, v: String?) = prefs(c).edit().putString("store_id", v).apply()
     fun photoFile(c: Context) = File(c.filesDir, "lock_photo.jpg")
 
     fun savePhoto(c: Context, bitmap: Bitmap): Boolean = try {
@@ -107,11 +116,12 @@ object LockCalendar {
             }
             MODE_TODAY -> {
                 val i = BirthdayHelper.getLunarUsefulInsightForToday(c)
+                // "Dần (3h-5h) • Mão (5h-7h)" -> "3–5h · 5–7h"
+                val hours = Regex("\\((\\d+)h-(\\d+)h\\)").findAll(i.auspiciousHours)
+                    .joinToString(" · ") { "${it.groupValues[1]}–${it.groupValues[2]}h" }
                 listOf(
-                    Section(
-                        "Hôm nay cần biết",
-                        listOf("Ngày ${i.dayCanChi} · ${i.auspiciousStatus}", i.auspiciousDetail, "Giờ tốt: ${i.auspiciousHours}")
-                    )
+                    Section("", listOf(i.auspiciousDetail)),
+                    Section("Giờ tốt", listOf(hours.ifEmpty { i.auspiciousHours }))
                 )
             }
             else -> {
@@ -145,80 +155,126 @@ object LockCalendar {
         }
         canvas.drawColor((dim(c) * 255).toInt() shl 24)
 
+        drawCard(c, canvas, out, width, height, u)
+        return out
+    }
+
+    private class Block(val layout: StaticLayout?, val gap: Float)
+
+    /** Một thẻ gộp: ngày âm ở trên, nội dung đã chọn ở dưới. */
+    private fun drawCard(c: Context, canvas: Canvas, image: Bitmap, width: Int, height: Int, u: Float) {
         val gold = 0xFFFFD75A.toInt()
         val white = 0xFFFFFFFF.toInt()
-        fun card(top: Float, h: Float) {
-            paint.color = 0xB8191412.toInt()
-            canvas.drawRoundRect(RectF(16 * u, top, width - 16 * u, top + h), 20 * u, 20 * u, paint)
-        }
-        val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
-        fun center(s: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false) {
-            text.textSize = size * u
-            text.color = color
-            text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            text.textAlign = Paint.Align.CENTER
-            canvas.drawText(s, x, y, text)
+        val textWidth = (width - 64 * u).toInt()
+        fun layout(value: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1): StaticLayout {
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                this.color = color
+                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            }
+            return StaticLayout.Builder.obtain(value, 0, value.length, paint, textWidth)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setMaxLines(lines)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build()
         }
 
         val now = Calendar.getInstance(AppTz.local())
-        val d = now.get(Calendar.DAY_OF_MONTH)
-        val m = now.get(Calendar.MONTH) + 1
-        val y = now.get(Calendar.YEAR)
-        val weekday = now.get(Calendar.DAY_OF_WEEK).let {
-            if (it == Calendar.SUNDAY) "Chủ Nhật" else listOf("Hai", "Ba", "Tư", "Năm", "Sáu", "Bảy")[it - 2].let { n -> "Thứ $n" }
-        }
-        val lunar = LunarCalendar.convertSolarToLunar(d, m, y)
+        val lunar = LunarCalendar.convertSolarToLunar(
+            now.get(Calendar.DAY_OF_MONTH), now.get(Calendar.MONTH) + 1, now.get(Calendar.YEAR)
+        )
+        val status = if (mode(c) == MODE_TODAY) {
+            try {
+                " · " + BirthdayHelper.getLunarUsefulInsightForToday(c).auspiciousStatus.removePrefix("Ngày ")
+            } catch (_: Exception) {
+                ""
+            }
+        } else ""
+        val leap = if (lunar.isLeap) " nhuận" else ""
+        val blocks = mutableListOf(
+            Block(layout("${lunar.day} tháng ${lunar.month}$leap · ${lunar.yearCanChi}", 24f, gold, true), 0f),
+            Block(layout("Âm lịch · Ngày ${lunar.dayCanChi}$status", 13f, white), 2 * u)
+        )
+        var used = blocks.sumOf { (it.layout!!.height + it.gap).toDouble() }.toFloat()
 
-        // Chừa khoảng 27% phía trên cho đồng hồ của máy
-        var top = height * 0.27f
-        card(top, 120 * u)
-        val left = width * 0.29f
-        val right = width * 0.71f
-        center(weekday, left, top + 28 * u, 14f, white)
-        center("$d", left, top + 82 * u, 52f, white, true)
-        center("Tháng $m, $y", left, top + 106 * u, 13f, white)
-        center("Âm lịch", right, top + 28 * u, 14f, gold)
-        center("${lunar.day}", right, top + 82 * u, 52f, gold, true)
-        center("Tháng ${lunar.month}${if (lunar.isLeap) " nhuận" else ""}, ${lunar.yearCanChi}", right, top + 106 * u, 13f, white)
-        top += 130 * u
-
-        val limit = height * 0.83f // phần dưới dành cho thông báo và mở khóa
-        val textWidth = (width - 64 * u).toInt()
+        // Chừa phía trên cho đồng hồ, phía dưới cho thông báo và mở khóa
+        val minTop = height * 0.33f
+        val maxBottom = height * 0.85f
+        val room = maxBottom - minTop - 32 * u
+        var divided = false
         for (section in sections(c)) {
-            text.textAlign = Paint.Align.LEFT
-            text.typeface = Typeface.DEFAULT
-            text.textSize = 14 * u
-            text.color = white
-            val layouts = mutableListOf<StaticLayout>()
-            var h = 40 * u
+            val pending = mutableListOf<Block>()
+            if (!divided) pending += Block(null, 24 * u) // đường kẻ ngăn phần lịch và nội dung
+            if (section.title.isNotEmpty()) pending += Block(layout(section.title, 13f, gold, true), if (divided) 10 * u else 0f)
+            var extra = pending.sumOf { ((it.layout?.height ?: 0) + it.gap).toDouble() }.toFloat()
+            var lines = 0
             for (line in section.lines) {
-                val l = StaticLayout.Builder.obtain(line, 0, line.length, text, textWidth)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setMaxLines(2)
-                    .setEllipsize(TextUtils.TruncateAt.END)
-                    .build()
-                if (top + h + l.height + 10 * u > limit) break
-                layouts += l
-                h += l.height + 4 * u
+                val block = Block(layout(line, 14f, white, lines = 2), 4 * u)
+                val h = block.layout!!.height + block.gap
+                if (used + extra + h > room) break
+                pending += block
+                extra += h
+                lines++
             }
-            if (layouts.isEmpty()) break
-            h += 8 * u
-            card(top, h)
-            // TextPaint dùng chung cho các StaticLayout nên vẽ nội dung trước, tiêu đề sau
-            var ly = top + 36 * u
-            for (l in layouts) {
-                canvas.save()
-                canvas.translate(32 * u, ly)
-                l.draw(canvas)
-                canvas.restore()
-                ly += l.height + 4 * u
-            }
-            text.color = gold
-            text.typeface = Typeface.DEFAULT_BOLD
-            canvas.drawText(section.title, 32 * u, top + 26 * u, text)
-            top += h + 10 * u
+            if (lines == 0) break
+            blocks += pending
+            used += extra
+            divided = true
         }
-        return out
+
+        val cardHeight = used + 32 * u
+        val top = if (atBottom(c)) maxBottom - cardHeight
+        else (height * 0.40f).coerceAtMost(maxBottom - cardHeight).coerceAtLeast(minTop)
+        val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
+        val radius = 24 * u
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val blurred = blur(c)
+        if (blurred) drawBlur(canvas, image, rect, radius)
+        paint.color = if (blurred) 0x6B14100E else 0x9E14100E.toInt()
+        canvas.drawRoundRect(rect, radius, radius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = u
+        paint.color = 0x38FFFFFF
+        canvas.drawRoundRect(rect, radius, radius, paint)
+
+        var y = top + 16 * u
+        for (block in blocks) {
+            val text = block.layout
+            if (text == null) {
+                paint.style = Paint.Style.FILL
+                paint.color = 0x40FFFFFF
+                canvas.drawRect(32 * u, y + block.gap / 2, width - 32 * u, y + block.gap / 2 + u, paint)
+                y += block.gap
+                continue
+            }
+            y += block.gap
+            canvas.save()
+            canvas.translate(32 * u, y)
+            text.draw(canvas)
+            canvas.restore()
+            y += text.height
+        }
+    }
+
+    /** Làm nhòe vùng ảnh sau thẻ: thu nhỏ dần rồi phóng lại (chạy được trên mọi phiên bản Android). */
+    private fun drawBlur(canvas: Canvas, image: Bitmap, rect: RectF, radius: Float) {
+        val left = rect.left.toInt().coerceAtLeast(0)
+        val top = rect.top.toInt().coerceAtLeast(0)
+        val w = (rect.right.toInt() - left).coerceAtMost(image.width - left)
+        val h = (rect.bottom.toInt() - top).coerceAtMost(image.height - top)
+        if (w <= 0 || h <= 0) return
+        var small = Bitmap.createBitmap(image, left, top, w, h)
+        repeat(4) {
+            small = Bitmap.createScaledBitmap(small, max(1, small.width / 2), max(1, small.height / 2), true)
+        }
+        repeat(2) {
+            small = Bitmap.createScaledBitmap(small, small.width * 2, small.height * 2, true)
+        }
+        val path = android.graphics.Path().apply { addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(path)
+        canvas.drawBitmap(small, null, rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
     }
 
     fun screenSize(c: Context): Pair<Int, Int> {
@@ -304,36 +360,70 @@ class LockCalendarReceiver : BroadcastReceiver() {
     }
 }
 
+/** Thẻ kính giống các thẻ khác trong app. */
 @Composable
-internal fun LockCalendarPage(accentColor: Color, palette: AdaptivePalette, onClose: () -> Unit) {
+private fun LockCard(accentColor: Color, palette: AdaptivePalette, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(palette.cardBg.copy(alpha = 0.45f))
+            .glassSurface(palette, accentColor, 24.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content
+    )
+}
+
+@Composable
+internal fun LockCalendarPage(
+    accentColor: Color,
+    palette: AdaptivePalette,
+    backdrop: @Composable () -> Unit,
+    onClose: () -> Unit
+) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(LockCalendar.isEnabled(app)) }
     var mode by remember { mutableIntStateOf(LockCalendar.mode(app)) }
+    var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
+    var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
     var dim by remember { mutableFloatStateOf(LockCalendar.dim(app)) }
     var version by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var choosing by remember { mutableStateOf(false) }
-    var themes by remember { mutableStateOf<List<WallpaperTheme>?>(null) }
-    var showStore by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    var cropStoreId by remember { mutableStateOf<String?>(null) }
+    var storeId by remember { mutableStateOf(LockCalendar.storeId(app)) }
+    // Trạng thái riêng cho pop-up kho ảnh, không đụng tới ảnh nền trong app
+    val store = remember { AppBackgroundState(context) }
     val (screenW, screenH) = remember { LockCalendar.screenSize(context) }
     val aspect = screenW.toFloat() / screenH
     val accent = palette.accentText(accentColor)
 
     fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_SHORT).show()
 
-    BackHandler {
-        when {
-            cropSource != null -> cropSource = null
-            showStore -> showStore = false
-            else -> onClose()
+    store.useStoreImage = { item ->
+        if (store.downloadingId == null) {
+            store.downloadingId = item.id
+            scope.launch {
+                val bitmap = WallpaperStore.fetchImage(app, item)?.let {
+                    withContext(Dispatchers.IO) { LockCalendar.decode(app, Uri.fromFile(it)) }
+                }
+                if (bitmap == null) toast("Không tải được ảnh, hãy kiểm tra mạng")
+                else if (store.showStore) {
+                    cropStoreId = item.id
+                    cropSource = bitmap
+                }
+                store.downloadingId = null
+            }
         }
     }
 
-    LaunchedEffect(mode, dim, version) {
+    BackHandler { onClose() }
+
+    LaunchedEffect(mode, dim, version, atBottom, blur) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -341,10 +431,12 @@ internal fun LockCalendarPage(accentColor: Color, palette: AdaptivePalette, onCl
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            cropSource = withContext(Dispatchers.IO) { LockCalendar.decode(app, uri) }
-            if (cropSource == null) toast("Không đọc được ảnh")
+            val bitmap = withContext(Dispatchers.IO) { LockCalendar.decode(app, uri) }
+            if (bitmap == null) toast("Không mở được ảnh này, hãy chọn ảnh khác")
+            cropStoreId = null
+            cropSource = bitmap
         }
     }
 
@@ -352,82 +444,28 @@ internal fun LockCalendarPage(accentColor: Color, palette: AdaptivePalette, onCl
         Modifier.fillMaxSize().background(palette.screenBg).background(palette.screenBrush)
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            @Composable
-            fun pill(label: String, onClick: () -> Unit) {
-                GlassPillButton(
-                    onClick = onClick, accentColor = accentColor, palette = palette,
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) { Text(label, color = palette.textPrimary, fontWeight = FontWeight.Bold) }
-            }
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        backdrop()
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Màn hình khóa", Modifier.weight(1f), color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onClose) { Text("✕", color = accent, fontSize = 22.sp) }
+                Box(
+                    Modifier.size(48.dp).glassSurface(palette, accentColor, 16.dp)
+                        .clip(RoundedCornerShape(16.dp)).clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center
+                ) { Text("✕", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
             }
-
-            val crop = cropSource
-            val store = themes
-            when {
-                crop != null -> {
-                    val state = rememberPhotoCropState(crop)
-                    LaunchedEffect(state.frame) { state.fillFrame() }
-                    Text("Kéo và chụm để căn ảnh", color = palette.textPrimary)
-                    PhotoCropFrame(state, Modifier.fillMaxWidth(0.72f), aspect)
-                    pill("Dùng ảnh này") {
-                        val result = state.toBitmap(screenW)
-                        if (result != null && LockCalendar.savePhoto(app, result)) {
-                            version++
-                            cropSource = null
-                        } else toast("Không lưu được ảnh")
-                    }
-                    pill("Hủy") { cropSource = null }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                preview?.let {
+                    Image(
+                        it.asImageBitmap(), "Xem trước",
+                        Modifier.fillMaxWidth(0.55f).aspectRatio(aspect).clip(RoundedCornerShape(22.dp))
+                    )
                 }
-                showStore -> {
-                    pill("‹ Quay lại") { showStore = false }
-                    if (store == null) Text(if (busy) "Đang tải kho ảnh…" else "Không tải được kho ảnh", color = palette.textPrimary)
-                    store?.forEach { theme ->
-                        Text(theme.name, color = accent, fontWeight = FontWeight.Bold)
-                        theme.items.chunked(3).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { item ->
-                                    val image by produceState(WallpaperStore.cachedPreview(item, false), item) {
-                                        value = WallpaperStore.loadPreview(app, item)
-                                    }
-                                    Box(
-                                        Modifier.weight(1f).aspectRatio(0.6f).clip(RoundedCornerShape(12.dp))
-                                            .background(palette.cardBg)
-                                            .clickable(enabled = !busy) {
-                                                busy = true
-                                                scope.launch {
-                                                    val file = WallpaperStore.fetchImage(app, item)
-                                                    cropSource = file?.let {
-                                                        withContext(Dispatchers.IO) { LockCalendar.decode(app, Uri.fromFile(it)) }
-                                                    }
-                                                    busy = false
-                                                    if (cropSource == null) toast("Không tải được ảnh") else showStore = false
-                                                }
-                                            }
-                                    ) {
-                                        image?.let {
-                                            Image(it, item.name, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                        }
-                                    }
-                                }
-                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
-                else -> {
-                    preview?.let {
-                        Image(it.asImageBitmap(), "Xem trước", Modifier.fillMaxWidth(0.55f).aspectRatio(aspect).clip(RoundedCornerShape(20.dp)))
-                    }
+                LockCard(accentColor, palette) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Bật màn hình khóa", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
                         Switch(checked = enabled, enabled = !busy, onCheckedChange = { on ->
@@ -440,59 +478,154 @@ internal fun LockCalendarPage(accentColor: Color, palette: AdaptivePalette, onCl
                             }
                         })
                     }
-                    Text("Hiện cùng lịch (chọn 1)", Modifier.fillMaxWidth(), color = accent, fontWeight = FontWeight.Bold)
+                }
+                LockCard(accentColor, palette) {
+                    Text("Hiện cùng lịch", color = accent, fontWeight = FontWeight.Bold)
                     listOf("Bản tin sáng", "Hôm nay cần biết", "Sự kiện và việc cần làm").forEachIndexed { i, label ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
+                        GlassPillButton(
+                            onClick = {
                                 mode = i
                                 LockCalendar.setMode(app, i)
                                 LockCalendar.refreshAsync(app)
                             },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = mode == i, onClick = null, modifier = Modifier.padding(8.dp))
-                            Text(label, color = palette.textPrimary)
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = if (mode == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                        ) { Text(label, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                LockCard(accentColor, palette) {
+                    Text("Vị trí thẻ", color = accent, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf("Giữa" to false, "Dưới" to true).forEach { (label, bottom) ->
+                            GlassPillButton(
+                                onClick = {
+                                    atBottom = bottom
+                                    LockCalendar.setAtBottom(app, bottom)
+                                    LockCalendar.refreshAsync(app)
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                style = if (atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                modifier = Modifier.weight(1f).height(44.dp)
+                            ) { Text(label, fontWeight = FontWeight.Bold) }
                         }
                     }
-                    Text("Độ tối ảnh", Modifier.fillMaxWidth(), color = palette.textPrimary)
-                    Slider(
-                        value = dim, valueRange = 0f..0.7f,
-                        onValueChange = { dim = it },
-                        onValueChangeFinished = {
-                            LockCalendar.setDim(app, dim)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Làm nhòe sau thẻ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Switch(checked = blur, onCheckedChange = {
+                            blur = it
+                            LockCalendar.setBlur(app, it)
                             LockCalendar.refreshAsync(app)
-                        }
-                    )
-                    // Lưu độ tối ngay để khung xem trước vẽ đúng
-                    SideEffect { LockCalendar.setDim(app, dim) }
-                    pill("Chọn ảnh") { choosing = true }
+                        })
+                    }
+                }
+                LiquidGlassVolumeSlider(
+                    volume = dim / 0.7f,
+                    accentColor = accentColor,
+                    palette = palette,
+                    onVolumeChange = { dim = it * 0.7f },
+                    title = "Độ tối ảnh",
+                    valueText = "${(dim * 100).roundToInt()}%",
+                    onChangeFinished = {
+                        LockCalendar.setDim(app, dim)
+                        LockCalendar.refreshAsync(app)
+                    }
+                )
+                // Lưu độ tối ngay để khung xem trước vẽ đúng
+                SideEffect { LockCalendar.setDim(app, dim) }
+                LockCard(accentColor, palette) {
+                    GlassPillButton(
+                        onClick = { store.showStore = true },
+                        accentColor = accentColor,
+                        palette = palette,
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) { Text("🖼️ Kho ảnh theo chủ đề", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
+                    GlassPillButton(
+                        onClick = { choosing = true },
+                        accentColor = accentColor,
+                        palette = palette,
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
                 }
             }
         }
 
-        if (choosing) {
-            AlertDialog(
-                onDismissRequest = { choosing = false },
-                title = { Text("Chọn ảnh") },
-                text = {
-                    Column {
-                        TextButton(onClick = {
-                            choosing = false
-                            showStore = true
-                            busy = true
-                            scope.launch {
-                                themes = WallpaperStore.loadThemes(app)
-                                busy = false
-                            }
-                        }) { Text("🎨 Kho ảnh có sẵn") }
-                        TextButton(onClick = {
-                            choosing = false
-                            picker.launch("image/*")
-                        }) { Text("📱 Ảnh trên máy") }
+        AnimatedPopupOverlay(visible = choosing, onDismiss = { choosing = false }, dismissOnBackdropClick = true) {
+            LiquidGlassPopupSurface(palette = palette, moreOpaque = true) {
+                Column(
+                    Modifier.padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Chọn ảnh", style = MaterialTheme.typography.titleMedium, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
+                    listOf("🖼️ Kho ảnh theo chủ đề", "📱 Ảnh trên máy").forEachIndexed { i, label ->
+                        GlassPillButton(
+                            onClick = {
+                                choosing = false
+                                if (i == 0) store.showStore = true
+                                else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            accentColor = accentColor,
+                            palette = palette,
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Text(label, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold) }
                     }
-                },
-                confirmButton = { TextButton(onClick = { choosing = false }) { Text("Hủy") } }
-            )
+                    GlassPopupOutlinedButton(
+                        palette = palette,
+                        accentColor = accentColor,
+                        onClick = { choosing = false },
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+
+        AnimatedPopupOverlay(visible = store.showStore, onDismiss = { store.showStore = false }) {
+            WallpaperStoreCard(store, accentColor, palette, inUseId = storeId)
+        }
+
+        // Đặt sau kho ảnh để khung căn ảnh hiện đè lên trên
+        AnimatedPopupOverlay(visible = cropSource != null, onDismiss = {}, onBack = { cropSource = null }) {
+            val source = cropSource
+            if (source != null) {
+                val crop = rememberPhotoCropState(source)
+                LaunchedEffect(crop.frame) { crop.fillFrame() }
+                val frameHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+                LiquidGlassPopupSurface(palette = palette) {
+                    Column(
+                        Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Căn ảnh nền", style = MaterialTheme.typography.titleMedium, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
+                        PhotoCropFrame(crop, Modifier.width(frameHeight * aspect), aspect)
+                        GlassPillButton(
+                            onClick = {
+                                val result = crop.toBitmap(screenW)
+                                if (result != null && LockCalendar.savePhoto(app, result)) {
+                                    storeId = cropStoreId
+                                    LockCalendar.setStoreId(app, storeId)
+                                    version++
+                                    cropSource = null
+                                    store.showStore = false
+                                } else toast("Không lưu được ảnh")
+                            },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.SOLID,
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) { Text("Xong", fontWeight = FontWeight.Bold) }
+                        GlassPopupOutlinedButton(
+                            palette = palette,
+                            accentColor = accentColor,
+                            onClick = { cropSource = null },
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) { Text("Hủy", color = palette.popupTextPrimary) }
+                    }
+                }
+            }
         }
     }
 

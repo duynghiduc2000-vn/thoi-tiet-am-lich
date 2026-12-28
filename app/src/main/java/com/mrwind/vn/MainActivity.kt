@@ -14963,20 +14963,6 @@ fun ThoiTietAmLichApp() {
                         }
                         }
 
-                        // Giao diện đầy đủ (không dùng lưới): thẻ mở trang Màn hình khóa
-                        if (!bentoMode && contentTab == MainTab.SETTINGS) {
-                        item(key = "lock_screen_section") {
-                            CompactDualCard(
-                                title = "Màn hình khóa",
-                                badgeText = if (LockCalendar.isEnabled(context)) "Bật" else "Tắt",
-                                accentColor = accentCompose,
-                                palette = palette,
-                                expanded = false,
-                                onToggle = { showLockScreen = true }
-                            )
-                        }
-                        }
-
                         if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.APP_APPEARANCE_AUDIO)) {
                         item(key = "app_and_widget_appearance_row_section") {
                             val themeLabels = listOf("Hệ thống", "Sáng", "Tối", "Amoled")
@@ -21498,7 +21484,22 @@ fun ThoiTietAmLichApp() {
                 }
 
                 if (showLockScreen) {
-                    LockCalendarPage(accentCompose, palette) { showLockScreen = false }
+                    LockCalendarPage(
+                        accentColor = accentCompose,
+                        palette = palette,
+                        backdrop = {
+                            AppBackgroundLayer(appBackground, palette.isDark)
+                            TopWeatherCanvasEffect(
+                                weatherCode = weather.weatherCode,
+                                accentColor = accentCompose,
+                                isDark = palette.isDark,
+                                isActive = canAnimateVisuals,
+                                fullScreen = true,
+                                hd = topWeatherFxHd,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    ) { showLockScreen = false }
                 }
 
                 AppBackgroundPopups(appBackground, accentCompose, palette)
