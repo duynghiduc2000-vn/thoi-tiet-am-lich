@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.*
@@ -199,6 +201,7 @@ internal fun WeatherDetailScreen(
     var updatedAt by remember { mutableStateOf(0L) }
 
     BackHandler { if (managing) managing = false else onDismiss() }
+    var showDays by remember { mutableStateOf(false) }
     LaunchedEffect(city, reload) {
         detail = null
         failed = false
@@ -287,7 +290,7 @@ internal fun WeatherDetailScreen(
                         }
                         Column(Modifier.weight(1f).nestedScroll(connection).verticalScroll(rememberScrollState()).graphicsLayer { translationY = pull }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             val d = detail
-                            if (d != null) DetailBody(d)
+                            if (d != null) DetailBody(d) { showDays = true }
                             else if (failed) TextButton(onClick = { reload++ }) { Text("Không tải được. Chạm để thử lại", color = palette.textPrimary) }
                             else CircularProgressIndicator(color = accentColor, modifier = Modifier.align(Alignment.CenterHorizontally))
                             Spacer(Modifier.height(72.dp)) // cuộn hết vẫn không bị nút che
@@ -299,6 +302,141 @@ internal fun WeatherDetailScreen(
                     }
                 }
             }
+        }
+        if (showDays) {
+            val code = detail?.forecast?.optJSONObject("current")?.optInt("weather_code") ?: weather.weatherCode
+            CompositionLocalProvider(LocalContentColor provides palette.textPrimary, LocalLook provides Look(palette, accentColor)) {
+                DaysPage(city, { background(code) }) { showDays = false }
+            }
+        }
+    }
+}
+
+private class Days(val main: JSONObject, val extra: JSONObject)
+
+private fun fetchDays(city: City, model: String): Days {
+    val url = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
+        "&timezone=auto&past_days=1&forecast_days=5"
+    val main = getJson(url + "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+        (if (model.isNotEmpty()) "&models=$model" else ""))
+    val extra = getJson(url + "&hourly=weather_code,precipitation_probability" +
+        "&daily=wind_speed_10m_max,wind_direction_10m_dominant")
+    return Days(main, extra)
+}
+
+private fun weekday(date: String): String {
+    val c = java.util.Calendar.getInstance()
+    c.time = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(date) ?: return ""
+    val d = c.get(java.util.Calendar.DAY_OF_WEEK)
+    return if (d == 1) "CN" else "Th $d"
+}
+
+/** Trang dự báo 5 ngày, phủ kín trang thời tiết và có nút Back riêng. */
+@Composable
+private fun DaysPage(city: City, backdrop: @Composable BoxScope.() -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val look = LocalLook.current
+    var days by remember { mutableStateOf<Days?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
+    BackHandler(onBack = onClose)
+    LaunchedEffect(city, retry) {
+        failed = false
+        days = withContext(Dispatchers.IO) {
+            try { fetchDays(city, AppPrefs.getWeatherModel(context)) } catch (_: Exception) { null }
+        }
+        failed = days == null
+    }
+    Box(
+        Modifier.fillMaxSize().background(look.palette.screenBg).background(look.palette.screenBrush)
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
+        backdrop()
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Dự báo 5 ngày", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    color = look.palette.accentText(look.accent))
+                RoundButton("✕", onClick = onClose)
+            }
+            val d = days
+            when {
+                d != null -> DaysChart(d)
+                failed -> Text("Không tải được. Chạm để thử lại.", Modifier.padding(top = 24.dp).clickable { retry++ })
+                else -> Text("Đang tải…", Modifier.padding(top = 24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DaysChart(d: Days) {
+    val daily = d.main.getJSONObject("daily")
+    val wind = d.extra.getJSONObject("daily")
+    val hourly = d.extra.getJSONObject("hourly")
+    val times = hourly.getJSONArray("time")
+    val dates = daily.getJSONArray("time")
+    val max = daily.getJSONArray("temperature_2m_max")
+    val min = daily.getJSONArray("temperature_2m_min")
+    val count = dates.length()
+    val top = (0 until count).map { max.optDouble(it) }.filter { !it.isNaN() }.maxOrNull() ?: 40.0
+    val bottom = (0 until count).map { min.optDouble(it) }.filter { !it.isNaN() }.minOrNull() ?: 10.0
+    fun y(t: Double) = (28 + (top - t) / (top - bottom).coerceAtLeast(1.0) * 72).toFloat()
+    val column = 74.dp
+    val header = 112.dp
+    Box(
+        Modifier.padding(top = 16.dp).fillMaxWidth().glassChip(22.dp, 0.55f)
+            .horizontalScroll(rememberScrollState())
+    ) {
+        Row {
+            for (i in 0 until count) {
+                val date = dates.getString(i)
+                // Cột 0 là hôm qua vì gọi với past_days=1
+                val name = when (i) { 0 -> "Hôm qua"; 1 -> "Hôm nay"; 2 -> "Ngày mai"; else -> weekday(date) }
+                val night = (0 until times.length()).firstOrNull { times.getString(it) == "${date}T22:00" }
+                Column(
+                    Modifier.width(column)
+                        .background(if (i == 1) Color(0x26FFFFFF) else Color.Transparent, RoundedCornerShape(18.dp))
+                        .alpha(if (i == 0) 0.5f else 1f).padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Column(Modifier.height(header), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("${date.substring(8, 10)}/${date.substring(5, 7)}", fontSize = 11.sp)
+                        Text(icon(daily.getJSONArray("weather_code").optInt(i)), Modifier.padding(top = 6.dp), fontSize = 22.sp)
+                        rainMax(hourly, date)?.let { Text("$it%", fontSize = 11.sp) }
+                    }
+                    Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.TopCenter) {
+                        if (!max.optDouble(i).isNaN()) Text("${max.num(i)}°", Modifier.offset(y = y(max.optDouble(i)).dp - 24.dp), fontWeight = FontWeight.Bold)
+                        if (!min.optDouble(i).isNaN()) Text("${min.num(i)}°", Modifier.offset(y = y(min.optDouble(i)).dp + 5.dp), fontWeight = FontWeight.Bold)
+                    }
+                    Text(night?.let { icon(hourly.getJSONArray("weather_code").optInt(it), false) } ?: "", fontSize = 22.sp)
+                    val speed = wind.getJSONArray("wind_speed_10m_max")
+                    val from = wind.getJSONArray("wind_direction_10m_dominant").optDouble(i, 0.0).toFloat()
+                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("➤", Modifier.rotate(from + 90f), fontSize = 9.sp)
+                        Text(" ${speed.num(i)} km/h", fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        Canvas(Modifier.padding(top = header + 10.dp).width(column * count).height(128.dp)) {
+            val step = column.toPx()
+            fun line(values: JSONArray, color: Color) {
+                val points = (0 until count).filter { !values.optDouble(it).isNaN() }
+                    .map { Offset(step * it + step / 2, y(values.optDouble(it)).dp.toPx()) }
+                if (points.isEmpty()) return
+                val path = Path().apply {
+                    moveTo(points[0].x, points[0].y)
+                    points.zipWithNext { a, b ->
+                        val mid = (a.x + b.x) / 2
+                        cubicTo(mid, a.y, mid, b.y, b.x, b.y)
+                    }
+                }
+                drawPath(path, color, style = Stroke(2.5.dp.toPx()))
+                points.forEach { drawCircle(color, 3.5.dp.toPx(), it) }
+            }
+            line(max, Color(0xFFEF8657))
+            line(min, Color(0xFFF1D66B))
         }
     }
 }
@@ -323,7 +461,7 @@ private fun InfoCard(title: String, modifier: Modifier = Modifier.fillMaxWidth()
 }
 
 @Composable
-private fun DetailBody(d: Detail) {
+private fun DetailBody(d: Detail, onMore: () -> Unit) {
     val now = d.forecast.getJSONObject("current")
     val daily = d.forecast.getJSONObject("daily")
     val hourly = d.forecast.getJSONObject("hourly")
@@ -341,17 +479,18 @@ private fun DetailBody(d: Detail) {
     daySummary(d.forecast, d.aqi, start)?.let { summary ->
         InfoCard("Tóm tắt") { Text(summary, fontSize = 15.sp, lineHeight = 22.sp) }
     }
-    InfoCard("Dự báo 5 ngày") {
-        Text("Thấp nhất – Cao nhất", Modifier.align(Alignment.End), fontSize = 11.sp)
+    InfoCard("Dự báo 3 ngày") {
+        Text("Thấp nhất – Cao nhất", Modifier.align(Alignment.End).width(156.dp), fontSize = 11.sp, textAlign = TextAlign.Center)
         val dates = daily.getJSONArray("time")
-        val low = (0 until dates.length()).minOf { min.optDouble(it, 0.0) }
-        val span = ((0 until dates.length()).maxOf { max.optDouble(it, 0.0) } - low).coerceAtLeast(1.0)
-        for (i in 0 until dates.length()) {
+        val shown = minOf(3, dates.length())
+        val low = (0 until shown).minOf { min.optDouble(it, 0.0) }
+        val span = ((0 until shown).maxOf { max.optDouble(it, 0.0) } - low).coerceAtLeast(1.0)
+        for (i in 0 until shown) {
             val date = dates.getString(i)
             val label = when (i) { 0 -> "Hôm nay"; 1 -> "Ngày mai"; else -> "${date.substring(8, 10)}/${date.substring(5, 7)}" }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.width(86.dp))
-                Column(Modifier.width(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(label, Modifier.width(76.dp))
+                Row(Modifier.width(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(icon(daily.getJSONArray("weather_code").optInt(i)))
                     rainMax(hourly, date)?.let { Text("$it%", fontSize = 11.sp) }
                 }
@@ -359,7 +498,7 @@ private fun DetailBody(d: Detail) {
                 Text("${min.num(i)}°", Modifier.width(36.dp), textAlign = TextAlign.End)
                 val from = ((min.optDouble(i, low) - low) / span).toFloat()
                 val to = ((max.optDouble(i, low) - low) / span).toFloat()
-                Canvas(Modifier.padding(horizontal = 10.dp).width(80.dp).height(6.dp)) {
+                Canvas(Modifier.padding(horizontal = 10.dp).width(64.dp).height(6.dp)) {
                     val y = size.height / 2
                     drawLine(Color(0x33888888), Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
                     drawLine(
@@ -370,6 +509,10 @@ private fun DetailBody(d: Detail) {
                 Text("${max.num(i)}°", Modifier.width(36.dp), textAlign = TextAlign.End, fontWeight = FontWeight.Bold)
             }
         }
+        Box(
+            Modifier.fillMaxWidth().padding(top = 8.dp).glassChip(14.dp).clickable(onClick = onMore).padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) { Text("Xem thêm ›", fontWeight = FontWeight.Bold) }
     }
     InfoCard("Dự báo 24 giờ") {
         val end = minOf(start + 24, times.length())
