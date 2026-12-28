@@ -99,6 +99,17 @@
 
         <!-- Nhận lệnh làm mới thời tiết (không còn dùng cho widget, giữ lại để tương thích) -->
         <receiver
+            android:name=".LockCalendarReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".WeatherRefreshReceiver"
             android:exported="false" />
 
