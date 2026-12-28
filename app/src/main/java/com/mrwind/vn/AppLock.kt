@@ -73,7 +73,8 @@ object AppLock {
     private fun now(context: Context): Long {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val seen = prefs.getLong("seen", 0L)
-        val time = netBase?.let { it + SystemClock.elapsedRealtime() }
+        val time = TrueTime.now().takeIf { TrueTime.synced }
+            ?: netBase?.let { it + SystemClock.elapsedRealtime() }
             ?: maxOf(System.currentTimeMillis(), seen)
         if (kotlin.math.abs(time - seen) > 60_000) prefs.edit().putLong("seen", time).apply()
         return time

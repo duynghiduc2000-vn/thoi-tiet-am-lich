@@ -7002,7 +7002,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            LockGate { InternetGate { ThoiTietAmLichApp() } }
+            InternetGate { LockGate { ThoiTietAmLichApp() } }
         }
         // Gọi lại sau setContent để chắc chắn không bị theme/ROM đặt lại lớp nền thanh điều hướng
         applyTransparentSystemBars()
