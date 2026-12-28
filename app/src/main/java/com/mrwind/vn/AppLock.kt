@@ -47,6 +47,15 @@ import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.UUID
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.ClickableText
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import kotlinx.coroutines.launch
 
 class LockApp : Application() {
     override fun onCreate() {
@@ -332,5 +341,153 @@ fun LockGate(content: @Composable () -> Unit) {
                 }
             }
         }
+    }
+}
+
+// Nút vương miện "Gói sử dụng" ở cuối tab Cài đặt
+@Composable
+internal fun BottomPlanCircleButton(palette: AdaptivePalette, accentColor: Color, onClick: () -> Unit) {
+    CircleActionTooltipWrapper(
+        tooltipText = "Gói sử dụng",
+        palette = palette,
+        accentColor = accentColor,
+        onClick = onClick,
+        pressFeedback = true,
+        modifier = Modifier.size(36.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize().glassSurface(
+                opaqueBase = true,
+                palette = palette,
+                accentColor = accentColor,
+                cornerRadius = 12.dp,
+                borderColor = accentColor.copy(alpha = 0.45f)
+            )
+        ) {
+            val tint = palette.accentText(accentColor)
+            Canvas(Modifier.size(19.dp)) {
+                val w = size.width
+                val h = size.height
+                drawPath(Path().apply {
+                    moveTo(w * 0.12f, h * 0.82f)
+                    lineTo(0f, h * 0.2f)
+                    lineTo(w * 0.3f, h * 0.48f)
+                    lineTo(w * 0.5f, h * 0.12f)
+                    lineTo(w * 0.7f, h * 0.48f)
+                    lineTo(w, h * 0.2f)
+                    lineTo(w * 0.88f, h * 0.82f)
+                    close()
+                }, tint)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PlanPopupContent(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    onOpenDonate: () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var limited by remember { mutableStateOf(AppLock.isLimited(context)) }
+    var code by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    Column(
+        modifier = Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            "Gói sử dụng",
+            style = MaterialTheme.typography.headlineSmall,
+            color = palette.popupTextPrimary,
+            fontWeight = FontWeight.Bold
+        )
+        if (!limited) {
+            Text(
+                "Bạn đang sử dụng gói vĩnh viễn. Cám ơn bạn đã ủng hộ app",
+                color = palette.popupTextPrimary,
+                textAlign = TextAlign.Center
+            )
+        } else {
+            val highlight = SpanStyle(color = palette.accentText(accentColor), fontWeight = FontWeight.Bold)
+            val message = buildAnnotatedString {
+                append("Bạn đang sử dụng ")
+                withStyle(highlight) { append("gói trải nghiệm") }
+                append(". Liên hệ admin hoặc donate ")
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("11997đ") }
+                append(" qua ")
+                pushStringAnnotation("contact", "")
+                withStyle(highlight.copy(textDecoration = TextDecoration.Underline)) { append("Thông tin liên hệ") }
+                pop()
+                append(" để nhận mã vĩnh viễn.")
+            }
+            ClickableText(
+                text = message,
+                style = TextStyle(
+                    color = palette.popupTextPrimary, fontSize = 15.sp,
+                    lineHeight = 23.sp, textAlign = TextAlign.Center
+                )
+            ) { at ->
+                if (message.getStringAnnotations("contact", at, at).isNotEmpty()) onOpenDonate()
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("Mã máy của bạn", fontSize = 13.sp, color = palette.popupTextSecondary)
+                    Text(
+                        AppLock.displayId(context), fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold, color = palette.popupTextPrimary, maxLines = 1
+                    )
+                }
+                GlassPopupButton(
+                    text = "Sao chép",
+                    palette = palette,
+                    accent = accentColor,
+                    filled = false,
+                    onClick = {
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                            .setPrimaryClip(ClipData.newPlainText("Mã máy", AppLock.displayId(context)))
+                        Toast.makeText(context, "Đã sao chép mã máy", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it; error = "" },
+                placeholder = { Text("Dán mã mở khóa", color = palette.popupTextSecondary) },
+                textStyle = TextStyle(color = palette.popupTextPrimary),
+                shape = RoundedCornerShape(16.dp),
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (error.isNotEmpty()) Text(error, color = Color(0xFFE5534B), fontSize = 13.sp)
+            GlassPopupButton(
+                text = "OK",
+                palette = palette,
+                accent = accentColor,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    if (AppLock.unlock(context, code)) {
+                        limited = AppLock.isLimited(context)
+                        code = ""
+                        WidgetHub.updateAllWidgets(context)
+                        scope.launch { AutoBackupHelper.saveUnlockCodeIfNeeded(context) }
+                        Toast.makeText(context, "Đã nhập mã thành công", Toast.LENGTH_SHORT).show()
+                    } else error = "Mã không đúng với máy này hoặc đã hết hạn."
+                }
+            )
+        }
+        GlassPopupButton(
+            text = "Đóng",
+            palette = palette,
+            accent = accentColor,
+            filled = false,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onClose
+        )
     }
 }

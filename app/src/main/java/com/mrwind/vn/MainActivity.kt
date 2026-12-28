@@ -11671,6 +11671,7 @@ fun ThoiTietAmLichApp() {
     var customLunarEventLeap by remember { mutableStateOf(false) }
     var customLunarEventError by remember { mutableStateOf<String?>(null) }
     var showContactPopup by remember { mutableStateOf(false) }
+    var showPlanPopup by remember { mutableStateOf(false) }
     var showDonateQrPopup by remember { mutableStateOf(false) }
     // Hướng dẫn sử dụng: pop-up chính, pop-up hỏi lần đầu mở app, và cờ "nhảy tới nút ? rồi mở hướng dẫn"
     var showGuidePopup by remember { mutableStateOf(false) }
@@ -12572,6 +12573,7 @@ fun ThoiTietAmLichApp() {
         luckyResultPopup,
         showLuckyDisclaimerPopup,
         showContactPopup,
+        showPlanPopup,
         showGuidePopup,
         showGuidePrompt,
         showDownloadPopup,
@@ -12620,6 +12622,7 @@ fun ThoiTietAmLichApp() {
             luckyResultPopup != null ||
             showLuckyDisclaimerPopup ||
             showContactPopup ||
+            showPlanPopup ||
             showGuidePopup ||
             showGuidePrompt ||
             showDonateQrPopup ||
@@ -17371,6 +17374,11 @@ fun ThoiTietAmLichApp() {
                                         }
                                     )
                                 }
+                                BottomPlanCircleButton(
+                                    palette = palette,
+                                    accentColor = accentCompose,
+                                    onClick = { showPlanPopup = true }
+                                )
                                 BottomGuideCircleButton(
                                     palette = palette,
                                     accentColor = accentCompose,
@@ -19112,6 +19120,25 @@ fun ThoiTietAmLichApp() {
                                 FEATURE_SEARCH_TARGETS.firstOrNull { it.label == label }
                                     ?.let { navigateToFeature(it) }
                             }
+                        )
+                    }
+                }
+
+                // Pop-up Gói sử dụng
+                AnimatedPopupOverlay(
+                    visible = showPlanPopup,
+                    onDismiss = { showPlanPopup = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        PlanPopupContent(
+                            palette = palette,
+                            accentColor = accentCompose,
+                            onOpenDonate = {
+                                showPlanPopup = false
+                                showDonateQrPopup = true
+                            },
+                            onClose = { showPlanPopup = false }
                         )
                     }
                 }
