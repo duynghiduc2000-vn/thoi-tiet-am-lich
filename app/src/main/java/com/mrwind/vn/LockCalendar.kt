@@ -391,7 +391,6 @@ internal fun LockCalendarPage(
     var dim by remember { mutableFloatStateOf(LockCalendar.dim(app)) }
     var version by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    var choosing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var cropSource by remember { mutableStateOf<Bitmap?>(null) }
     var cropStoreId by remember { mutableStateOf<String?>(null) }
@@ -543,41 +542,11 @@ internal fun LockCalendarPage(
                         modifier = Modifier.fillMaxWidth().height(46.dp)
                     ) { Text("🖼️ Kho ảnh theo chủ đề", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
                     GlassPillButton(
-                        onClick = { choosing = true },
+                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         accentColor = accentColor,
                         palette = palette,
                         modifier = Modifier.fillMaxWidth().height(46.dp)
                     ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
-                }
-            }
-        }
-
-        AnimatedPopupOverlay(visible = choosing, onDismiss = { choosing = false }, dismissOnBackdropClick = true) {
-            LiquidGlassPopupSurface(palette = palette, moreOpaque = true) {
-                Column(
-                    Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Chọn ảnh", style = MaterialTheme.typography.titleMedium, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
-                    listOf("🖼️ Kho ảnh theo chủ đề", "📱 Ảnh trên máy").forEachIndexed { i, label ->
-                        GlassPillButton(
-                            onClick = {
-                                choosing = false
-                                if (i == 0) store.showStore = true
-                                else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                            accentColor = accentColor,
-                            palette = palette,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) { Text(label, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold) }
-                    }
-                    GlassPopupOutlinedButton(
-                        palette = palette,
-                        accentColor = accentColor,
-                        onClick = { choosing = false },
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) { Text("Hủy", color = palette.popupTextPrimary, fontWeight = FontWeight.SemiBold) }
                 }
             }
         }

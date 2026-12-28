@@ -3571,6 +3571,7 @@ private val REMINDER_SUBPAGE_SECTIONS = setOf(
 
 /** Giao diện gọn: các thẻ ở tab Cài đặt mở thành trang phụ. */
 private val SETTINGS_SUBPAGE_SECTIONS = setOf(
+    ExpandableSection.LOCK_SCREEN,
     ExpandableSection.PERSONAL_INFO, ExpandableSection.ACCENT_COLOR, ExpandableSection.APP_APPEARANCE_AUDIO,
     ExpandableSection.LOCATION, ExpandableSection.WEATHER_SOURCE, ExpandableSection.PERMISSIONS,
     ExpandableSection.BACKUP_RESTORE, ExpandableSection.BUG_REPORT
@@ -14888,7 +14889,7 @@ fun ThoiTietAmLichApp() {
                                         BentoTile(ExpandableSection.PERSONAL_INFO, "Thông tin cá nhân", personalBadge, "\uD83D\uDC64"),
                                         BentoTile(ExpandableSection.ACCENT_COLOR, "Màu chủ đề", selectedAccentName, "\uD83C\uDFA8"),
                                         BentoTile(ExpandableSection.APP_APPEARANCE_AUDIO, "Giao diện & Nhạc nền", themeLabelsBento.getOrElse(appThemeMode) { "Hệ thống" }, "\uD83C\uDFB6"),
-                                        BentoTile(ExpandableSection.LOCK_SCREEN, "Màn hình khóa", if (LockCalendar.isEnabled(context)) "Bật" else "Tắt", "\uD83D\uDDBC\uFE0F"),
+                                        BentoTile(ExpandableSection.LOCK_SCREEN, "Hình nền", null, "\uD83D\uDDBC\uFE0F"),
                                         BentoTile(ExpandableSection.LOCATION, "Vị trí", if (autoLocation) "GPS" else "Tùy chọn", "\uD83D\uDCCD"),
                                         BentoTile(ExpandableSection.WEATHER_SOURCE, "Nguồn thời tiết", WeatherModel.fromId(weatherModelId).shortLabel, "\u26C5"),
                                         BentoTile(ExpandableSection.PERMISSIONS, "Quyền", "Cho phép", "\uD83D\uDD10"),
@@ -14897,7 +14898,7 @@ fun ThoiTietAmLichApp() {
                                     ),
                                     accentColor = accentCompose,
                                     palette = palette,
-                                    onOpen = { sec -> if (sec == ExpandableSection.LOCK_SCREEN) showLockScreen = true else expandedSection = sec }
+                                    onOpen = { sec -> expandedSection = sec }
                                 )
                             }
                         }
@@ -15139,14 +15140,6 @@ fun ThoiTietAmLichApp() {
                                                     )
                                                 }
                                             }
-
-                                            SectionHairline(palette)
-
-                                            AppBackgroundSettings(
-                                                state = appBackground,
-                                                accentColor = accentCompose,
-                                                palette = palette
-                                            )
 
                                             SectionHairline(palette)
 
@@ -15435,6 +15428,43 @@ fun ThoiTietAmLichApp() {
                                     }
                                 }
 
+                            }
+                        }
+                        }
+
+                        if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.LOCK_SCREEN)) {
+                        item(key = "wallpaper_section") {
+                            CollapsibleSectionCard(
+                                title = "Hình nền",
+                                badgeText = if (LockCalendar.isEnabled(context) || appBackground.enabled) "Bật" else "Tắt",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                expanded = expandedSection == ExpandableSection.LOCK_SCREEN,
+                                onToggle = { toggleSection(ExpandableSection.LOCK_SCREEN) }
+                            ) {
+                                AppBackgroundSettings(state = appBackground, accentColor = accentCompose, palette = palette)
+                                SectionHairline(palette)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showLockScreen = true }
+                                        .height(52.dp)
+                                ) {
+                                    Text(
+                                        "Màn hình khóa",
+                                        fontSize = 13.5.sp,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        if (LockCalendar.isEnabled(context)) "Bật ›" else "Tắt ›",
+                                        fontSize = 13.sp,
+                                        color = palette.accentText(accentCompose),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                         }
