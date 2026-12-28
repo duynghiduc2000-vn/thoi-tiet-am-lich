@@ -755,6 +755,7 @@ internal fun BottomGuideCircleButton(
             modifier = Modifier
                 .fillMaxSize()
                 .glassSurface(
+                    opaqueBase = true,
                     palette = palette,
                     accentColor = accentColor,
                     cornerRadius = 12.dp,

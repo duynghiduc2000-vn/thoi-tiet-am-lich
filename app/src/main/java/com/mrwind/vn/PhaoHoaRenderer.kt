@@ -6,7 +6,7 @@ import java.util.Calendar
 
 // =====================================================================================
 // Kiểu "Pháo hoa" (4x2): nền tự vẽ đổi theo giờ, thời tiết và tỉnh (cảnh theo 63 tỉnh cũ, phân theo 34 tỉnh mới).
-// Pháo hoa chỉ hiện ban đêm. Cập nhật 30 phút; đồng hồ là TextClock nên luôn đúng phút.
+// Pháo hoa chỉ hiện các đêm từ Giao thừa đến mùng 10. Cập nhật 30 phút; đồng hồ là TextClock nên luôn đúng phút.
 // =====================================================================================
 object PhaoHoaRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_phao_hoa
@@ -26,11 +26,14 @@ object PhaoHoaRenderer : StyleRenderer {
         views.setImageViewBitmap(
             R.id.w_ph_scene,
             PhaoHoaArt.render(
+                context,
                 PhaoHoaArt.Scene(
                     provinceId = province?.id,
                     period = period,
                     wx = SkyWeather.of(weather.weatherCode),
-                    seed = today.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30
+                    seed = today.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30,
+                    fireworks = fireworksNight(today, minute),
+                    hour = minute / 60
                 )
             )
         )
@@ -47,9 +50,17 @@ object PhaoHoaRenderer : StyleRenderer {
         // Trời sáng (sáng, trưa) dùng chữ đậm màu; hoàng hôn, tối dùng chữ sáng
         val bright = period <= 1
         val ink = if (bright) 0xFF0F2244.toInt() else 0xFFFFFFFF.toInt()
-        for (id in intArrayOf(R.id.w_clock, R.id.w_ph_weather, R.id.w_ph_date, R.id.w_ph_lunar)) views.setTextColor(id, ink)
+        for (id in intArrayOf(R.id.w_clock, R.id.w_ph_date, R.id.w_ph_lunar)) views.setTextColor(id, ink)
+        // Dòng địa điểm nằm trên chip kính tối nên luôn là chữ trắng
+        views.setTextColor(R.id.w_ph_weather, 0xFFFFFFFF.toInt())
         // Đếm ngược nằm trên chip kính tối nên luôn là chữ vàng
         views.setTextColor(R.id.w_ph_countdown, 0xFFFFD04A.toInt())
+    }
+
+    // Đêm Giao thừa đến hết đêm mùng 10; sau nửa đêm vẫn tính là đêm của ngày hôm trước
+    private fun fireworksNight(today: Calendar, minute: Int): Boolean {
+        val night = (today.clone() as Calendar).apply { if (minute < 720) add(Calendar.DAY_OF_MONTH, -1) }
+        return TetCountdown.stateOf(night) is TetCountdown.State.InTet || TetCountdown.daysToTet(night, 1) == 1
     }
 
     // Cùng logic đếm ngược với các widget Tết: trong Tết ghi Mùng; còn tối đa 60 ngày thì đếm tới Tết;
