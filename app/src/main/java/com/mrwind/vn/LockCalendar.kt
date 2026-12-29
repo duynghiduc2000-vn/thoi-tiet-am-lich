@@ -985,7 +985,7 @@ internal fun LockCalendarPage(
             ) {
                 LockCard(accentColor, palette) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Bật màn hình khóa", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Text("Bật màn hình khóa", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = enabled, enabled = !busy, onCheckedChange = { on ->
                             busy = true
                             scope.launch {
@@ -997,15 +997,15 @@ internal fun LockCalendarPage(
                         })
                     }
                     if (!enabled) {
-                        Text("Bật để tùy chỉnh. Hình nền khóa hiện tại sẽ được thay.", color = palette.textPrimary.copy(alpha = 0.7f), fontSize = 13.sp)
+                        Text("Bật để tùy chỉnh. Hình nền khóa hiện tại sẽ được thay.", color = palette.textPrimary.copy(alpha = 0.7f), fontSize = 12.sp)
                     }
                 }
                 // Chưa bật thì ẩn hết các thẻ tùy chỉnh
                 if (enabled) {
                 LockCard(accentColor, palette) {
-                    Text("Mã QR ngân hàng", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Mã QR ngân hàng", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hiển thị mã QR", Modifier.weight(1f).alpha(if (hasBank) 1f else 0.4f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Text("Hiển thị mã QR", Modifier.weight(1f).alpha(if (hasBank) 1f else 0.4f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = showQr && hasBank, enabled = hasBank, onCheckedChange = {
                             showQr = it
                             LockCalendar.setShowQr(app, it)
@@ -1013,10 +1013,10 @@ internal fun LockCalendarPage(
                         })
                     }
                     if (!hasBank) {
-                        Text("Nhập ở Cài đặt › Thông tin cá nhân", color = accent, fontSize = 13.sp)
+                        Text("Nhập ở Cài đặt › Thông tin cá nhân", color = accent, fontSize = 12.sp)
                     } else if (showQr) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Che bớt số tài khoản", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                            Text("Che bớt số tài khoản", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                             Switch(checked = maskQr, onCheckedChange = {
                                 maskQr = it
                                 LockCalendar.setMaskQr(app, it)
@@ -1026,7 +1026,7 @@ internal fun LockCalendarPage(
                     }
                 }
                 LockCard(accentColor, palette) {
-                    Text("Hiện cùng lịch", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Hiện cùng lịch", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     listOf("Bản tin sáng", "Hôm nay cần biết", "Sự kiện và việc cần làm").forEachIndexed { i, label ->
                         Row(
                             Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).clickable {
@@ -1036,13 +1036,13 @@ internal fun LockCalendarPage(
                             },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(label, Modifier.weight(1f), color = if (mode == i) accent else palette.textPrimary, fontWeight = FontWeight.Bold)
-                            if (mode == i) Text("✓", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(label, Modifier.weight(1f), color = if (mode == i) accent else palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            if (mode == i) Text("✓", color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 LockCard(accentColor, palette) {
-                    Text("Hiển thị nền", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Hiển thị nền", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     LockCalendar.SCENE_NAMES.withIndex().chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { (i, label) ->
@@ -1064,14 +1064,14 @@ internal fun LockCalendarPage(
                                     style = if (sceneKind == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     modifier = Modifier.weight(1f).height(40.dp)
-                                ) { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) }
+                                ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                             }
                         }
                     }
                 }
                 Box(Modifier.alpha(if (placeScene) 0.4f else 1f)) {
                 LockCard(accentColor, palette) {
-                    Text("Màu thẻ", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Màu thẻ", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(20.dp)
@@ -1104,7 +1104,7 @@ internal fun LockCalendarPage(
                 }
                 LockCard(accentColor, palette) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Vị trí", Modifier.weight(1f), color = accent, fontWeight = FontWeight.Bold)
+                        Text("Vị trí", Modifier.weight(1f), color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         listOf("Giữa" to false, "Dưới" to true).forEach { (label, bottom) ->
                             GlassPillButton(
                                 onClick = {
@@ -1119,7 +1119,7 @@ internal fun LockCalendarPage(
                                 style = if (!customPos && atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                                 contentPadding = PaddingValues(horizontal = 4.dp),
                                 modifier = Modifier.width(68.dp).height(40.dp)
-                            ) { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) }
+                            ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         }
                         listOf("↑" to -1, "↓" to 1).forEach { (label, direction) ->
                             GlassPillButton(
@@ -1136,7 +1136,7 @@ internal fun LockCalendarPage(
                             ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
                         }
                     }
-                    Text("Họa tiết", color = accent, fontWeight = FontWeight.Bold)
+                    Text("Họa tiết", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     // Mỗi hàng 3 ô bằng nhau; hàng thiếu thì chừa ô trống để chip không bị giãn
                     val selected = when {
                         placeScene -> 0
@@ -1171,13 +1171,13 @@ internal fun LockCalendarPage(
                                     style = if (selected == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     modifier = Modifier.weight(1f).height(40.dp)
-                                ) { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) }
+                                ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                             }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Làm nhòe sau thẻ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Text("Làm nhòe sau thẻ", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = blur && !placeScene, onCheckedChange = {
                             turnOffPlaceScene()
                             blur = it
@@ -1207,13 +1207,13 @@ internal fun LockCalendarPage(
                         accentColor = accentColor,
                         palette = palette,
                         modifier = Modifier.weight(1f).height(46.dp)
-                    ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
+                    ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
                     GlassPillButton(
                         onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         accentColor = accentColor,
                         palette = palette,
                         modifier = Modifier.weight(1f).height(46.dp)
-                    ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
+                    ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
                 }
