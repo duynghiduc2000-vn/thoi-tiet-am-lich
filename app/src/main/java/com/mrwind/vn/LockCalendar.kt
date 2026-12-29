@@ -163,18 +163,16 @@ object LockCalendar {
 
     private class Block(val height: Float, val gap: Float, val draw: (Float) -> Unit)
 
-    private fun icon(title: String) = when {
-        title.contains("Dương lịch") -> "🎆"
-        title.contains("Táo") -> "🐟"
-        title.contains("Sinh nhật", true) -> "🎂"
-        title.contains("Giỗ", true) -> "🕯️"
-        title.contains("Tết") -> "🌸"
-        else -> "📅"
-    }
-
     /** Một thẻ gộp: ngày âm ở trên, nội dung đã chọn ở dưới. */
     private fun drawCard(c: Context, canvas: Canvas, image: Bitmap, width: Int, height: Int, u: Float) {
-        val gold = 0xFFFFD75A.toInt()
+        // Chữ nổi bật theo màu chủ đề; màu quá tối thì pha thêm trắng cho dễ đọc trên thẻ
+        var gold = AppPrefs.getAccentColor(c) or (0xFF shl 24)
+        val r = (gold shr 16) and 0xFF
+        val g = (gold shr 8) and 0xFF
+        val b = gold and 0xFF
+        if (r * 299 + g * 587 + b * 114 < 140_000) {
+            gold = (0xFF shl 24) or (((r + 255) / 2) shl 16) or (((g + 255) / 2) shl 8) or ((b + 255) / 2)
+        }
         val white = 0xFFFFFFFF.toInt()
         val soft = 0xCCFFFFFF.toInt()
         val left = 32 * u
@@ -208,13 +206,11 @@ object LockCalendar {
         val lunar = LunarCalendar.convertSolarToLunar(
             now.get(Calendar.DAY_OF_MONTH), now.get(Calendar.MONTH) + 1, now.get(Calendar.YEAR)
         )
-        val status = if (mode(c) == MODE_TODAY) {
-            try {
-                BirthdayHelper.getLunarUsefulInsightForToday(c).auspiciousStatus.removePrefix("Ngày ")
-            } catch (_: Exception) {
-                ""
-            }
-        } else ""
+        val status = try {
+            BirthdayHelper.getLunarUsefulInsightForToday(c).auspiciousStatus.removePrefix("Ngày ")
+        } catch (_: Exception) {
+            ""
+        }
         val leap = if (lunar.isLeap) " nhuận" else ""
 
         val date = layout("${lunar.day} tháng ${lunar.month}$leap", 25f, gold, true, w = full * 0.62f)
@@ -247,17 +243,23 @@ object LockCalendar {
                 // Sự kiện gần nhất: số ngày thật to
                 val today = e.daysLeft == 0
                 val num = layout(if (today) "Nay" else "${e.daysLeft}", 34f, gold, true, w = 70 * u)
-                val unit = layout(if (today) "" else "ngày", 11f, soft, w = 70 * u)
-                val title = layout("${icon(e.title)} ${e.title}", 17f, white, true, 2, full - 76 * u)
-                val h = maxOf(num.height + unit.height - 4 * u, title.height.toFloat())
+                val unit = layout(if (today) "" else "ngày", 14f, gold, true, w = 70 * u)
+                // "3 ngày" và tên sự kiện nằm cùng một hàng, chữ thẳng chân nhau
+                val numWidth = num.getLineWidth(0)
+                val titleX = maxOf(76 * u, numWidth + unit.getLineWidth(0) + 12 * u)
+                val title = layout(e.title, 17f, white, true, 2, full - titleX)
+                val base = maxOf(num.getLineBaseline(0), title.getLineBaseline(0))
+                val numTop = (base - num.getLineBaseline(0)).toFloat()
+                val titleTop = (base - title.getLineBaseline(0)).toFloat()
+                val h = maxOf(numTop + num.height, titleTop + title.height)
                 Block(h, 0f) { y ->
-                    put(num, left, y)
-                    put(unit, left + 3 * u, y + num.height - 4 * u)
-                    put(title, left + 76 * u, y + (h - title.height) / 2)
+                    put(num, left, y + numTop)
+                    put(unit, left + numWidth + 4 * u, y + base - unit.getLineBaseline(0))
+                    put(title, left + titleX, y + titleTop)
                 }
             } else {
                 val days = layout(if (e.daysLeft == 0) "Hôm nay" else "${e.daysLeft} ngày", 14f, gold, true, w = 76 * u)
-                val title = layout("${icon(e.title)} ${e.title}", 14f, white, w = full - 76 * u)
+                val title = layout(e.title, 14f, white, w = full - 76 * u)
                 Block(title.height.toFloat(), 6 * u) { y ->
                     put(days, left, y)
                     put(title, left + 76 * u, y)
