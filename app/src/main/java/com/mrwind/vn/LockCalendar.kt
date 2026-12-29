@@ -79,6 +79,18 @@ object LockCalendar {
     fun setAtBottom(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bottom", v).apply()
     fun blur(c: Context) = prefs(c).getBoolean("blur", true)
     fun setBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("blur", v).apply()
+    // Vị trí tùy chỉnh. Các số là tỉ lệ so với chiều cao màn hình; last/min/max do lần vẽ gần nhất ghi lại
+    fun customPos(c: Context) = prefs(c).getBoolean("custom_pos", false)
+    fun clearCustomPos(c: Context) = prefs(c).edit().putBoolean("custom_pos", false).apply()
+    /** [direction]: -1 lên, +1 xuống. Đang ở Giữa / Dưới thì bắt đầu từ đúng chỗ thẻ đang đứng. */
+    fun nudge(c: Context, direction: Int) {
+        val p = prefs(c)
+        val lo = p.getFloat("pos_min", 0.34f)
+        val hi = max(lo, p.getFloat("pos_max", 0.6f))
+        val base = if (customPos(c)) p.getFloat("pos", 0.4f) else p.getFloat("pos_last", 0.4f)
+        val next = (base.coerceIn(lo, hi) + direction * 0.02f).coerceIn(lo, hi)
+        p.edit().putFloat("pos", next).putBoolean("custom_pos", true).apply()
+    }
     // Nền thẻ là tranh theo vị trí. Không ghi đè màu thẻ, làm nhòe, bản đồ, họa tiết để tắt đi là trở lại như cũ
     fun placeScene(c: Context) = prefs(c).getBoolean("place_scene", false)
     fun setPlaceScene(c: Context, v: Boolean) = prefs(c).edit().putBoolean("place_scene", v).apply()
@@ -412,8 +424,16 @@ object LockCalendar {
             else -> used + 32 * u
         }
         val group = qrSpace + cardHeight
-        val groupTop = if (atBottom(c)) maxBottom - group
-        else (height * 0.40f).coerceAtMost(maxBottom - group).coerceAtLeast(minTop)
+        // Tùy chỉnh được đi rộng hơn Giữa / Dưới: từ ngay dưới đồng hồ tới sát nút mở khóa
+        val customMin = height * 0.34f
+        val customMax = max(customMin, height * 0.90f - group)
+        val groupTop = when {
+            customPos(c) -> (height * prefs(c).getFloat("pos", 0.4f)).coerceIn(customMin, customMax)
+            atBottom(c) -> maxBottom - group
+            else -> (height * 0.40f).coerceAtMost(maxBottom - group).coerceAtLeast(minTop)
+        }
+        prefs(c).edit().putFloat("pos_last", groupTop / height)
+            .putFloat("pos_min", customMin / height).putFloat("pos_max", customMax / height).apply()
         val top = groupTop + qrSpace
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
         val radius = 24 * u
@@ -828,6 +848,8 @@ internal fun LockCalendarPage(
     var enabled by remember { mutableStateOf(LockCalendar.isEnabled(app)) }
     var mode by remember { mutableIntStateOf(LockCalendar.mode(app)) }
     var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
+    var customPos by remember { mutableStateOf(LockCalendar.customPos(app)) }
+    var moves by remember { mutableIntStateOf(0) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
     var placeScene by remember { mutableStateOf(LockCalendar.placeScene(app)) }
     var showQr by remember { mutableStateOf(LockCalendar.showQr(app)) }
@@ -876,7 +898,7 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, placeScene, showQr, maskQr, enabled) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, placeScene, showQr, maskQr, enabled, customPos, moves) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -1032,12 +1054,31 @@ internal fun LockCalendarPage(
                             GlassPillButton(
                                 onClick = {
                                     atBottom = bottom
+                                    customPos = false
+                                    LockCalendar.clearCustomPos(app)
                                     LockCalendar.setAtBottom(app, bottom)
                                     LockCalendar.refreshAsync(app)
                                 },
                                 accentColor = accentColor,
                                 palette = palette,
-                                style = if (atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                style = if (!customPos && atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                modifier = Modifier.width(92.dp).height(40.dp)
+                            ) { Text(label, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tùy chỉnh", Modifier.weight(1f), color = if (customPos) accent else palette.textPrimary, fontWeight = FontWeight.Bold)
+                        listOf("↑ Lên" to -1, "↓ Xuống" to 1).forEach { (label, direction) ->
+                            GlassPillButton(
+                                onClick = {
+                                    LockCalendar.nudge(app, direction)
+                                    customPos = true
+                                    moves++
+                                    LockCalendar.refreshAsync(app)
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                style = GlassPillStyle.GLASS,
                                 modifier = Modifier.width(92.dp).height(40.dp)
                             ) { Text(label, fontWeight = FontWeight.Bold) }
                         }
