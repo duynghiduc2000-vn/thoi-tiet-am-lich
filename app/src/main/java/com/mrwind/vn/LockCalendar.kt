@@ -42,6 +42,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -78,6 +79,9 @@ object LockCalendar {
     fun setAtBottom(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bottom", v).apply()
     fun blur(c: Context) = prefs(c).getBoolean("blur", true)
     fun setBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("blur", v).apply()
+    // Nền thẻ là tranh theo vị trí. Không ghi đè màu thẻ, làm nhòe, bản đồ, họa tiết để tắt đi là trở lại như cũ
+    fun placeScene(c: Context) = prefs(c).getBoolean("place_scene", false)
+    fun setPlaceScene(c: Context, v: Boolean) = prefs(c).edit().putBoolean("place_scene", v).apply()
     fun cardColor(c: Context) = prefs(c).getInt("card_color", 0)
     fun setCardColor(c: Context, v: Int) = prefs(c).edit().putInt("card_color", v).apply()
     val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu", "Hồng phấn", "Tím", "Xanh biển", "Nâu cam")
@@ -207,8 +211,10 @@ object LockCalendar {
         if (r * 299 + g * 587 + b * 114 < 140_000) {
             gold = (0xFF shl 24) or (((r + 255) / 2) shl 16) or (((g + 255) / 2) shl 8) or ((b + 255) / 2)
         }
+        val scene = placeScene(c)
+        val withMap = !scene && showMap(c)
         // Thẻ màu nhạt (hồng phấn) thì dùng chữ đậm cho dễ đọc
-        val lightCard = CARD_RGB[cardColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
+        val lightCard = !scene && CARD_RGB[cardColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
         if (lightCard) {
             // Màu chủ đề được làm sẫm lại
             gold = (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
@@ -225,7 +231,7 @@ object LockCalendar {
                 textSize = size * u
                 this.color = color
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                if (showMap(c)) setShadowLayer(3 * u, 0f, u, if (lightCard) 0xFFFFFFFF.toInt() else 0xE6000000.toInt())
+                if (withMap || scene) setShadowLayer(3 * u, 0f, u, if (lightCard) 0xFFFFFFFF.toInt() else 0xE6000000.toInt())
             }
             return StaticLayout.Builder.obtain(value, 0, value.length, p, w.toInt())
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -233,9 +239,20 @@ object LockCalendar {
                 .setEllipsize(TextUtils.TruncateAt.END)
                 .build()
         }
+        // Vùng tối mềm chỉ nằm sau chữ, để tranh phía sau không lấn chữ
+        val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x52000000
+            maskFilter = android.graphics.BlurMaskFilter(7 * u, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
         fun put(t: StaticLayout, x: Float, y: Float) {
             canvas.save()
             canvas.translate(x, y)
+            if (scene) for (i in 0 until t.lineCount) {
+                canvas.drawRoundRect(
+                    t.getLineLeft(i) - 4 * u, t.getLineTop(i).toFloat(), t.getLineRight(i) + 4 * u,
+                    t.getLineBottom(i).toFloat(), 8 * u, 8 * u, shade
+                )
+            }
             t.draw(canvas)
             canvas.restore()
         }
@@ -325,26 +342,32 @@ object LockCalendar {
         }
 
         // Có bản đồ thì thẻ đủ cao để bản đồ không bị tí hon
-        val cardHeight = if (showMap(c)) maxOf(used + 32 * u, 190 * u) else used + 32 * u
+        // Nền theo vị trí: thẻ cao tối thiểu bằng nửa bề ngang để thấy trọn cảnh
+        val cardHeight = when {
+            scene -> maxOf(used + 32 * u, (width - 28 * u) / 2f)
+            withMap -> maxOf(used + 32 * u, 190 * u)
+            else -> used + 32 * u
+        }
         val top = if (atBottom(c)) maxBottom - cardHeight
         else (height * 0.40f).coerceAtMost(maxBottom - cardHeight).coerceAtLeast(minTop)
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
         val radius = 24 * u
-        val blurred = blur(c)
+        val blurred = !scene && blur(c)
         if (blurred) drawBlur(canvas, image, rect, radius)
         val color = cardColor(c).coerceIn(0, CARD_RGB.lastIndex)
         val alpha = if (lightCard) 0xB3 else if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
         paint.style = Paint.Style.FILL
         paint.color = (alpha shl 24) or CARD_RGB[color]
-        canvas.drawRoundRect(rect, radius, radius, paint)
+        if (scene) drawScene(c, canvas, rect, radius)
+        else canvas.drawRoundRect(rect, radius, radius, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = u
         paint.color = 0x38FFFFFF
         canvas.drawRoundRect(rect, radius, radius, paint)
 
         // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
-        if (showMap(c)) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
-        else drawArt(c, canvas, rect, gold, u)
+        if (withMap) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
+        else if (!scene) drawArt(c, canvas, rect, gold, u)
 
         var y = top + 16 * u
         for (block in blocks) {
@@ -352,6 +375,30 @@ object LockCalendar {
             block.draw(y)
             y += block.height
         }
+    }
+
+    /** Tranh theo tỉnh, giờ, thời tiết, phủ kính tối 35% kín thẻ. */
+    private fun drawScene(c: Context, canvas: Canvas, rect: RectF, radius: Float) {
+        val path = android.graphics.Path().apply { addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(path)
+        try {
+            // Hạt pháo đổi theo ngày, không theo 30 phút, để khỏi đặt lại hình nền khi không cần
+            val image = PhaoHoaArt.renderCard(c, PhaoHoaRenderer.sceneNow(c, halfHourSeed = false), rect.width(), rect.height())
+            val height = rect.width() * image.height / image.width
+            canvas.drawBitmap(
+                image, null, RectF(rect.left, rect.top, rect.right, rect.top + height),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+        } catch (_: Exception) {
+            canvas.drawColor(0xFF1B2440.toInt())
+        }
+        canvas.drawColor(0x590C101C)
+        // Ánh sáng mép trên của lớp kính
+        canvas.drawRect(rect, Paint().apply {
+            shader = LinearGradient(0f, rect.top, 0f, rect.top + radius * 1.6f, 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        })
+        canvas.restore()
     }
 
     /** Trống đồng / rồng / chim lạc nằm mờ sau chữ, theo màu chủ đề, co giãn theo cỡ thẻ (giữ tỉ lệ). */
@@ -561,7 +608,9 @@ object LockCalendar {
     /** Tắt: màn hình khóa quay về dùng chung hình nền màn hình chính. */
     fun disable(c: Context) {
         prefs(c).edit().putBoolean("enabled", false).remove("signature").apply()
-        (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarmIntent(c))
+        val alarms = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarms.cancel(alarmIntent(c))
+        alarms.cancel(sceneIntent(c))
         try {
             WallpaperManager.getInstance(c).clear(WallpaperManager.FLAG_LOCK)
         } catch (_: Exception) {
@@ -603,7 +652,22 @@ object LockCalendar {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    private fun sceneIntent(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 7303, Intent(c, LockCalendarReceiver::class.java).setAction(ACTION_DAILY),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /** Nền theo vị trí: vẽ lại mỗi 30 phút. RTC thường nên không đánh thức máy đang ngủ. */
+    private fun scheduleScene(c: Context) {
+        val alarms = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (!placeScene(c)) return alarms.cancel(sceneIntent(c))
+        val half = 30 * 60_000L
+        val next = (System.currentTimeMillis() / half + 1) * half + 5_000L
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC, next, sceneIntent(c))
+    }
+
     private fun schedule(c: Context) {
+        scheduleScene(c)
         scheduleNextTodo(c)
         val next = Calendar.getInstance(AppTz.local()).apply {
             add(Calendar.DAY_OF_MONTH, 1)
@@ -649,6 +713,7 @@ internal fun LockCalendarPage(
     var mode by remember { mutableIntStateOf(LockCalendar.mode(app)) }
     var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
+    var placeScene by remember { mutableStateOf(LockCalendar.placeScene(app)) }
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var art by remember { mutableStateOf(LockCalendar.art(app)) }
     var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
@@ -684,9 +749,15 @@ internal fun LockCalendarPage(
         }
     }
 
+    // Bấm làm nhòe, bản đồ hoặc họa tiết thì tự tắt nền theo vị trí
+    fun turnOffPlaceScene() {
+        placeScene = false
+        LockCalendar.setPlaceScene(app, false)
+    }
+
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, enabled) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, placeScene, enabled) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -770,6 +841,17 @@ internal fun LockCalendarPage(
                     }
                 }
                 LockCard(accentColor, palette) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiển thị nền thông tin bằng vị trí", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Switch(checked = placeScene, onCheckedChange = {
+                            placeScene = it
+                            LockCalendar.setPlaceScene(app, it)
+                            LockCalendar.refreshAsync(app)
+                        })
+                    }
+                }
+                Box(Modifier.alpha(if (placeScene) 0.4f else 1f)) {
+                LockCard(accentColor, palette) {
                     Text("Màu thẻ", color = accent, fontWeight = FontWeight.Bold)
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -777,7 +859,7 @@ internal fun LockCalendarPage(
                     ) {
                         LockCalendar.CARD_NAMES.forEachIndexed { i, name ->
                             Column(
-                                Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                                Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = !placeScene) {
                                     cardColor = i
                                     LockCalendar.setCardColor(app, i)
                                     LockCalendar.refreshAsync(app)
@@ -800,6 +882,7 @@ internal fun LockCalendarPage(
                         }
                     }
                 }
+                }
                 LockCard(accentColor, palette) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Vị trí thẻ", Modifier.weight(1f), color = accent, fontWeight = FontWeight.Bold)
@@ -819,7 +902,8 @@ internal fun LockCalendarPage(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Làm nhòe sau thẻ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
-                        Switch(checked = blur, onCheckedChange = {
+                        Switch(checked = blur && !placeScene, onCheckedChange = {
+                            turnOffPlaceScene()
                             blur = it
                             LockCalendar.setBlur(app, it)
                             LockCalendar.refreshAsync(app)
@@ -827,7 +911,8 @@ internal fun LockCalendarPage(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Hiện bản đồ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
-                        Switch(checked = showMap, onCheckedChange = {
+                        Switch(checked = showMap && !placeScene, onCheckedChange = {
+                            turnOffPlaceScene()
                             showMap = it
                             if (it) art = LockCalendar.ART_NONE
                             LockCalendar.setShowMap(app, it)
@@ -841,7 +926,8 @@ internal fun LockCalendarPage(
                     ).forEach { (label, kind) ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
-                            Switch(checked = art == kind, onCheckedChange = { on ->
+                            Switch(checked = art == kind && !placeScene, onCheckedChange = { on ->
+                                turnOffPlaceScene()
                                 art = if (on) kind else LockCalendar.ART_NONE
                                 if (on) showMap = false
                                 LockCalendar.setArt(app, art)
