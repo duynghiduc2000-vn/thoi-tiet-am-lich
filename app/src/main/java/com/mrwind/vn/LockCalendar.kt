@@ -291,7 +291,7 @@ object LockCalendar {
         // Khung mã QR nằm riêng phía trên thẻ; chưa nhập ngân hàng thì không vẽ
         val bank = if (showQr(c)) QrCodeRenderer.bankCard(c) else null
         val qrChip = bank?.let { QrCodeRenderer.chip(it, AppPrefs.getAccentColor(c)) }
-        val qrHeight = 116 * u
+        val qrHeight = 136 * u
         val qrSpace = if (qrChip != null) qrHeight + 10 * u else 0f
 
         // Chừa phía trên cho đồng hồ, phía dưới cho thông báo và mở khóa. Có mã QR thì chừa đồng hồ rộng hơn
@@ -312,23 +312,30 @@ object LockCalendar {
         // Chỉ đặt tiêu đề "Sự kiện" khi bên dưới còn mục "Việc cần làm"
         val eventTitle = extraSections.any { it.title == "Việc cần làm" }
         // Xếp nội dung vào giới hạn [limit]; trả về số sự kiện và số việc / mục không còn chỗ
+        // Có việc cần làm thì giữ sẵn chỗ cho tiêu đề và ít nhất 1 dòng việc; thiếu chỗ thì bớt sự kiện trước
+        val firstTodo = extraSections.firstOrNull { it.title == "Việc cần làm" }?.lines?.firstOrNull()
+        val todoReserve = if (firstTodo == null) 0f else {
+            val title = text("Việc cần làm", 13f, gold, true, 10 * u)
+            val line = text(firstTodo, 14f, white, gap = 4 * u, lines = 2)
+            title.height + title.gap + line.height + line.gap
+        }
         fun fill(limit: Float): Pair<Int, Int> {
         var shownEvents = 0
         var hiddenItems = 0
-        events.forEachIndexed { i, e ->
+        events.forEach { e ->
             // Tên sự kiện ở đầu hàng, đếm ngược ở cuối hàng
             val days = layout(if (e.daysLeft == 0) "Hôm nay" else "${e.daysLeft} ngày", 14f, gold, true, w = 80 * u)
             val daysWidth = days.getLineWidth(0)
             val title = layout(e.title, 14f, white, lines = 2, w = full - daysWidth - 12 * u)
-            val block = Block(title.height.toFloat(), if (i == 0) 0f else 6 * u) { y ->
+            val block = Block(title.height.toFloat(), if (shownEvents == 0) 0f else 6 * u) { y ->
                 put(title, left, y)
                 put(days, width - left - daysWidth, y)
             }
-            val head = if (i == 0) {
+            val head = if (shownEvents == 0) {
                 listOfNotNull(divider(), if (eventTitle) text("Sự kiện", 13f, gold, true, gap = 0f) else null)
             } else emptyList()
             val extra = head.sumOf { (it.height + it.gap).toDouble() }.toFloat() + block.height + block.gap
-            if (used + extra <= limit) {
+            if (used + extra <= limit - todoReserve) {
                 shownEvents++
                 blocks += head
                 blocks += block
@@ -431,7 +438,7 @@ object LockCalendar {
             paint.color = 0x38FFFFFF
             canvas.drawRoundRect(box, radius, radius, paint)
 
-            val side = 96 * u
+            val side = 116 * u
             val chipLeft = box.left + 10 * u
             val chipTop = box.top + 10 * u
             canvas.drawBitmap(
