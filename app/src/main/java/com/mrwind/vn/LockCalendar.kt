@@ -82,6 +82,8 @@ object LockCalendar {
     fun setCardColor(c: Context, v: Int) = prefs(c).edit().putInt("card_color", v).apply()
     val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu", "Hồng phấn", "Tím", "Xanh biển", "Nâu cam")
     val CARD_RGB = intArrayOf(0x14100E, 0x141E46, 0x551218, 0x143728, 0xF8CDDA, 0x3D2466, 0x0F4A5C, 0x6B3A14)
+    fun showMap(c: Context) = prefs(c).getBoolean("map", true)
+    fun setShowMap(c: Context, v: Boolean) = prefs(c).edit().putBoolean("map", v).apply()
     fun storeId(c: Context): String? = prefs(c).getString("store_id", null)
     fun setStoreId(c: Context, v: String?) = prefs(c).edit().putString("store_id", v).apply()
     fun photoFile(c: Context) = File(c.filesDir, "lock_photo.jpg")
@@ -208,6 +210,7 @@ object LockCalendar {
                 textSize = size * u
                 this.color = color
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                if (showMap(c)) setShadowLayer(3 * u, 0f, u, if (lightCard) 0xFFFFFFFF.toInt() else 0xE6000000.toInt())
             }
             return StaticLayout.Builder.obtain(value, 0, value.length, p, w.toInt())
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -306,7 +309,8 @@ object LockCalendar {
             divided = true
         }
 
-        val cardHeight = used + 32 * u
+        // Có bản đồ thì thẻ đủ cao để bản đồ không bị tí hon
+        val cardHeight = if (showMap(c)) maxOf(used + 32 * u, 190 * u) else used + 32 * u
         val top = if (atBottom(c)) maxBottom - cardHeight
         else (height * 0.40f).coerceAtMost(maxBottom - cardHeight).coerceAtLeast(minTop)
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
@@ -323,11 +327,34 @@ object LockCalendar {
         paint.color = 0x38FFFFFF
         canvas.drawRoundRect(rect, radius, radius, paint)
 
+        if (showMap(c)) drawMap(c, canvas, rect, gold, lightCard, u)
+
         var y = top + 16 * u
         for (block in blocks) {
             y += block.gap
             block.draw(y)
             y += block.height
+        }
+    }
+
+    /** Bản đồ Việt Nam (cùng cách vẽ với widget): chip địa điểm nằm sát chấm định vị. */
+    private fun drawMap(c: Context, canvas: Canvas, card: RectF, accent: Int, darkText: Boolean, u: Float) {
+        try {
+            val weather = AppPrefs.getWeather(c)
+            val lat = weather?.latitude?.toString()?.toDoubleOrNull()
+            val lon = weather?.longitude?.toString()?.toDoubleOrNull()
+            val onMap = VietnamMap.isOnMap(lat, lon)
+            val name = VietnamMap.shortenPlace(weather?.locationName?.substringBefore(",").orEmpty())
+            val map = VietnamMap.render(
+                c, accent, if (onMap) lat else null, if (onMap) lon else null, name, darkText, 1.7f
+            )
+            val h = minOf(card.height() - 16 * u, 200 * u)
+            val w = h * map.width / map.height
+            val left = card.left + card.width() * 0.48f
+            val top = card.bottom - 8 * u - h
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 190 }
+            canvas.drawBitmap(map, null, RectF(left, top, left + w, top + h), paint)
+        } catch (_: Exception) {
         }
     }
 
@@ -500,6 +527,7 @@ internal fun LockCalendarPage(
     var mode by remember { mutableIntStateOf(LockCalendar.mode(app)) }
     var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
+    var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
     var dim by remember { mutableFloatStateOf(LockCalendar.dim(app)) }
     var version by remember { mutableIntStateOf(0) }
@@ -535,7 +563,7 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -663,6 +691,14 @@ internal fun LockCalendarPage(
                         Switch(checked = blur, onCheckedChange = {
                             blur = it
                             LockCalendar.setBlur(app, it)
+                            LockCalendar.refreshAsync(app)
+                        })
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiện bản đồ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Switch(checked = showMap, onCheckedChange = {
+                            showMap = it
+                            LockCalendar.setShowMap(app, it)
                             LockCalendar.refreshAsync(app)
                         })
                     }
