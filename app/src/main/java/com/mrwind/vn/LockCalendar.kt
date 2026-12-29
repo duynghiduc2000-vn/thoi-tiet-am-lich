@@ -262,44 +262,31 @@ object LockCalendar {
         val events = if (mode(c) == MODE_EVENTS) {
             try { UpcomingEvents.next(c, 3, false) } catch (_: Exception) { emptyList() }
         } else emptyList()
+        val extraSections = sections(c)
+        // Chỉ đặt tiêu đề "Sự kiện" khi bên dưới còn mục "Việc cần làm"
+        val eventTitle = extraSections.any { it.title == "Việc cần làm" }
         events.forEachIndexed { i, e ->
-            val block = if (i == 0) {
-                // Sự kiện gần nhất: số ngày thật to
-                val today = e.daysLeft == 0
-                val num = layout(if (today) "Nay" else "${e.daysLeft}", 34f, gold, true, w = 70 * u)
-                val unit = layout(if (today) "" else "ngày", 14f, gold, true, w = 70 * u)
-                // "3 ngày" và tên sự kiện nằm cùng một hàng, chữ thẳng chân nhau
-                val numWidth = num.getLineWidth(0)
-                val titleX = maxOf(76 * u, numWidth + unit.getLineWidth(0) + 12 * u)
-                val title = layout(e.title, 17f, white, true, 2, full - titleX)
-                val base = maxOf(num.getLineBaseline(0), title.getLineBaseline(0))
-                val numTop = (base - num.getLineBaseline(0)).toFloat()
-                val titleTop = (base - title.getLineBaseline(0)).toFloat()
-                val h = maxOf(numTop + num.height, titleTop + title.height)
-                Block(h, 0f) { y ->
-                    put(num, left, y + numTop)
-                    put(unit, left + numWidth + 4 * u, y + base - unit.getLineBaseline(0))
-                    put(title, left + titleX, y + titleTop)
-                }
-            } else {
-                val days = layout(if (e.daysLeft == 0) "Hôm nay" else "${e.daysLeft} ngày", 14f, gold, true, w = 76 * u)
-                val title = layout(e.title, 14f, white, w = full - 76 * u)
-                Block(title.height.toFloat(), 6 * u) { y ->
-                    put(days, left, y)
-                    put(title, left + 76 * u, y)
-                }
+            // Tên sự kiện ở đầu hàng, đếm ngược ở cuối hàng
+            val days = layout(if (e.daysLeft == 0) "Hôm nay" else "${e.daysLeft} ngày", 14f, gold, true, w = 80 * u)
+            val daysWidth = days.getLineWidth(0)
+            val title = layout(e.title, 14f, white, lines = 2, w = full - daysWidth - 12 * u)
+            val block = Block(title.height.toFloat(), if (i == 0) 0f else 6 * u) { y ->
+                put(title, left, y)
+                put(days, width - left - daysWidth, y)
             }
-            val head = if (i == 0) divider() else null
-            val extra = (head?.gap ?: 0f) + block.height + block.gap
+            val head = if (i == 0) {
+                listOfNotNull(divider(), if (eventTitle) text("Sự kiện", 13f, gold, true, gap = 0f) else null)
+            } else emptyList()
+            val extra = head.sumOf { (it.height + it.gap).toDouble() }.toFloat() + block.height + block.gap
             if (used + extra <= room) {
-                if (head != null) blocks += head
+                blocks += head
                 blocks += block
                 used += extra
                 divided = true
             }
         }
 
-        for (section in sections(c)) {
+        for (section in extraSections) {
             val pending = mutableListOf<Block>()
             if (!divided) pending += divider()
             if (section.title.isNotEmpty()) pending += text(section.title, 13f, gold, true, if (divided) 10 * u else 0f)
