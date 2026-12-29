@@ -151,6 +151,7 @@ internal object SumVayArt {
             intArrayOf(0xFF3A1220.toInt(), 0xFF6E1F27.toInt())
         )[period]
         fill.color = Color.BLACK
+        fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
         fill.shader = LinearGradient(0f, 0f, 0f, 150f, sky[0], sky[1], Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, 360f, 180f, fill)
         fill.shader = null

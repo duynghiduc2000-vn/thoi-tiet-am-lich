@@ -260,6 +260,7 @@ internal object PhaoHoaArt {
     private fun sky(s: Scene) {
         val top = intArrayOf(0xFF9DB6EA.toInt(), 0xFF5BB4F0.toInt(), 0xFF432463.toInt(), 0xFF090720.toInt())[s.period.coerceIn(0, 3)]
         val bottom = SKY_BOTTOM[s.period.coerceIn(0, 3)]
+        fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
         fill.shader = LinearGradient(0f, 0f, 0f, 180f, top, bottom, Shader.TileMode.CLAMP)
         cv.drawRect(0f, -up.toFloat(), 360f, 180f, fill)
         fill.shader = null
@@ -326,6 +327,7 @@ internal object PhaoHoaArt {
     }
 
     private fun burst(x: Float, y: Float, radius: Float, color: Int, rays: Int, a: Int) {
+        fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
         fill.shader = RadialGradient(x, y, radius * 1.3f, alpha(color, a * 2 / 5), alpha(color, 0), Shader.TileMode.CLAMP)
         cv.drawCircle(x, y, radius * 1.3f, fill)
         fill.shader = null

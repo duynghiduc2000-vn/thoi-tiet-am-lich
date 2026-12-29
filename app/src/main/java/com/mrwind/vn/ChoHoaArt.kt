@@ -181,6 +181,7 @@ internal object ChoHoaArt {
             intArrayOf(0xFF1B2A6B.toInt(), 0xFF5560B0.toInt())
         )[period]
         fill.color = Color.BLACK
+        fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
         fill.shader = LinearGradient(0f, 0f, 0f, 190f, sky[0], sky[1], Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, 360f, 270f, fill)
         fill.shader = null
@@ -257,6 +258,7 @@ internal object ChoHoaArt {
     private fun drawStreetGlow(cv: Canvas) {
         fun glow(x: Float, y: Float, r: Float, color: Int) {
             fill.color = Color.BLACK
+            fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
             fill.shader = RadialGradient(x, y, r, color, color and 0x00FFFFFF, Shader.TileMode.CLAMP)
             cv.drawCircle(x, y, r, fill)
             fill.shader = null
