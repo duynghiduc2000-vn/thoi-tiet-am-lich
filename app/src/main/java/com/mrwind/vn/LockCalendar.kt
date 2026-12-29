@@ -318,7 +318,7 @@ object LockCalendar {
         val blurred = blur(c)
         if (blurred) drawBlur(canvas, image, rect, radius)
         val color = cardColor(c).coerceIn(0, CARD_RGB.lastIndex)
-        val alpha = if (lightCard) 0xDD else if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
+        val alpha = if (lightCard) 0xB3 else if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
         paint.style = Paint.Style.FILL
         paint.color = (alpha shl 24) or CARD_RGB[color]
         canvas.drawRoundRect(rect, radius, radius, paint)
@@ -355,7 +355,7 @@ object LockCalendar {
             val w = h * map.width / map.height
             val left = card.left + card.width() * 0.48f
             val top = card.bottom - 8 * u - h
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 190 }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 110 }
             canvas.drawBitmap(map, null, RectF(left, top, left + w, top + h), paint)
             if (onMap && name.isNotBlank()) {
                 val f = VietnamMap.markerFraction(lat!!, lon!!)
@@ -386,7 +386,8 @@ object LockCalendar {
         val chip = RectF(right - text.measureText(name) - 18 * u, top, right, top + 20 * u)
 
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 1.5f * u; strokeCap = Paint.Cap.ROUND; color = accent
+            style = Paint.Style.STROKE; strokeWidth = 1.5f * u; strokeCap = Paint.Cap.ROUND
+            color = (accent and 0x00FFFFFF) or 0x70000000 // thanh nối mờ để không lấn chữ
         }
         // Đi từ mép chấm, không đè lên chấm
         fun leg(toX: Float, toY: Float) {
@@ -407,13 +408,30 @@ object LockCalendar {
             leg(chip.left, chip.centerY())
         }
 
+        // Bản đồ mờ đi nên vẽ lại chấm định vị cho rõ
+        canvas.drawCircle(dotX, dotY, 4 * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+        canvas.drawCircle(dotX, dotY, 4 * u, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.5f * u; color = 0xFFFFFFFF.toInt()
+        })
+
+        // Kính như chip cũ: nền trong, loang màu chủ đề, vạch sáng mép trên, viền mảnh
         val radius = chip.height() / 2f
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (darkText) 0xCCFFFFFF.toInt() else 0xCC0E161D.toInt()
+        fun glass(r: RectF, from: Int, to: Int) {
+            canvas.drawRoundRect(r, r.height() / 2f, r.height() / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(r.left, r.top, r.left, r.bottom, from, to, Shader.TileMode.CLAMP)
+            })
         }
-        canvas.drawRoundRect(chip, radius, radius, fill)
-        line.strokeWidth = u
-        canvas.drawRoundRect(chip, radius, radius, line)
+        glass(
+            chip,
+            if (darkText) 0xB8FFFFFF.toInt() else 0x8C0E161D.toInt(),
+            if (darkText) 0x99FFFFFF.toInt() else 0xB3080D12.toInt()
+        )
+        glass(chip, accent and 0x00FFFFFF, (accent and 0x00FFFFFF) or 0x44000000)
+        glass(RectF(chip.left + 4 * u, chip.top + u, chip.right - 4 * u, chip.top + chip.height() * 0.45f), 0x4DFFFFFF, 0x00FFFFFF)
+        canvas.drawRoundRect(chip, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = u; color = if (darkText) 0x40000000 else 0x4DFFFFFF
+        })
+        text.setShadowLayer(2 * u, 0f, u, if (darkText) 0x66FFFFFF else 0xB3000000.toInt())
         val fm = text.fontMetrics
         canvas.drawText(name, chip.left + 9 * u, chip.centerY() - (fm.ascent + fm.descent) / 2f, text)
     }
@@ -657,17 +675,20 @@ internal fun LockCalendarPage(
                     contentAlignment = Alignment.Center
                 ) { Text("✕", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
             }
+            // Khung xem trước ghim phía trên, không cuộn theo các ô chỉnh. Giữ sẵn chỗ để ảnh vẽ xong không đẩy bên dưới
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).height(300.dp)
+                    .aspectRatio(aspect, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(22.dp))
+            ) {
+                preview?.let {
+                    Image(it.asImageBitmap(), "Xem trước", Modifier.fillMaxSize())
+                }
+            }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Giữ sẵn chỗ cho khung xem trước để ảnh vẽ xong không đẩy các ô bên dưới
-                Box(Modifier.fillMaxWidth(0.55f).aspectRatio(aspect).clip(RoundedCornerShape(22.dp))) {
-                    preview?.let {
-                        Image(it.asImageBitmap(), "Xem trước", Modifier.fillMaxSize())
-                    }
-                }
                 LockCard(accentColor, palette) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Bật màn hình khóa", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
