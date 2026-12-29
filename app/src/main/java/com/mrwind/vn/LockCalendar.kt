@@ -104,6 +104,18 @@ object LockCalendar {
     fun sceneKind(c: Context) = prefs(c).getInt("scene_kind", if (prefs(c).getBoolean("place_scene", false)) SCENE_PHAO_HOA else SCENE_NONE)
     fun setSceneKind(c: Context, v: Int) = prefs(c).edit().putInt("scene_kind", v).apply()
     fun placeScene(c: Context) = sceneKind(c) != SCENE_NONE
+    fun birthdayOn(c: Context) = prefs(c).getBoolean("birthday_deco", false)
+    fun setBirthdayOn(c: Context, v: Boolean) = prefs(c).edit().putBoolean("birthday_deco", v).apply()
+
+    /** Đã bật "Mừng sinh nhật" và hôm nay đúng ngày sinh trong Thông tin cá nhân. */
+    private fun birthdayToday(c: Context): Boolean = birthdayOn(c) && try {
+        PersonalInfoStore.load(c)?.let { PersonalInfoHelper.isBirthdayToday(it) } == true
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Màu thẻ lúc vẽ: ngày sinh nhật mà đang chọn nền thì tạm về kính gốc. */
+    private fun drawColor(c: Context) = if (birthdayToday(c) && placeScene(c)) 0 else cardColor(c)
     fun showQr(c: Context) = prefs(c).getBoolean("qr", false)
     fun setShowQr(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr", v).apply()
     fun maskQr(c: Context) = prefs(c).getBoolean("qr_mask", false)
@@ -252,10 +264,12 @@ object LockCalendar {
         if (r * 299 + g * 587 + b * 114 < 140_000) {
             gold = (0xFF shl 24) or (((r + 255) / 2) shl 16) or (((g + 255) / 2) shl 8) or ((b + 255) / 2)
         }
-        val scene = placeScene(c)
-        val withMap = !scene && showMap(c)
+        // Ngày sinh nhật: tạm ẩn nền, bản đồ và họa tiết đang chọn
+        val birthday = birthdayToday(c)
+        val scene = !birthday && placeScene(c)
+        val withMap = !birthday && !scene && showMap(c)
         // Thẻ màu nhạt (hồng phấn) thì dùng chữ đậm cho dễ đọc
-        val lightCard = !scene && CARD_RGB[cardColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
+        val lightCard = !scene && CARD_RGB[drawColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
         if (lightCard) {
             // Màu chủ đề được làm sẫm lại
             gold = (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
@@ -450,7 +464,7 @@ object LockCalendar {
         val radius = 24 * u
         val blurred = !scene && blur(c)
         if (blurred) drawBlur(canvas, image, rect, radius)
-        val color = cardColor(c).coerceIn(0, CARD_RGB.lastIndex)
+        val color = drawColor(c).coerceIn(0, CARD_RGB.lastIndex)
         val alpha = if (lightCard) 0xB3 else if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
         paint.style = Paint.Style.FILL
         paint.color = (alpha shl 24) or CARD_RGB[color]
@@ -544,6 +558,7 @@ object LockCalendar {
 
     /** Trống đồng / rồng / chim lạc nằm mờ sau chữ, theo màu chủ đề, co giãn theo cỡ thẻ (giữ tỉ lệ). */
     private fun drawArt(c: Context, canvas: Canvas, card: RectF, accent: Int, u: Float) {
+        if (birthdayToday(c)) return drawBirthday(c, canvas, card, u)
         val kind = art(c)
         if (kind == ART_SNOWMAN) return drawSnowman(canvas, card, accent, u)
         val res = when (kind) {
@@ -568,6 +583,62 @@ object LockCalendar {
             }
             canvas.drawBitmap(image, null, RectF(right - w, top, right, top + h), paint)
         } catch (_: Exception) {
+        }
+    }
+
+    /** Một mảnh trang trí: cạnh [size], neo [at] (T/C/B = trên/giữa/dưới, S/E = trái/phải), lề, góc xoay, độ đậm. */
+    private class Bit(
+        val res: Int, val size: Int, val at: String, val start: Int, val end: Int,
+        val top: Int, val bottom: Int, val rotate: Int, val alpha: Float
+    )
+
+    /** Trang trí sinh nhật của widget HPBD: bánh kem nến số tuổi (mờ, ở giữa) + hoa giấy, sao, ruy băng. */
+    private fun drawBirthday(c: Context, canvas: Canvas, card: RectF, u: Float) {
+        try {
+            val info = PersonalInfoStore.load(c) ?: return
+            val age = (trueCalendar(AppTz.local()).get(Calendar.YEAR) - info.year).takeIf { info.year > 0 && it in 1..130 }
+            val cake = HpbdRenderer.cakeBitmap(age, AppPrefs.getAccentColor(c))
+            val scale = minOf(card.width() * 0.45f / cake.width, (card.height() - 16 * u) / cake.height)
+            val w = cake.width * scale
+            val h = cake.height * scale
+            val x = card.left + card.width() * 0.6f - w / 2
+            val bottom = card.bottom - 8 * u
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 115 }
+            canvas.drawBitmap(cake, null, RectF(x, bottom - h, x + w, bottom), paint)
+        } catch (_: Exception) {
+        }
+        val bits = listOf(
+            Bit(R.drawable.bg_w_hpbd_dot_amber, 10, "TE", 0, 116, 14, 0, 0, 1.0f),
+            Bit(R.drawable.bg_w_hpbd_sq_pink, 11, "TE", 0, 86, 40, 0, 20, 1.0f),
+            Bit(R.drawable.bg_w_hpbd_dot_teal, 8, "TE", 0, 72, 66, 0, 0, 1.0f),
+            Bit(R.drawable.ic_w_hpbd_star_amber, 14, "TE", 0, 150, 8, 0, 12, 1.0f),
+            Bit(R.drawable.ic_w_hpbd_star_white, 10, "TE", 0, 60, 56, 0, 0, 0.8f),
+            Bit(R.drawable.ic_w_hpbd_tri_teal, 12, "TE", 0, 104, 58, 0, -15, 1.0f),
+            Bit(R.drawable.ic_w_hpbd_ribbon_pink, 22, "TE", 0, 8, 52, 0, 70, 1.0f),
+            Bit(R.drawable.bg_w_hpbd_dot_blue, 7, "TE", 0, 186, 26, 0, 0, 1.0f),
+            Bit(R.drawable.ic_w_hpbd_star_white, 12, "CS", 4, 0, 14, 0, 0, 0.7f),
+            Bit(R.drawable.ic_w_hpbd_ribbon_blue, 20, "CE", 0, 6, 0, 34, -20, 1.0f),
+            Bit(R.drawable.bg_w_hpbd_sq_pink, 9, "CE", 0, 150, 40, 0, 35, 0.9f),
+            Bit(R.drawable.bg_w_hpbd_dot_amber, 8, "CS", 170, 0, 0, 44, 0, 0.9f),
+            Bit(R.drawable.ic_w_hpbd_star_amber, 14, "BE", 0, 18, 0, 34, -10, 1.0f),
+            Bit(R.drawable.ic_w_hpbd_tri_pink, 12, "BE", 0, 70, 0, 8, 25, 1.0f),
+            Bit(R.drawable.bg_w_hpbd_dot_teal, 8, "BS", 150, 0, 0, 10, 0, 1.0f)
+        )
+        for (bit in bits) {
+            val d = c.getDrawable(bit.res)?.mutate() ?: continue
+            val size = bit.size * u
+            val x = if (bit.at[1] == 'S') card.left + bit.start * u else card.right - bit.end * u - size
+            val y = when (bit.at[0]) {
+                'T' -> card.top + bit.top * u
+                'B' -> card.bottom - bit.bottom * u - size
+                else -> card.centerY() - size / 2 + (bit.top - bit.bottom) * u / 2
+            }
+            d.alpha = (bit.alpha * 200).toInt()
+            d.setBounds(x.toInt(), y.toInt(), (x + size).toInt(), (y + size).toInt())
+            canvas.save()
+            canvas.rotate(bit.rotate.toFloat(), x + size / 2, y + size / 2)
+            d.draw(canvas)
+            canvas.restore()
         }
     }
 
@@ -895,6 +966,7 @@ internal fun LockCalendarPage(
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var art by remember { mutableStateOf(LockCalendar.art(app)) }
     var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
+    var birthdayDeco by remember { mutableStateOf(LockCalendar.birthdayOn(app)) }
     var dim by remember { mutableFloatStateOf(LockCalendar.dim(app)) }
     var version by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
@@ -935,7 +1007,7 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves, birthdayDeco) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -1175,6 +1247,14 @@ internal fun LockCalendarPage(
                             }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mừng sinh nhật", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = birthdayDeco, onCheckedChange = {
+                            birthdayDeco = it
+                            LockCalendar.setBirthdayOn(app, it)
+                            LockCalendar.refreshAsync(app)
+                        })
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Làm nhòe sau thẻ", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
