@@ -50,7 +50,9 @@ import androidx.compose.ui.unit.sp
 internal fun WallpaperStoreCard(
     state: AppBackgroundState,
     accentColor: Color,
-    palette: AdaptivePalette
+    palette: AdaptivePalette,
+    /** Id ảnh hiện nút "Đang dùng". Mặc định: ảnh nền trong app; trang Màn hình khóa truyền ảnh riêng. */
+    inUseId: String? = if (state.enabled) state.storeId else null
 ) {
     val context = LocalContext.current
     var attempt by remember { mutableIntStateOf(0) }
@@ -121,7 +123,7 @@ internal fun WallpaperStoreCard(
                         modifier = Modifier.heightIn(max = bodyHeight)
                     ) {
                         items(list[index].items, key = { it.id }) { item ->
-                            WallpaperCell(state, item, accentColor, palette)
+                            WallpaperCell(state, item, inUseId, accentColor, palette)
                         }
                     }
                 }
@@ -144,6 +146,7 @@ internal fun WallpaperStoreCard(
 private fun WallpaperCell(
     state: AppBackgroundState,
     item: WallpaperItem,
+    inUseId: String?,
     accentColor: Color,
     palette: AdaptivePalette
 ) {
@@ -154,7 +157,7 @@ private fun WallpaperCell(
     val preview by produceState(WallpaperStore.cachedPreview(item, downloaded), item, downloaded) {
         value = WallpaperStore.loadPreview(context, item)
     }
-    val inUse = state.enabled && state.storeId == item.id
+    val inUse = inUseId == item.id
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(

@@ -1,0 +1,936 @@
+package com.mrwind.vn
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.app.WallpaperManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Calendar
+import kotlin.math.max
+
+/*
+ * Màn hình khóa: vẽ ảnh có lịch dương + âm và 1 trong 3 nội dung, đặt làm hình nền khóa,
+ * tự vẽ lại sau 0 giờ, sau khi khởi động máy và khi rời app.
+ */
+object LockCalendar {
+    const val MODE_BRIEF = 0
+    const val MODE_TODAY = 1
+    const val MODE_EVENTS = 2
+    private const val ACTION_DAILY = "com.mrwind.vn.LOCK_CALENDAR_DAILY"
+
+    private fun prefs(c: Context) = c.getSharedPreferences("lock_calendar", Context.MODE_PRIVATE)
+    fun isEnabled(c: Context) = prefs(c).getBoolean("enabled", false)
+    fun mode(c: Context) = prefs(c).getInt("mode", MODE_BRIEF)
+    fun setMode(c: Context, v: Int) = prefs(c).edit().putInt("mode", v).apply()
+    fun dim(c: Context) = prefs(c).getFloat("dim", 0.3f)
+    fun setDim(c: Context, v: Float) = prefs(c).edit().putFloat("dim", v).apply()
+    fun atBottom(c: Context) = prefs(c).getBoolean("bottom", false)
+    fun setAtBottom(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bottom", v).apply()
+    fun blur(c: Context) = prefs(c).getBoolean("blur", true)
+    fun setBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("blur", v).apply()
+    fun cardColor(c: Context) = prefs(c).getInt("card_color", 0)
+    fun setCardColor(c: Context, v: Int) = prefs(c).edit().putInt("card_color", v).apply()
+    val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu", "Hồng phấn", "Tím", "Xanh biển", "Nâu cam")
+    val CARD_RGB = intArrayOf(0x14100E, 0x141E46, 0x551218, 0x143728, 0xF8CDDA, 0x3D2466, 0x0F4A5C, 0x6B3A14)
+    fun showMap(c: Context) = prefs(c).getBoolean("map", true)
+    fun setShowMap(c: Context, v: Boolean) {
+        val edit = prefs(c).edit().putBoolean("map", v)
+        if (v) edit.putInt("art", ART_NONE) // bật bản đồ thì tắt họa tiết
+        edit.apply()
+    }
+
+    const val ART_NONE = 0
+    const val ART_DRUM = 1
+    const val ART_DRAGON = 2
+    const val ART_BIRD = 3
+    fun art(c: Context) = prefs(c).getInt("art", ART_NONE)
+    fun setArt(c: Context, v: Int) {
+        val edit = prefs(c).edit().putInt("art", v)
+        if (v != ART_NONE) edit.putBoolean("map", false) // bật họa tiết thì tắt bản đồ
+        edit.apply()
+    }
+    fun storeId(c: Context): String? = prefs(c).getString("store_id", null)
+    fun setStoreId(c: Context, v: String?) = prefs(c).edit().putString("store_id", v).apply()
+    fun photoFile(c: Context) = File(c.filesDir, "lock_photo.jpg")
+
+    fun savePhoto(c: Context, bitmap: Bitmap): Boolean = try {
+        val tmp = File(c.filesDir, "lock_photo.tmp")
+        val ok = tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        ok && tmp.renameTo(photoFile(c))
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Đọc ảnh đã thu nhỏ (cạnh dài khoảng 2400 px), xoay đúng chiều trên Android 9+. */
+    fun decode(c: Context, uri: Uri): Bitmap? = try {
+        if (Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.contentResolver, uri)) { d, info, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                d.setTargetSampleSize(max(1, max(info.size.width, info.size.height) / 2400))
+            }
+        } else {
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+            o.inSampleSize = max(1, max(o.outWidth, o.outHeight) / 2400)
+            o.inJustDecodeBounds = false
+            c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun nowMinutes(): Int {
+        val now = Calendar.getInstance(AppTz.local())
+        return now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+    }
+
+    private class Section(val title: String, val lines: List<String>)
+
+    private fun sections(c: Context): List<Section> = try {
+        when (mode(c)) {
+            MODE_BRIEF -> {
+                val rows = MorningBriefHelper.rows(MorningBriefHelper.build(c)).filter { !it.empty }
+                listOf(Section("Bản tin sáng", rows.map { "${it.emoji} ${it.label}: ${it.text}" }))
+            }
+            MODE_TODAY -> {
+                val i = BirthdayHelper.getLunarUsefulInsightForToday(c)
+                // "Dần (3h-5h) • Mão (5h-7h)" -> "3–5h · 5–7h"
+                val hours = Regex("\\((\\d+)h-(\\d+)h\\)").findAll(i.auspiciousHours)
+                    .joinToString(" · ") { "${it.groupValues[1]}–${it.groupValues[2]}h" }
+                listOf(
+                    Section("", listOf(i.auspiciousDetail)),
+                    Section("Giờ tốt", listOf(hours.ifEmpty { i.auspiciousHours }))
+                )
+            }
+            else -> {
+                val now = nowMinutes()
+                // Việc sắp tới lên đầu, việc quá giờ xuống dưới
+                val pendingTodos = TodoHelper.ensureCurrentDayOrReset(c).filter { !it.isDone }
+                    .sortedWith(compareBy({ it.hour * 60 + it.minute <= now }, { it.hour * 60 + it.minute }))
+                var todos = pendingTodos.take(3).map {
+                    val late = if (it.hour * 60 + it.minute <= now) " · quá giờ" else ""
+                    "${it.timeFormatted} ${it.title}$late"
+                }
+                if (pendingTodos.size > 3) {
+                    val hiddenLate = pendingTodos.drop(3).count { it.hour * 60 + it.minute <= now }
+                    val note = if (hiddenLate > 0) " ($hiddenLate quá giờ)" else ""
+                    todos = todos + "+ còn ${pendingTodos.size - 3} việc nữa$note"
+                }
+                listOf(Section("Việc cần làm", todos))
+            }
+        }.filter { it.lines.isNotEmpty() }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Vẽ ảnh khóa. [photo] null thì dùng nền chuyển màu. */
+    fun render(c: Context, photo: Bitmap?, width: Int, height: Int, showCard: Boolean = true): Bitmap {
+        val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val u = width / 390f
+        if (photo != null) {
+            val s = max(width.toFloat() / photo.width, height.toFloat() / photo.height)
+            val w = photo.width * s
+            val h = photo.height * s
+            canvas.drawBitmap(photo, null, RectF((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2), paint)
+        } else {
+            paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), 0xFF262A3A.toInt(), 0xFF4A3A2E.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+            paint.shader = null
+        }
+        canvas.drawColor((dim(c) * 255).toInt() shl 24)
+
+        if (showCard) drawCard(c, canvas, out, width, height, u)
+        return out
+    }
+
+    private class Block(val height: Float, val gap: Float, val draw: (Float) -> Unit)
+
+    /** Một thẻ gộp: ngày âm ở trên, nội dung đã chọn ở dưới. */
+    private fun drawCard(c: Context, canvas: Canvas, image: Bitmap, width: Int, height: Int, u: Float) {
+        // Chữ nổi bật theo màu chủ đề; màu quá tối thì pha thêm trắng cho dễ đọc trên thẻ
+        var gold = AppPrefs.getAccentColor(c) or (0xFF shl 24)
+        val r = (gold shr 16) and 0xFF
+        val g = (gold shr 8) and 0xFF
+        val b = gold and 0xFF
+        if (r * 299 + g * 587 + b * 114 < 140_000) {
+            gold = (0xFF shl 24) or (((r + 255) / 2) shl 16) or (((g + 255) / 2) shl 8) or ((b + 255) / 2)
+        }
+        // Thẻ màu nhạt (hồng phấn) thì dùng chữ đậm cho dễ đọc
+        val lightCard = CARD_RGB[cardColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
+        if (lightCard) {
+            // Màu chủ đề được làm sẫm lại
+            gold = (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
+                ((((gold shr 8) and 0xFF) * 2 / 5) shl 8) or ((gold and 0xFF) * 2 / 5)
+        }
+        val white = if (lightCard) 0xFF3A1F2B.toInt() else 0xFFFFFFFF.toInt()
+        val soft = if (lightCard) 0xCC3A1F2B.toInt() else 0xCCFFFFFF.toInt()
+        val left = 32 * u
+        val full = width - 64 * u
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        fun layout(value: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1, w: Float = full): StaticLayout {
+            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size * u
+                this.color = color
+                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                if (showMap(c)) setShadowLayer(3 * u, 0f, u, if (lightCard) 0xFFFFFFFF.toInt() else 0xE6000000.toInt())
+            }
+            return StaticLayout.Builder.obtain(value, 0, value.length, p, w.toInt())
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setMaxLines(lines)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build()
+        }
+        fun put(t: StaticLayout, x: Float, y: Float) {
+            canvas.save()
+            canvas.translate(x, y)
+            t.draw(canvas)
+            canvas.restore()
+        }
+        fun text(value: String, size: Float, color: Int, bold: Boolean = false, gap: Float = 0f, lines: Int = 1): Block {
+            val t = layout(value, size, color, bold, lines)
+            return Block(t.height.toFloat(), gap) { y -> put(t, left, y) }
+        }
+
+        val now = Calendar.getInstance(AppTz.local())
+        val lunar = LunarCalendar.convertSolarToLunar(
+            now.get(Calendar.DAY_OF_MONTH), now.get(Calendar.MONTH) + 1, now.get(Calendar.YEAR)
+        )
+        val status = try {
+            BirthdayHelper.getLunarUsefulInsightForToday(c).auspiciousStatus.removePrefix("Ngày ")
+        } catch (_: Exception) {
+            ""
+        }
+        val leap = if (lunar.isLeap) " nhuận" else ""
+
+        val date = layout("${lunar.day} tháng ${lunar.month}$leap", 25f, gold, true, w = full * 0.62f)
+        val dayName = layout("Ngày ${lunar.dayCanChi}", 13f, soft, w = full * 0.38f)
+        val blocks = mutableListOf(
+            Block(date.height.toFloat(), 0f) { y ->
+                put(date, left, y)
+                put(dayName, width - left - dayName.getLineWidth(0), y + 10 * u)
+            },
+            text("Năm ${lunar.yearCanChi}" + if (status.isEmpty()) "" else " · $status", 13f, white, gap = 2 * u)
+        )
+        var used = blocks.sumOf { (it.height + it.gap).toDouble() }.toFloat()
+
+        // Chừa phía trên cho đồng hồ, phía dưới cho thông báo và mở khóa
+        val minTop = height * 0.33f
+        val maxBottom = height * 0.85f
+        val room = maxBottom - minTop - 32 * u
+        var divided = false
+        fun divider() = Block(0f, 20 * u) { y ->
+            paint.style = Paint.Style.FILL
+            paint.color = if (lightCard) 0x403A1F2B else 0x40FFFFFF
+            canvas.drawRect(left, y - 10 * u, width - left, y - 9 * u, paint)
+        }
+
+        val events = if (mode(c) == MODE_EVENTS) {
+            try { UpcomingEvents.next(c, 3, false) } catch (_: Exception) { emptyList() }
+        } else emptyList()
+        val extraSections = sections(c)
+        // Chỉ đặt tiêu đề "Sự kiện" khi bên dưới còn mục "Việc cần làm"
+        val eventTitle = extraSections.any { it.title == "Việc cần làm" }
+        events.forEachIndexed { i, e ->
+            // Tên sự kiện ở đầu hàng, đếm ngược ở cuối hàng
+            val days = layout(if (e.daysLeft == 0) "Hôm nay" else "${e.daysLeft} ngày", 14f, gold, true, w = 80 * u)
+            val daysWidth = days.getLineWidth(0)
+            val title = layout(e.title, 14f, white, lines = 2, w = full - daysWidth - 12 * u)
+            val block = Block(title.height.toFloat(), if (i == 0) 0f else 6 * u) { y ->
+                put(title, left, y)
+                put(days, width - left - daysWidth, y)
+            }
+            val head = if (i == 0) {
+                listOfNotNull(divider(), if (eventTitle) text("Sự kiện", 13f, gold, true, gap = 0f) else null)
+            } else emptyList()
+            val extra = head.sumOf { (it.height + it.gap).toDouble() }.toFloat() + block.height + block.gap
+            if (used + extra <= room) {
+                blocks += head
+                blocks += block
+                used += extra
+                divided = true
+            }
+        }
+
+        for (section in extraSections) {
+            val pending = mutableListOf<Block>()
+            if (!divided) pending += divider()
+            if (section.title.isNotEmpty()) pending += text(section.title, 13f, gold, true, if (divided) 10 * u else 0f)
+            var extra = pending.sumOf { (it.height + it.gap).toDouble() }.toFloat()
+            var lines = 0
+            for (line in section.lines) {
+                val block = text(line, 14f, white, gap = 4 * u, lines = 2)
+                val h = block.height + block.gap
+                if (used + extra + h > room) break
+                pending += block
+                extra += h
+                lines++
+            }
+            if (lines == 0) break
+            blocks += pending
+            used += extra
+            divided = true
+        }
+
+        // Có bản đồ thì thẻ đủ cao để bản đồ không bị tí hon
+        val cardHeight = if (showMap(c)) maxOf(used + 32 * u, 190 * u) else used + 32 * u
+        val top = if (atBottom(c)) maxBottom - cardHeight
+        else (height * 0.40f).coerceAtMost(maxBottom - cardHeight).coerceAtLeast(minTop)
+        val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
+        val radius = 24 * u
+        val blurred = blur(c)
+        if (blurred) drawBlur(canvas, image, rect, radius)
+        val color = cardColor(c).coerceIn(0, CARD_RGB.lastIndex)
+        val alpha = if (lightCard) 0xB3 else if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
+        paint.style = Paint.Style.FILL
+        paint.color = (alpha shl 24) or CARD_RGB[color]
+        canvas.drawRoundRect(rect, radius, radius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = u
+        paint.color = 0x38FFFFFF
+        canvas.drawRoundRect(rect, radius, radius, paint)
+
+        // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
+        if (showMap(c)) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
+        else drawArt(c, canvas, rect, gold, u)
+
+        var y = top + 16 * u
+        for (block in blocks) {
+            y += block.gap
+            block.draw(y)
+            y += block.height
+        }
+    }
+
+    /** Trống đồng / rồng / chim lạc nằm mờ sau chữ, theo màu chủ đề, co giãn theo cỡ thẻ (giữ tỉ lệ). */
+    private fun drawArt(c: Context, canvas: Canvas, card: RectF, accent: Int, u: Float) {
+        val kind = art(c)
+        val res = when (kind) {
+            ART_DRUM -> R.drawable.ic_w_trongdong
+            ART_DRAGON -> R.drawable.w_rong_viet
+            ART_BIRD -> R.drawable.w_chimlac_bird
+            else -> return
+        }
+        try {
+            val image = BitmapFactory.decodeResource(c.resources, res) ?: return
+            val maxW = card.width() * (if (kind == ART_DRUM) 0.55f else 0.65f)
+            val maxH = minOf(card.height() - 16 * u, 200 * u)
+            val scale = minOf(maxW / image.width, maxH / image.height)
+            val w = image.width * scale
+            val h = image.height * scale
+            val right = card.right - 6 * u
+            // Chim lạc hạ xuống nửa dưới cho đỡ vướng chữ
+            val top = if (kind == ART_BIRD) card.bottom - 28 * u - h else card.centerY() - h / 2
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = android.graphics.PorterDuffColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN)
+                alpha = if (kind == ART_BIRD) 65 else 80
+            }
+            canvas.drawBitmap(image, null, RectF(right - w, top, right, top + h), paint)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Bản đồ Việt Nam; chip địa điểm vẽ riêng trên thẻ, nối về chấm định vị. */
+    private fun drawMap(
+        c: Context, canvas: Canvas, card: RectF, accent: Int, darkText: Boolean, u: Float, chipTop: Float
+    ) {
+        try {
+            val weather = AppPrefs.getWeather(c)
+            val lat = weather?.latitude?.toString()?.toDoubleOrNull()
+            val lon = weather?.longitude?.toString()?.toDoubleOrNull()
+            val onMap = VietnamMap.isOnMap(lat, lon)
+            val name = VietnamMap.shortenPlace(weather?.locationName?.substringBefore(",").orEmpty())
+            val map = VietnamMap.render(
+                c, accent, if (onMap) lat else null, if (onMap) lon else null, "", darkText, 1.7f
+            )
+            val h = minOf(card.height() - 16 * u, 200 * u)
+            val w = h * map.width / map.height
+            val left = card.left + card.width() * 0.48f
+            val top = card.bottom - 8 * u - h
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 110 }
+            canvas.drawBitmap(map, null, RectF(left, top, left + w, top + h), paint)
+            if (onMap && name.isNotBlank()) {
+                val f = VietnamMap.markerFraction(lat!!, lon!!)
+                val hs = VietnamMap.hoangSaLabelFraction()
+                drawPlaceChip(
+                    canvas, name.trim(), left + f.x * w, top + f.y * h,
+                    left + hs.right * w, top + hs.bottom * h,
+                    card.right - 18 * u, chipTop, accent, darkText, u
+                )
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun drawPlaceChip(
+        canvas: Canvas, rawName: String, dotX: Float, dotY: Float, labelRight: Float, labelBottom: Float,
+        right: Float, top: Float, accent: Int, darkText: Boolean, u: Float
+    ) {
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (darkText) 0xFF1C1B1F.toInt() else 0xFFFFFFFF.toInt()
+            textSize = 11 * u
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        val maxText = 100 * u
+        while (text.textSize > 9 * u && text.measureText(rawName) > maxText) text.textSize -= 0.5f * u
+        var name = rawName
+        while (name.length > 3 && text.measureText(name) > maxText) name = name.dropLast(2).trimEnd() + "…"
+        val chip = RectF(right - text.measureText(name) - 18 * u, top, right, top + 20 * u)
+
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.5f * u; strokeCap = Paint.Cap.ROUND
+            color = (accent and 0x00FFFFFF) or 0x70000000 // thanh nối mờ để không lấn chữ
+        }
+        // Đi từ mép chấm, không đè lên chấm
+        fun leg(toX: Float, toY: Float) {
+            val dx = toX - dotX
+            val dy = toY - dotY
+            val len = kotlin.math.hypot(dx, dy)
+            val r = 7 * u
+            if (len > r) canvas.drawLine(dotX + dx / len * r, dotY + dy / len * r, toX, toY, line)
+        }
+        val bendY = labelBottom + 2 * u
+        if (dotY > bendY) {
+            // Gấp khúc: chéo lên bên phải nhãn Hoàng Sa rồi đi thẳng vào đáy chip
+            val bendX = (labelRight + 5 * u).coerceIn(chip.left + 8 * u, chip.right - 8 * u)
+            leg(bendX, bendY)
+            canvas.drawLine(bendX, bendY, bendX, chip.bottom, line)
+        } else {
+            // Chấm ở cao (miền Bắc): nối thẳng vào cạnh trái chip
+            leg(chip.left, chip.centerY())
+        }
+
+        // Bản đồ mờ đi nên vẽ lại chấm định vị cho rõ
+        canvas.drawCircle(dotX, dotY, 4 * u, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+        canvas.drawCircle(dotX, dotY, 4 * u, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.5f * u; color = 0xFFFFFFFF.toInt()
+        })
+
+        // Kính như chip cũ: nền trong, loang màu chủ đề, vạch sáng mép trên, viền mảnh
+        val radius = chip.height() / 2f
+        fun glass(r: RectF, from: Int, to: Int) {
+            canvas.drawRoundRect(r, r.height() / 2f, r.height() / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(r.left, r.top, r.left, r.bottom, from, to, Shader.TileMode.CLAMP)
+            })
+        }
+        glass(
+            chip,
+            if (darkText) 0xB8FFFFFF.toInt() else 0x8C0E161D.toInt(),
+            if (darkText) 0x99FFFFFF.toInt() else 0xB3080D12.toInt()
+        )
+        glass(chip, accent and 0x00FFFFFF, (accent and 0x00FFFFFF) or 0x44000000)
+        glass(RectF(chip.left + 4 * u, chip.top + u, chip.right - 4 * u, chip.top + chip.height() * 0.45f), 0x4DFFFFFF, 0x00FFFFFF)
+        canvas.drawRoundRect(chip, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = u; color = if (darkText) 0x40000000 else 0x4DFFFFFF
+        })
+        text.setShadowLayer(2 * u, 0f, u, if (darkText) 0x66FFFFFF else 0xB3000000.toInt())
+        val fm = text.fontMetrics
+        canvas.drawText(name, chip.left + 9 * u, chip.centerY() - (fm.ascent + fm.descent) / 2f, text)
+    }
+
+    /** Đồng hồ giả, chỉ vẽ trên khung xem trước để biết thẻ có bị che không. */
+    fun drawFakeClock(bitmap: Bitmap) {
+        val canvas = Canvas(bitmap)
+        val w = bitmap.width.toFloat()
+        val h = bitmap.height.toFloat()
+        val now = Calendar.getInstance(AppTz.local())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xCCE6EAF8.toInt()
+            textAlign = Paint.Align.CENTER
+            textSize = w * 0.05f
+        }
+        canvas.drawText("${now.get(Calendar.DAY_OF_MONTH)} Thg ${now.get(Calendar.MONTH) + 1}", w / 2, h * 0.12f, p)
+        p.typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+        p.textSize = h * 0.30f
+        val time = "%02d%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
+        p.textScaleX = minOf(1f, w * 0.82f / p.measureText(time))
+        canvas.drawText(time, w / 2, h * 0.38f, p)
+    }
+
+    /** Làm nhòe vùng ảnh sau thẻ: thu nhỏ dần rồi phóng lại (chạy được trên mọi phiên bản Android). */
+    private fun drawBlur(canvas: Canvas, image: Bitmap, rect: RectF, radius: Float) {
+        val left = rect.left.toInt().coerceAtLeast(0)
+        val top = rect.top.toInt().coerceAtLeast(0)
+        val w = (rect.right.toInt() - left).coerceAtMost(image.width - left)
+        val h = (rect.bottom.toInt() - top).coerceAtMost(image.height - top)
+        if (w <= 0 || h <= 0) return
+        var small = Bitmap.createBitmap(image, left, top, w, h)
+        repeat(4) {
+            small = Bitmap.createScaledBitmap(small, max(1, small.width / 2), max(1, small.height / 2), true)
+        }
+        repeat(2) {
+            small = Bitmap.createScaledBitmap(small, small.width * 2, small.height * 2, true)
+        }
+        val path = android.graphics.Path().apply { addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(path)
+        canvas.drawBitmap(small, null, rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
+    }
+
+    fun screenSize(c: Context): Pair<Int, Int> {
+        val dm = c.resources.displayMetrics
+        if (Build.VERSION.SDK_INT >= 30) {
+            val b = (c.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).maximumWindowMetrics.bounds
+            return minOf(b.width(), b.height()) to max(b.width(), b.height())
+        }
+        return minOf(dm.widthPixels, dm.heightPixels) to max(dm.widthPixels, dm.heightPixels)
+    }
+
+    private fun currentPhoto(c: Context): Bitmap? =
+        photoFile(c).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+
+    /** Vẽ và đặt làm hình khóa. Gọi trên luồng nền. */
+    @Synchronized
+    fun apply(c: Context): Boolean = try {
+        val (w, h) = screenSize(c)
+        val bitmap = render(c, currentPhoto(c), w, h)
+        // Ảnh không đổi thì không ghi lại hình nền
+        val pixels = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+        val signature = pixels.contentHashCode()
+        if (prefs(c).getInt("signature", 0) == signature) {
+            true
+        } else {
+            val ok = WallpaperManager.getInstance(c).setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK) != 0
+            if (ok) prefs(c).edit().putInt("signature", signature).apply()
+            ok
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    fun enable(c: Context): Boolean {
+        prefs(c).edit().putBoolean("enabled", true).remove("signature").apply()
+        val ok = apply(c)
+        if (ok) schedule(c) else prefs(c).edit().putBoolean("enabled", false).apply()
+        return ok
+    }
+
+    /** Tắt: màn hình khóa quay về dùng chung hình nền màn hình chính. */
+    fun disable(c: Context) {
+        prefs(c).edit().putBoolean("enabled", false).remove("signature").apply()
+        (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarmIntent(c))
+        try {
+            WallpaperManager.getInstance(c).clear(WallpaperManager.FLAG_LOCK)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun refreshAsync(c: Context, onDone: () -> Unit = {}) {
+        val app = c.applicationContext
+        if (!isEnabled(app)) return onDone()
+        Thread {
+            try {
+                apply(app)
+                schedule(app)
+            } finally {
+                onDone()
+            }
+        }.start()
+    }
+
+    /** Hẹn vẽ lại đúng lúc việc chưa xong tiếp theo đến giờ, để chuyển nó sang "quá giờ". */
+    private fun scheduleNextTodo(c: Context) {
+        val now = nowMinutes()
+        val next = TodoHelper.ensureCurrentDayOrReset(c)
+            .filter { !it.isDone && it.hour * 60 + it.minute > now }
+            .minOfOrNull { it.hour * 60 + it.minute } ?: return
+        val time = Calendar.getInstance(AppTz.local()).apply {
+            set(Calendar.HOUR_OF_DAY, next / 60); set(Calendar.MINUTE, next % 60); set(Calendar.SECOND, 5)
+        }
+        val intent = PendingIntent.getBroadcast(
+            c, 7302, Intent(c, LockCalendarReceiver::class.java).setAction(ACTION_DAILY),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time.timeInMillis, intent)
+    }
+
+    private fun alarmIntent(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 7301, Intent(c, LockCalendarReceiver::class.java).setAction(ACTION_DAILY),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun schedule(c: Context) {
+        scheduleNextTodo(c)
+        val next = Calendar.getInstance(AppTz.local()).apply {
+            add(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 1); set(Calendar.SECOND, 0)
+        }
+        (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, alarmIntent(c))
+    }
+}
+
+class LockCalendarReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        LockCalendar.refreshAsync(context) { pending.finish() }
+    }
+}
+
+/** Thẻ kính giống các thẻ khác trong app. */
+@Composable
+private fun LockCard(accentColor: Color, palette: AdaptivePalette, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(palette.cardBg.copy(alpha = 0.45f))
+            .glassSurface(palette, accentColor, 24.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content
+    )
+}
+
+@Composable
+internal fun LockCalendarPage(
+    accentColor: Color,
+    palette: AdaptivePalette,
+    backdrop: @Composable () -> Unit,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val app = context.applicationContext
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf(LockCalendar.isEnabled(app)) }
+    var mode by remember { mutableIntStateOf(LockCalendar.mode(app)) }
+    var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
+    var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
+    var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
+    var art by remember { mutableStateOf(LockCalendar.art(app)) }
+    var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
+    var dim by remember { mutableFloatStateOf(LockCalendar.dim(app)) }
+    var version by remember { mutableIntStateOf(0) }
+    var preview by remember { mutableStateOf<Bitmap?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    var cropStoreId by remember { mutableStateOf<String?>(null) }
+    var storeId by remember { mutableStateOf(LockCalendar.storeId(app)) }
+    // Trạng thái riêng cho pop-up kho ảnh, không đụng tới ảnh nền trong app
+    val store = remember { AppBackgroundState(context) }
+    val (screenW, screenH) = remember { LockCalendar.screenSize(context) }
+    val aspect = screenW.toFloat() / screenH
+    val accent = palette.accentText(accentColor)
+
+    fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_SHORT).show()
+
+    store.useStoreImage = { item ->
+        if (store.downloadingId == null) {
+            store.downloadingId = item.id
+            scope.launch {
+                val bitmap = WallpaperStore.fetchImage(app, item)?.let {
+                    withContext(Dispatchers.IO) { LockCalendar.decode(app, Uri.fromFile(it)) }
+                }
+                if (bitmap == null) toast("Không tải được ảnh, hãy kiểm tra mạng")
+                else if (store.showStore) {
+                    cropStoreId = item.id
+                    cropSource = bitmap
+                }
+                store.downloadingId = null
+            }
+        }
+    }
+
+    BackHandler { onClose() }
+
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, enabled) {
+        delay(150)
+        preview = withContext(Dispatchers.IO) {
+            val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            LockCalendar.render(app, photo, 540, (540 / aspect).toInt(), showCard = enabled)
+                .also { LockCalendar.drawFakeClock(it) }
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val bitmap = withContext(Dispatchers.IO) { LockCalendar.decode(app, uri) }
+            if (bitmap == null) toast("Không mở được ảnh này, hãy chọn ảnh khác")
+            cropStoreId = null
+            cropSource = bitmap
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(palette.screenBg).background(palette.screenBrush)
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
+        backdrop()
+        // Phủ tối để pháo hoa, đốm sáng phía sau không làm rối trang
+        Box(Modifier.fillMaxSize().background(palette.screenBg.copy(alpha = 0.6f)))
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Màn hình khóa", Modifier.weight(1f), color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    Modifier.size(48.dp).glassSurface(palette, accentColor, 16.dp)
+                        .clip(RoundedCornerShape(16.dp)).clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center
+                ) { Text("✕", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+            }
+            // Khung xem trước ghim phía trên, không cuộn theo các ô chỉnh. Giữ sẵn chỗ để ảnh vẽ xong không đẩy bên dưới
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).height(290.dp)
+                    .aspectRatio(aspect, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(22.dp))
+            ) {
+                preview?.let {
+                    Image(it.asImageBitmap(), "Xem trước", Modifier.fillMaxSize())
+                }
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                LockCard(accentColor, palette) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Bật màn hình khóa", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Switch(checked = enabled, enabled = !busy, onCheckedChange = { on ->
+                            busy = true
+                            scope.launch {
+                                withContext(Dispatchers.IO) { if (on) LockCalendar.enable(app) else LockCalendar.disable(app) }
+                                enabled = LockCalendar.isEnabled(app)
+                                if (on && !enabled) toast("Máy không cho đặt hình khóa")
+                                busy = false
+                            }
+                        })
+                    }
+                    if (!enabled) {
+                        Text("Bật để tùy chỉnh. Hình nền khóa hiện tại sẽ được thay.", color = palette.textPrimary.copy(alpha = 0.7f), fontSize = 13.sp)
+                    }
+                }
+                // Chưa bật thì ẩn hết các thẻ tùy chỉnh
+                if (enabled) {
+                LockCard(accentColor, palette) {
+                    Text("Hiện cùng lịch", color = accent, fontWeight = FontWeight.Bold)
+                    listOf("Bản tin sáng", "Hôm nay cần biết", "Sự kiện và việc cần làm").forEachIndexed { i, label ->
+                        Row(
+                            Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                                mode = i
+                                LockCalendar.setMode(app, i)
+                                LockCalendar.refreshAsync(app)
+                            },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(label, Modifier.weight(1f), color = if (mode == i) accent else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            if (mode == i) Text("✓", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                LockCard(accentColor, palette) {
+                    Text("Màu thẻ", color = accent, fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        LockCalendar.CARD_NAMES.forEachIndexed { i, name ->
+                            Column(
+                                Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                                    cardColor = i
+                                    LockCalendar.setCardColor(app, i)
+                                    LockCalendar.refreshAsync(app)
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    Modifier.size(44.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(Color(0xFF000000.toInt() or LockCalendar.CARD_RGB[i]))
+                                        .border(
+                                            if (cardColor == i) 3.dp else 1.dp,
+                                            if (cardColor == i) accent else palette.textSecondary,
+                                            androidx.compose.foundation.shape.CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) { if (cardColor == i) Text("✓", color = if (LockCalendar.CARD_RGB[i] == 0xF8CDDA) Color.Black else Color.White, fontWeight = FontWeight.Bold) }
+                                Text(name, color = palette.textPrimary, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                LockCard(accentColor, palette) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Vị trí thẻ", Modifier.weight(1f), color = accent, fontWeight = FontWeight.Bold)
+                        listOf("Giữa" to false, "Dưới" to true).forEach { (label, bottom) ->
+                            GlassPillButton(
+                                onClick = {
+                                    atBottom = bottom
+                                    LockCalendar.setAtBottom(app, bottom)
+                                    LockCalendar.refreshAsync(app)
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                style = if (atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                modifier = Modifier.width(92.dp).height(40.dp)
+                            ) { Text(label, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Làm nhòe sau thẻ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Switch(checked = blur, onCheckedChange = {
+                            blur = it
+                            LockCalendar.setBlur(app, it)
+                            LockCalendar.refreshAsync(app)
+                        })
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiện bản đồ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Switch(checked = showMap, onCheckedChange = {
+                            showMap = it
+                            if (it) art = LockCalendar.ART_NONE
+                            LockCalendar.setShowMap(app, it)
+                            LockCalendar.refreshAsync(app)
+                        })
+                    }
+                    listOf(
+                        "Hiện trống đồng" to LockCalendar.ART_DRUM,
+                        "Hiện rồng" to LockCalendar.ART_DRAGON,
+                        "Hiện chim lạc" to LockCalendar.ART_BIRD
+                    ).forEach { (label, kind) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                            Switch(checked = art == kind, onCheckedChange = { on ->
+                                art = if (on) kind else LockCalendar.ART_NONE
+                                if (on) showMap = false
+                                LockCalendar.setArt(app, art)
+                                LockCalendar.refreshAsync(app)
+                            })
+                        }
+                    }
+                }
+                LiquidGlassVolumeSlider(
+                    volume = dim / 0.7f,
+                    accentColor = accentColor,
+                    palette = palette,
+                    onVolumeChange = { dim = it * 0.7f },
+                    title = "Độ tối ảnh",
+                    valueText = "${(dim * 100).roundToInt()}%",
+                    onChangeFinished = {
+                        LockCalendar.setDim(app, dim)
+                        LockCalendar.refreshAsync(app)
+                    }
+                )
+                // Lưu độ tối ngay để khung xem trước vẽ đúng
+                SideEffect { LockCalendar.setDim(app, dim) }
+                LockCard(accentColor, palette) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassPillButton(
+                        onClick = { store.showStore = true },
+                        accentColor = accentColor,
+                        palette = palette,
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
+                    GlassPillButton(
+                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        accentColor = accentColor,
+                        palette = palette,
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                }
+            }
+        }
+
+        AnimatedPopupOverlay(visible = store.showStore, onDismiss = { store.showStore = false }) {
+            WallpaperStoreCard(store, accentColor, palette, inUseId = storeId)
+        }
+
+        // Đặt sau kho ảnh để khung căn ảnh hiện đè lên trên
+        AnimatedPopupOverlay(visible = cropSource != null, onDismiss = {}, onBack = { cropSource = null }) {
+            val source = cropSource
+            if (source != null) {
+                val crop = rememberPhotoCropState(source)
+                LaunchedEffect(crop.frame) { crop.fillFrame() }
+                val frameHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
+                LiquidGlassPopupSurface(palette = palette) {
+                    Column(
+                        Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Căn ảnh nền", style = MaterialTheme.typography.titleMedium, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
+                        PhotoCropFrame(crop, Modifier.width(frameHeight * aspect), aspect)
+                        GlassPillButton(
+                            onClick = {
+                                val result = crop.toBitmap(screenW)
+                                if (result != null && LockCalendar.savePhoto(app, result)) {
+                                    storeId = cropStoreId
+                                    LockCalendar.setStoreId(app, storeId)
+                                    version++
+                                    cropSource = null
+                                    store.showStore = false
+                                } else toast("Không lưu được ảnh")
+                            },
+                            accentColor = accentColor,
+                            palette = palette,
+                            style = GlassPillStyle.SOLID,
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) { Text("Xong", fontWeight = FontWeight.Bold) }
+                        GlassPopupOutlinedButton(
+                            palette = palette,
+                            accentColor = accentColor,
+                            onClick = { cropSource = null },
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) { Text("Hủy", color = palette.popupTextPrimary) }
+                    }
+                }
+            }
+        }
+    }
+
+    // Đổi ảnh xong thì cập nhật luôn hình khóa đang bật
+    LaunchedEffect(version) { if (version > 0) LockCalendar.refreshAsync(app) }
+}
