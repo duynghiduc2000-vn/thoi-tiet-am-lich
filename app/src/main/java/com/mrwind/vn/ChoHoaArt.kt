@@ -80,11 +80,11 @@ internal object ChoHoaArt {
     }
 
     @Synchronized
-    fun render(today: Calendar, minute: Int, weatherCode: Int, sky: SkyTime.Sky): Bitmap {
+    fun render(today: Calendar, minute: Int, weatherCode: Int, sky: SkyTime.Sky, rounded: Boolean = true): Bitmap {
         val bmp = Bitmap.createBitmap(720, 540, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(SCALE, SCALE)
-        cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 270f, 24f, 24f, Path.Direction.CW) })
+        if (rounded) cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 270f, 24f, 24f, Path.Direction.CW) })
 
         val period = sky.period
         val wx = SkyWeather.of(weatherCode)

@@ -66,8 +66,8 @@ object CayNeuRenderer : StyleRenderer {
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) = bindScene(context, views, d, glass = false)
 
-    /** Dùng chung cho "Cây nêu" và "Cây nêu 2" (nền kính). */
-    fun bindScene(context: Context, views: RemoteViews, d: WidgetSnapshot, glass: Boolean) {
+    /** Cảnh ở thời điểm hiện tại, dùng cho widget và nền màn hình khóa. */
+    fun sceneNow(context: Context, glass: Boolean = false): CayNeuArt.Scene {
         val today = trueCalendar(AppTz.local())
         val day = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, TEST_DAY_OFFSET) }
         val now = Calendar.getInstance() // theo giờ máy, khớp TextClock
@@ -129,7 +129,14 @@ object CayNeuRenderer : StyleRenderer {
             seed = day.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30,
             glass = glass
         )
-        views.setImageViewBitmap(R.id.w_cn_scene, CayNeuArt.render(scene))
+        return scene
+    }
+
+    /** Dùng chung cho "Cây nêu" và "Cây nêu 2" (nền kính). */
+    fun bindScene(context: Context, views: RemoteViews, d: WidgetSnapshot, glass: Boolean) {
+        val today = trueCalendar(AppTz.local())
+        val day = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, TEST_DAY_OFFSET) }
+        views.setImageViewBitmap(R.id.w_cn_scene, CayNeuArt.render(sceneNow(context, glass)))
 
         val box = boxOf(context, day)
         views.setTextViewText(R.id.w_cn_weather, "${d.location.substringBefore(",")} · ${d.temp} · ${d.desc}")

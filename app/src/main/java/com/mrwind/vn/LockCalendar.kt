@@ -92,8 +92,18 @@ object LockCalendar {
         p.edit().putFloat("pos", next).putBoolean("custom_pos", true).apply()
     }
     // Nền thẻ là tranh theo vị trí. Không ghi đè màu thẻ, làm nhòe, bản đồ, họa tiết để tắt đi là trở lại như cũ
-    fun placeScene(c: Context) = prefs(c).getBoolean("place_scene", false)
-    fun setPlaceScene(c: Context, v: Boolean) = prefs(c).edit().putBoolean("place_scene", v).apply()
+    const val SCENE_NONE = 0
+    const val SCENE_PHAO_HOA = 1
+    const val SCENE_TRANG_TET = 2
+    const val SCENE_CAY_NEU = 3
+    const val SCENE_CHO_HOA = 4
+    const val SCENE_TET = 5
+    val SCENE_NAMES = listOf("Không", "Pháo hoa", "Trăng Tết", "Cây nêu", "Chợ hoa", "Tết")
+
+    // Bản cũ chỉ có công tắc "place_scene": đang bật thì chuyển thành nền Pháo hoa
+    fun sceneKind(c: Context) = prefs(c).getInt("scene_kind", if (prefs(c).getBoolean("place_scene", false)) SCENE_PHAO_HOA else SCENE_NONE)
+    fun setSceneKind(c: Context, v: Int) = prefs(c).edit().putInt("scene_kind", v).apply()
+    fun placeScene(c: Context) = sceneKind(c) != SCENE_NONE
     fun showQr(c: Context) = prefs(c).getBoolean("qr", false)
     fun setShowQr(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr", v).apply()
     fun maskQr(c: Context) = prefs(c).getBoolean("qr_mask", false)
@@ -113,6 +123,7 @@ object LockCalendar {
     const val ART_DRUM = 1
     const val ART_DRAGON = 2
     const val ART_BIRD = 3
+    const val ART_SNOWMAN = 4
     fun art(c: Context) = prefs(c).getInt("art", ART_NONE)
     fun setArt(c: Context, v: Int) {
         val edit = prefs(c).edit().putInt("art", v)
@@ -519,13 +530,7 @@ object LockCalendar {
         canvas.save()
         canvas.clipPath(path)
         try {
-            // Hạt pháo đổi theo ngày, không theo 30 phút, để khỏi đặt lại hình nền khi không cần
-            val image = PhaoHoaArt.renderCard(c, PhaoHoaRenderer.sceneNow(c, halfHourSeed = false), rect.width(), rect.height())
-            val height = rect.width() * image.height / image.width
-            canvas.drawBitmap(
-                image, null, RectF(rect.left, rect.top, rect.right, rect.top + height),
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            )
+            LockScene.draw(c, canvas, rect, sceneKind(c))
         } catch (_: Exception) {
             canvas.drawColor(0xFF1B2440.toInt())
         }
@@ -540,6 +545,7 @@ object LockCalendar {
     /** Trống đồng / rồng / chim lạc nằm mờ sau chữ, theo màu chủ đề, co giãn theo cỡ thẻ (giữ tỉ lệ). */
     private fun drawArt(c: Context, canvas: Canvas, card: RectF, accent: Int, u: Float) {
         val kind = art(c)
+        if (kind == ART_SNOWMAN) return drawSnowman(canvas, card, accent, u)
         val res = when (kind) {
             ART_DRUM -> R.drawable.ic_w_trongdong
             ART_DRAGON -> R.drawable.w_rong_viet
@@ -561,6 +567,36 @@ object LockCalendar {
                 alpha = if (kind == ART_BIRD) 65 else 80
             }
             canvas.drawBitmap(image, null, RectF(right - w, top, right, top + h), paint)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Người tuyết + hộp quà ở góc dưới phải và bông tuyết rải trên thẻ; vẽ mờ để chữ đè lên vẫn rõ. */
+    private fun drawSnowman(canvas: Canvas, card: RectF, accent: Int, u: Float) {
+        try {
+            val image = SnowmanArt.scene(accent, dark = false)
+            val scale = minOf(card.width() * 0.5f / image.width, minOf(card.height() - 16 * u, 160 * u) / image.height)
+            val right = card.right - 8 * u
+            val bottom = card.bottom - 6 * u
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 120 }
+            canvas.drawBitmap(image, null, RectF(right - image.width * scale, bottom - image.height * scale, right, bottom), paint)
+
+            val snow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x66FFFFFF
+                strokeWidth = 1.2f * u
+                strokeCap = Paint.Cap.ROUND
+            }
+            fun x(f: Float) = card.left + card.width() * f
+            fun y(f: Float) = card.top + card.height() * f
+            // Bông tuyết: vị trí theo tỉ lệ thẻ, bán kính theo u
+            for ((fx, fy, r) in listOf(Triple(0.54f, 0.13f, 8f), Triple(0.93f, 0.42f, 7f), Triple(0.62f, 0.66f, 5f))) {
+                SnowmanArt.flake(canvas, x(fx), y(fy), r * u, snow)
+            }
+            for ((fx, fy, r) in listOf(
+                Triple(0.40f, 0.08f, 2.5f), Triple(0.72f, 0.22f, 1.8f), Triple(0.88f, 0.10f, 2f),
+                Triple(0.96f, 0.64f, 2f), Triple(0.50f, 0.45f, 1.5f), Triple(0.78f, 0.52f, 2.2f),
+                Triple(0.30f, 0.72f, 1.5f), Triple(0.12f, 0.90f, 2f)
+            )) canvas.drawCircle(x(fx), y(fy), r * u, snow)
         } catch (_: Exception) {
         }
     }
@@ -851,7 +887,8 @@ internal fun LockCalendarPage(
     var customPos by remember { mutableStateOf(LockCalendar.customPos(app)) }
     var moves by remember { mutableIntStateOf(0) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
-    var placeScene by remember { mutableStateOf(LockCalendar.placeScene(app)) }
+    var sceneKind by remember { mutableStateOf(LockCalendar.sceneKind(app)) }
+    val placeScene = sceneKind != LockCalendar.SCENE_NONE
     var showQr by remember { mutableStateOf(LockCalendar.showQr(app)) }
     var maskQr by remember { mutableStateOf(LockCalendar.maskQr(app)) }
     val hasBank = remember { QrCodeRenderer.bankCard(app) != null }
@@ -892,13 +929,13 @@ internal fun LockCalendarPage(
 
     // Bấm làm nhòe, bản đồ hoặc họa tiết thì tự tắt nền theo vị trí
     fun turnOffPlaceScene() {
-        placeScene = false
-        LockCalendar.setPlaceScene(app, false)
+        sceneKind = LockCalendar.SCENE_NONE
+        LockCalendar.setSceneKind(app, sceneKind)
     }
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, placeScene, showQr, maskQr, enabled, customPos, moves) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -1005,13 +1042,31 @@ internal fun LockCalendarPage(
                     }
                 }
                 LockCard(accentColor, palette) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hiển thị nền thông tin bằng vị trí", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
-                        Switch(checked = placeScene, onCheckedChange = {
-                            placeScene = it
-                            LockCalendar.setPlaceScene(app, it)
-                            LockCalendar.refreshAsync(app)
-                        })
+                    Text("Hiển thị nền", color = accent, fontWeight = FontWeight.Bold)
+                    LockCalendar.SCENE_NAMES.withIndex().chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (i, label) ->
+                                GlassPillButton(
+                                    onClick = {
+                                        sceneKind = i
+                                        LockCalendar.setSceneKind(app, i)
+                                        // Chọn nền thì tắt bản đồ và họa tiết
+                                        if (i != LockCalendar.SCENE_NONE) {
+                                            showMap = false
+                                            art = LockCalendar.ART_NONE
+                                            LockCalendar.setShowMap(app, false)
+                                            LockCalendar.setArt(app, art)
+                                        }
+                                        LockCalendar.refreshAsync(app)
+                                    },
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    style = if (sceneKind == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) }
+                            }
+                        }
                     }
                 }
                 Box(Modifier.alpha(if (placeScene) 0.4f else 1f)) {
@@ -1049,7 +1104,7 @@ internal fun LockCalendarPage(
                 }
                 LockCard(accentColor, palette) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Vị trí thẻ", Modifier.weight(1f), color = accent, fontWeight = FontWeight.Bold)
+                        Text("Vị trí", Modifier.weight(1f), color = accent, fontWeight = FontWeight.Bold)
                         listOf("Giữa" to false, "Dưới" to true).forEach { (label, bottom) ->
                             GlassPillButton(
                                 onClick = {
@@ -1089,9 +1144,10 @@ internal fun LockCalendarPage(
                         art == LockCalendar.ART_DRUM -> 2
                         art == LockCalendar.ART_DRAGON -> 3
                         art == LockCalendar.ART_BIRD -> 4
+                        art == LockCalendar.ART_SNOWMAN -> 5
                         else -> 0
                     }
-                    listOf("Không", "Bản đồ", "Trống đồng", "Rồng", "Chim lạc").withIndex().chunked(3).forEach { row ->
+                    listOf("Không", "Bản đồ", "Trống đồng", "Rồng", "Chim lạc", "Người tuyết").withIndex().chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { (i, label) ->
                                 GlassPillButton(
@@ -1103,6 +1159,7 @@ internal fun LockCalendarPage(
                                             2 -> LockCalendar.ART_DRUM
                                             3 -> LockCalendar.ART_DRAGON
                                             4 -> LockCalendar.ART_BIRD
+                                            5 -> LockCalendar.ART_SNOWMAN
                                             else -> LockCalendar.ART_NONE
                                         }
                                         LockCalendar.setShowMap(app, showMap)

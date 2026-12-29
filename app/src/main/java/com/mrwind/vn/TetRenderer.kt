@@ -36,7 +36,7 @@ object TetRenderer : StyleRenderer {
     }
 
     /** Cùng thứ tự với TetCountdown.CHI. */
-    private val MASCOTS = intArrayOf(
+    internal val MASCOTS = intArrayOf(
         R.drawable.ic_w_tet_giap_ty,
         R.drawable.ic_w_tet_giap_suu,
         R.drawable.ic_w_tet_giap_dan,
