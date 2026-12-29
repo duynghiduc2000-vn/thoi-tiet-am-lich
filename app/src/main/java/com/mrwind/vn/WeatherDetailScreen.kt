@@ -477,7 +477,15 @@ private fun DetailBody(d: Detail, onMore: () -> Unit) {
         d.aqi?.let { Text("AQI $it · ${aqiLevel(it)}", Modifier.padding(top = 8.dp).glassChip(50.dp).padding(14.dp, 6.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold) }
     }
     daySummary(d.forecast, d.aqi, start)?.let { summary ->
-        InfoCard("Tóm tắt") { Text(summary, fontSize = 15.sp, lineHeight = 22.sp) }
+        InfoCard("Tóm tắt") {
+            // Mỗi ý một dấu •, chữ xuống dòng thẳng hàng với chữ phía trên
+            summary.split("\n").forEach { line ->
+                Row {
+                    Text("•", Modifier.width(14.dp), fontSize = 15.sp, lineHeight = 22.sp)
+                    Text(line, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 22.sp)
+                }
+            }
+        }
     }
     InfoCard("Dự báo 3 ngày") {
         Text("Thấp nhất – Cao nhất", Modifier.align(Alignment.End).width(156.dp), fontSize = 11.sp, textAlign = TextAlign.Center)
