@@ -13492,8 +13492,10 @@ fun ThoiTietAmLichApp() {
             scope.launch {
                 backupBusy = true
                 try {
-                    val parsed = DiaryStore.readBackup(context, uri)
-                    val n = DiaryStore.restore(context, parsed)
+                    backupMessage = "⏳ Đang kiểm tra file sao lưu…"
+                    val n = DiaryStore.importBackup(context, uri) { done, total ->
+                        backupMessage = "⏳ Đang khôi phục $done/$total bài…"
+                    }
                     diaryState.load()
                     backupMessage = if (n > 0) {
                         "✅ Đã khôi phục $n bài nhật kí."
@@ -16984,7 +16986,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.BACKUP_RESTORE) }
                             ) {
                                 Text(
-                                    "Sao lưu cài đặt, thông tin cá nhân, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra 1 file để không mất dữ liệu khi đổi điện thoại.",
+                                    "Sao lưu cài đặt, thông tin cá nhân, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, sự kiện, hóa đơn, thuốc và thói quen, sổ thu chi, điểm danh và huy hiệu, tùy chọn màn hình khóa, nhật ký tâm trạng, kết quả MBTI ra 1 file để không mất dữ liệu khi đổi điện thoại.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -17110,7 +17112,7 @@ fun ThoiTietAmLichApp() {
 
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text(
-                                    "📖 Nhật kí (file riêng, kèm cả ảnh nền)",
+                                    "📖 Nhật kí (file riêng, kèm ảnh và ghi âm)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textPrimary,
                                     fontWeight = FontWeight.Bold
@@ -17245,8 +17247,9 @@ fun ThoiTietAmLichApp() {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
+                                Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    "Mã mở khóa đã tự động sao lưu vào Download/${AutoBackupHelper.Kind.UNLOCK.folder}. Vui lòng giữ file cẩn thận.",
+                                    boldPaths("Mã mở khóa đã tự động sao lưu vào Download/${AutoBackupHelper.Kind.UNLOCK.folder}. Vui lòng giữ file cẩn thận."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -22876,6 +22879,20 @@ private fun SectionHairline(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/** In đậm + nghiêng các đường dẫn "Download/mrwind-app/…" trong câu. */
+private fun boldPaths(text: String) = androidx.compose.ui.text.buildAnnotatedString {
+    append(text)
+    Regex("Download/mrwind-app/[a-z-]+").findAll(text).forEach {
+        addStyle(
+            androidx.compose.ui.text.SpanStyle(
+                fontWeight = FontWeight.Bold,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+            ),
+            it.range.first, it.range.last + 1
+        )
+    }
+}
+
 /** Dòng tích chọn "Tự động sao lưu": ô tích + tiêu đề + mô tả + thời điểm sao lưu gần nhất. */
 @Composable
 private fun AutoBackupCheckRow(
@@ -22912,7 +22929,7 @@ private fun AutoBackupCheckRow(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                subtitle,
+                boldPaths(subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textSecondary
             )
@@ -22922,6 +22939,7 @@ private fun AutoBackupCheckRow(
                         "dd/MM/yyyy HH:mm", java.util.Locale.getDefault()
                     ).format(java.util.Date(lastMillis)),
                     style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
                     color = palette.textSecondary
                 )
             }
