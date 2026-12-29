@@ -344,7 +344,7 @@ object LockCalendar {
 
         // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
         if (showMap(c)) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
-        else drawArt(c, canvas, rect, gold, u, rect.top + 26 * u + blocks[0].height + blocks[1].gap + blocks[1].height)
+        else drawArt(c, canvas, rect, gold, u)
 
         var y = top + 16 * u
         for (block in blocks) {
@@ -355,7 +355,7 @@ object LockCalendar {
     }
 
     /** Trống đồng / rồng / chim lạc nằm mờ sau chữ, theo màu chủ đề, co giãn theo cỡ thẻ (giữ tỉ lệ). */
-    private fun drawArt(c: Context, canvas: Canvas, card: RectF, accent: Int, u: Float, lineY: Float) {
+    private fun drawArt(c: Context, canvas: Canvas, card: RectF, accent: Int, u: Float) {
         val kind = art(c)
         val res = when (kind) {
             ART_DRUM -> R.drawable.ic_w_trongdong
@@ -371,8 +371,8 @@ object LockCalendar {
             val w = image.width * scale
             val h = image.height * scale
             val right = card.right - 6 * u
-            // Chim lạc: đỉnh đầu (khoảng 22% chiều cao hình) chạm vạch kẻ
-            val top = if (kind == ART_BIRD) minOf(lineY - 0.22f * h, card.bottom - 4 * u - h) else card.centerY() - h / 2
+            // Chim lạc hạ xuống nửa dưới cho đỡ vướng chữ
+            val top = if (kind == ART_BIRD) card.bottom - 28 * u - h else card.centerY() - h / 2
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 colorFilter = android.graphics.PorterDuffColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN)
                 alpha = if (kind == ART_BIRD) 65 else 80
