@@ -711,7 +711,7 @@ internal fun LockCalendarPage(
         backdrop()
         // Phủ tối để pháo hoa, đốm sáng phía sau không làm rối trang
         Box(Modifier.fillMaxSize().background(palette.screenBg.copy(alpha = 0.6f)))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Màn hình khóa", Modifier.weight(1f), color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Box(
@@ -730,7 +730,7 @@ internal fun LockCalendarPage(
                 }
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

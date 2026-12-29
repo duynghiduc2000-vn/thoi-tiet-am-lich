@@ -275,9 +275,11 @@ internal fun WeatherDetailScreen(
     ) {
         background(detail?.forecast?.optJSONObject("current")?.optInt("weather_code") ?: weather.weatherCode)
         CompositionLocalProvider(LocalContentColor provides palette.textPrimary, LocalLook provides Look(palette, accentColor)) {
-            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 14.dp)) {
+            Box(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 14.dp)) {
                 if (managing) {
-                    CityManager(here, onClose = { managing = false }) { city = it; managing = false }
+                    Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+                        CityManager(here, onClose = { managing = false }) { city = it; managing = false }
+                    }
                 } else {
                     Column(Modifier.fillMaxSize()) {
                         // Tiêu đề đứng yên, chỉ nội dung bên dưới cuộn
@@ -293,11 +295,11 @@ internal fun WeatherDetailScreen(
                             if (d != null) DetailBody(d) { showDays = true }
                             else if (failed) TextButton(onClick = { reload++ }) { Text("Không tải được. Chạm để thử lại", color = palette.textPrimary) }
                             else CircularProgressIndicator(color = accentColor, modifier = Modifier.align(Alignment.CenterHorizontally))
-                            Spacer(Modifier.height(72.dp)) // cuộn hết vẫn không bị nút che
+                            Spacer(Modifier.navigationBarsPadding().height(72.dp)) // cuộn hết vẫn không bị nút và thanh ngang che
                         }
                     }
                     // Nút danh sách lơ lửng trên nội dung
-                    Box(Modifier.align(Alignment.BottomStart).padding(bottom = 10.dp)) {
+                    Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(bottom = 10.dp)) {
                         RoundButton("☰", dim = 0.65f) { managing = true }
                     }
                 }
@@ -352,7 +354,7 @@ private fun DaysPage(city: City, backdrop: @Composable BoxScope.() -> Unit, onCl
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
         backdrop()
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(14.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 14.dp, top = 14.dp, end = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Dự báo 5 ngày", Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     color = look.palette.accentText(look.accent))
@@ -771,7 +773,7 @@ private fun CityManager(here: City, onClose: () -> Unit, onPick: (City) -> Unit)
     }
     fun update(list: List<City>) { cities = list; saveCities(context, list) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton("✕", onClick = onClose)
             Text("Quản lý thành phố", Modifier.padding(start = 16.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold)
