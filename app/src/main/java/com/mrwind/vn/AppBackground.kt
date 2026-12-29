@@ -78,7 +78,20 @@ private fun saveBackground(context: Context, bitmap: Bitmap): Boolean = try {
 
 /** Đặt [bitmap] làm hình nền máy. [target]: FLAG_SYSTEM, FLAG_LOCK hoặc cả hai. */
 private fun setDeviceWallpaper(context: Context, bitmap: Bitmap, target: Int): Boolean = try {
-    WallpaperManager.getInstance(context.applicationContext).setBitmap(bitmap, null, true, target) != 0
+    val app = context.applicationContext
+    val manager = WallpaperManager.getInstance(app)
+    if (target and WallpaperManager.FLAG_LOCK != 0 && LockCalendar.isEnabled(app)) {
+        // Đang bật lịch trên màn hình khóa: đổi ảnh nền của thẻ rồi vẽ lại, không ghi đè mất thẻ
+        val homeOk = target and WallpaperManager.FLAG_SYSTEM == 0 ||
+            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_SYSTEM) != 0
+        val lockOk = LockCalendar.savePhoto(app, bitmap) && run {
+            LockCalendar.setStoreId(app, null)
+            LockCalendar.enable(app)
+        }
+        homeOk && lockOk
+    } else {
+        manager.setBitmap(bitmap, null, true, target) != 0
+    }
 } catch (_: Exception) {
     false
 }
