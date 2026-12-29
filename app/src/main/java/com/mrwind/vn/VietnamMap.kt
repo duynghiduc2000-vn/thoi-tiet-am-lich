@@ -406,6 +406,21 @@ object VietnamMap {
         return bmp
     }
 
+    /** Vị trí chấm định vị trên ảnh [render], tính theo tỉ lệ 0..1 của chiều ngang / dọc. */
+    fun markerFraction(lat: Double, lon: Double): android.graphics.PointF =
+        android.graphics.PointF(px(lon) / W, py(lat) / H)
+
+    /** Khung chữ "Q.đ Hoàng Sa" trên ảnh [render] (tỉ lệ 0..1), để đường nối bên ngoài né ra. */
+    fun hoangSaLabelFraction(): RectF {
+        val label = Paint().apply {
+            textSize = 23f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        val half = label.measureText("Q.đ Hoàng Sa") / 2f
+        val cx = min(max((px(HS_FRAME[0]) + px(HS_FRAME[2])) / 2f, half + 4f), W - 4f - half)
+        val base = py(HS_FRAME[1]) - 10f
+        return RectF((cx - half) / W, (base - 22f) / H, (cx + half) / W, (base + 6f) / H)
+    }
+
     /** Sao năm cánh, một đỉnh hướng lên, tô đỏ (#DA251D) kèm viền trắng mỏng cho nổi trên đất liền trắng. */
     private fun drawStar(c: Canvas, cx: Float, cy: Float, outer: Float) {
         val inner = outer * 0.382f

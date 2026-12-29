@@ -327,7 +327,8 @@ object LockCalendar {
         paint.color = 0x38FFFFFF
         canvas.drawRoundRect(rect, radius, radius, paint)
 
-        if (showMap(c)) drawMap(c, canvas, rect, gold, lightCard, u)
+        // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
+        if (showMap(c)) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
 
         var y = top + 16 * u
         for (block in blocks) {
@@ -337,8 +338,10 @@ object LockCalendar {
         }
     }
 
-    /** Bản đồ Việt Nam (cùng cách vẽ với widget): chip địa điểm nằm sát chấm định vị. */
-    private fun drawMap(c: Context, canvas: Canvas, card: RectF, accent: Int, darkText: Boolean, u: Float) {
+    /** Bản đồ Việt Nam; chip địa điểm vẽ riêng trên thẻ, nối về chấm định vị. */
+    private fun drawMap(
+        c: Context, canvas: Canvas, card: RectF, accent: Int, darkText: Boolean, u: Float, chipTop: Float
+    ) {
         try {
             val weather = AppPrefs.getWeather(c)
             val lat = weather?.latitude?.toString()?.toDoubleOrNull()
@@ -346,7 +349,7 @@ object LockCalendar {
             val onMap = VietnamMap.isOnMap(lat, lon)
             val name = VietnamMap.shortenPlace(weather?.locationName?.substringBefore(",").orEmpty())
             val map = VietnamMap.render(
-                c, accent, if (onMap) lat else null, if (onMap) lon else null, name, darkText, 1.7f
+                c, accent, if (onMap) lat else null, if (onMap) lon else null, "", darkText, 1.7f
             )
             val h = minOf(card.height() - 16 * u, 200 * u)
             val w = h * map.width / map.height
@@ -354,8 +357,65 @@ object LockCalendar {
             val top = card.bottom - 8 * u - h
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 190 }
             canvas.drawBitmap(map, null, RectF(left, top, left + w, top + h), paint)
+            if (onMap && name.isNotBlank()) {
+                val f = VietnamMap.markerFraction(lat!!, lon!!)
+                val hs = VietnamMap.hoangSaLabelFraction()
+                drawPlaceChip(
+                    canvas, name.trim(), left + f.x * w, top + f.y * h,
+                    left + hs.right * w, top + hs.bottom * h,
+                    card.right - 18 * u, chipTop, accent, darkText, u
+                )
+            }
         } catch (_: Exception) {
         }
+    }
+
+    private fun drawPlaceChip(
+        canvas: Canvas, rawName: String, dotX: Float, dotY: Float, labelRight: Float, labelBottom: Float,
+        right: Float, top: Float, accent: Int, darkText: Boolean, u: Float
+    ) {
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (darkText) 0xFF1C1B1F.toInt() else 0xFFFFFFFF.toInt()
+            textSize = 11 * u
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        val maxText = 100 * u
+        while (text.textSize > 9 * u && text.measureText(rawName) > maxText) text.textSize -= 0.5f * u
+        var name = rawName
+        while (name.length > 3 && text.measureText(name) > maxText) name = name.dropLast(2).trimEnd() + "…"
+        val chip = RectF(right - text.measureText(name) - 18 * u, top, right, top + 20 * u)
+
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 1.5f * u; strokeCap = Paint.Cap.ROUND; color = accent
+        }
+        // Đi từ mép chấm, không đè lên chấm
+        fun leg(toX: Float, toY: Float) {
+            val dx = toX - dotX
+            val dy = toY - dotY
+            val len = kotlin.math.hypot(dx, dy)
+            val r = 7 * u
+            if (len > r) canvas.drawLine(dotX + dx / len * r, dotY + dy / len * r, toX, toY, line)
+        }
+        val bendY = labelBottom + 2 * u
+        if (dotY > bendY) {
+            // Gấp khúc: chéo lên bên phải nhãn Hoàng Sa rồi đi thẳng vào đáy chip
+            val bendX = (labelRight + 5 * u).coerceIn(chip.left + 8 * u, chip.right - 8 * u)
+            leg(bendX, bendY)
+            canvas.drawLine(bendX, bendY, bendX, chip.bottom, line)
+        } else {
+            // Chấm ở cao (miền Bắc): nối thẳng vào cạnh trái chip
+            leg(chip.left, chip.centerY())
+        }
+
+        val radius = chip.height() / 2f
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (darkText) 0xCCFFFFFF.toInt() else 0xCC0E161D.toInt()
+        }
+        canvas.drawRoundRect(chip, radius, radius, fill)
+        line.strokeWidth = u
+        canvas.drawRoundRect(chip, radius, radius, line)
+        val fm = text.fontMetrics
+        canvas.drawText(name, chip.left + 9 * u, chip.centerY() - (fm.ascent + fm.descent) / 2f, text)
     }
 
     /** Đồng hồ giả, chỉ vẽ trên khung xem trước để biết thẻ có bị che không. */
