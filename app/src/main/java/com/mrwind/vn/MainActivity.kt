@@ -15434,9 +15434,11 @@ fun ThoiTietAmLichApp() {
 
                         if (contentTab == MainTab.SETTINGS && showSub(ExpandableSection.LOCK_SCREEN)) {
                         item(key = "wallpaper_section") {
+                            // Đọc lại mỗi khi trang Màn hình khóa mở / đóng để nhãn Bật / Tắt đổi ngay
+                            val lockOn = remember(showLockScreen) { LockCalendar.isEnabled(context) }
                             CollapsibleSectionCard(
                                 title = "Hình nền",
-                                badgeText = if (LockCalendar.isEnabled(context) || appBackground.enabled) "Bật" else "Tắt",
+                                badgeText = if (lockOn || appBackground.enabled) "Bật" else "Tắt",
                                 accentColor = accentCompose,
                                 palette = palette,
                                 expanded = expandedSection == ExpandableSection.LOCK_SCREEN,
@@ -15459,7 +15461,7 @@ fun ThoiTietAmLichApp() {
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        if (LockCalendar.isEnabled(context)) "Bật ›" else "Tắt ›",
+                                        if (lockOn) "Bật ›" else "Tắt ›",
                                         fontSize = 13.sp,
                                         color = palette.accentText(accentCompose),
                                         fontWeight = FontWeight.Bold
