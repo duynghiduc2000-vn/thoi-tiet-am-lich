@@ -339,6 +339,7 @@ object MedHelper {
 
     private fun saveAll(context: Context, list: List<MedItem>) {
         prefs(context).edit().putString(KEY_MEDS, toJsonArray(list).toString()).apply()
+        LockCalendar.refreshAsync(context) // hình khóa cũng vẽ lại (bỏ qua nếu đang tắt)
     }
 
     fun doseLogsToJson(list: List<DoseLog>): JSONArray {
@@ -378,6 +379,7 @@ object MedHelper {
         val cutoff = BillHelper.addDays(today(), -KEEP_DAYS)
         val kept = list.filter { it.date >= cutoff }
         prefs(context).edit().putString(KEY_LOGS, doseLogsToJson(kept).toString()).apply()
+        LockCalendar.refreshAsync(context) // hình khóa cũng vẽ lại (bỏ qua nếu đang tắt)
     }
 
     @Synchronized
