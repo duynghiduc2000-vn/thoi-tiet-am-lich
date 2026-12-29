@@ -1,5 +1,6 @@
 package com.mrwind.vn
 
+import androidx.compose.foundation.border
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.WallpaperManager
@@ -76,6 +77,10 @@ object LockCalendar {
     fun setAtBottom(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bottom", v).apply()
     fun blur(c: Context) = prefs(c).getBoolean("blur", true)
     fun setBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("blur", v).apply()
+    fun cardColor(c: Context) = prefs(c).getInt("card_color", 0)
+    fun setCardColor(c: Context, v: Int) = prefs(c).edit().putInt("card_color", v).apply()
+    val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu")
+    val CARD_RGB = intArrayOf(0x14100E, 0x141E46, 0x551218, 0x143728)
     fun storeId(c: Context): String? = prefs(c).getString("store_id", null)
     fun setStoreId(c: Context, v: String?) = prefs(c).edit().putString("store_id", v).apply()
     fun photoFile(c: Context) = File(c.filesDir, "lock_photo.jpg")
@@ -125,12 +130,9 @@ object LockCalendar {
                 )
             }
             else -> {
-                val events = UpcomingEvents.next(c, 3, false).map {
-                    "${it.title} · " + if (it.daysLeft == 0) "hôm nay" else "còn ${it.daysLeft} ngày"
-                }
                 val todos = TodoHelper.ensureCurrentDayOrReset(c).filter { !it.isDone }.take(3)
                     .map { "${it.timeFormatted} ${it.title}" }
-                listOf(Section("Sự kiện sắp tới", events), Section("Việc cần làm", todos))
+                listOf(Section("Việc cần làm", todos))
             }
         }.filter { it.lines.isNotEmpty() }
     } catch (_: Exception) {
@@ -159,24 +161,47 @@ object LockCalendar {
         return out
     }
 
-    private class Block(val layout: StaticLayout?, val gap: Float)
+    private class Block(val height: Float, val gap: Float, val draw: (Float) -> Unit)
+
+    private fun icon(title: String) = when {
+        title.contains("Dương lịch") -> "🎆"
+        title.contains("Táo") -> "🐟"
+        title.contains("Sinh nhật", true) -> "🎂"
+        title.contains("Giỗ", true) -> "🕯️"
+        title.contains("Tết") -> "🌸"
+        else -> "📅"
+    }
 
     /** Một thẻ gộp: ngày âm ở trên, nội dung đã chọn ở dưới. */
     private fun drawCard(c: Context, canvas: Canvas, image: Bitmap, width: Int, height: Int, u: Float) {
         val gold = 0xFFFFD75A.toInt()
         val white = 0xFFFFFFFF.toInt()
-        val textWidth = (width - 64 * u).toInt()
-        fun layout(value: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1): StaticLayout {
-            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        val soft = 0xCCFFFFFF.toInt()
+        val left = 32 * u
+        val full = width - 64 * u
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        fun layout(value: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1, w: Float = full): StaticLayout {
+            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = size * u
                 this.color = color
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             }
-            return StaticLayout.Builder.obtain(value, 0, value.length, paint, textWidth)
+            return StaticLayout.Builder.obtain(value, 0, value.length, p, w.toInt())
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setMaxLines(lines)
                 .setEllipsize(TextUtils.TruncateAt.END)
                 .build()
+        }
+        fun put(t: StaticLayout, x: Float, y: Float) {
+            canvas.save()
+            canvas.translate(x, y)
+            t.draw(canvas)
+            canvas.restore()
+        }
+        fun text(value: String, size: Float, color: Int, bold: Boolean = false, gap: Float = 0f, lines: Int = 1): Block {
+            val t = layout(value, size, color, bold, lines)
+            return Block(t.height.toFloat(), gap) { y -> put(t, left, y) }
         }
 
         val now = Calendar.getInstance(AppTz.local())
@@ -185,32 +210,78 @@ object LockCalendar {
         )
         val status = if (mode(c) == MODE_TODAY) {
             try {
-                " · " + BirthdayHelper.getLunarUsefulInsightForToday(c).auspiciousStatus.removePrefix("Ngày ")
+                BirthdayHelper.getLunarUsefulInsightForToday(c).auspiciousStatus.removePrefix("Ngày ")
             } catch (_: Exception) {
                 ""
             }
         } else ""
         val leap = if (lunar.isLeap) " nhuận" else ""
+
+        val date = layout("${lunar.day} tháng ${lunar.month}$leap", 25f, gold, true, w = full * 0.62f)
+        val dayName = layout("Ngày ${lunar.dayCanChi}", 13f, soft, w = full * 0.38f)
         val blocks = mutableListOf(
-            Block(layout("${lunar.day} tháng ${lunar.month}$leap · ${lunar.yearCanChi}", 24f, gold, true), 0f),
-            Block(layout("Âm lịch · Ngày ${lunar.dayCanChi}$status", 13f, white), 2 * u)
+            Block(date.height.toFloat(), 0f) { y ->
+                put(date, left, y)
+                put(dayName, width - left - dayName.getLineWidth(0), y + 10 * u)
+            },
+            text("Năm ${lunar.yearCanChi}" + if (status.isEmpty()) "" else " · $status", 13f, white, gap = 2 * u)
         )
-        var used = blocks.sumOf { (it.layout!!.height + it.gap).toDouble() }.toFloat()
+        var used = blocks.sumOf { (it.height + it.gap).toDouble() }.toFloat()
 
         // Chừa phía trên cho đồng hồ, phía dưới cho thông báo và mở khóa
         val minTop = height * 0.33f
         val maxBottom = height * 0.85f
         val room = maxBottom - minTop - 32 * u
         var divided = false
+        fun divider() = Block(0f, 20 * u) { y ->
+            paint.style = Paint.Style.FILL
+            paint.color = 0x40FFFFFF
+            canvas.drawRect(left, y - 10 * u, width - left, y - 9 * u, paint)
+        }
+
+        val events = if (mode(c) == MODE_EVENTS) {
+            try { UpcomingEvents.next(c, 3, false) } catch (_: Exception) { emptyList() }
+        } else emptyList()
+        events.forEachIndexed { i, e ->
+            val block = if (i == 0) {
+                // Sự kiện gần nhất: số ngày thật to
+                val today = e.daysLeft == 0
+                val num = layout(if (today) "Nay" else "${e.daysLeft}", 34f, gold, true, w = 70 * u)
+                val unit = layout(if (today) "" else "ngày", 11f, soft, w = 70 * u)
+                val title = layout("${icon(e.title)} ${e.title}", 17f, white, true, 2, full - 76 * u)
+                val h = maxOf(num.height + unit.height - 4 * u, title.height.toFloat())
+                Block(h, 0f) { y ->
+                    put(num, left, y)
+                    put(unit, left + 3 * u, y + num.height - 4 * u)
+                    put(title, left + 76 * u, y + (h - title.height) / 2)
+                }
+            } else {
+                val days = layout(if (e.daysLeft == 0) "Hôm nay" else "${e.daysLeft} ngày", 14f, gold, true, w = 76 * u)
+                val title = layout("${icon(e.title)} ${e.title}", 14f, white, w = full - 76 * u)
+                Block(title.height.toFloat(), 6 * u) { y ->
+                    put(days, left, y)
+                    put(title, left + 76 * u, y)
+                }
+            }
+            val head = if (i == 0) divider() else null
+            val extra = (head?.gap ?: 0f) + block.height + block.gap
+            if (used + extra <= room) {
+                if (head != null) blocks += head
+                blocks += block
+                used += extra
+                divided = true
+            }
+        }
+
         for (section in sections(c)) {
             val pending = mutableListOf<Block>()
-            if (!divided) pending += Block(null, 24 * u) // đường kẻ ngăn phần lịch và nội dung
-            if (section.title.isNotEmpty()) pending += Block(layout(section.title, 13f, gold, true), if (divided) 10 * u else 0f)
-            var extra = pending.sumOf { ((it.layout?.height ?: 0) + it.gap).toDouble() }.toFloat()
+            if (!divided) pending += divider()
+            if (section.title.isNotEmpty()) pending += text(section.title, 13f, gold, true, if (divided) 10 * u else 0f)
+            var extra = pending.sumOf { (it.height + it.gap).toDouble() }.toFloat()
             var lines = 0
             for (line in section.lines) {
-                val block = Block(layout(line, 14f, white, lines = 2), 4 * u)
-                val h = block.layout!!.height + block.gap
+                val block = text(line, 14f, white, gap = 4 * u, lines = 2)
+                val h = block.height + block.gap
                 if (used + extra + h > room) break
                 pending += block
                 extra += h
@@ -227,10 +298,12 @@ object LockCalendar {
         else (height * 0.40f).coerceAtMost(maxBottom - cardHeight).coerceAtLeast(minTop)
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
         val radius = 24 * u
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val blurred = blur(c)
         if (blurred) drawBlur(canvas, image, rect, radius)
-        paint.color = if (blurred) 0x6B14100E else 0x9E14100E.toInt()
+        val color = cardColor(c).coerceIn(0, CARD_RGB.lastIndex)
+        val alpha = if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
+        paint.style = Paint.Style.FILL
+        paint.color = (alpha shl 24) or CARD_RGB[color]
         canvas.drawRoundRect(rect, radius, radius, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = u
@@ -239,21 +312,29 @@ object LockCalendar {
 
         var y = top + 16 * u
         for (block in blocks) {
-            val text = block.layout
-            if (text == null) {
-                paint.style = Paint.Style.FILL
-                paint.color = 0x40FFFFFF
-                canvas.drawRect(32 * u, y + block.gap / 2, width - 32 * u, y + block.gap / 2 + u, paint)
-                y += block.gap
-                continue
-            }
             y += block.gap
-            canvas.save()
-            canvas.translate(32 * u, y)
-            text.draw(canvas)
-            canvas.restore()
-            y += text.height
+            block.draw(y)
+            y += block.height
         }
+    }
+
+    /** Đồng hồ giả, chỉ vẽ trên khung xem trước để biết thẻ có bị che không. */
+    fun drawFakeClock(bitmap: Bitmap) {
+        val canvas = Canvas(bitmap)
+        val w = bitmap.width.toFloat()
+        val h = bitmap.height.toFloat()
+        val now = Calendar.getInstance(AppTz.local())
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xCCE6EAF8.toInt()
+            textAlign = Paint.Align.CENTER
+            textSize = w * 0.05f
+        }
+        canvas.drawText("${now.get(Calendar.DAY_OF_MONTH)} Thg ${now.get(Calendar.MONTH) + 1}", w / 2, h * 0.12f, p)
+        p.typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+        p.textSize = h * 0.30f
+        val time = "%02d%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
+        p.textScaleX = minOf(1f, w * 0.82f / p.measureText(time))
+        canvas.drawText(time, w / 2, h * 0.38f, p)
     }
 
     /** Làm nhòe vùng ảnh sau thẻ: thu nhỏ dần rồi phóng lại (chạy được trên mọi phiên bản Android). */
@@ -388,6 +469,7 @@ internal fun LockCalendarPage(
     var mode by remember { mutableIntStateOf(LockCalendar.mode(app)) }
     var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
+    var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
     var dim by remember { mutableFloatStateOf(LockCalendar.dim(app)) }
     var version by remember { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
@@ -422,11 +504,12 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
             LockCalendar.render(app, photo, 540, (540 / aspect).toInt())
+                .also { LockCalendar.drawFakeClock(it) }
         }
     }
 
@@ -444,6 +527,8 @@ internal fun LockCalendarPage(
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
         backdrop()
+        // Phủ tối để pháo hoa, đốm sáng phía sau không làm rối trang
+        Box(Modifier.fillMaxSize().background(palette.screenBg.copy(alpha = 0.6f)))
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Màn hình khóa", Modifier.weight(1f), color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -481,22 +566,50 @@ internal fun LockCalendarPage(
                 LockCard(accentColor, palette) {
                     Text("Hiện cùng lịch", color = accent, fontWeight = FontWeight.Bold)
                     listOf("Bản tin sáng", "Hôm nay cần biết", "Sự kiện và việc cần làm").forEachIndexed { i, label ->
-                        GlassPillButton(
-                            onClick = {
+                        Row(
+                            Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).clickable {
                                 mode = i
                                 LockCalendar.setMode(app, i)
                                 LockCalendar.refreshAsync(app)
                             },
-                            accentColor = accentColor,
-                            palette = palette,
-                            style = if (mode == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-                            modifier = Modifier.fillMaxWidth().height(44.dp)
-                        ) { Text(label, fontWeight = FontWeight.Bold) }
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(label, Modifier.weight(1f), color = if (mode == i) accent else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            if (mode == i) Text("✓", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
                 LockCard(accentColor, palette) {
-                    Text("Vị trí thẻ", color = accent, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Màu thẻ", color = accent, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        LockCalendar.CARD_NAMES.forEachIndexed { i, name ->
+                            Column(
+                                Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                                    cardColor = i
+                                    LockCalendar.setCardColor(app, i)
+                                    LockCalendar.refreshAsync(app)
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    Modifier.size(44.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(Color(0xFF000000.toInt() or LockCalendar.CARD_RGB[i]))
+                                        .border(
+                                            if (cardColor == i) 3.dp else 1.dp,
+                                            if (cardColor == i) accent else palette.textSecondary,
+                                            androidx.compose.foundation.shape.CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) { if (cardColor == i) Text("✓", color = Color.White, fontWeight = FontWeight.Bold) }
+                                Text(name, color = palette.textPrimary, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                LockCard(accentColor, palette) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Vị trí thẻ", Modifier.weight(1f), color = accent, fontWeight = FontWeight.Bold)
                         listOf("Giữa" to false, "Dưới" to true).forEach { (label, bottom) ->
                             GlassPillButton(
                                 onClick = {
@@ -507,7 +620,7 @@ internal fun LockCalendarPage(
                                 accentColor = accentColor,
                                 palette = palette,
                                 style = if (atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-                                modifier = Modifier.weight(1f).height(44.dp)
+                                modifier = Modifier.width(92.dp).height(40.dp)
                             ) { Text(label, fontWeight = FontWeight.Bold) }
                         }
                     }
@@ -535,18 +648,20 @@ internal fun LockCalendarPage(
                 // Lưu độ tối ngay để khung xem trước vẽ đúng
                 SideEffect { LockCalendar.setDim(app, dim) }
                 LockCard(accentColor, palette) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GlassPillButton(
                         onClick = { store.showStore = true },
                         accentColor = accentColor,
                         palette = palette,
-                        modifier = Modifier.fillMaxWidth().height(46.dp)
-                    ) { Text("🖼️ Kho ảnh theo chủ đề", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
                     GlassPillButton(
                         onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         accentColor = accentColor,
                         palette = palette,
-                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                        modifier = Modifier.weight(1f).height(46.dp)
                     ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
+                    }
                 }
             }
         }
