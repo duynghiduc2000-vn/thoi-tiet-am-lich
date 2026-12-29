@@ -67,7 +67,7 @@ object CayNeuRenderer : StyleRenderer {
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) = bindScene(context, views, d, glass = false)
 
     /** Cảnh ở thời điểm hiện tại, dùng cho widget và nền màn hình khóa. */
-    fun sceneNow(context: Context, glass: Boolean = false): CayNeuArt.Scene {
+    internal fun sceneNow(context: Context, glass: Boolean = false): CayNeuArt.Scene {
         val today = trueCalendar(AppTz.local())
         val day = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, TEST_DAY_OFFSET) }
         val now = Calendar.getInstance() // theo giờ máy, khớp TextClock
