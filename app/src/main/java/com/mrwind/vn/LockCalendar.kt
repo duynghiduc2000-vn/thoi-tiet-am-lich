@@ -1,6 +1,7 @@
 package com.mrwind.vn
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.WallpaperManager
@@ -79,8 +80,8 @@ object LockCalendar {
     fun setBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("blur", v).apply()
     fun cardColor(c: Context) = prefs(c).getInt("card_color", 0)
     fun setCardColor(c: Context, v: Int) = prefs(c).edit().putInt("card_color", v).apply()
-    val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu")
-    val CARD_RGB = intArrayOf(0x14100E, 0x141E46, 0x551218, 0x143728)
+    val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu", "Hồng phấn", "Tím", "Xanh biển", "Nâu cam")
+    val CARD_RGB = intArrayOf(0x14100E, 0x141E46, 0x551218, 0x143728, 0xF8CDDA, 0x3D2466, 0x0F4A5C, 0x6B3A14)
     fun storeId(c: Context): String? = prefs(c).getString("store_id", null)
     fun setStoreId(c: Context, v: String?) = prefs(c).edit().putString("store_id", v).apply()
     fun photoFile(c: Context) = File(c.filesDir, "lock_photo.jpg")
@@ -189,8 +190,15 @@ object LockCalendar {
         if (r * 299 + g * 587 + b * 114 < 140_000) {
             gold = (0xFF shl 24) or (((r + 255) / 2) shl 16) or (((g + 255) / 2) shl 8) or ((b + 255) / 2)
         }
-        val white = 0xFFFFFFFF.toInt()
-        val soft = 0xCCFFFFFF.toInt()
+        // Thẻ màu nhạt (hồng phấn) thì dùng chữ đậm cho dễ đọc
+        val lightCard = CARD_RGB[cardColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
+        if (lightCard) {
+            // Màu chủ đề được làm sẫm lại
+            gold = (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
+                ((((gold shr 8) and 0xFF) * 2 / 5) shl 8) or ((gold and 0xFF) * 2 / 5)
+        }
+        val white = if (lightCard) 0xFF3A1F2B.toInt() else 0xFFFFFFFF.toInt()
+        val soft = if (lightCard) 0xCC3A1F2B.toInt() else 0xCCFFFFFF.toInt()
         val left = 32 * u
         val full = width - 64 * u
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -247,7 +255,7 @@ object LockCalendar {
         var divided = false
         fun divider() = Block(0f, 20 * u) { y ->
             paint.style = Paint.Style.FILL
-            paint.color = 0x40FFFFFF
+            paint.color = if (lightCard) 0x403A1F2B else 0x40FFFFFF
             canvas.drawRect(left, y - 10 * u, width - left, y - 9 * u, paint)
         }
 
@@ -319,7 +327,7 @@ object LockCalendar {
         val blurred = blur(c)
         if (blurred) drawBlur(canvas, image, rect, radius)
         val color = cardColor(c).coerceIn(0, CARD_RGB.lastIndex)
-        val alpha = if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
+        val alpha = if (lightCard) 0xDD else if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
         paint.style = Paint.Style.FILL
         paint.color = (alpha shl 24) or CARD_RGB[color]
         canvas.drawRoundRect(rect, radius, radius, paint)
@@ -579,11 +587,11 @@ internal fun LockCalendarPage(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                preview?.let {
-                    Image(
-                        it.asImageBitmap(), "Xem trước",
-                        Modifier.fillMaxWidth(0.55f).aspectRatio(aspect).clip(RoundedCornerShape(22.dp))
-                    )
+                // Giữ sẵn chỗ cho khung xem trước để ảnh vẽ xong không đẩy các ô bên dưới
+                Box(Modifier.fillMaxWidth(0.55f).aspectRatio(aspect).clip(RoundedCornerShape(22.dp))) {
+                    preview?.let {
+                        Image(it.asImageBitmap(), "Xem trước", Modifier.fillMaxSize())
+                    }
                 }
                 LockCard(accentColor, palette) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -617,7 +625,10 @@ internal fun LockCalendarPage(
                 }
                 LockCard(accentColor, palette) {
                     Text("Màu thẻ", color = accent, fontWeight = FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
                         LockCalendar.CARD_NAMES.forEachIndexed { i, name ->
                             Column(
                                 Modifier.clip(RoundedCornerShape(12.dp)).clickable {
@@ -637,7 +648,7 @@ internal fun LockCalendarPage(
                                             androidx.compose.foundation.shape.CircleShape
                                         ),
                                     contentAlignment = Alignment.Center
-                                ) { if (cardColor == i) Text("✓", color = Color.White, fontWeight = FontWeight.Bold) }
+                                ) { if (cardColor == i) Text("✓", color = if (LockCalendar.CARD_RGB[i] == 0xF8CDDA) Color.Black else Color.White, fontWeight = FontWeight.Bold) }
                                 Text(name, color = palette.textPrimary, fontSize = 12.sp)
                             }
                         }
