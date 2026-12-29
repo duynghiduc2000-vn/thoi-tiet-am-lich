@@ -113,23 +113,32 @@ object LockCalendar {
 
     fun savePhoto(c: Context, bitmap: Bitmap): Boolean = try {
         val tmp = File(c.filesDir, "lock_photo.tmp")
-        val ok = tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        // PNG không mất chi tiết. Giữ tên file cũ vì decodeFile tự nhận định dạng
+        val ok = tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         ok && tmp.renameTo(photoFile(c))
     } catch (_: Exception) {
         false
     }
 
-    /** Đọc ảnh đã thu nhỏ (cạnh dài khoảng 2400 px), xoay đúng chiều trên Android 9+. */
+    /** Chỉ thu nhỏ khi ảnh vẫn đủ phủ kín màn hình; chặn ở khoảng 20 triệu điểm ảnh để đỡ tốn bộ nhớ. */
+    private fun sampleSize(c: Context, w: Int, h: Int): Int {
+        val (screenW, screenH) = screenSize(c)
+        var sample = max(1, minOf(w / screenW, h / screenH))
+        while ((w / sample).toLong() * (h / sample) > 20_000_000L) sample++
+        return sample
+    }
+
+    /** Đọc ảnh cho màn hình khóa, xoay đúng chiều trên Android 9+. */
     fun decode(c: Context, uri: Uri): Bitmap? = try {
         if (Build.VERSION.SDK_INT >= 28) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.contentResolver, uri)) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                d.setTargetSampleSize(max(1, max(info.size.width, info.size.height) / 2400))
+                d.setTargetSampleSize(sampleSize(c, info.size.width, info.size.height))
             }
         } else {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
-            o.inSampleSize = max(1, max(o.outWidth, o.outHeight) / 2400)
+            o.inSampleSize = sampleSize(c, o.outWidth, o.outHeight)
             o.inJustDecodeBounds = false
             c.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
         }
@@ -193,6 +202,10 @@ object LockCalendar {
             val w = photo.width * s
             val h = photo.height * s
             canvas.drawBitmap(photo, null, RectF((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2), paint)
+            // Ảnh đã đúng cỡ màn hình (lệch vài px): vẽ đè 1:1 đúng điểm ảnh để không bị nhòe do co giãn
+            if (s > 0.995f && s < 1.005f) {
+                canvas.drawBitmap(photo, ((width - photo.width) / 2).toFloat(), ((height - photo.height) / 2).toFloat(), null)
+            }
         } else {
             paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), 0xFF262A3A.toInt(), 0xFF4A3A2E.toInt(), Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
@@ -1118,6 +1131,14 @@ internal fun LockCalendarPage(
                     ) {
                         Text("Căn ảnh nền", style = MaterialTheme.typography.titleMedium, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold)
                         PhotoCropFrame(crop, Modifier.width(frameHeight * aspect), aspect)
+                        // Số điểm ảnh gốc theo chiều ngang đang nằm trong khung
+                        val fw = crop.frame.width.toFloat()
+                        val visibleW = if (fw > 0f) {
+                            fw / (minOf(fw / source.width, crop.frame.height.toFloat() / source.height) * crop.zoom)
+                        } else 0f
+                        if (visibleW > 0f && visibleW < screenW * 0.85f) {
+                            Text("Ảnh hơi nhỏ hoặc phóng to nhiều, hình khóa có thể bị mờ", color = palette.popupTextPrimary, fontSize = 13.sp)
+                        }
                         GlassPillButton(
                             onClick = {
                                 val result = crop.toBitmap(screenW)
