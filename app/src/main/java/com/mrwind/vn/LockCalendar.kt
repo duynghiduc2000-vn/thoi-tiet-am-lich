@@ -82,6 +82,10 @@ object LockCalendar {
     // Nền thẻ là tranh theo vị trí. Không ghi đè màu thẻ, làm nhòe, bản đồ, họa tiết để tắt đi là trở lại như cũ
     fun placeScene(c: Context) = prefs(c).getBoolean("place_scene", false)
     fun setPlaceScene(c: Context, v: Boolean) = prefs(c).edit().putBoolean("place_scene", v).apply()
+    fun showQr(c: Context) = prefs(c).getBoolean("qr", false)
+    fun setShowQr(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr", v).apply()
+    fun maskQr(c: Context) = prefs(c).getBoolean("qr_mask", false)
+    fun setMaskQr(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr_mask", v).apply()
     fun cardColor(c: Context) = prefs(c).getInt("card_color", 0)
     fun setCardColor(c: Context, v: Int) = prefs(c).edit().putInt("card_color", v).apply()
     val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu", "Hồng phấn", "Tím", "Xanh biển", "Nâu cam")
@@ -138,7 +142,8 @@ object LockCalendar {
         return now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
     }
 
-    private class Section(val title: String, val lines: List<String>)
+    /** [total]: số mục thật, kể cả mục không nằm trong [lines]. */
+    private class Section(val title: String, val lines: List<String>, val total: Int = lines.size)
 
     private fun sections(c: Context): List<Section> = try {
         when (mode(c)) {
@@ -170,7 +175,7 @@ object LockCalendar {
                     val note = if (hiddenLate > 0) " ($hiddenLate quá giờ)" else ""
                     todos = todos + "+ còn ${pendingTodos.size - 3} việc nữa$note"
                 }
-                listOf(Section("Việc cần làm", todos))
+                listOf(Section("Việc cần làm", todos, pendingTodos.size))
             }
         }.filter { it.lines.isNotEmpty() }
     } catch (_: Exception) {
@@ -226,12 +231,12 @@ object LockCalendar {
         val full = width - 64 * u
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-        fun layout(value: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1, w: Float = full): StaticLayout {
+        fun layout(value: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1, w: Float = full, shadow: Boolean = true): StaticLayout {
             val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = size * u
                 this.color = color
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                if (withMap || scene) setShadowLayer(3 * u, 0f, u, if (lightCard) 0xFFFFFFFF.toInt() else 0xE6000000.toInt())
+                if (shadow && (withMap || scene)) setShadowLayer(3 * u, 0f, u, if (lightCard) 0xFFFFFFFF.toInt() else 0xE6000000.toInt())
             }
             return StaticLayout.Builder.obtain(value, 0, value.length, p, w.toInt())
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -244,10 +249,10 @@ object LockCalendar {
             color = 0x52000000
             maskFilter = android.graphics.BlurMaskFilter(7 * u, android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
-        fun put(t: StaticLayout, x: Float, y: Float) {
+        fun put(t: StaticLayout, x: Float, y: Float, shaded: Boolean = scene) {
             canvas.save()
             canvas.translate(x, y)
-            if (scene) for (i in 0 until t.lineCount) {
+            if (shaded) for (i in 0 until t.lineCount) {
                 canvas.drawRoundRect(
                     t.getLineLeft(i) - 4 * u, t.getLineTop(i).toFloat(), t.getLineRight(i) + 4 * u,
                     t.getLineBottom(i).toFloat(), 8 * u, 8 * u, shade
@@ -283,10 +288,16 @@ object LockCalendar {
         )
         var used = blocks.sumOf { (it.height + it.gap).toDouble() }.toFloat()
 
-        // Chừa phía trên cho đồng hồ, phía dưới cho thông báo và mở khóa
-        val minTop = height * 0.33f
+        // Khung mã QR nằm riêng phía trên thẻ; chưa nhập ngân hàng thì không vẽ
+        val bank = if (showQr(c)) QrCodeRenderer.bankCard(c) else null
+        val qrChip = bank?.let { QrCodeRenderer.chip(it, AppPrefs.getAccentColor(c)) }
+        val qrHeight = 116 * u
+        val qrSpace = if (qrChip != null) qrHeight + 10 * u else 0f
+
+        // Chừa phía trên cho đồng hồ, phía dưới cho thông báo và mở khóa. Có mã QR thì chừa đồng hồ rộng hơn
+        val minTop = height * (if (qrChip != null) 0.40f else 0.33f)
         val maxBottom = height * 0.85f
-        val room = maxBottom - minTop - 32 * u
+        val room = maxBottom - minTop - qrSpace - 32 * u
         var divided = false
         fun divider() = Block(0f, 20 * u) { y ->
             paint.style = Paint.Style.FILL
@@ -300,6 +311,10 @@ object LockCalendar {
         val extraSections = sections(c)
         // Chỉ đặt tiêu đề "Sự kiện" khi bên dưới còn mục "Việc cần làm"
         val eventTitle = extraSections.any { it.title == "Việc cần làm" }
+        // Xếp nội dung vào giới hạn [limit]; trả về số sự kiện và số việc / mục không còn chỗ
+        fun fill(limit: Float): Pair<Int, Int> {
+        var shownEvents = 0
+        var hiddenItems = 0
         events.forEachIndexed { i, e ->
             // Tên sự kiện ở đầu hàng, đếm ngược ở cuối hàng
             val days = layout(if (e.daysLeft == 0) "Hôm nay" else "${e.daysLeft} ngày", 14f, gold, true, w = 80 * u)
@@ -313,7 +328,8 @@ object LockCalendar {
                 listOfNotNull(divider(), if (eventTitle) text("Sự kiện", 13f, gold, true, gap = 0f) else null)
             } else emptyList()
             val extra = head.sumOf { (it.height + it.gap).toDouble() }.toFloat() + block.height + block.gap
-            if (used + extra <= room) {
+            if (used + extra <= limit) {
+                shownEvents++
                 blocks += head
                 blocks += block
                 used += extra
@@ -321,7 +337,9 @@ object LockCalendar {
             }
         }
 
+        var full0 = false
         for (section in extraSections) {
+            if (full0) { hiddenItems += section.total; continue }
             val pending = mutableListOf<Block>()
             if (!divided) pending += divider()
             if (section.title.isNotEmpty()) pending += text(section.title, 13f, gold, true, if (divided) 10 * u else 0f)
@@ -330,15 +348,40 @@ object LockCalendar {
             for (line in section.lines) {
                 val block = text(line, 14f, white, gap = 4 * u, lines = 2)
                 val h = block.height + block.gap
-                if (used + extra + h > room) break
+                if (used + extra + h > limit) break
                 pending += block
                 extra += h
                 lines++
             }
-            if (lines == 0) break
+            // Đã hiện cả dòng "+ còn ... việc nữa" thì không đếm lại
+            if (lines < section.lines.size) {
+                // Việc cần làm chỉ có tối đa 3 dòng việc thật, dòng sau đó là ghi chú
+                hiddenItems += section.total - if (section.title == "Việc cần làm") minOf(lines, 3) else lines
+            }
+            if (lines == 0) { full0 = true; continue }
+            if (lines < section.lines.size) full0 = true
             blocks += pending
             used += extra
             divided = true
+        }
+        return (events.size - shownEvents) to hiddenItems
+        }
+
+        val headerCount = blocks.size
+        val headerUsed = used
+        var hidden = fill(room)
+        // Có mã QR mà thiếu chỗ thì xếp lại, chừa một dòng ghi còn bao nhiêu
+        if (qrChip != null && (hidden.first > 0 || hidden.second > 0)) {
+            while (blocks.size > headerCount) blocks.removeAt(blocks.lastIndex)
+            used = headerUsed
+            divided = false
+            hidden = fill(room - 22 * u)
+            val parts = listOfNotNull(
+                if (hidden.first > 0) "${hidden.first} sự kiện" else null,
+                if (hidden.second > 0) "${hidden.second} ${if (mode(c) == MODE_EVENTS) "việc" else "mục"}" else null
+            )
+            if (parts.isNotEmpty()) blocks += text("+ còn ${parts.joinToString(", ")} nữa", 13f, gold, gap = 4 * u)
+            used = blocks.sumOf { (it.height + it.gap).toDouble() }.toFloat()
         }
 
         // Có bản đồ thì thẻ đủ cao để bản đồ không bị tí hon
@@ -348,8 +391,10 @@ object LockCalendar {
             withMap -> maxOf(used + 32 * u, 190 * u)
             else -> used + 32 * u
         }
-        val top = if (atBottom(c)) maxBottom - cardHeight
-        else (height * 0.40f).coerceAtMost(maxBottom - cardHeight).coerceAtLeast(minTop)
+        val group = qrSpace + cardHeight
+        val groupTop = if (atBottom(c)) maxBottom - group
+        else (height * 0.40f).coerceAtMost(maxBottom - group).coerceAtLeast(minTop)
+        val top = groupTop + qrSpace
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
         val radius = 24 * u
         val blurred = !scene && blur(c)
@@ -364,6 +409,57 @@ object LockCalendar {
         paint.strokeWidth = u
         paint.color = 0x38FFFFFF
         canvas.drawRoundRect(rect, radius, radius, paint)
+
+        if (bank != null && qrChip != null) {
+            val box = RectF(14 * u, groupTop, width - 14 * u, groupTop + qrHeight)
+            // Khung QR luôn theo màu thẻ và làm nhòe đã chọn, kể cả khi thẻ thông tin dùng nền theo vị trí
+            val pink = CARD_RGB[color] == 0xF8CDDA
+            val qrBlur = blur(c)
+            val qrAlpha = if (pink) 0xB3 else if (color == 0) (if (qrBlur) 0x6B else 0x9E) else (if (qrBlur) 0xAA else 0xD0)
+            // Lúc bật nền theo vị trí, chữ chung đang là chữ sáng: thẻ hồng phấn cần chữ đậm
+            val darken = pink && !lightCard
+            val qrWhite = if (pink) 0xFF3A1F2B.toInt() else white
+            val qrSoft = if (pink) 0xCC3A1F2B.toInt() else soft
+            val qrGold = if (!darken) gold else (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
+                ((((gold shr 8) and 0xFF) * 2 / 5) shl 8) or ((gold and 0xFF) * 2 / 5)
+            if (qrBlur) drawBlur(canvas, image, box, radius)
+            paint.style = Paint.Style.FILL
+            paint.color = (qrAlpha shl 24) or CARD_RGB[color]
+            canvas.drawRoundRect(box, radius, radius, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = u
+            paint.color = 0x38FFFFFF
+            canvas.drawRoundRect(box, radius, radius, paint)
+
+            val side = 96 * u
+            val chipLeft = box.left + 10 * u
+            val chipTop = box.top + 10 * u
+            canvas.drawBitmap(
+                qrChip, null, RectF(chipLeft, chipTop, chipLeft + side, chipTop + side),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+
+            val textLeft = chipLeft + side + 16 * u
+            val textWidth = box.right - 14 * u - textLeft
+            val number = if (maskQr(c)) "•••• " + bank.account.takeLast(4) else bank.account
+            // Số tài khoản dài thì thu nhỏ chữ cho vừa một dòng
+            val measure = Paint().apply { typeface = Typeface.DEFAULT_BOLD }
+            var size = 26f
+            measure.textSize = size * u
+            while (size > 13f && measure.measureText(number) > textWidth) {
+                size -= 1f
+                measure.textSize = size * u
+            }
+            val name = layout(bank.bank, 14f, qrWhite, true, w = textWidth, shadow = !scene)
+            val account = layout(number, size, qrGold, true, w = textWidth, shadow = !scene)
+            val holder = layout(bank.holder, 13f, qrSoft, w = textWidth, shadow = !scene)
+            var textTop = box.centerY() - (name.height + account.height + holder.height + 8 * u) / 2
+            put(name, textLeft, textTop, shaded = false)
+            textTop += name.height + 4 * u
+            put(account, textLeft, textTop, shaded = false)
+            textTop += account.height + 4 * u
+            put(holder, textLeft, textTop, shaded = false)
+        }
 
         // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
         if (withMap) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
@@ -714,6 +810,9 @@ internal fun LockCalendarPage(
     var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
     var placeScene by remember { mutableStateOf(LockCalendar.placeScene(app)) }
+    var showQr by remember { mutableStateOf(LockCalendar.showQr(app)) }
+    var maskQr by remember { mutableStateOf(LockCalendar.maskQr(app)) }
+    val hasBank = remember { QrCodeRenderer.bankCard(app) != null }
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var art by remember { mutableStateOf(LockCalendar.art(app)) }
     var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
@@ -757,7 +856,7 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, placeScene, enabled) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, placeScene, showQr, maskQr, enabled) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -824,6 +923,29 @@ internal fun LockCalendarPage(
                 }
                 // Chưa bật thì ẩn hết các thẻ tùy chỉnh
                 if (enabled) {
+                LockCard(accentColor, palette) {
+                    Text("Mã QR ngân hàng", color = accent, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiển thị mã QR", Modifier.weight(1f).alpha(if (hasBank) 1f else 0.4f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        Switch(checked = showQr && hasBank, enabled = hasBank, onCheckedChange = {
+                            showQr = it
+                            LockCalendar.setShowQr(app, it)
+                            LockCalendar.refreshAsync(app)
+                        })
+                    }
+                    if (!hasBank) {
+                        Text("Nhập ở Cài đặt › Thông tin cá nhân", color = accent, fontSize = 13.sp)
+                    } else if (showQr) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Che bớt số tài khoản", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                            Switch(checked = maskQr, onCheckedChange = {
+                                maskQr = it
+                                LockCalendar.setMaskQr(app, it)
+                                LockCalendar.refreshAsync(app)
+                            })
+                        }
+                    }
+                }
                 LockCard(accentColor, palette) {
                     Text("Hiện cùng lịch", color = accent, fontWeight = FontWeight.Bold)
                     listOf("Bản tin sáng", "Hôm nay cần biết", "Sự kiện và việc cần làm").forEachIndexed { i, label ->
