@@ -111,6 +111,11 @@ object LockCalendar {
         null
     }
 
+    private fun nowMinutes(): Int {
+        val now = Calendar.getInstance(AppTz.local())
+        return now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+    }
+
     private class Section(val title: String, val lines: List<String>)
 
     private fun sections(c: Context): List<Section> = try {
@@ -130,8 +135,19 @@ object LockCalendar {
                 )
             }
             else -> {
-                val todos = TodoHelper.ensureCurrentDayOrReset(c).filter { !it.isDone }.take(3)
-                    .map { "${it.timeFormatted} ${it.title}" }
+                val now = nowMinutes()
+                // Việc sắp tới lên đầu, việc quá giờ xuống dưới
+                val pendingTodos = TodoHelper.ensureCurrentDayOrReset(c).filter { !it.isDone }
+                    .sortedWith(compareBy({ it.hour * 60 + it.minute <= now }, { it.hour * 60 + it.minute }))
+                var todos = pendingTodos.take(3).map {
+                    val late = if (it.hour * 60 + it.minute <= now) " · quá giờ" else ""
+                    "${it.timeFormatted} ${it.title}$late"
+                }
+                if (pendingTodos.size > 3) {
+                    val hiddenLate = pendingTodos.drop(3).count { it.hour * 60 + it.minute <= now }
+                    val note = if (hiddenLate > 0) " ($hiddenLate quá giờ)" else ""
+                    todos = todos + "+ còn ${pendingTodos.size - 3} việc nữa$note"
+                }
                 listOf(Section("Việc cần làm", todos))
             }
         }.filter { it.lines.isNotEmpty() }
@@ -421,12 +437,30 @@ object LockCalendar {
         }.start()
     }
 
+    /** Hẹn vẽ lại đúng lúc việc chưa xong tiếp theo đến giờ, để chuyển nó sang "quá giờ". */
+    private fun scheduleNextTodo(c: Context) {
+        val now = nowMinutes()
+        val next = TodoHelper.ensureCurrentDayOrReset(c)
+            .filter { !it.isDone && it.hour * 60 + it.minute > now }
+            .minOfOrNull { it.hour * 60 + it.minute } ?: return
+        val time = Calendar.getInstance(AppTz.local()).apply {
+            set(Calendar.HOUR_OF_DAY, next / 60); set(Calendar.MINUTE, next % 60); set(Calendar.SECOND, 5)
+        }
+        val intent = PendingIntent.getBroadcast(
+            c, 7302, Intent(c, LockCalendarReceiver::class.java).setAction(ACTION_DAILY),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time.timeInMillis, intent)
+    }
+
     private fun alarmIntent(c: Context): PendingIntent = PendingIntent.getBroadcast(
         c, 7301, Intent(c, LockCalendarReceiver::class.java).setAction(ACTION_DAILY),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
     private fun schedule(c: Context) {
+        scheduleNextTodo(c)
         val next = Calendar.getInstance(AppTz.local()).apply {
             add(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 1); set(Calendar.SECOND, 0)
