@@ -480,7 +480,7 @@ object LockCalendar {
         }
     }
 
-    /** Tranh theo tỉnh, giờ, thời tiết, phủ kính tối 35% kín thẻ. */
+    /** Tranh theo tỉnh, giờ, thời tiết, phủ kính tối 25% kín thẻ. */
     private fun drawScene(c: Context, canvas: Canvas, rect: RectF, radius: Float) {
         val path = android.graphics.Path().apply { addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW) }
         canvas.save()
@@ -496,7 +496,7 @@ object LockCalendar {
         } catch (_: Exception) {
             canvas.drawColor(0xFF1B2440.toInt())
         }
-        canvas.drawColor(0x590C101C)
+        canvas.drawColor(0x400C101C)
         // Ánh sáng mép trên của lớp kính
         canvas.drawRect(rect, Paint().apply {
             shader = LinearGradient(0f, rect.top, 0f, rect.top + radius * 1.6f, 0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
