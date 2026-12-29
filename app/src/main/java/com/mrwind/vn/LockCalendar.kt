@@ -83,7 +83,22 @@ object LockCalendar {
     val CARD_NAMES = listOf("Kính gốc", "Xanh chàm", "Đỏ đô", "Xanh rêu", "Hồng phấn", "Tím", "Xanh biển", "Nâu cam")
     val CARD_RGB = intArrayOf(0x14100E, 0x141E46, 0x551218, 0x143728, 0xF8CDDA, 0x3D2466, 0x0F4A5C, 0x6B3A14)
     fun showMap(c: Context) = prefs(c).getBoolean("map", true)
-    fun setShowMap(c: Context, v: Boolean) = prefs(c).edit().putBoolean("map", v).apply()
+    fun setShowMap(c: Context, v: Boolean) {
+        val edit = prefs(c).edit().putBoolean("map", v)
+        if (v) edit.putInt("art", ART_NONE) // bật bản đồ thì tắt họa tiết
+        edit.apply()
+    }
+
+    const val ART_NONE = 0
+    const val ART_DRUM = 1
+    const val ART_DRAGON = 2
+    const val ART_BIRD = 3
+    fun art(c: Context) = prefs(c).getInt("art", ART_NONE)
+    fun setArt(c: Context, v: Int) {
+        val edit = prefs(c).edit().putInt("art", v)
+        if (v != ART_NONE) edit.putBoolean("map", false) // bật họa tiết thì tắt bản đồ
+        edit.apply()
+    }
     fun storeId(c: Context): String? = prefs(c).getString("store_id", null)
     fun setStoreId(c: Context, v: String?) = prefs(c).edit().putString("store_id", v).apply()
     fun photoFile(c: Context) = File(c.filesDir, "lock_photo.jpg")
@@ -329,12 +344,41 @@ object LockCalendar {
 
         // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
         if (showMap(c)) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
+        else drawArt(c, canvas, rect, gold, u)
 
         var y = top + 16 * u
         for (block in blocks) {
             y += block.gap
             block.draw(y)
             y += block.height
+        }
+    }
+
+    /** Trống đồng / rồng / chim lạc nằm mờ sau chữ, theo màu chủ đề, co giãn theo cỡ thẻ (giữ tỉ lệ). */
+    private fun drawArt(c: Context, canvas: Canvas, card: RectF, accent: Int, u: Float) {
+        val kind = art(c)
+        val res = when (kind) {
+            ART_DRUM -> R.drawable.ic_w_trongdong
+            ART_DRAGON -> R.drawable.w_rong_viet
+            ART_BIRD -> R.drawable.w_chimlac_bird
+            else -> return
+        }
+        try {
+            val image = BitmapFactory.decodeResource(c.resources, res) ?: return
+            val maxW = card.width() * (if (kind == ART_DRUM) 0.55f else 0.65f)
+            val maxH = minOf(card.height() - 16 * u, 200 * u)
+            val scale = minOf(maxW / image.width, maxH / image.height)
+            val w = image.width * scale
+            val h = image.height * scale
+            val right = card.right - 6 * u
+            // Chim lạc hạ xuống nửa dưới cho đỡ vướng chữ
+            val top = if (kind == ART_BIRD) card.bottom - 8 * u - h else card.centerY() - h / 2
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = android.graphics.PorterDuffColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN)
+                alpha = if (kind == ART_BIRD) 65 else 80
+            }
+            canvas.drawBitmap(image, null, RectF(right - w, top, right, top + h), paint)
+        } catch (_: Exception) {
         }
     }
 
@@ -606,6 +650,7 @@ internal fun LockCalendarPage(
     var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
+    var art by remember { mutableStateOf(LockCalendar.art(app)) }
     var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
     var dim by remember { mutableFloatStateOf(LockCalendar.dim(app)) }
     var version by remember { mutableIntStateOf(0) }
@@ -641,7 +686,7 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -677,7 +722,7 @@ internal fun LockCalendarPage(
             }
             // Khung xem trước ghim phía trên, không cuộn theo các ô chỉnh. Giữ sẵn chỗ để ảnh vẽ xong không đẩy bên dưới
             Box(
-                Modifier.align(Alignment.CenterHorizontally).height(300.dp)
+                Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).height(290.dp)
                     .aspectRatio(aspect, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(22.dp))
             ) {
                 preview?.let {
@@ -779,9 +824,25 @@ internal fun LockCalendarPage(
                         Text("Hiện bản đồ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
                         Switch(checked = showMap, onCheckedChange = {
                             showMap = it
+                            if (it) art = LockCalendar.ART_NONE
                             LockCalendar.setShowMap(app, it)
                             LockCalendar.refreshAsync(app)
                         })
+                    }
+                    listOf(
+                        "Hiện trống đồng" to LockCalendar.ART_DRUM,
+                        "Hiện rồng" to LockCalendar.ART_DRAGON,
+                        "Hiện chim lạc" to LockCalendar.ART_BIRD
+                    ).forEach { (label, kind) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                            Switch(checked = art == kind, onCheckedChange = { on ->
+                                art = if (on) kind else LockCalendar.ART_NONE
+                                if (on) showMap = false
+                                LockCalendar.setArt(app, art)
+                                LockCalendar.refreshAsync(app)
+                            })
+                        }
                     }
                 }
                 LiquidGlassVolumeSlider(
