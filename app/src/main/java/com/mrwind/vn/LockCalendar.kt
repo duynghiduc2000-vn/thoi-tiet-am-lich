@@ -174,7 +174,7 @@ object LockCalendar {
     }
 
     /** Vẽ ảnh khóa. [photo] null thì dùng nền chuyển màu. */
-    fun render(c: Context, photo: Bitmap?, width: Int, height: Int): Bitmap {
+    fun render(c: Context, photo: Bitmap?, width: Int, height: Int, showCard: Boolean = true): Bitmap {
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -191,7 +191,7 @@ object LockCalendar {
         }
         canvas.drawColor((dim(c) * 255).toInt() shl 24)
 
-        drawCard(c, canvas, out, width, height, u)
+        if (showCard) drawCard(c, canvas, out, width, height, u)
         return out
     }
 
@@ -372,7 +372,7 @@ object LockCalendar {
             val h = image.height * scale
             val right = card.right - 6 * u
             // Chim lạc hạ xuống nửa dưới cho đỡ vướng chữ
-            val top = if (kind == ART_BIRD) card.bottom - 8 * u - h else card.centerY() - h / 2
+            val top = if (kind == ART_BIRD) card.bottom - 28 * u - h else card.centerY() - h / 2
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 colorFilter = android.graphics.PorterDuffColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN)
                 alpha = if (kind == ART_BIRD) 65 else 80
@@ -686,11 +686,11 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, enabled) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-            LockCalendar.render(app, photo, 540, (540 / aspect).toInt())
+            LockCalendar.render(app, photo, 540, (540 / aspect).toInt(), showCard = enabled)
                 .also { LockCalendar.drawFakeClock(it) }
         }
     }
