@@ -1048,7 +1048,7 @@ internal fun LockCalendarPage(
                 }
                 }
                 LockCard(accentColor, palette) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Vị trí thẻ", Modifier.weight(1f), color = accent, fontWeight = FontWeight.Bold)
                         listOf("Giữa" to false, "Dưới" to true).forEach { (label, bottom) ->
                             GlassPillButton(
@@ -1062,13 +1062,11 @@ internal fun LockCalendarPage(
                                 accentColor = accentColor,
                                 palette = palette,
                                 style = if (!customPos && atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-                                modifier = Modifier.width(92.dp).height(40.dp)
-                            ) { Text(label, fontWeight = FontWeight.Bold) }
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.width(68.dp).height(40.dp)
+                            ) { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) }
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tùy chỉnh", Modifier.weight(1f), color = if (customPos) accent else palette.textPrimary, fontWeight = FontWeight.Bold)
-                        listOf("↑ Lên" to -1, "↓ Xuống" to 1).forEach { (label, direction) ->
+                        listOf("↑" to -1, "↓" to 1).forEach { (label, direction) ->
                             GlassPillButton(
                                 onClick = {
                                     LockCalendar.nudge(app, direction)
@@ -1078,9 +1076,47 @@ internal fun LockCalendarPage(
                                 },
                                 accentColor = accentColor,
                                 palette = palette,
-                                style = GlassPillStyle.GLASS,
-                                modifier = Modifier.width(92.dp).height(40.dp)
-                            ) { Text(label, fontWeight = FontWeight.Bold) }
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.width(40.dp).height(40.dp)
+                            ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                        }
+                    }
+                    Text("Họa tiết", color = accent, fontWeight = FontWeight.Bold)
+                    // Mỗi hàng 3 ô bằng nhau; hàng thiếu thì chừa ô trống để chip không bị giãn
+                    val selected = when {
+                        placeScene -> 0
+                        showMap -> 1
+                        art == LockCalendar.ART_DRUM -> 2
+                        art == LockCalendar.ART_DRAGON -> 3
+                        art == LockCalendar.ART_BIRD -> 4
+                        else -> 0
+                    }
+                    listOf("Không", "Bản đồ", "Trống đồng", "Rồng", "Chim lạc").withIndex().chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (i, label) ->
+                                GlassPillButton(
+                                    onClick = {
+                                        // Chọn họa tiết thì tắt nền theo vị trí; bấm "Không" thì giữ nguyên
+                                        if (i != 0) turnOffPlaceScene()
+                                        showMap = i == 1
+                                        art = when (i) {
+                                            2 -> LockCalendar.ART_DRUM
+                                            3 -> LockCalendar.ART_DRAGON
+                                            4 -> LockCalendar.ART_BIRD
+                                            else -> LockCalendar.ART_NONE
+                                        }
+                                        LockCalendar.setShowMap(app, showMap)
+                                        LockCalendar.setArt(app, art)
+                                        LockCalendar.refreshAsync(app)
+                                    },
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    style = if (selected == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) }
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1091,32 +1127,6 @@ internal fun LockCalendarPage(
                             LockCalendar.setBlur(app, it)
                             LockCalendar.refreshAsync(app)
                         })
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hiện bản đồ", Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
-                        Switch(checked = showMap && !placeScene, onCheckedChange = {
-                            turnOffPlaceScene()
-                            showMap = it
-                            if (it) art = LockCalendar.ART_NONE
-                            LockCalendar.setShowMap(app, it)
-                            LockCalendar.refreshAsync(app)
-                        })
-                    }
-                    listOf(
-                        "Hiện trống đồng" to LockCalendar.ART_DRUM,
-                        "Hiện rồng" to LockCalendar.ART_DRAGON,
-                        "Hiện chim lạc" to LockCalendar.ART_BIRD
-                    ).forEach { (label, kind) ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, Modifier.weight(1f), color = palette.textPrimary, fontWeight = FontWeight.Bold)
-                            Switch(checked = art == kind && !placeScene, onCheckedChange = { on ->
-                                turnOffPlaceScene()
-                                art = if (on) kind else LockCalendar.ART_NONE
-                                if (on) showMap = false
-                                LockCalendar.setArt(app, art)
-                                LockCalendar.refreshAsync(app)
-                            })
-                        }
                     }
                 }
                 LiquidGlassVolumeSlider(
