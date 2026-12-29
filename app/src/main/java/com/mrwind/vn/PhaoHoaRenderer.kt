@@ -38,7 +38,7 @@ object PhaoHoaRenderer : StyleRenderer {
     }
 
     /** Cảnh ngay lúc này theo giờ, thời tiết và tỉnh; widget và thẻ màn hình khóa dùng chung. */
-    fun sceneNow(context: Context, halfHourSeed: Boolean = true): PhaoHoaArt.Scene {
+    internal fun sceneNow(context: Context, halfHourSeed: Boolean = true): PhaoHoaArt.Scene {
         val now = Calendar.getInstance() // theo giờ máy, khớp TextClock
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         val weather = AppPrefs.getWeather(context)
