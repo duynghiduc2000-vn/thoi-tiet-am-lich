@@ -17,11 +17,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -174,21 +185,71 @@ internal fun DonatePopupContent(
 
     if (redirecting) {
         LiquidGlassDialog(palette = palette, onDismissRequest = { redirecting = false }) {
+            // Nảy nhẹ khi hiện ra
+            val pop = remember { Animatable(0.7f) }
+            LaunchedEffect(Unit) {
+                pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+            }
+            val loop = rememberInfiniteTransition(label = "redirect")
+            // phase chạy 0 -> 1: ba chấm sáng lần lượt từ app sang ngân hàng
+            val phase by loop.animateFloat(
+                0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "phase"
+            )
+            // hai biểu tượng phập phồng luân phiên
+            val pulse by loop.animateFloat(
+                0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse"
+            )
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth().padding(22.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = pop.value
+                        scaleY = pop.value
+                    }
+                    .padding(22.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Image(
                         painter = painterResource(R.drawable.app_icon),
                         contentDescription = null,
-                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+                        modifier = Modifier
+                            .size(52.dp)
+                            .graphicsLayer {
+                                scaleX = 1f + 0.08f * pulse
+                                scaleY = 1f + 0.08f * pulse
+                            }
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White)
                     )
-                    Text("▶", color = accentColor, fontSize = 16.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(3) { i ->
+                            val distance = kotlin.math.abs(phase * 4f - 0.5f - i)
+                            val glow = (1f - distance).coerceIn(0f, 1f)
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .graphicsLayer {
+                                        scaleX = 0.8f + 0.5f * glow
+                                        scaleY = 0.8f + 0.5f * glow
+                                        alpha = 0.3f + 0.7f * glow
+                                    }
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                        }
+                    }
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+                        modifier = Modifier
+                            .size(52.dp)
+                            .graphicsLayer {
+                                scaleX = 1.08f - 0.08f * pulse
+                                scaleY = 1.08f - 0.08f * pulse
+                            }
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White)
                     ) {
                         Text(
                             (appId ?: "").substringBefore('-').uppercase().take(4),
