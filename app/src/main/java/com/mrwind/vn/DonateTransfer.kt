@@ -1,0 +1,280 @@
+package com.mrwind.vn
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Chuyển tiền ủng hộ: mở app ngân hàng qua deeplink VietQR (dl.vietqr.io). */
+object DonateTransfer {
+    const val ACCOUNT = "3231121997"
+    const val HOLDER = "NGUYEN PHUOC DUY"
+    private const val BIN = "970422" // MB Bank
+    private const val NOTE = "Ung ho app"
+
+    /** Tên trong [BankQr.BANKS] -> mã app trên Android (vietqr.io/deeplink/bank-apps). */
+    private val APP_IDS = mapOf(
+        "Vietcombank" to "vcb", "VietinBank" to "icb", "BIDV" to "bidv", "Agribank" to "vba",
+        "MB Bank" to "mb", "Techcombank" to "tcb", "ACB" to "acb", "VPBank" to "vpb",
+        "TPBank" to "tpb", "HDBank" to "hdb", "VIB" to "vib-2", "SHB" to "shb", "OCB" to "ocb",
+        "Eximbank" to "eib", "SCB" to "scb", "SeABank" to "seab", "Bản Việt (BVBank)" to "timo",
+        "NCB" to "ncb", "PVcomBank" to "pvcb", "BaoViet Bank" to "bvb", "LPBank" to "lpb",
+        "KienlongBank" to "klb", "ABBANK" to "abb", "Nam A Bank" to "nab", "Saigonbank" to "sgicb",
+        "MBV" to "mbv", "Co-opBank" to "coopbank", "Public Bank" to "pbvn", "Shinhan Bank" to "shbvn",
+        "Woori Bank" to "wvn", "CIMB" to "cimb", "Cake by VPBank" to "cake"
+    )
+
+    /** App tự điền sẵn ngân hàng nhận, STK, số tiền, nội dung. */
+    private val AUTOFILL = setOf("mb", "icb", "bidv", "acb", "ocb")
+
+    fun appId(bank: String): String? = APP_IDS[bank]
+    fun autofill(bank: String): Boolean = APP_IDS[bank] in AUTOFILL
+
+    fun link(appId: String, amount: Long): Uri {
+        val b = Uri.parse("https://dl.vietqr.io/pay").buildUpon().appendQueryParameter("app", appId)
+        if (appId in AUTOFILL) {
+            b.appendQueryParameter("ba", "$ACCOUNT@mb")
+                .appendQueryParameter("am", amount.toString())
+                .appendQueryParameter("tn", NOTE)
+        }
+        return b.build()
+    }
+
+    private fun tlv(id: String, value: String) = id + value.length.toString().padStart(2, '0') + value
+
+    /** Chuỗi VietQR có sẵn số tiền và nội dung. */
+    fun payload(amount: Long): String {
+        val consumer = tlv("00", BIN) + tlv("01", ACCOUNT)
+        val merchant = tlv("00", "A000000727") + tlv("01", consumer) + tlv("02", "QRIBFTTA")
+        val body = tlv("00", "01") + tlv("01", "12") + tlv("38", merchant) + tlv("53", "704") +
+            tlv("54", amount.toString()) + tlv("58", "VN") + tlv("62", tlv("08", NOTE)) + "6304"
+        return body + BankQr.crc16(body).toString(16).uppercase().padStart(4, '0')
+    }
+
+    fun money(amount: Long): String = "%,d".format(amount).replace(',', '.') + " đ"
+}
+
+@Composable
+internal fun DonatePopupContent(palette: AdaptivePalette, accentColor: Color, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var digits by remember { mutableStateOf("50000") }
+    var bank by remember { mutableStateOf("MB Bank") }
+    var showPicker by remember { mutableStateOf(false) }
+    val amount = digits.toLongOrNull() ?: 0L
+    val autofill = DonateTransfer.autofill(bank)
+    val appId = DonateTransfer.appId(bank)
+
+    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    fun amountOk(): Boolean = (amount >= 1000L).also { if (!it) toast("Nhập số tiền từ 1.000 đ") }
+
+    fun doSave() {
+        if (!amountOk()) return
+        scope.launch {
+            val ok = try {
+                val bmp = withContext(Dispatchers.Default) {
+                    BankQr.renderCard(
+                        "MB Bank · " + DonateTransfer.money(amount),
+                        DonateTransfer.ACCOUNT, DonateTransfer.HOLDER,
+                        QrCodeGen.encode(DonateTransfer.payload(amount))
+                    )
+                }
+                ShareCardHelper.saveToGalleryAsync(context, bmp, "QRUngHo")
+            } catch (_: Exception) {
+                false
+            }
+            toast(if (ok) "Đã lưu mã QR vào thư viện ảnh" else "Không lưu được mã QR, vui lòng thử lại")
+        }
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) doSave() else toast("Cần cấp quyền lưu ảnh để tải mã QR về máy")
+    }
+
+    fun openBank() {
+        if (!amountOk()) return
+        if (!autofill) {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("STK MB Bank", DonateTransfer.ACCOUNT))
+            toast("Đã sao chép STK ${DonateTransfer.ACCOUNT}")
+        }
+        val id = appId ?: return
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, DonateTransfer.link(id, amount)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            toast("Không mở được app ngân hàng")
+        }
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+    ) {
+        Text(
+            "Donate", style = MaterialTheme.typography.headlineSmall,
+            color = palette.popupTextPrimary, fontWeight = FontWeight.Bold
+        )
+        GlassInputField(
+            value = digits,
+            onValueChange = { v -> digits = v.filter { it.isDigit() }.take(9) },
+            accentColor = accentColor,
+            palette = palette,
+            inPopup = true,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            label = { Text("Số tiền (đ)") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(DonateTransfer.money(amount), color = accentColor, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("20k" to "20000", "50k" to "50000", "100k" to "100000").forEach { (label, value) ->
+                GlassPillButton(
+                    onClick = { digits = value },
+                    accentColor = accentColor,
+                    palette = palette,
+                    style = if (digits == value) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    modifier = Modifier.weight(1f).height(40.dp)
+                ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            }
+        }
+        Text("Ngân hàng của bạn", color = palette.popupTextPrimary, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
+        GlassPopupOutlinedButton(
+            palette = palette,
+            accentColor = accentColor,
+            onClick = { showPicker = true },
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) {
+            Text(bank, color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = accentColor)
+        }
+        if (!autofill) {
+            Text(
+                "$bank chưa hỗ trợ điền sẵn. STK sẽ được sao chép, bạn chọn ngân hàng nhận là MB Bank, " +
+                    "dán STK và nhập số tiền. Hoặc lưu mã QR rồi quét từ thư viện ảnh trong app ngân hàng." +
+                    if (appId == null) " Bạn tự mở app giúp mình nhé." else "",
+                color = Color(0xFFFFB74D), fontSize = 12.5.sp, textAlign = TextAlign.Center
+            )
+            GlassPopupOutlinedButton(
+                palette = palette,
+                accentColor = accentColor,
+                onClick = {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else doSave()
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) { Text("Lưu mã QR (đã gắn số tiền)", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold) }
+        }
+        GlassPopupFilledButton(
+            palette = palette,
+            onClick = { openBank() },
+            cornerRadius = 16.dp,
+            containerColor = accentColor,
+            contentColor = palette.onAccentText,
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) {
+            Text(
+                when {
+                    autofill -> "Mở $bank"
+                    appId != null -> "Sao chép STK và mở app"
+                    else -> "Sao chép STK"
+                },
+                fontWeight = FontWeight.Bold
+            )
+        }
+        GlassPopupOutlinedButton(
+            palette = palette,
+            accentColor = accentColor,
+            onClick = onClose,
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) { Text("Đóng", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold) }
+    }
+
+    // Danh sách giống chỗ tạo mã QR ngân hàng
+    if (showPicker) {
+        var query by remember { mutableStateOf("") }
+        val list = remember(query) {
+            val q = query.trim().lowercase()
+            if (q.isEmpty()) BankQr.BANKS else BankQr.BANKS.filter { it.name.lowercase().contains(q) }
+        }
+        LiquidGlassDialog(palette = palette, onDismissRequest = { showPicker = false }) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Text(
+                    "Chọn ngân hàng", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, color = palette.popupTextPrimary
+                )
+                Spacer(Modifier.height(10.dp))
+                GlassInputField(
+                    value = query,
+                    onValueChange = { query = it },
+                    accentColor = accentColor,
+                    palette = palette,
+                    inPopup = true,
+                    singleLine = true,
+                    label = { Text("Tìm ngân hàng") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(modifier = Modifier.height(360.dp)) {
+                    items(list) { b ->
+                        val selected = b.name == bank
+                        Text(
+                            b.name,
+                            color = if (selected) accentColor else palette.popupTextPrimary,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    bank = b.name
+                                    showPicker = false
+                                }
+                                .padding(horizontal = 6.dp, vertical = 13.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

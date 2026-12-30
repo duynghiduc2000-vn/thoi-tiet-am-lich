@@ -11675,6 +11675,7 @@ fun ThoiTietAmLichApp() {
     var showContactPopup by remember { mutableStateOf(false) }
     var showPlanPopup by remember { mutableStateOf(false) }
     var showDonateQrPopup by remember { mutableStateOf(false) }
+    var showDonatePopup by remember { mutableStateOf(false) }
     // Hướng dẫn sử dụng: pop-up chính, pop-up hỏi lần đầu mở app, và cờ "nhảy tới nút ? rồi mở hướng dẫn"
     var showGuidePopup by remember { mutableStateOf(false) }
     var showGuidePrompt by remember { mutableStateOf(false) }
@@ -12585,6 +12586,8 @@ fun ThoiTietAmLichApp() {
         luckyResultPopup,
         showLuckyDisclaimerPopup,
         showContactPopup,
+        showDonateQrPopup,
+        showDonatePopup,
         showPlanPopup,
         showGuidePopup,
         showGuidePrompt,
@@ -12638,6 +12641,7 @@ fun ThoiTietAmLichApp() {
             showGuidePopup ||
             showGuidePrompt ||
             showDonateQrPopup ||
+            showDonatePopup ||
             showDownloadPopup ||
             updateInfo != null ||
             isTossingCoin ||
@@ -15456,7 +15460,7 @@ fun ThoiTietAmLichApp() {
                                         .height(52.dp)
                                 ) {
                                     Text(
-                                        "Màn hình khóa",
+                                        "Thông tin trên màn hình khóa",
                                         fontSize = 13.5.sp,
                                         color = palette.textPrimary,
                                         fontWeight = FontWeight.Bold,
@@ -19394,8 +19398,9 @@ fun ThoiTietAmLichApp() {
                                         textAlign = TextAlign.Center
                                     )
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                     GlassPopupOutlinedButton(
                                         palette = palette,
@@ -19409,12 +19414,27 @@ fun ThoiTietAmLichApp() {
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
-                                        cornerRadius = 12.dp) {
+                                        cornerRadius = 12.dp,
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                        modifier = Modifier.weight(1f).height(40.dp)) {
                                         Text(
-                                            text = "Sao chép STK",
+                                            text = "Sao chép",
                                             color = palette.popupTextPrimary,
                                             fontWeight = FontWeight.Bold
                                         )
+                                    }
+                                    GlassPopupFilledButton(
+                                        palette = palette,
+                                        onClick = {
+                                            showDonateQrPopup = false
+                                            showDonatePopup = true
+                                        },
+                                        cornerRadius = 12.dp,
+                                        containerColor = accentCompose,
+                                        contentColor = palette.onAccentText,
+                                        modifier = Modifier.weight(1f).height(40.dp)
+                                    ) {
+                                        Text(text = "Donate", fontWeight = FontWeight.Bold)
                                     }
                                     // Nút nhỏ: tải ảnh mã QR về máy
                                     GlassPopupOutlinedButton(
@@ -19465,6 +19485,21 @@ fun ThoiTietAmLichApp() {
                                 )
                             }
                         }
+                    }
+                }
+
+                // Pop-up Donate: nhập số tiền, chọn ngân hàng rồi mở app ngân hàng
+                AnimatedPopupOverlay(
+                    visible = showDonatePopup,
+                    onDismiss = { showDonatePopup = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        DonatePopupContent(
+                            palette = palette,
+                            accentColor = accentCompose,
+                            onClose = { showDonatePopup = false }
+                        )
                     }
                 }
 

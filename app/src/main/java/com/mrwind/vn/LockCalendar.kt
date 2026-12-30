@@ -1,5 +1,6 @@
 package com.mrwind.vn
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import android.app.AlarmManager
@@ -104,7 +105,7 @@ object LockCalendar {
     const val SCENE_CAY_NEU = 3
     const val SCENE_CHO_HOA = 4
     const val SCENE_TET = 5
-    val SCENE_NAMES = listOf("Không", "Pháo hoa", "Trăng Tết", "Cây nêu", "Chợ hoa", "Tết")
+    val SCENE_NAMES = listOf("Không", "Địa danh", "Trăng Tết", "Cây nêu", "Chợ hoa", "Tết")
 
     // Bản cũ chỉ có công tắc "place_scene": đang bật thì chuyển thành nền Pháo hoa
     fun sceneKind(c: Context) = prefs(c).getInt("scene_kind", if (prefs(c).getBoolean("place_scene", false)) SCENE_PHAO_HOA else SCENE_NONE)
@@ -212,6 +213,29 @@ object LockCalendar {
     const val ART_SNOWMAN = 4
     const val ART_FLOWER = 5
     const val ART_PINE = 6
+    const val ART_RANDOM = 7
+
+    /**
+     * Họa tiết ngẫu nhiên của hôm nay: 0 = bản đồ, 1..6 = ART_DRUM..ART_PINE.
+     * Mỗi ngày loại 3 ngày liền trước nên 4 ngày liên tiếp không trùng.
+     * Hạt giống cố định: cùng một ngày luôn ra cùng kết quả, không cần lưu lịch sử.
+     */
+    private fun randomPick(): Int {
+        val now = Calendar.getInstance(AppTz.local())
+        val offset = now.get(Calendar.ZONE_OFFSET) + now.get(Calendar.DST_OFFSET)
+        val today = Math.floorDiv(now.timeInMillis + offset, 86_400_000L)
+        val start = 20_454L // 01/01/2026
+        val random = kotlin.random.Random(start)
+        val recent = ArrayDeque<Int>()
+        repeat((today - start).coerceAtLeast(0L).toInt() + 1) {
+            recent.addLast((ART_NONE..ART_PINE).filter { it !in recent }.random(random))
+            if (recent.size > 3) recent.removeFirst()
+        }
+        return recent.last()
+    }
+
+    /** Họa tiết thật sự được vẽ (đã đổi "Ngẫu nhiên" thành họa tiết của hôm nay). */
+    private fun drawnArt(c: Context) = art(c).let { if (it == ART_RANDOM) randomPick() else it }
     fun art(c: Context) = prefs(c).getInt("art", ART_NONE)
     fun setArt(c: Context, v: Int) {
         val edit = prefs(c).edit().putInt("art", v)
@@ -344,7 +368,7 @@ object LockCalendar {
         // Ngày sinh nhật: tạm ẩn nền, bản đồ và họa tiết đang chọn
         val birthday = birthdayToday(c)
         val scene = !birthday && placeScene(c)
-        val withMap = !birthday && !scene && showMap(c)
+        val withMap = !birthday && !scene && (showMap(c) || (art(c) == ART_RANDOM && randomPick() == 0))
         // Thẻ màu nhạt (hồng phấn) thì dùng chữ đậm cho dễ đọc
         val lightCard = !scene && CARD_RGB[drawColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
         if (lightCard) {
@@ -672,7 +696,7 @@ object LockCalendar {
     /** Trống đồng / rồng / chim lạc nằm mờ sau chữ, theo màu chủ đề, co giãn theo cỡ thẻ (giữ tỉ lệ). */
     private fun drawArt(c: Context, canvas: Canvas, card: RectF, accent: Int, u: Float) {
         if (birthdayToday(c)) return drawBirthday(c, canvas, card, u)
-        val kind = art(c)
+        val kind = drawnArt(c)
         if (kind == ART_SNOWMAN) return drawSnowman(canvas, card, accent, u)
         if (kind == ART_FLOWER) return drawFlower(c, canvas, card, u)
         if (kind == ART_PINE) return drawPine(canvas, card, u)
@@ -1240,7 +1264,11 @@ internal fun LockCalendarPage(
         Box(Modifier.fillMaxSize().background(palette.screenBg.copy(alpha = 0.6f)))
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Màn hình khóa", Modifier.weight(1f), color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Thông tin trên màn hình khóa",
+                    Modifier.weight(1f).padding(end = 12.dp).basicMarquee(iterations = Int.MAX_VALUE),
+                    color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                )
                 Box(
                     Modifier.size(48.dp).glassSurface(palette, accentColor, 16.dp)
                         .clip(RoundedCornerShape(16.dp)).clickable(onClick = onClose),
@@ -1263,7 +1291,7 @@ internal fun LockCalendarPage(
             ) {
                 LockCard(accentColor, palette) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Bật màn hình khóa", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Bật tính năng", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = enabled, enabled = !busy, onCheckedChange = { on ->
                             busy = true
                             scope.launch {
@@ -1544,9 +1572,10 @@ internal fun LockCalendarPage(
                         art == LockCalendar.ART_SNOWMAN -> 5
                         art == LockCalendar.ART_FLOWER -> 6
                         art == LockCalendar.ART_PINE -> 7
+                        art == LockCalendar.ART_RANDOM -> 8
                         else -> 0
                     }
-                    listOf("Không", "Bản đồ", "Trống đồng", "Rồng", "Chim lạc", "Người tuyết", "Hoa", "Cây thông").withIndex().chunked(3).forEach { row ->
+                    listOf("Không", "Bản đồ", "Trống đồng", "Rồng", "Chim lạc", "Người tuyết", "Hoa", "Cây thông", "Ngẫu nhiên").withIndex().chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { (i, label) ->
                                 GlassPillButton(
@@ -1561,6 +1590,7 @@ internal fun LockCalendarPage(
                                             5 -> LockCalendar.ART_SNOWMAN
                                             6 -> LockCalendar.ART_FLOWER
                                             7 -> LockCalendar.ART_PINE
+                                            8 -> LockCalendar.ART_RANDOM
                                             else -> LockCalendar.ART_NONE
                                         }
                                         LockCalendar.setShowMap(app, showMap)
