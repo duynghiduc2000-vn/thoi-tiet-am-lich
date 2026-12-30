@@ -64,14 +64,16 @@ object DonateTransfer {
     fun appId(bank: String): String? = APP_IDS[bank]
     fun autofill(bank: String): Boolean = APP_IDS[bank] in AUTOFILL
 
+    /**
+     * Ghép chuỗi tay, không dùng Uri.Builder: Builder đổi "@" thành %40 và mã hóa cả "url",
+     * trong khi VietQR yêu cầu giữ nguyên hai thứ này, nếu không app ngân hàng không tự điền.
+     */
     fun link(appId: String, amount: Long): Uri {
-        val b = Uri.parse("https://dl.vietqr.io/pay").buildUpon().appendQueryParameter("app", appId)
+        var link = "https://dl.vietqr.io/pay?app=$appId"
         if (appId in AUTOFILL) {
-            b.appendQueryParameter("ba", "$ACCOUNT@mb")
-                .appendQueryParameter("am", amount.toString())
-                .appendQueryParameter("tn", NOTE)
+            link += "&am=$amount&tn=${NOTE.replace(' ', '+')}&ba=$ACCOUNT@mb&url=https://www.vietqr.io/deeplink"
         }
-        return b.build()
+        return Uri.parse(link)
     }
 
     private fun tlv(id: String, value: String) = id + value.length.toString().padStart(2, '0') + value
