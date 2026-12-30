@@ -873,6 +873,16 @@ object LockCalendar {
         }.start()
     }
 
+    /** Việc cần làm đổi: chỉ thẻ "Bản tin sáng" và "Sự kiện" có mục này. */
+    fun refreshForTodo(c: Context) {
+        if (mode(c) != MODE_TODAY) refreshAsync(c)
+    }
+
+    /** Thuốc, thói quen đổi: chỉ thẻ "Bản tin sáng" có mục này. */
+    fun refreshForHealth(c: Context) {
+        if (mode(c) == MODE_BRIEF) refreshAsync(c)
+    }
+
     /** Hẹn vẽ lại đúng lúc việc chưa xong tiếp theo đến giờ, để chuyển nó sang "quá giờ". */
     private fun scheduleNextTodo(c: Context) {
         val now = nowMinutes()
@@ -911,7 +921,7 @@ object LockCalendar {
 
     private fun schedule(c: Context) {
         scheduleScene(c)
-        scheduleNextTodo(c)
+        if (mode(c) == MODE_EVENTS) scheduleNextTodo(c) // chỉ thẻ "Sự kiện" có chữ "quá giờ"
         val next = Calendar.getInstance(AppTz.local()).apply {
             add(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 1); set(Calendar.SECOND, 0)

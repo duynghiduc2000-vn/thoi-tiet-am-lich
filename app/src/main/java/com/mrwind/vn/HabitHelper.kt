@@ -117,7 +117,7 @@ object HabitHelper {
 
     private fun saveAll(context: Context, list: List<HabitItem>) {
         prefs(context).edit().putString(KEY_HABITS, toJsonArray(list).toString()).apply()
-        LockCalendar.refreshAsync(context) // hình khóa cũng vẽ lại (bỏ qua nếu đang tắt)
+        LockCalendar.refreshForHealth(context) // chỉ vẽ khi thẻ đang chọn có Thuốc / Thói quen
     }
 
     // Nhật ký: khóa "yyyy-MM-dd|id" -> số lượng đã làm trong ngày
@@ -158,7 +158,7 @@ object HabitHelper {
         val cutoff = BillHelper.addDays(MedHelper.today(), -MedHelper.KEEP_DAYS)
         val kept = map.filterKeys { it.length >= 10 && it.substring(0, 10) >= cutoff }
         prefs(context).edit().putString(KEY_LOGS, logsToJson(kept).toString()).apply()
-        LockCalendar.refreshAsync(context) // hình khóa cũng vẽ lại (bỏ qua nếu đang tắt)
+        LockCalendar.refreshForHealth(context) // chỉ vẽ khi thẻ đang chọn có Thuốc / Thói quen
     }
 
     @Synchronized
