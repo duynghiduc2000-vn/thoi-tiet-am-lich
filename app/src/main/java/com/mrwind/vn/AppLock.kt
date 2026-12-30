@@ -73,6 +73,12 @@ object AppLock {
     private const val KEY = "code"
     private const val ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
+    // Gói cơ bản ban đầu: 24 giờ không cần mã, không có widget và thông tin màn hình khóa
+    private const val BASIC_KEY = "basic_start"
+    private const val BASIC_DURATION = 5L * 60 * 1000 // BẢN THỬ 5 PHÚT, không phát hành
+    // 30/12/2026 00:00 giờ Việt Nam: máy cài trước mốc này tính 24 giờ từ lần đầu mở bản mới
+    private const val BASIC_SINCE = 1_798_563_600_000L
+
     @Volatile private var until = 0L
 
     // Giờ mạng trừ đi thời gian máy đã chạy; null khi chưa lấy được giờ mạng
@@ -106,6 +112,32 @@ object AppLock {
     }
 
     fun isLimited(context: Context) = '.' in savedCode(context)
+
+    // Mốc bắt đầu gói cơ bản: theo ngày cài (xóa dữ liệu app vẫn giữ nguyên)
+    private fun basicStart(context: Context, now: Long): Long {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        var start = prefs.getLong(BASIC_KEY, 0L)
+        if (start == 0L) {
+            val installed = context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
+            start = if (installed >= BASIC_SINCE && installed <= now) installed else now
+            prefs.edit().putLong(BASIC_KEY, start).apply()
+        } else if (start > now + 5 * 60_000L) {
+            // Giờ máy lúc cài bị chỉnh tới tương lai
+            start = now
+            prefs.edit().putLong(BASIC_KEY, start).apply()
+        }
+        return start
+    }
+
+    /** Đang trong gói cơ bản ban đầu: máy chưa nhập mã nào và chưa quá 24 giờ. */
+    fun isBasic(context: Context): Boolean {
+        if (savedCode(context).isNotEmpty()) return false
+        val now = now(context)
+        return now - basicStart(context, now) < BASIC_DURATION
+    }
+
+    /** Được vào app. Widget và màn hình khóa vẫn chỉ dựa vào [isUnlocked]. */
+    fun canEnter(context: Context) = isUnlocked(context) || isBasic(context)
 
     @Volatile private var cachedId: String? = null
 
@@ -220,27 +252,36 @@ private fun SaveUnlockCode() {
 @Composable
 fun LockGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    var open by remember { mutableStateOf(AppLock.isUnlocked(context)) }
-    // Mã có hạn: lấy giờ mạng rồi kiểm tra mỗi phút
+    var open by remember { mutableStateOf(AppLock.canEnter(context)) }
+    // Gỡ thông tin trên màn hình khóa nếu không còn quyền dùng
+    LaunchedEffect(Unit) { LockCalendar.refreshAsync(context) }
+    // Mã có hạn hoặc gói cơ bản: lấy giờ mạng rồi kiểm tra mỗi phút
     LaunchedEffect(open) {
-        while (AppLock.isLimited(context)) {
+        while (AppLock.isLimited(context) || !AppLock.isUnlocked(context)) {
             withContext(Dispatchers.IO) { AppLock.syncTime() }
-            val valid = AppLock.isUnlocked(context)
+            val valid = AppLock.canEnter(context)
             if (valid != open) {
                 open = valid
                 WidgetHub.updateAllWidgets(context)
+                LockCalendar.refreshAsync(context)
             }
             delay(60_000)
         }
     }
     if (open) {
-        SaveUnlockCode()
+        if (AppLock.savedCode(context).isNotEmpty()) SaveUnlockCode()
         content()
         return
     }
     var code by remember { mutableStateOf("") }
     var error by remember {
-        mutableStateOf(if (AppLock.isLimited(context)) "Mã đã hết hạn. Hãy liên hệ tác giả để nhận mã mới." else "")
+        mutableStateOf(
+            when {
+                AppLock.savedCode(context).isEmpty() -> "Gói cơ bản ban đầu đã hết hạn. Hãy liên hệ tác giả để nhận mã mở khóa."
+                AppLock.isLimited(context) -> "Mã đã hết hạn. Hãy liên hệ tác giả để nhận mã mới."
+                else -> ""
+            }
+        )
     }
     fun tryUnlock(value: String, failMessage: String) {
         if (AppLock.unlock(context, value)) {
@@ -394,8 +435,27 @@ internal fun PlanPopupContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var limited by remember { mutableStateOf(AppLock.isLimited(context)) }
+    var basic by remember { mutableStateOf(AppLock.isBasic(context)) }
     var code by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    fun enterCode(value: String, failMessage: String) {
+        if (AppLock.unlock(context, value)) {
+            limited = AppLock.isLimited(context)
+            basic = false
+            code = ""
+            error = ""
+            WidgetHub.updateAllWidgets(context)
+            LockCalendar.refreshAsync(context)
+            scope.launch { AutoBackupHelper.saveUnlockCodeIfNeeded(context) }
+            Toast.makeText(context, "Đã nhập mã thành công", Toast.LENGTH_SHORT).show()
+        } else error = failMessage
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) enterCode(
+            AppLock.codeFromBackup(context, uri),
+            "File này không có mã dùng được cho máy này."
+        )
+    }
     Column(
         modifier = Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -407,7 +467,7 @@ internal fun PlanPopupContent(
             color = palette.popupTextPrimary,
             fontWeight = FontWeight.Bold
         )
-        if (!limited) {
+        if (!limited && !basic) {
             Text(
                 "Bạn đang sử dụng gói vĩnh viễn. Cám ơn bạn đã ủng hộ app",
                 color = palette.popupTextPrimary,
@@ -417,7 +477,7 @@ internal fun PlanPopupContent(
             val highlight = SpanStyle(color = palette.accentText(accentColor), fontWeight = FontWeight.Bold)
             val message = buildAnnotatedString {
                 append("Bạn đang sử dụng ")
-                withStyle(highlight) { append("gói trải nghiệm") }
+                withStyle(highlight) { append(if (basic) "gói cơ bản ban đầu" else "gói trải nghiệm") }
                 append(". Liên hệ admin hoặc donate ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("11997đ") }
                 append(" qua ")
@@ -470,15 +530,15 @@ internal fun PlanPopupContent(
                 palette = palette,
                 accent = accentColor,
                 modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    if (AppLock.unlock(context, code)) {
-                        limited = AppLock.isLimited(context)
-                        code = ""
-                        WidgetHub.updateAllWidgets(context)
-                        scope.launch { AutoBackupHelper.saveUnlockCodeIfNeeded(context) }
-                        Toast.makeText(context, "Đã nhập mã thành công", Toast.LENGTH_SHORT).show()
-                    } else error = "Mã không đúng với máy này hoặc đã hết hạn."
-                }
+                onClick = { enterCode(code, "Mã không đúng với máy này hoặc đã hết hạn.") }
+            )
+            GlassPopupButton(
+                text = "Chọn file mã",
+                palette = palette,
+                accent = accentColor,
+                filled = false,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { picker.launch(arrayOf("*/*")) }
             )
         }
         GlassPopupButton(

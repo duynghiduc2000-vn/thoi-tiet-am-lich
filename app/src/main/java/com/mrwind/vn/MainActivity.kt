@@ -11959,6 +11959,7 @@ fun ThoiTietAmLichApp() {
 
     var expandedSection by remember { mutableStateOf<ExpandableSection?>(null) }
     var showLockScreen by remember { mutableStateOf(false) }
+    var showBasicLockedPopup by remember { mutableStateOf(false) }
     // Rời app là vẽ lại màn hình khóa để việc / sự kiện vừa sửa được cập nhật
     DisposableEffect(Unit) {
         val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
@@ -12164,7 +12165,9 @@ fun ThoiTietAmLichApp() {
         }
         if (t.tab == MainTab.WEATHER) {
             // Giao diện gọn: mục widget nằm ở trang "Widget", Hôm nay/Đếm ngược ở trang "Hôm nay"
-            homeSub = if (t.section == null && t.itemKey == "top_bento_editorial") 1 else 0
+            val toWidget = t.section == null && t.itemKey == "top_bento_editorial"
+            if (toWidget && AppLock.isBasic(context)) showBasicLockedPopup = true
+            homeSub = if (toWidget && !AppLock.isBasic(context)) 1 else 0
         }
         // Giao diện gọn: "Đếm ngược" là tab riêng
         selectedMainTab = if (t.section == ExpandableSection.COUNTDOWN) MainTab.COUNTDOWN else t.tab
@@ -13637,7 +13640,7 @@ fun ThoiTietAmLichApp() {
                                     if (!change.pressed) {
                                         if (horizontal && abs(dx) > commitDistance) {
                                             val dir = if (dx < 0) 1 else -1
-                                            if (selectedMainTab == MainTab.WEATHER && dir > 0 && homeSub == 0) {
+                                            if (selectedMainTab == MainTab.WEATHER && dir > 0 && homeSub == 0 && !AppLock.isBasic(context)) {
                                                 // Trang chủ: Hôm nay -> Widget (vuốt thêm lần nữa mới sang Lịch)
                                                 homeSub = 1
                                             } else if (selectedMainTab == MainTab.WEATHER && dir < 0 && homeSub == 1) {
@@ -14189,7 +14192,10 @@ fun ThoiTietAmLichApp() {
                                     CompactSegmentRow(
                                         labels = listOf("Hôm nay", "Widget"),
                                         selectedIndex = homeSub,
-                                        onSelect = { homeSub = it },
+                                        onSelect = {
+                                            if (it == 1 && AppLock.isBasic(context)) showBasicLockedPopup = true
+                                            else homeSub = it
+                                        },
                                         accentColor = accentCompose,
                                         palette = palette
                                     )
@@ -15397,7 +15403,10 @@ fun ThoiTietAmLichApp() {
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { showLockScreen = true }
+                                        .clickable {
+                                            if (AppLock.isBasic(context)) showBasicLockedPopup = true
+                                            else showLockScreen = true
+                                        }
                                         .height(52.dp)
                                 ) {
                                     Text(
@@ -19113,6 +19122,33 @@ fun ThoiTietAmLichApp() {
                                     ?.let { navigateToFeature(it) }
                             }
                         )
+                    }
+                }
+
+                // Pop-up tính năng bị khóa ở gói cơ bản ban đầu
+                AnimatedPopupOverlay(
+                    visible = showBasicLockedPopup,
+                    onDismiss = { showBasicLockedPopup = false }
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                "Bạn đang sử dụng gói cơ bản ban đầu, các tính năng này đang bị khóa.",
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            GlassPopupButton(
+                                text = "Đóng",
+                                palette = palette,
+                                accent = accentCompose,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { showBasicLockedPopup = false }
+                            )
+                        }
                     }
                 }
 

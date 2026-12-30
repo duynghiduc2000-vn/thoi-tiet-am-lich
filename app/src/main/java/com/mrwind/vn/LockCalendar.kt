@@ -997,6 +997,14 @@ object LockCalendar {
     /** Vẽ và đặt làm hình khóa. Gọi trên luồng nền. */
     @Synchronized
     fun apply(c: Context): Boolean = try {
+        if (!AppLock.isUnlocked(c)) {
+            // Chưa có mã hoặc mã hết hạn: gỡ hình đã đặt, giữ nguyên tùy chọn để mở khóa là có lại
+            if (prefs(c).contains("signature")) {
+                WallpaperManager.getInstance(c).clear(WallpaperManager.FLAG_LOCK)
+                prefs(c).edit().remove("signature").apply()
+            }
+            true
+        } else {
         val (w, h) = screenSize(c)
         val bitmap = render(c, currentPhoto(c), w, h)
         // Ảnh không đổi thì không ghi lại hình nền
@@ -1008,6 +1016,7 @@ object LockCalendar {
             val ok = WallpaperManager.getInstance(c).setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK) != 0
             if (ok) prefs(c).edit().putInt("signature", signature).apply()
             ok
+        }
         }
     } catch (_: Exception) {
         false
