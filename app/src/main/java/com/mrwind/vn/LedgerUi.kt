@@ -1500,7 +1500,8 @@ private fun LedgerEntryDialog(
     var amountText by remember { mutableStateOf(editing?.amount?.toString() ?: "") }
     var category by remember {
         mutableStateOf(
-            editing?.category ?: request.category ?: if (request.income) "salary" else LedgerCategories.EXPENSE.first().id
+            // Giao dịch mới không chọn sẵn chip ("" = chưa chọn), trừ nút tắt như "Ghi lương"
+            editing?.category ?: request.category ?: ""
         )
     }
     var note by remember { mutableStateOf(editing?.note ?: "") }
@@ -1513,11 +1514,11 @@ private fun LedgerEntryDialog(
     val amount = amountText.toLongOrNull() ?: 0L
 
     fun setType(income: Boolean) {
+        // Đổi qua lại Chi / Thu thì bỏ chọn chip, không tự chọn chip nào
+        if (income != isIncome) category = ""
         isIncome = income
         editChips = false
-        if (LedgerCategories.list(income).none { it.id == category }) {
-            category = if (income) "salary" else LedgerCategories.EXPENSE.first().id
-        }
+        otherTapAt = 0L
     }
 
     fun save() {
@@ -1532,7 +1533,7 @@ private fun LedgerEntryDialog(
             date = date,
             amount = amount,
             isIncome = isIncome,
-            category = category,
+            category = category.ifEmpty { "other" }, // chưa chọn chip thì tính là "Khác"
             note = note.trim(),
             createdAt = editing?.createdAt ?: System.currentTimeMillis()
         )
