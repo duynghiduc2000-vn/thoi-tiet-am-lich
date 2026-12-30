@@ -15,7 +15,8 @@ internal object ExtraBackup {
     private const val MBTI = "mbti_store"
     private const val MAX_MOOD = 3000
 
-    private val LOCK_BOOLS = listOf("bottom", "blur", "custom_pos", "birthday_deco", "qr", "qr_mask", "map", "place_scene")
+    private val LOCK_BOOLS = listOf("bottom", "blur", "custom_pos", "birthday_deco", "qr", "qr_mask", "map", "place_scene",
+        "qr_frame", "quote", "quote_frame", "quote_bold", "quote_italic", "quote_underline")
     private val LOCK_INTS = mapOf("mode" to 10, "scene_kind" to 5, "card_color" to 7, "art" to 4)
     private val LOCK_FLOATS = listOf("dim", "pos", "pos_min", "pos_max", "pos_last")
 
@@ -27,6 +28,8 @@ internal object ExtraBackup {
         LOCK_BOOLS.forEach { k -> (all[k] as? Boolean)?.let { lock.put(k, it) } }
         LOCK_INTS.keys.forEach { k -> (all[k] as? Int)?.let { lock.put(k, it) } }
         LOCK_FLOATS.forEach { k -> (all[k] as? Float)?.takeIf { it.isFinite() }?.let { lock.put(k, it.toDouble()) } }
+        (all["quote_text"] as? String)?.let { lock.put("quote_text", it) }
+        (all["quote_color"] as? Int)?.let { lock.put("quote_color", it) }
 
         val mood = try {
             JSONArray(prefs(context, MOOD).getString(MOOD_KEY, "[]") ?: "[]")
@@ -57,6 +60,10 @@ internal object ExtraBackup {
                 val v = (lock.opt(k) as? Number)?.toFloat()
                 if (v != null && v in 0f..1f) e.putFloat(k, v) else e.remove(k)
             }
+            val quote = lock.opt("quote_text") as? String
+            if (quote != null) e.putString("quote_text", quote.take(LockCalendar.QUOTE_MAX)) else e.remove("quote_text")
+            val quoteColor = lock.opt("quote_color") as? Int
+            if (quoteColor != null) e.putInt("quote_color", quoteColor) else e.remove("quote_color")
             e.commit()
         }
         extras.optJSONArray("moodLog")?.let { arr ->

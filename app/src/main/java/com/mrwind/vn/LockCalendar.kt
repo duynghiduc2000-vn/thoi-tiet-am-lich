@@ -38,6 +38,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -117,7 +123,61 @@ object LockCalendar {
     /** Màu thẻ lúc vẽ: ngày sinh nhật mà đang chọn nền thì tạm về kính gốc. */
     private fun drawColor(c: Context) = if (birthdayToday(c) && placeScene(c)) 0 else cardColor(c)
     fun showQr(c: Context) = prefs(c).getBoolean("qr", false)
-    fun setShowQr(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr", v).apply()
+    // Mã QR và Câu Quote dùng chung một chỗ: bật cái này thì tắt cái kia
+    fun setShowQr(c: Context, v: Boolean) {
+        val edit = prefs(c).edit().putBoolean("qr", v)
+        if (v) edit.putBoolean("quote", false)
+        edit.apply()
+    }
+    fun qrFrame(c: Context) = prefs(c).getBoolean("qr_frame", true)
+    fun setQrFrame(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr_frame", v).apply()
+
+    const val QUOTE_MAX = 50
+    fun showQuote(c: Context) = prefs(c).getBoolean("quote", false)
+    fun setShowQuote(c: Context, v: Boolean) {
+        val edit = prefs(c).edit().putBoolean("quote", v)
+        if (v) edit.putBoolean("qr", false)
+        edit.apply()
+    }
+    fun quoteText(c: Context) = prefs(c).getString("quote_text", "") ?: ""
+    fun setQuoteText(c: Context, v: String) = prefs(c).edit().putString("quote_text", v).apply()
+    fun quoteFrame(c: Context) = prefs(c).getBoolean("quote_frame", false)
+    fun setQuoteFrame(c: Context, v: Boolean) = prefs(c).edit().putBoolean("quote_frame", v).apply()
+    fun quoteBold(c: Context) = prefs(c).getBoolean("quote_bold", false)
+    fun setQuoteBold(c: Context, v: Boolean) = prefs(c).edit().putBoolean("quote_bold", v).apply()
+    fun quoteItalic(c: Context) = prefs(c).getBoolean("quote_italic", false)
+    fun setQuoteItalic(c: Context, v: Boolean) = prefs(c).edit().putBoolean("quote_italic", v).apply()
+    fun quoteUnderline(c: Context) = prefs(c).getBoolean("quote_underline", false)
+    fun setQuoteUnderline(c: Context, v: Boolean) = prefs(c).edit().putBoolean("quote_underline", v).apply()
+    /** 0 = màu mặc định. */
+    fun quoteColor(c: Context) = prefs(c).getInt("quote_color", 0)
+    fun setQuoteColor(c: Context, v: Int) = prefs(c).edit().putInt("quote_color", v).apply()
+
+    /** Câu quote cỡ lớn nhất mà vẫn gọn trong 2 hàng và không bẻ đôi chữ. */
+    private fun quoteLayout(c: Context, value: String, color: Int, width: Int, u: Float): StaticLayout {
+        val style = (if (quoteBold(c)) Typeface.BOLD else 0) or (if (quoteItalic(c)) Typeface.ITALIC else 0)
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            typeface = Typeface.create(Typeface.DEFAULT, style)
+            isUnderlineText = quoteUnderline(c)
+        }
+        fun build(size: Float, lines: Int): StaticLayout {
+            p.textSize = size * u
+            return StaticLayout.Builder.obtain(value, 0, value.length, p, width)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setMaxLines(lines)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build()
+        }
+        val words = value.split(' ')
+        var size = 34f
+        while (size > 14f) {
+            p.textSize = size * u
+            if (words.all { p.measureText(it) <= width } && build(size, Int.MAX_VALUE).lineCount <= 2) break
+            size -= 1f
+        }
+        return build(size, 2)
+    }
     fun maskQr(c: Context) = prefs(c).getBoolean("qr_mask", false)
     fun setMaskQr(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr_mask", v).apply()
     fun cardColor(c: Context) = prefs(c).getInt("card_color", 0)
@@ -264,6 +324,7 @@ object LockCalendar {
         if (r * 299 + g * 587 + b * 114 < 140_000) {
             gold = (0xFF shl 24) or (((r + 255) / 2) shl 16) or (((g + 255) / 2) shl 8) or ((b + 255) / 2)
         }
+        val brightGold = gold // dùng cho chữ nằm thẳng trên ảnh (không khung)
         // Ngày sinh nhật: tạm ẩn nền, bản đồ và họa tiết đang chọn
         val birthday = birthdayToday(c)
         val scene = !birthday && placeScene(c)
@@ -338,16 +399,40 @@ object LockCalendar {
         )
         var used = blocks.sumOf { (it.height + it.gap).toDouble() }.toFloat()
 
-        // Khung mã QR nằm riêng phía trên thẻ; chưa nhập ngân hàng thì không vẽ
+        // Mã QR hoặc Câu Quote nằm riêng phía trên thẻ; chưa nhập ngân hàng thì không vẽ QR
         val bank = if (showQr(c)) QrCodeRenderer.bankCard(c) else null
         val qrChip = bank?.let { QrCodeRenderer.chip(it, AppPrefs.getAccentColor(c)) }
         val qrHeight = 136 * u
-        val qrSpace = if (qrChip != null) qrHeight + 10 * u else 0f
+        val quoteValue = if (qrChip == null && showQuote(c)) quoteText(c).trim() else ""
+        val quoteFramed = quoteFrame(c)
+        val pinkCard = CARD_RGB[drawColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
+        val quote = if (quoteValue.isEmpty()) null else {
+            val picked = quoteColor(c)
+            val color = when {
+                picked != 0 -> picked
+                quoteFramed && pinkCard -> 0xFF3A1F2B.toInt()
+                else -> 0xFFFFFFFF.toInt()
+            }
+            quoteLayout(c, quoteValue, color, full.toInt(), u).also {
+                // Bóng ngược tông với màu chữ để chữ không chìm vào nền
+                val luma = (((color shr 16) and 0xFF) * 299 + ((color shr 8) and 0xFF) * 587 + (color and 0xFF) * 114) / 1000
+                val dark = luma < 110
+                if (!quoteFramed || (dark && !pinkCard)) {
+                    it.paint.setShadowLayer(4 * u, 0f, u, if (dark) 0xE6FFFFFF.toInt() else 0xE6000000.toInt())
+                }
+            }
+        }
+        val topHeight = when {
+            qrChip != null -> qrHeight
+            quote != null -> quote.height + (if (quoteFramed) 28 else 8) * u
+            else -> 0f
+        }
+        val topSpace = if (topHeight > 0f) topHeight + 10 * u else 0f
 
         // Chừa phía trên cho đồng hồ, phía dưới cho thông báo và mở khóa. Có mã QR thì chừa đồng hồ rộng hơn
-        val minTop = height * (if (qrChip != null) 0.40f else 0.33f)
+        val minTop = height * (if (topSpace > 0f) 0.40f else 0.33f)
         val maxBottom = height * 0.85f
-        val room = maxBottom - minTop - qrSpace - 32 * u
+        val room = maxBottom - minTop - topSpace - 32 * u
         var divided = false
         fun divider() = Block(0f, 20 * u) { y ->
             paint.style = Paint.Style.FILL
@@ -427,8 +512,8 @@ object LockCalendar {
         val headerCount = blocks.size
         val headerUsed = used
         var hidden = fill(room)
-        // Có mã QR mà thiếu chỗ thì xếp lại, chừa một dòng ghi còn bao nhiêu
-        if (qrChip != null && (hidden.first > 0 || hidden.second > 0)) {
+        // Có mã QR / quote mà thiếu chỗ thì xếp lại, chừa một dòng ghi còn bao nhiêu
+        if (topSpace > 0f && (hidden.first > 0 || hidden.second > 0)) {
             while (blocks.size > headerCount) blocks.removeAt(blocks.lastIndex)
             used = headerUsed
             divided = false
@@ -448,7 +533,7 @@ object LockCalendar {
             withMap -> maxOf(used + 32 * u, 190 * u)
             else -> used + 32 * u
         }
-        val group = qrSpace + cardHeight
+        val group = topSpace + cardHeight
         // Tùy chỉnh được đi rộng hơn Giữa / Dưới: từ ngay dưới đồng hồ tới sát nút mở khóa
         val customMin = height * 0.34f
         val customMax = max(customMin, height * 0.90f - group)
@@ -459,7 +544,7 @@ object LockCalendar {
         }
         prefs(c).edit().putFloat("pos_last", groupTop / height)
             .putFloat("pos_min", customMin / height).putFloat("pos_max", customMax / height).apply()
-        val top = groupTop + qrSpace
+        val top = groupTop + topSpace
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
         val radius = 24 * u
         val blurred = !scene && blur(c)
@@ -475,26 +560,36 @@ object LockCalendar {
         paint.color = 0x38FFFFFF
         canvas.drawRoundRect(rect, radius, radius, paint)
 
-        if (bank != null && qrChip != null) {
-            val box = RectF(14 * u, groupTop, width - 14 * u, groupTop + qrHeight)
-            // Khung QR luôn theo màu thẻ và làm nhòe đã chọn, kể cả khi thẻ thông tin dùng nền theo vị trí
-            val pink = CARD_RGB[color] == 0xF8CDDA
-            val qrBlur = blur(c)
-            val qrAlpha = if (pink) 0xB3 else if (color == 0) (if (qrBlur) 0x6B else 0x9E) else (if (qrBlur) 0xAA else 0xD0)
-            // Lúc bật nền theo vị trí, chữ chung đang là chữ sáng: thẻ hồng phấn cần chữ đậm
-            val darken = pink && !lightCard
-            val qrWhite = if (pink) 0xFF3A1F2B.toInt() else white
-            val qrSoft = if (pink) 0xCC3A1F2B.toInt() else soft
-            val qrGold = if (!darken) gold else (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
-                ((((gold shr 8) and 0xFF) * 2 / 5) shl 8) or ((gold and 0xFF) * 2 / 5)
-            if (qrBlur) drawBlur(canvas, image, box, radius)
+        // Khung phía trên (QR / quote) luôn theo màu thẻ và làm nhòe đã chọn, kể cả khi thẻ thông tin dùng nền theo vị trí
+        fun drawTopFrame(box: RectF) {
+            val frameBlur = blur(c)
+            val frameAlpha = if (pinkCard) 0xB3 else if (color == 0) (if (frameBlur) 0x6B else 0x9E) else (if (frameBlur) 0xAA else 0xD0)
+            if (frameBlur) drawBlur(canvas, image, box, radius)
             paint.style = Paint.Style.FILL
-            paint.color = (qrAlpha shl 24) or CARD_RGB[color]
+            paint.color = (frameAlpha shl 24) or CARD_RGB[color]
             canvas.drawRoundRect(box, radius, radius, paint)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = u
             paint.color = 0x38FFFFFF
             canvas.drawRoundRect(box, radius, radius, paint)
+        }
+
+        if (quote != null) {
+            if (quoteFramed) drawTopFrame(RectF(14 * u, groupTop, width - 14 * u, groupTop + topHeight))
+            put(quote, left, groupTop + (topHeight - quote.height) / 2, shaded = false)
+        }
+
+        if (bank != null && qrChip != null) {
+            val box = RectF(14 * u, groupTop, width - 14 * u, groupTop + qrHeight)
+            val framed = qrFrame(c)
+            // Lúc bật nền theo vị trí, chữ chung đang là chữ sáng: thẻ hồng phấn cần chữ đậm
+            val darken = pinkCard && !lightCard
+            val qrWhite = if (!framed) 0xFFFFFFFF.toInt() else if (pinkCard) 0xFF3A1F2B.toInt() else white
+            val qrSoft = if (!framed) 0xE6FFFFFF.toInt() else if (pinkCard) 0xCC3A1F2B.toInt() else soft
+            val qrGold = if (!framed) brightGold else if (!darken) gold else
+                (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
+                    ((((gold shr 8) and 0xFF) * 2 / 5) shl 8) or ((gold and 0xFF) * 2 / 5)
+            if (framed) drawTopFrame(box)
 
             val side = 116 * u
             val chipLeft = box.left + 10 * u
@@ -518,6 +613,8 @@ object LockCalendar {
             val name = layout(bank.bank, 14f, qrWhite, true, w = textWidth, shadow = !scene)
             val account = layout(number, size, qrGold, true, w = textWidth, shadow = !scene)
             val holder = layout(bank.holder, 13f, qrSoft, w = textWidth, shadow = !scene)
+            // Không khung thì chữ nằm thẳng trên ảnh: thêm bóng tối cho dễ đọc
+            if (!framed) listOf(name, account, holder).forEach { it.paint.setShadowLayer(3 * u, 0f, u, 0xE6000000.toInt()) }
             var textTop = box.centerY() - (name.height + account.height + holder.height + 8 * u) / 2
             put(name, textLeft, textTop, shaded = false)
             textTop += name.height + 4 * u
@@ -973,6 +1070,15 @@ internal fun LockCalendarPage(
     var showQr by remember { mutableStateOf(LockCalendar.showQr(app)) }
     var maskQr by remember { mutableStateOf(LockCalendar.maskQr(app)) }
     val hasBank = remember { QrCodeRenderer.bankCard(app) != null }
+    var qrFrame by remember { mutableStateOf(LockCalendar.qrFrame(app)) }
+    var showQuote by remember { mutableStateOf(LockCalendar.showQuote(app)) }
+    var quoteText by remember { mutableStateOf(LockCalendar.quoteText(app)) }
+    val firstQuoteText = remember { quoteText }
+    var quoteFrame by remember { mutableStateOf(LockCalendar.quoteFrame(app)) }
+    var quoteBold by remember { mutableStateOf(LockCalendar.quoteBold(app)) }
+    var quoteItalic by remember { mutableStateOf(LockCalendar.quoteItalic(app)) }
+    var quoteUnderline by remember { mutableStateOf(LockCalendar.quoteUnderline(app)) }
+    var quoteColor by remember { mutableIntStateOf(LockCalendar.quoteColor(app)) }
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var art by remember { mutableStateOf(LockCalendar.art(app)) }
     var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
@@ -1017,13 +1123,25 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves, birthdayDeco) {
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves, birthdayDeco,
+        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
             LockCalendar.render(app, photo, 540, (540 / aspect).toInt(), showCard = enabled)
                 .also { LockCalendar.drawFakeClock(it) }
         }
+    }
+
+    // Gõ xong một lúc mới đặt lại hình khóa, tránh vẽ lại sau từng phím. Đóng trang sớm thì cập nhật ngay
+    LaunchedEffect(quoteText) {
+        if (quoteText != firstQuoteText) {
+            delay(1200)
+            LockCalendar.refreshAsync(app)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (LockCalendar.quoteText(app) != firstQuoteText) LockCalendar.refreshAsync(app) }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -1042,7 +1160,7 @@ internal fun LockCalendarPage(
         backdrop()
         // Phủ tối để pháo hoa, đốm sáng phía sau không làm rối trang
         Box(Modifier.fillMaxSize().background(palette.screenBg.copy(alpha = 0.6f)))
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Màn hình khóa", Modifier.weight(1f), color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Box(
@@ -1090,6 +1208,7 @@ internal fun LockCalendarPage(
                         Text("Hiển thị mã QR", Modifier.weight(1f).alpha(if (hasBank) 1f else 0.4f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = showQr && hasBank, enabled = hasBank, onCheckedChange = {
                             showQr = it
+                            if (it) showQuote = false
                             LockCalendar.setShowQr(app, it)
                             LockCalendar.refreshAsync(app)
                         })
@@ -1098,10 +1217,117 @@ internal fun LockCalendarPage(
                         Text("Nhập ở Cài đặt › Thông tin cá nhân", color = accent, fontSize = 12.sp)
                     } else if (showQr) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Hiện khung", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Switch(checked = qrFrame, onCheckedChange = {
+                                qrFrame = it
+                                LockCalendar.setQrFrame(app, it)
+                                LockCalendar.refreshAsync(app)
+                            })
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Che bớt số tài khoản", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                             Switch(checked = maskQr, onCheckedChange = {
                                 maskQr = it
                                 LockCalendar.setMaskQr(app, it)
+                                LockCalendar.refreshAsync(app)
+                            })
+                        }
+                    }
+                }
+                LockCard(accentColor, palette) {
+                    Text("Câu Quote của bạn", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiển thị câu quote", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = showQuote, onCheckedChange = {
+                            showQuote = it
+                            if (it) showQr = false
+                            LockCalendar.setShowQuote(app, it)
+                            LockCalendar.refreshAsync(app)
+                        })
+                    }
+                    if (showQuote) {
+                        OutlinedTextField(
+                            value = quoteText,
+                            onValueChange = { input ->
+                                var v = input.replace('\n', ' ').take(LockCalendar.QUOTE_MAX)
+                                if (v.isNotEmpty() && v.last().isHighSurrogate()) v = v.dropLast(1) // không cắt đôi emoji
+                                quoteText = v
+                                LockCalendar.setQuoteText(app, v)
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Nhập câu quote của bạn", color = palette.textSecondary) },
+                            supportingText = { Text("${quoteText.length}/${LockCalendar.QUOTE_MAX}", color = palette.textSecondary) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = palette.textPrimary,
+                                unfocusedTextColor = palette.textPrimary,
+                                focusedBorderColor = accent,
+                                cursorColor = accent
+                            )
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            @Composable
+                            fun RowScope.StyleButton(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+                                GlassPillButton(
+                                    onClick = onClick,
+                                    accentColor = accentColor,
+                                    palette = palette,
+                                    style = if (active) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) { Icon(icon, contentDescription = label) }
+                            }
+                            StyleButton(Icons.Default.FormatBold, "In đậm", quoteBold) {
+                                quoteBold = !quoteBold
+                                LockCalendar.setQuoteBold(app, quoteBold)
+                                LockCalendar.refreshAsync(app)
+                            }
+                            StyleButton(Icons.Default.FormatItalic, "In nghiêng", quoteItalic) {
+                                quoteItalic = !quoteItalic
+                                LockCalendar.setQuoteItalic(app, quoteItalic)
+                                LockCalendar.refreshAsync(app)
+                            }
+                            StyleButton(Icons.Default.FormatUnderlined, "Gạch chân", quoteUnderline) {
+                                quoteUnderline = !quoteUnderline
+                                LockCalendar.setQuoteUnderline(app, quoteUnderline)
+                                LockCalendar.refreshAsync(app)
+                            }
+                        }
+                        Text("Màu chữ", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        // Cùng dãy màu với Nhật kí; 0 = mặc định
+                        val colors = remember {
+                            listOf(0, 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF616161.toInt()) + ACCENT_OPTIONS.map { it.colorInt }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            colors.forEach { value ->
+                                Box(
+                                    Modifier.size(32.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(if (value == 0) Color.Transparent else Color(value))
+                                        .border(
+                                            if (quoteColor == value) 3.dp else 1.dp,
+                                            if (quoteColor == value) accent else palette.textSecondary,
+                                            androidx.compose.foundation.shape.CircleShape
+                                        )
+                                        .clickable {
+                                            quoteColor = value
+                                            LockCalendar.setQuoteColor(app, value)
+                                            LockCalendar.refreshAsync(app)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (value == 0) Icon(Icons.Default.Block, contentDescription = "Mặc định", tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Hiện khung", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Switch(checked = quoteFrame, onCheckedChange = {
+                                quoteFrame = it
+                                LockCalendar.setQuoteFrame(app, it)
                                 LockCalendar.refreshAsync(app)
                             })
                         }
