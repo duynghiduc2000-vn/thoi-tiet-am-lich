@@ -141,6 +141,11 @@ object LockCalendar {
         edit.apply()
     }
 
+    fun weatherPlace(c: Context) = prefs(c).getBoolean("weather_place", true)
+    fun setWeatherPlace(c: Context, v: Boolean) = prefs(c).edit().putBoolean("weather_place", v).apply()
+    fun weatherFrame(c: Context) = prefs(c).getBoolean("weather_frame", true)
+    fun setWeatherFrame(c: Context, v: Boolean) = prefs(c).edit().putBoolean("weather_frame", v).apply()
+
     const val QUOTE_MAX = 50
     fun showQuote(c: Context) = prefs(c).getBoolean("quote", false)
     fun setShowQuote(c: Context, v: Boolean) {
@@ -157,7 +162,7 @@ object LockCalendar {
         val edit = prefs(c).edit()
         listOf(
             "mode", "bottom", "custom_pos", "pos", "pos_last", "pos_min", "pos_max", "blur", "dim", "card_color",
-            "map", "art", "scene_kind", "place_scene", "birthday_deco", "qr", "qr_mask", "qr_frame", "weather",
+            "map", "art", "scene_kind", "place_scene", "birthday_deco", "qr", "qr_mask", "qr_frame", "weather", "weather_place", "weather_frame",
             "quote", "quote_daily", "quote_frame", "quote_bold", "quote_italic", "quote_underline", "quote_color"
         ).forEach { edit.remove(it) }
         // Đặt lại: Họa tiết = Không (bản đồ mặc định bật khi cài mới nên phải ghi tắt), hiệu ứng đều tắt
@@ -736,10 +741,17 @@ object LockCalendar {
 
         if (showWeather(c)) {
             val box = RectF(14 * u, groupTop, width - 14 * u, groupTop + qrHeight)
-            drawTopFrame(box)
-            val main = if (pinkCard) 0xFF3A1F2B.toInt() else 0xFFFFFFFF.toInt()
-            val sub = if (pinkCard) 0xCC3A1F2B.toInt() else 0xE6FFFFFF.toInt()
-            val title = if (pinkCard) 0xFF3A1F2B.toInt() else brightGold
+            val framed = weatherFrame(c)
+            if (framed) drawTopFrame(box)
+            val pink = framed && pinkCard
+            // Không khung thì chữ nằm thẳng trên ảnh: thêm bóng tối cho dễ đọc
+            fun draw(t: StaticLayout, x: Float, y: Float) {
+                if (!framed) t.paint.setShadowLayer(3 * u, 0f, u, 0xE6000000.toInt())
+                put(t, x, y, shaded = false)
+            }
+            val main = if (pink) 0xFF3A1F2B.toInt() else 0xFFFFFFFF.toInt()
+            val sub = if (pink) 0xCC3A1F2B.toInt() else 0xE6FFFFFF.toInt()
+            val title = if (pink) 0xFF3A1F2B.toInt() else brightGold
             val start = box.left + 16 * u
             val end = box.right - 16 * u
             val inner = end - start
@@ -754,14 +766,14 @@ object LockCalendar {
                 placeSize -= 0.5f
                 measure.textSize = placeSize * u
             }
-            put(layout(place, placeSize, title, true, w = inner, shadow = false), start, box.top + 12 * u, shaded = false)
+            if (weatherPlace(c)) draw(layout(place, placeSize, title, true, w = inner, shadow = false), start, box.top + 12 * u)
 
             val icon = layout(weatherIcon(c, weather.weatherCode), 36f, main, w = 60 * u, shadow = false)
             val temp = layout(weather.currentTemp.removeSuffix("C"), 44f, main, w = 110 * u, shadow = false)
-            val middle = box.top + 68 * u
-            put(icon, start, middle - icon.height / 2f, shaded = false)
+            val middle = box.top + (if (weatherPlace(c)) 68 else 58) * u // ẩn vị trí thì canh lại cho cân
+            draw(icon, start, middle - icon.height / 2f)
             val tempLeft = start + icon.getLineWidth(0) + 10 * u
-            put(temp, tempLeft, middle - temp.height / 2f, shaded = false)
+            draw(temp, tempLeft, middle - temp.height / 2f)
 
             // Khối chữ sát lề phải, hai dòng cùng bắt đầu tại một vị trí
             val columnMax = end - (tempLeft + temp.getLineWidth(0) + 10 * u)
@@ -769,9 +781,9 @@ object LockCalendar {
             val range = layout("Cao ${weather.maxTemp} · Thấp ${weather.minTemp}", 13f, sub, w = columnMax, shadow = false)
             val columnLeft = end - max(desc.getLineWidth(0), range.getLineWidth(0))
             var textTop = middle - (desc.height + range.height + 2 * u) / 2
-            put(desc, columnLeft, textTop, shaded = false)
+            draw(desc, columnLeft, textTop)
             textTop += desc.height + 2 * u
-            put(range, columnLeft, textTop, shaded = false)
+            draw(range, columnLeft, textTop)
 
             val rain = AppPrefs.getTodayRainChance(c)
             val updated = if (weather.lastUpdated <= 0L) "--:--" else
@@ -786,7 +798,7 @@ object LockCalendar {
             val gap = (inner - items.sumOf { it.getLineWidth(0).toDouble() }.toFloat()) / (items.size - 1)
             var x = start
             items.forEach {
-                put(it, x, box.bottom - 12 * u - it.height, shaded = false)
+                draw(it, x, box.bottom - 12 * u - it.height)
                 x += it.getLineWidth(0) + gap
             }
         }
@@ -1333,6 +1345,8 @@ internal fun LockCalendarPage(
     var quoteColor by remember { mutableIntStateOf(LockCalendar.quoteColor(app)) }
     var quoteDaily by remember { mutableStateOf(LockCalendar.quoteDaily(app)) }
     var showWeather by remember { mutableStateOf(LockCalendar.showWeather(app)) }
+    var weatherPlace by remember { mutableStateOf(LockCalendar.weatherPlace(app)) }
+    var weatherFrame by remember { mutableStateOf(LockCalendar.weatherFrame(app)) }
     var confirmReset by remember { mutableStateOf(false) }
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var art by remember { mutableStateOf(LockCalendar.art(app)) }
@@ -1399,13 +1413,15 @@ internal fun LockCalendarPage(
         quoteUnderline = LockCalendar.quoteUnderline(app)
         quoteColor = LockCalendar.quoteColor(app)
         showWeather = LockCalendar.showWeather(app)
+        weatherPlace = LockCalendar.weatherPlace(app)
+        weatherFrame = LockCalendar.weatherFrame(app)
         LockCalendar.refreshAsync(app)
     }
 
     BackHandler { onClose() }
 
     LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves, birthdayDeco,
-        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily, showWeather) {
+        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily, showWeather, weatherPlace, weatherFrame) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -1503,6 +1519,24 @@ internal fun LockCalendarPage(
                                 LockCalendar.refreshAsync(app)
                             }
                         })
+                    }
+                    if (showWeather) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Hiện vị trí", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Switch(checked = weatherPlace, onCheckedChange = {
+                                weatherPlace = it
+                                LockCalendar.setWeatherPlace(app, it)
+                                LockCalendar.refreshAsync(app)
+                            })
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Hiện khung", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Switch(checked = weatherFrame, onCheckedChange = {
+                                weatherFrame = it
+                                LockCalendar.setWeatherFrame(app, it)
+                                LockCalendar.refreshAsync(app)
+                            })
+                        }
                     }
                 }
                 LockCard(accentColor, palette) {
