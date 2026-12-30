@@ -701,23 +701,21 @@ object LockCalendar {
         }
     }
 
-    /** Cành đào / mai theo vùng, nở và rụng đúng quy tắc widget Tết; giữ màu gốc, vẽ mờ ở góc phải trên. */
+    /** Cành đào / mai của widget "Tết 2" theo vùng, nở và rụng đúng quy tắc của widget đó; giữ màu gốc, vẽ mờ bên phải thẻ. */
     private fun drawFlower(c: Context, canvas: Canvas, card: RectF, u: Float) {
         try {
             val mai = AppPrefs.backupPrefs(c).contains("w_lat") &&
                 tetTreeKindForLatitude(AppPrefs.getWeather(c).latitude) == TetTreeKind.MAI
-            val image = TetBranchArt.render(trueCalendar(AppTz.local()), mai)
-            val scale = minOf(card.width() * 0.7f / image.width, minOf(card.height() - 8 * u, 200 * u) / image.height)
-            val w = image.width * scale
-            val h = image.height * scale
-            val right = card.right - 2 * u
-            val top = card.top + 4 * u
-            canvas.save()
-            // Cành gốc mọc từ trái: lật ngang để mọc vào từ mép phải thẻ
-            canvas.scale(-1f, 1f, right - w / 2, top)
-            canvas.drawBitmap(image, null, RectF(right - w, top, right, top + h),
+            val image = Tet2Art.render(TetCountdown.branchOf(trueCalendar(AppTz.local())), mai)
+            // Ảnh gốc chừa phần trái cho chữ của widget: chỉ lấy phần có cành
+            val src = android.graphics.Rect(480, 30, image.width, image.height)
+            val scale = minOf(card.width() * 0.62f / src.width(), minOf(card.height() - 8 * u, 200 * u) / src.height())
+            val w = src.width() * scale
+            val h = src.height() * scale
+            val right = card.right - 4 * u
+            val top = card.centerY() - h / 2
+            canvas.drawBitmap(image, src, RectF(right - w, top, right, top + h),
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { alpha = 110 })
-            canvas.restore()
         } catch (_: Exception) {
         }
     }
