@@ -127,17 +127,25 @@ object LockCalendar {
     // Mã QR và Câu Quote dùng chung một chỗ: bật cái này thì tắt cái kia
     fun setShowQr(c: Context, v: Boolean) {
         val edit = prefs(c).edit().putBoolean("qr", v)
-        if (v) edit.putBoolean("quote", false)
+        if (v) edit.putBoolean("quote", false).putBoolean("weather", false)
         edit.apply()
     }
     fun qrFrame(c: Context) = prefs(c).getBoolean("qr_frame", true)
     fun setQrFrame(c: Context, v: Boolean) = prefs(c).edit().putBoolean("qr_frame", v).apply()
 
+    // Thẻ Thời tiết và vị trí dùng chung chỗ với mã QR và Câu Quote
+    fun showWeather(c: Context) = prefs(c).getBoolean("weather", false)
+    fun setShowWeather(c: Context, v: Boolean) {
+        val edit = prefs(c).edit().putBoolean("weather", v)
+        if (v) edit.putBoolean("qr", false).putBoolean("quote", false)
+        edit.apply()
+    }
+
     const val QUOTE_MAX = 50
     fun showQuote(c: Context) = prefs(c).getBoolean("quote", false)
     fun setShowQuote(c: Context, v: Boolean) {
         val edit = prefs(c).edit().putBoolean("quote", v)
-        if (v) edit.putBoolean("qr", false)
+        if (v) edit.putBoolean("qr", false).putBoolean("weather", false)
         edit.apply()
     }
     fun quoteText(c: Context) = prefs(c).getString("quote_text", "") ?: ""
@@ -149,7 +157,7 @@ object LockCalendar {
         val edit = prefs(c).edit()
         listOf(
             "mode", "bottom", "custom_pos", "pos", "pos_last", "pos_min", "pos_max", "blur", "dim", "card_color",
-            "map", "art", "scene_kind", "place_scene", "birthday_deco", "qr", "qr_mask", "qr_frame",
+            "map", "art", "scene_kind", "place_scene", "birthday_deco", "qr", "qr_mask", "qr_frame", "weather",
             "quote", "quote_daily", "quote_frame", "quote_bold", "quote_italic", "quote_underline", "quote_color"
         ).forEach { edit.remove(it) }
         // Đặt lại: Họa tiết = Không (bản đồ mặc định bật khi cài mới nên phải ghi tắt), hiệu ứng đều tắt
@@ -326,6 +334,69 @@ object LockCalendar {
         emptyList()
     }
 
+    private fun weatherIcon(c: Context, code: Int): String {
+        val hour = Calendar.getInstance(AppTz.weather(c)).get(Calendar.HOUR_OF_DAY)
+        val night = hour < 6 || hour >= 18
+        return when (code) {
+            0 -> if (night) "🌙" else "☀️"
+            1, 2 -> if (night) "☁️" else "⛅"
+            3 -> "☁️"
+            45, 48 -> "🌫️"
+            51, 53, 55, 56, 57 -> "🌦️"
+            61, 63, 65, 66, 67, 80, 81, 82 -> "🌧️"
+            71, 73, 75, 77, 85, 86 -> "❄️"
+            95, 96, 99 -> "⛈️"
+            else -> "🌤️"
+        }
+    }
+
+    /** UV của giờ hiện tại, lấy từ dự báo theo giờ đã lưu. */
+    private fun currentUv(c: Context): String = try {
+        val now = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:00", java.util.Locale.US)
+            .apply { timeZone = AppTz.weather(c) }.format(java.util.Date())
+        val hours = org.json.JSONArray(AppPrefs.getHourlyForecastJson(c))
+        (0 until hours.length()).map { hours.getJSONObject(it) }
+            .firstOrNull { it.optString("t") == now }
+            ?.optDouble("uv", Double.NaN)?.takeUnless { it.isNaN() }
+            ?.roundToInt()?.toString() ?: "--"
+    } catch (_: Exception) {
+        "--"
+    }
+
+    private val CITIES = listOf("Hà Nội", "Hải Phòng", "Đà Nẵng", "Huế", "Cần Thơ", "Đồng Nai", "Hồ Chí Minh")
+    private val PROVINCES = listOf(
+        "An Giang", "Bắc Ninh", "Cà Mau", "Cao Bằng", "Đắk Lắk", "Điện Biên", "Đồng Tháp", "Gia Lai", "Hà Tĩnh",
+        "Hưng Yên", "Khánh Hòa", "Lai Châu", "Lâm Đồng", "Lạng Sơn", "Lào Cai", "Nghệ An", "Ninh Bình", "Phú Thọ",
+        "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sơn La", "Tây Ninh", "Thái Nguyên", "Thanh Hóa", "Tuyên Quang", "Vĩnh Long"
+    )
+    private val WARD_PREFIX = Regex("^(xã|phường|đặc khu|p\\.)\\s*", RegexOption.IGNORE_CASE)
+
+    /** "Xã X, Tỉnh Y" hoặc "Phường X, TP. Z". Nơi không nhận ra được thì giữ nguyên tên. */
+    private fun placeLabel(name: String, detail: String): String {
+        fun split(v: String) = v.split(",").map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals("Việt Nam", true) && !it.equals("Vietnam", true) }
+
+        fun province(raw: String): String? {
+            val bare = raw.replace(Regex("^(tỉnh|thành phố|tp\\.|tp )\\s*", RegexOption.IGNORE_CASE), "")
+                .replace("oà", "òa").replace("oá", "óa")
+            if (bare.equals("HCM", true)) return "TP. Hồ Chí Minh"
+            CITIES.firstOrNull { it.equals(bare, true) }?.let { return "TP. $it" }
+            return PROVINCES.firstOrNull { it.equals(bare, true) }?.let { "Tỉnh $it" }
+        }
+
+        val parts = split(name)
+        if (parts.isEmpty()) return name
+        val all = parts + split(detail)
+        // Tên ngắn đôi khi thiếu tỉnh (còn tên huyện cũ): tìm tỉnh/thành trong địa chỉ chi tiết
+        val city = province(parts.last()) ?: split(detail).asReversed().firstNotNullOfOrNull { province(it) }
+        if (parts.size == 1) return city ?: name
+        if (city == null) return name
+        val key = parts.first().replace(WARD_PREFIX, "")
+        val ward = all.firstOrNull { WARD_PREFIX.containsMatchIn(it) && it.replace(WARD_PREFIX, "").equals(key, true) }
+            ?: parts.first()
+        return ward.replace(Regex("^p\\.\\s*", RegexOption.IGNORE_CASE), "Phường ") + ", " + city
+    }
+
     /** Vẽ ảnh khóa. [photo] null thì dùng nền chuyển màu. */
     fun render(c: Context, photo: Bitmap?, width: Int, height: Int, showCard: Boolean = true): Bitmap {
         val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -443,7 +514,7 @@ object LockCalendar {
         val bank = if (showQr(c)) QrCodeRenderer.bankCard(c) else null
         val qrChip = bank?.let { QrCodeRenderer.chip(it, AppPrefs.getAccentColor(c)) }
         val qrHeight = 136 * u
-        val quoteValue = if (qrChip != null || !showQuote(c)) "" else if (quoteDaily(c)) DailyAphorism.todayUpTo(QUOTE_MAX) else quoteText(c).trim()
+        val quoteValue = if (qrChip != null || showWeather(c) || !showQuote(c)) "" else if (quoteDaily(c)) DailyAphorism.todayUpTo(QUOTE_MAX) else quoteText(c).trim()
         val quoteFramed = quoteFrame(c)
         val pinkCard = CARD_RGB[drawColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
         val quote = if (quoteValue.isEmpty()) null else {
@@ -463,7 +534,7 @@ object LockCalendar {
             }
         }
         val topHeight = when {
-            qrChip != null -> qrHeight
+            qrChip != null || showWeather(c) -> qrHeight
             quote != null -> quote.height + (if (quoteFramed) 28 else 8) * u
             else -> 0f
         }
@@ -661,6 +732,63 @@ object LockCalendar {
             put(account, textLeft, textTop, shaded = false)
             textTop += account.height + 4 * u
             put(holder, textLeft, textTop, shaded = false)
+        }
+
+        if (showWeather(c)) {
+            val box = RectF(14 * u, groupTop, width - 14 * u, groupTop + qrHeight)
+            drawTopFrame(box)
+            val main = if (pinkCard) 0xFF3A1F2B.toInt() else 0xFFFFFFFF.toInt()
+            val sub = if (pinkCard) 0xCC3A1F2B.toInt() else 0xE6FFFFFF.toInt()
+            val title = if (pinkCard) 0xFF3A1F2B.toInt() else brightGold
+            val start = box.left + 16 * u
+            val end = box.right - 16 * u
+            val inner = end - start
+
+            val weather = AppPrefs.getWeather(c)
+            val place = "📍 " + placeLabel(weather.locationName, AppPrefs.getLocationDetail(c, weather.locationName))
+            // Tên địa điểm dài thì thu nhỏ chữ cho vừa một dòng
+            val measure = Paint().apply { typeface = Typeface.DEFAULT_BOLD }
+            var placeSize = 14f
+            measure.textSize = placeSize * u
+            while (placeSize > 11f && measure.measureText(place) > inner) {
+                placeSize -= 0.5f
+                measure.textSize = placeSize * u
+            }
+            put(layout(place, placeSize, title, true, w = inner, shadow = false), start, box.top + 12 * u, shaded = false)
+
+            val icon = layout(weatherIcon(c, weather.weatherCode), 36f, main, w = 60 * u, shadow = false)
+            val temp = layout(weather.currentTemp.removeSuffix("C"), 44f, main, w = 110 * u, shadow = false)
+            val middle = box.top + 68 * u
+            put(icon, start, middle - icon.height / 2f, shaded = false)
+            val tempLeft = start + icon.getLineWidth(0) + 10 * u
+            put(temp, tempLeft, middle - temp.height / 2f, shaded = false)
+
+            // Khối chữ sát lề phải, hai dòng cùng bắt đầu tại một vị trí
+            val columnMax = end - (tempLeft + temp.getLineWidth(0) + 10 * u)
+            val desc = layout(weather.description, 16f, main, true, w = columnMax, shadow = false)
+            val range = layout("Cao ${weather.maxTemp} · Thấp ${weather.minTemp}", 13f, sub, w = columnMax, shadow = false)
+            val columnLeft = end - max(desc.getLineWidth(0), range.getLineWidth(0))
+            var textTop = middle - (desc.height + range.height + 2 * u) / 2
+            put(desc, columnLeft, textTop, shaded = false)
+            textTop += desc.height + 2 * u
+            put(range, columnLeft, textTop, shaded = false)
+
+            val rain = AppPrefs.getTodayRainChance(c)
+            val updated = if (weather.lastUpdated <= 0L) "--:--" else
+                java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+                    .apply { timeZone = AppTz.local() }.format(java.util.Date(weather.lastUpdated))
+            val items = listOf(
+                "💧 " + if (rain < 0) "--%" else "$rain%",
+                "☀️ UV " + currentUv(c),
+                "🌬️ " + weather.windSpeed,
+                "Cập nhật $updated"
+            ).map { layout(it, 12f, sub, w = inner, shadow = false) }
+            val gap = (inner - items.sumOf { it.getLineWidth(0).toDouble() }.toFloat()) / (items.size - 1)
+            var x = start
+            items.forEach {
+                put(it, x, box.bottom - 12 * u - it.height, shaded = false)
+                x += it.getLineWidth(0) + gap
+            }
         }
 
         // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
@@ -1087,16 +1215,36 @@ object LockCalendar {
     )
 
     private fun sceneIntent(c: Context): PendingIntent = PendingIntent.getBroadcast(
-        c, 7303, Intent(c, LockCalendarReceiver::class.java).setAction(ACTION_DAILY),
+        c, 7303, Intent(c, LockCalendarReceiver::class.java).setAction(ACTION_HALF_HOUR),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    /** Nền theo vị trí: vẽ lại mỗi 30 phút. RTC thường nên không đánh thức máy đang ngủ. */
+    /** Đến mốc 30 phút: có thẻ thời tiết thì tải dữ liệu rồi mới vẽ, không thì chỉ vẽ lại nền. */
+    fun onHalfHour(c: Context, onDone: () -> Unit) {
+        if (!isEnabled(c) || !showWeather(c)) return refreshAsync(c, onDone)
+        scheduleScene(c) // hẹn mốc kế tiếp ngay, phòng khi việc tải bị hệ thống dừng
+        androidx.work.WorkManager.getInstance(c.applicationContext).enqueueUniqueWork(
+            "lock_weather_refresh",
+            androidx.work.ExistingWorkPolicy.KEEP,
+            androidx.work.OneTimeWorkRequestBuilder<LockWeatherWorker>().build()
+        )
+        onDone()
+    }
+
+    /** Vẽ lại ngay trên luồng hiện tại (dùng cho việc chạy nền). */
+    fun redraw(c: Context) {
+        if (!isEnabled(c)) return
+        apply(c)
+        schedule(c)
+    }
+
+    /** Hẹn vẽ lại: có nền theo vị trí thì 30 phút, chỉ có thẻ thời tiết thì theo chu kỳ widget người dùng chọn. RTC thường nên không đánh thức máy đang ngủ. */
     private fun scheduleScene(c: Context) {
         val alarms = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (!placeScene(c)) return alarms.cancel(sceneIntent(c))
-        val half = 30 * 60_000L
-        val next = (System.currentTimeMillis() / half + 1) * half + 5_000L
+        if (!placeScene(c) && !showWeather(c)) return alarms.cancel(sceneIntent(c))
+        val minutes = if (placeScene(c)) WidgetRefresh.MIN_30 else WidgetRefresh.getMinutes(c)
+        val step = minutes * 60_000L
+        val next = (System.currentTimeMillis() / step + 1) * step + 5_000L
         alarms.setAndAllowWhileIdle(AlarmManager.RTC, next, sceneIntent(c))
     }
 
@@ -1115,7 +1263,27 @@ object LockCalendar {
 class LockCalendarReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
-        LockCalendar.refreshAsync(context) { pending.finish() }
+        if (intent.action == ACTION_HALF_HOUR) LockCalendar.onHalfHour(context) { pending.finish() }
+        else LockCalendar.refreshAsync(context) { pending.finish() }
+    }
+}
+
+private const val ACTION_HALF_HOUR = "com.mrwind.vn.LOCK_HALF_HOUR"
+
+class LockWeatherWorker(context: Context, params: androidx.work.WorkerParameters) :
+    androidx.work.CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val app = applicationContext
+        if (LockCalendar.isEnabled(app) && LockCalendar.showWeather(app)) {
+            try {
+                // Đi cùng hiệu ứng nền (30 phút) thì chỉ vẽ màn hình khóa; theo chu kỳ widget thì vẽ widget chung
+                WeatherService.syncWeather(app, refreshLocation = false, updateWidgets = !LockCalendar.placeScene(app))
+            } catch (_: Exception) {
+                // Mất mạng: vẽ lại bằng dữ liệu cũ, giờ cập nhật trên thẻ cho biết độ mới
+            }
+        }
+        LockCalendar.redraw(app)
+        Result.success()
     }
 }
 
@@ -1164,6 +1332,7 @@ internal fun LockCalendarPage(
     var quoteUnderline by remember { mutableStateOf(LockCalendar.quoteUnderline(app)) }
     var quoteColor by remember { mutableIntStateOf(LockCalendar.quoteColor(app)) }
     var quoteDaily by remember { mutableStateOf(LockCalendar.quoteDaily(app)) }
+    var showWeather by remember { mutableStateOf(LockCalendar.showWeather(app)) }
     var confirmReset by remember { mutableStateOf(false) }
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var art by remember { mutableStateOf(LockCalendar.art(app)) }
@@ -1229,13 +1398,14 @@ internal fun LockCalendarPage(
         quoteItalic = LockCalendar.quoteItalic(app)
         quoteUnderline = LockCalendar.quoteUnderline(app)
         quoteColor = LockCalendar.quoteColor(app)
+        showWeather = LockCalendar.showWeather(app)
         LockCalendar.refreshAsync(app)
     }
 
     BackHandler { onClose() }
 
     LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves, birthdayDeco,
-        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily) {
+        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily, showWeather) {
         delay(150)
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -1318,12 +1488,30 @@ internal fun LockCalendarPage(
                 // Chưa bật thì ẩn hết các thẻ tùy chỉnh
                 if (enabled) {
                 LockCard(accentColor, palette) {
+                    Text("Thời tiết và vị trí", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiển thị thẻ thời tiết", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = showWeather, onCheckedChange = {
+                            showWeather = it
+                            if (it) { showQr = false; showQuote = false }
+                            LockCalendar.setShowWeather(app, it)
+                            LockCalendar.refreshAsync(app)
+                            // Vừa bật: tải dữ liệu mới rồi vẽ lại cả bản xem trước
+                            if (it) scope.launch {
+                                WeatherService.syncWeather(app)
+                                version++
+                                LockCalendar.refreshAsync(app)
+                            }
+                        })
+                    }
+                }
+                LockCard(accentColor, palette) {
                     Text("Mã QR ngân hàng", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Hiển thị mã QR", Modifier.weight(1f).alpha(if (hasBank) 1f else 0.4f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = showQr && hasBank, enabled = hasBank, onCheckedChange = {
                             showQr = it
-                            if (it) showQuote = false
+                            if (it) { showQuote = false; showWeather = false }
                             LockCalendar.setShowQr(app, it)
                             LockCalendar.refreshAsync(app)
                         })
@@ -1355,7 +1543,7 @@ internal fun LockCalendarPage(
                         Text("Hiển thị câu quote", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = showQuote, onCheckedChange = {
                             showQuote = it
-                            if (it) showQr = false
+                            if (it) { showQr = false; showWeather = false }
                             LockCalendar.setShowQuote(app, it)
                             LockCalendar.refreshAsync(app)
                         })

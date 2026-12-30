@@ -16,7 +16,7 @@ internal object ExtraBackup {
     private const val MAX_MOOD = 3000
 
     private val LOCK_BOOLS = listOf("bottom", "blur", "custom_pos", "birthday_deco", "qr", "qr_mask", "map", "place_scene",
-        "qr_frame", "quote", "quote_frame", "quote_bold", "quote_italic", "quote_underline", "quote_daily")
+        "qr_frame", "quote", "quote_frame", "quote_bold", "quote_italic", "quote_underline", "quote_daily", "weather")
     private val LOCK_INTS = mapOf("mode" to 10, "scene_kind" to 5, "card_color" to 7, "art" to 7)
     private val LOCK_FLOATS = listOf("dim", "pos", "pos_min", "pos_max", "pos_last")
 

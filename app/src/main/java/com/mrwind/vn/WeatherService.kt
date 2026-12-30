@@ -142,7 +142,8 @@ object WeatherService {
 
     suspend fun syncWeather(
         context: Context,
-        refreshLocation: Boolean = false
+        refreshLocation: Boolean = false,
+        updateWidgets: Boolean = true // false: chỉ lưu dữ liệu mới, widget tự vẽ theo chu kỳ của nó
     ): WeatherCache = withContext(Dispatchers.IO) {
         val currentCache = AppPrefs.getWeather(context)
         var lat = currentCache.latitude
@@ -198,8 +199,9 @@ object WeatherService {
         )
 
         // Nhiệt độ cả nước cho bản đồ nhiệt (kiểu Việt Nam 3): cập nhật mỗi lần đồng bộ, lỗi mạng thì giữ dữ liệu lần trước
+        // Chỉ widget bản đồ cần dữ liệu này: không vẽ widget thì bỏ qua cho đỡ tốn pin và mạng
         val nationalUpdated = try {
-            NationalTemps.sync(context, AppPrefs.getWeatherModel(context))
+            updateWidgets && NationalTemps.sync(context, AppPrefs.getWeatherModel(context))
         } catch (_: Throwable) {
             false
         }
@@ -212,7 +214,7 @@ object WeatherService {
                 AppTz.saveWeatherTz(context, payload.tzId)
                 AppPrefs.saveHourlyForecastJson(context, payload.hourlyJson)
             }
-            WidgetHub.updateAllWidgets(context)
+            if (updateWidgets) WidgetHub.updateAllWidgets(context)
             payload.cache
         } else {
             if (nationalUpdated) WidgetHub.updateAllWidgets(context)
