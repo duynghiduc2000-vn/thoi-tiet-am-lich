@@ -44,7 +44,7 @@ object DonateTransfer {
     const val ACCOUNT = "3231121997"
     const val HOLDER = "NGUYEN PHUOC DUY"
     private const val BIN = "970422" // MB Bank
-    private const val NOTE = "Ung ho app"
+    const val CODE_PRICE = 11_997L
 
     /** Tên trong [BankQr.BANKS] -> mã app trên Android (vietqr.io/deeplink/bank-apps). */
     private val APP_IDS = mapOf(
@@ -71,19 +71,19 @@ object DonateTransfer {
     fun link(appId: String, amount: Long): Uri {
         var link = "https://dl.vietqr.io/pay?app=$appId"
         if (appId in AUTOFILL) {
-            link += "&am=$amount&tn=${NOTE.replace(' ', '+')}&ba=$ACCOUNT@mb&url=https://www.vietqr.io/deeplink"
+            link += "&am=$amount&ba=$ACCOUNT@mb&url=https://www.vietqr.io/deeplink"
         }
         return Uri.parse(link)
     }
 
     private fun tlv(id: String, value: String) = id + value.length.toString().padStart(2, '0') + value
 
-    /** Chuỗi VietQR có sẵn số tiền và nội dung. */
+    /** Chuỗi VietQR có sẵn số tiền (không kèm nội dung). */
     fun payload(amount: Long): String {
         val consumer = tlv("00", BIN) + tlv("01", ACCOUNT)
         val merchant = tlv("00", "A000000727") + tlv("01", consumer) + tlv("02", "QRIBFTTA")
         val body = tlv("00", "01") + tlv("01", "12") + tlv("38", merchant) + tlv("53", "704") +
-            tlv("54", amount.toString()) + tlv("58", "VN") + tlv("62", tlv("08", NOTE)) + "6304"
+            tlv("54", amount.toString()) + tlv("58", "VN") + "6304"
         return body + BankQr.crc16(body).toString(16).uppercase().padStart(4, '0')
     }
 
@@ -91,13 +91,19 @@ object DonateTransfer {
 }
 
 @Composable
-internal fun DonatePopupContent(palette: AdaptivePalette, accentColor: Color, onClose: () -> Unit) {
+internal fun DonatePopupContent(
+    palette: AdaptivePalette,
+    accentColor: Color,
+    buyCode: Boolean,
+    onClose: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var digits by remember { mutableStateOf("50000") }
+    var codes by remember { mutableStateOf(1) }
     var bank by remember { mutableStateOf("MB Bank") }
     var showPicker by remember { mutableStateOf(false) }
-    val amount = digits.toLongOrNull() ?: 0L
+    val amount = if (buyCode) codes * DonateTransfer.CODE_PRICE else digits.toLongOrNull() ?: 0L
     val autofill = DonateTransfer.autofill(bank)
     val appId = DonateTransfer.appId(bank)
 
@@ -153,28 +159,33 @@ internal fun DonatePopupContent(palette: AdaptivePalette, accentColor: Color, on
             .padding(20.dp)
     ) {
         Text(
-            "Donate", style = MaterialTheme.typography.headlineSmall,
+            if (buyCode) "Mua code" else "Donate", style = MaterialTheme.typography.headlineSmall,
             color = palette.popupTextPrimary, fontWeight = FontWeight.Bold
         )
-        GlassInputField(
-            value = digits,
-            onValueChange = { v -> digits = v.filter { it.isDigit() }.take(9) },
-            accentColor = accentColor,
-            palette = palette,
-            inPopup = true,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            label = { Text("Số tiền (đ)") },
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (!buyCode) {
+            GlassInputField(
+                value = digits,
+                onValueChange = { v -> digits = v.filter { it.isDigit() }.take(9) },
+                accentColor = accentColor,
+                palette = palette,
+                inPopup = true,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                label = { Text("Số tiền (đ)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Text(DonateTransfer.money(amount), color = accentColor, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("20k" to "20000", "50k" to "50000", "100k" to "100000").forEach { (label, value) ->
+            val choices = if (buyCode) listOf("1 code", "2 code", "3 code") else listOf("20k", "50k", "100k")
+            choices.forEachIndexed { index, label ->
+                val value = listOf("20000", "50000", "100000")[index]
+                val selected = if (buyCode) codes == index + 1 else digits == value
                 GlassPillButton(
-                    onClick = { digits = value },
+                    onClick = { if (buyCode) codes = index + 1 else digits = value },
                     accentColor = accentColor,
                     palette = palette,
-                    style = if (digits == value) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                    style = if (selected) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     modifier = Modifier.weight(1f).height(40.dp)
                 ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
@@ -193,7 +204,7 @@ internal fun DonatePopupContent(palette: AdaptivePalette, accentColor: Color, on
         if (!autofill) {
             Text(
                 "$bank chưa hỗ trợ điền sẵn. STK sẽ được sao chép, bạn chọn ngân hàng nhận là MB Bank, " +
-                    "dán STK và nhập số tiền. Hoặc lưu mã QR rồi quét từ thư viện ảnh trong app ngân hàng." +
+                    "dán STK và nhập ${DonateTransfer.money(amount)}. Hoặc lưu mã QR rồi quét từ thư viện ảnh trong app ngân hàng." +
                     if (appId == null) " Bạn tự mở app giúp mình nhé." else "",
                 color = Color(0xFFFFB74D), fontSize = 12.5.sp, textAlign = TextAlign.Center
             )
