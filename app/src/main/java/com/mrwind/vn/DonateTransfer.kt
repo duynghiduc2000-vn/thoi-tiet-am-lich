@@ -1,6 +1,7 @@
 package com.mrwind.vn
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,14 +9,20 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,16 +33,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -103,6 +115,7 @@ internal fun DonatePopupContent(
     var codes by remember { mutableStateOf(1) }
     var bank by remember { mutableStateOf("MB Bank") }
     var showPicker by remember { mutableStateOf(false) }
+    var redirecting by remember { mutableStateOf(false) }
     val amount = if (buyCode) codes * DonateTransfer.CODE_PRICE else digits.toLongOrNull() ?: 0L
     val autofill = DonateTransfer.autofill(bank)
     val appId = DonateTransfer.appId(bank)
@@ -140,13 +153,59 @@ internal fun DonatePopupContent(
             clipboard?.setPrimaryClip(ClipData.newPlainText("STK MB Bank", DonateTransfer.ACCOUNT))
             toast("Đã sao chép STK ${DonateTransfer.ACCOUNT}")
         }
-        val id = appId ?: return
+        if (appId != null) redirecting = true
+    }
+
+    fun openInBrowser(uri: Uri) {
         try {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, DonateTransfer.link(id, amount)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Exception) {
             toast("Không mở được app ngân hàng")
+        }
+    }
+
+    // Dự phòng: WebView không mở được app sau 6 giây thì chuyển sang trình duyệt
+    LaunchedEffect(redirecting) {
+        if (!redirecting) return@LaunchedEffect
+        delay(6000)
+        openInBrowser(DonateTransfer.link(appId ?: return@LaunchedEffect, amount))
+        redirecting = false
+    }
+
+    if (redirecting) {
+        LiquidGlassDialog(palette = palette, onDismissRequest = { redirecting = false }) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(22.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.app_icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+                    )
+                    Text("▶", color = accentColor, fontSize = 16.sp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+                    ) {
+                        Text(
+                            (appId ?: "").substringBefore('-').uppercase().take(4),
+                            color = Color(0xFF141CD6), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp
+                        )
+                    }
+                }
+                Text(
+                    "Bạn đang được chuyển đến $bank\nđể thực hiện thanh toán",
+                    color = palette.popupTextPrimary, fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp, textAlign = TextAlign.Center
+                )
+                // WebView ẩn: tải link VietQR ngầm để trang đó gọi app ngân hàng
+                appId?.let { id ->
+                    BankLinkWebView(DonateTransfer.link(id, amount)) { redirecting = false }
+                }
+            }
         }
     }
 
@@ -290,4 +349,47 @@ internal fun DonatePopupContent(
             }
         }
     }
+}
+
+/** WebView 1dp trong suốt. [onOpened] được gọi khi đã bật được app bên ngoài. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun BankLinkWebView(link: Uri, onOpened: () -> Unit) {
+    AndroidView(
+        modifier = Modifier.size(1.dp).alpha(0f),
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                // Bỏ dấu hiệu "wv" để trang xử lý giống như trên Chrome
+                settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        val url = request.url
+                        if (url.scheme == "http" || url.scheme == "https") return false
+                        try {
+                            val intent = if (url.scheme == "intent") {
+                                Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME).apply {
+                                    addCategory(Intent.CATEGORY_BROWSABLE)
+                                    component = null
+                                    selector = null
+                                }
+                            } else {
+                                Intent(Intent.ACTION_VIEW, url)
+                            }
+                            view.context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            onOpened()
+                        } catch (_: Exception) {
+                            // Không có app nhận link: để hết giờ rồi mở bằng trình duyệt
+                        }
+                        return true
+                    }
+                }
+                loadUrl(link.toString())
+            }
+        },
+        onRelease = { it.destroy() }
+    )
 }
