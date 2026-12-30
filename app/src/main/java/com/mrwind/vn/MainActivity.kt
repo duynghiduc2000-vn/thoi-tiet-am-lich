@@ -11960,6 +11960,7 @@ fun ThoiTietAmLichApp() {
     var expandedSection by remember { mutableStateOf<ExpandableSection?>(null) }
     var showLockScreen by remember { mutableStateOf(false) }
     var showBasicLockedPopup by remember { mutableStateOf(false) }
+    var showBasicWelcome by remember { mutableStateOf(AppLock.shouldWelcome(context)) }
     // Rời app là vẽ lại màn hình khóa để việc / sự kiện vừa sửa được cập nhật
     DisposableEffect(Unit) {
         val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
@@ -12533,6 +12534,8 @@ fun ThoiTietAmLichApp() {
         showDonateQrPopup,
         showDonatePopup,
         showPlanPopup,
+        showBasicWelcome,
+        showBasicLockedPopup,
         showGuidePopup,
         showGuidePrompt,
         showDownloadPopup,
@@ -12582,6 +12585,8 @@ fun ThoiTietAmLichApp() {
             showLuckyDisclaimerPopup ||
             showContactPopup ||
             showPlanPopup ||
+            showBasicWelcome ||
+            showBasicLockedPopup ||
             showGuidePopup ||
             showGuidePrompt ||
             showDonateQrPopup ||
@@ -19122,6 +19127,73 @@ fun ThoiTietAmLichApp() {
                                     ?.let { navigateToFeature(it) }
                             }
                         )
+                    }
+                }
+
+                // Pop-up chào gói cơ bản ban đầu (chỉ hiện lần đầu)
+                val closeBasicWelcome = {
+                    AppLock.markWelcomed(context)
+                    showBasicWelcome = false
+                }
+                AnimatedPopupOverlay(
+                    visible = showBasicWelcome,
+                    onDismiss = closeBasicWelcome
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                "Bạn đang sử dụng gói cơ bản ban đầu!",
+                                fontSize = 17.sp,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                "Hạn sử dụng app là 24 giờ. Widget và thông tin trên màn hình khóa đang bị khóa.",
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                "Tôi đã có mã mở khóa",
+                                color = palette.accentText(accentCompose),
+                                fontWeight = FontWeight.Bold,
+                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                                modifier = Modifier
+                                    .clickable {
+                                        closeBasicWelcome()
+                                        showPlanPopup = true
+                                    }
+                                    .padding(vertical = 8.dp)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassPopupButton(
+                                    text = "OK",
+                                    palette = palette,
+                                    accent = accentCompose,
+                                    filled = false,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = closeBasicWelcome
+                                )
+                                GlassPopupButton(
+                                    text = "Mua code",
+                                    palette = palette,
+                                    accent = accentCompose,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        closeBasicWelcome()
+                                        donateBuyCode = true
+                                        showDonatePopup = true
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 

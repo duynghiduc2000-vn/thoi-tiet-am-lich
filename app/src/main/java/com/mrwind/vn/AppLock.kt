@@ -75,7 +75,7 @@ object AppLock {
 
     // Gói cơ bản ban đầu: 24 giờ không cần mã, không có widget và thông tin màn hình khóa
     private const val BASIC_KEY = "basic_start"
-    private const val BASIC_DURATION = 5L * 60 * 1000 // BẢN THỬ 5 PHÚT, không phát hành
+    private const val BASIC_DURATION = 24L * 60 * 60 * 1000
     // 30/12/2026 00:00 giờ Việt Nam: máy cài trước mốc này tính 24 giờ từ lần đầu mở bản mới
     private const val BASIC_SINCE = 1_798_563_600_000L
 
@@ -135,6 +135,15 @@ object AppLock {
         val now = now(context)
         return now - basicStart(context, now) < BASIC_DURATION
     }
+
+    private const val WELCOME_KEY = "basic_welcome_shown"
+
+    /** Pop-up chào gói cơ bản, chỉ hiện đến khi người dùng đóng lần đầu. */
+    fun shouldWelcome(context: Context) = isBasic(context) &&
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(WELCOME_KEY, false)
+
+    fun markWelcomed(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(WELCOME_KEY, true).apply()
 
     /** Được vào app. Widget và màn hình khóa vẫn chỉ dựa vào [isUnlocked]. */
     fun canEnter(context: Context) = isUnlocked(context) || isBasic(context)
