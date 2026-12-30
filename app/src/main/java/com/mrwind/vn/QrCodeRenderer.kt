@@ -98,6 +98,21 @@ object QrCodeRenderer : StyleRenderer {
         return bmp
     }
 
+    class BankCard(val bank: String, val account: String, val holder: String, val bin: String)
+
+    /** Thông tin ngân hàng trong Thông tin cá nhân; null nếu chưa nhập đủ. */
+    fun bankCard(context: Context): BankCard? {
+        val info = try { PersonalInfoStore.load(context) } catch (_: Throwable) { null }
+        val bin = info?.bankBin.orEmpty()
+        val account = info?.bankAccount.orEmpty()
+        val holder = info?.bankHolder.orEmpty()
+        val bank = BankQr.find(bin)?.name ?: return null
+        return if (account.isEmpty() || holder.isEmpty()) null else BankCard(bank, account, holder, bin)
+    }
+
+    /** Ô mã QR (nền trắng, màu mã theo [accent]) cho màn hình khóa. */
+    fun chip(card: BankCard, accent: Int): Bitmap? = matrixFor(card.bin, card.account)?.let { chipBitmap(it, qrInk(accent)) }
+
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val style = WidgetStyle.QR_CODE
         val accent = AppPrefs.getWidgetAccentColor(context)

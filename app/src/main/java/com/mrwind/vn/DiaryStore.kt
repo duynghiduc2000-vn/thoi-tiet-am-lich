@@ -581,52 +581,74 @@ object DiaryStore {
         }
     }
 
-    suspend fun readBackup(context: Context, uri: Uri): List<DiaryParsedEntry> =
+    /**
+     * Khôi phục kiểu "từng bài một": đọc 1 bài (kèm ảnh, ghi âm), ghi xuống máy rồi mới đọc bài kế,
+     * nên bộ nhớ không tăng theo số bài. Lượt đầu chỉ kiểm tra file và đếm bài, chưa ghi gì.
+     * [onProgress] (đã xong, tổng) được gọi trên luồng nền. Trả về số bài đã khôi phục.
+     */
+    suspend fun importBackup(context: Context, uri: Uri, onProgress: (Int, Int) -> Unit): Int =
         withContext(Dispatchers.IO) {
-            val input = context.contentResolver.openInputStream(uri)
-                ?: throw IOException("Không mở được file đã chọn")
-            input.use { ins ->
-                val reader = JsonReader(InputStreamReader(ins, Charsets.UTF_8))
-                try {
-                    parseBackup(reader)
-                } catch (e: IOException) {
-                    throw e
-                } catch (e: Exception) {
-                    throw IOException("File không đúng định dạng sao lưu nhật kí")
-                } finally {
-                    try {
-                        reader.close()
-                    } catch (_: Exception) {
+            var total = 0
+            var type: String? = null
+            readEntries(context, uri, onType = { type = it }) { r ->
+                r.skipValue()
+                total++
+            }
+            if (type != "diary") throw IOException("Đây không phải file sao lưu nhật kí")
+            total = minOf(total, MAX_BACKUP_ENTRIES)
+
+            val existing = existingEntries(context)
+            var done = 0
+            var count = 0
+            try {
+                readEntries(context, uri, onType = {}) { r ->
+                    if (done >= MAX_BACKUP_ENTRIES) {
+                        r.skipValue()
+                    } else {
+                        val p = parseEntry(r)
+                        if (p != null && restoreOne(context, p, existing)) count++
+                        done++
+                        onProgress(done, total)
                     }
                 }
+            } catch (e: Exception) {
+                throw IOException("Khôi phục bị dừng sau $count bài. Hãy kiểm tra bộ nhớ trống rồi thử lại.")
             }
+            count
         }
 
-    private fun parseBackup(r: JsonReader): List<DiaryParsedEntry> {
-        var type: String? = null
-        val list = ArrayList<DiaryParsedEntry>()
-        r.beginObject()
-        while (r.hasNext()) {
-            when (r.nextName()) {
-                "type" -> type = r.nextString()
-                "entries" -> {
-                    r.beginArray()
-                    while (r.hasNext()) {
-                        if (list.size >= MAX_BACKUP_ENTRIES) {
-                            r.skipValue()
-                        } else {
-                            val p = parseEntry(r)
-                            if (p != null) list.add(p)
+    /** Duyệt file sao lưu; [onEntry] phải đọc hoặc bỏ qua đúng 1 phần tử của "entries". */
+    private fun readEntries(
+        context: Context,
+        uri: Uri,
+        onType: (String) -> Unit,
+        onEntry: (JsonReader) -> Unit
+    ) {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IOException("Không mở được file đã chọn")
+        try {
+            JsonReader(InputStreamReader(input, Charsets.UTF_8)).use { r ->
+                r.beginObject()
+                while (r.hasNext()) {
+                    when (r.nextName()) {
+                        "type" -> onType(r.nextString())
+                        "entries" -> {
+                            r.beginArray()
+                            while (r.hasNext()) onEntry(r)
+                            r.endArray()
                         }
+                        else -> r.skipValue()
                     }
-                    r.endArray()
                 }
-                else -> r.skipValue()
+                r.endObject()
             }
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException("File không đúng định dạng sao lưu nhật kí")
+        } finally {
+            input.close()
         }
-        r.endObject()
-        if (type != "diary") throw IOException("Đây không phải file sao lưu nhật kí")
-        return list
     }
 
     private fun parseEntry(r: JsonReader): DiaryParsedEntry? {
@@ -761,69 +783,67 @@ object DiaryStore {
         return DiaryBgSpec(k, seed, t, st)
     }
 
-    /**
-     * Khôi phục: thêm các bài chưa có trong máy; bài trùng mã thì bản nào mới hơn (theo lần sửa cuối) sẽ được giữ.
-     * Trả về số bài được thêm/cập nhật.
-     */
-    suspend fun restore(context: Context, parsed: List<DiaryParsedEntry>): Int =
-        withContext(Dispatchers.IO) {
-            val existing = HashMap<String, Long>()
-            dir(context).listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
-                try {
-                    val e = decode(JSONObject(f.readText(Charsets.UTF_8)))
-                    if (e != null) existing[e.id] = e.updatedAt
-                } catch (_: Exception) {
-                }
+    /** id -> thời điểm sửa của các bài đang có trong máy. */
+    private fun existingEntries(context: Context): HashMap<String, Long> {
+        val existing = HashMap<String, Long>()
+        dir(context).listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
+            try {
+                val e = decode(JSONObject(f.readText(Charsets.UTF_8)))
+                if (e != null) existing[e.id] = e.updatedAt
+            } catch (_: Exception) {
             }
-            var count = 0
-            for (p in parsed) {
-                val e = p.entry
-                val cur = existing[e.id]
-                if (cur != null && e.updatedAt <= cur) continue
-                var entry = e
-                if (e.bg.kind == 2) {
-                    val bytes = p.photoBytes
-                    val ok = bytes != null && try {
-                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                        opts.outWidth > 0 && opts.outHeight > 0
-                    } catch (_: Exception) {
-                        false
-                    }
-                    if (ok && bytes != null) {
-                        writeAtomic(photoFile(context, e.id), bytes)
-                    } else {
-                        // Mất ảnh nền: dùng nền ngẫu nhiên thay thế
-                        entry = e.copy(bg = DiaryBgSpec(0, e.bg.seed, 0, 0))
-                    }
-                } else {
-                    photoFile(context, e.id).delete()
-                }
-                // Ảnh chèn trong bài
-                val inBytes = p.inlineBytes
-                if (entry.text.indexOf(DIARY_IMG_CHAR) >= 0 && inBytes != null) {
-                    val okIn = try {
-                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(inBytes, 0, inBytes.size, opts)
-                        opts.outWidth > 0 && opts.outHeight > 0
-                    } catch (_: Exception) {
-                        false
-                    }
-                    if (okIn) writeAtomic(inlineFile(context, e.id), inBytes)
-                } else if (entry.text.indexOf(DIARY_IMG_CHAR) < 0) {
-                    inlineFile(context, e.id).delete()
-                }
-                // Ghi âm đính kèm: có dữ liệu thì ghi lại, không có thì xóa file cũ (tránh lẫn với bài trùng id)
-                val auBytes = p.audioBytes
-                if (auBytes != null && auBytes.isNotEmpty()) writeAtomic(audioFile(context, e.id), auBytes)
-                else audioFile(context, e.id).delete()
-                // Khối thời tiết của bài
-                val wxText = p.weather
-                if (!wxText.isNullOrBlank()) writeAtomic(weatherFile(context, e.id), wxText.trim().toByteArray(Charsets.UTF_8))
-                else weatherFile(context, e.id).delete()
-                writeAtomic(entryFile(context, e.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
-                count++
-            }
-            count
         }
+        return existing
+    }
+
+    /** Ghi 1 bài từ file sao lưu; bỏ qua (false) nếu bản trong máy mới bằng hoặc mới hơn. */
+    private fun restoreOne(context: Context, p: DiaryParsedEntry, existing: HashMap<String, Long>): Boolean {
+        val e = p.entry
+        val cur = existing[e.id]
+        if (cur != null && e.updatedAt <= cur) return false
+        var entry = e
+        if (e.bg.kind == 2) {
+            val bytes = p.photoBytes
+            val ok = bytes != null && try {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                opts.outWidth > 0 && opts.outHeight > 0
+            } catch (_: Exception) {
+                false
+            }
+            if (ok && bytes != null) {
+                writeAtomic(photoFile(context, e.id), bytes)
+            } else {
+                // Mất ảnh nền: dùng nền ngẫu nhiên thay thế
+                entry = e.copy(bg = DiaryBgSpec(0, e.bg.seed, 0, 0))
+            }
+        } else {
+            photoFile(context, e.id).delete()
+        }
+        // Ảnh chèn trong bài
+        val inBytes = p.inlineBytes
+        if (entry.text.indexOf(DIARY_IMG_CHAR) >= 0 && inBytes != null) {
+            val okIn = try {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(inBytes, 0, inBytes.size, opts)
+                opts.outWidth > 0 && opts.outHeight > 0
+            } catch (_: Exception) {
+                false
+            }
+            if (okIn) writeAtomic(inlineFile(context, e.id), inBytes)
+        } else if (entry.text.indexOf(DIARY_IMG_CHAR) < 0) {
+            inlineFile(context, e.id).delete()
+        }
+        // Ghi âm đính kèm: có dữ liệu thì ghi lại, không có thì xóa file cũ (tránh lẫn với bài trùng id)
+        val auBytes = p.audioBytes
+        if (auBytes != null && auBytes.isNotEmpty()) writeAtomic(audioFile(context, e.id), auBytes)
+        else audioFile(context, e.id).delete()
+        // Khối thời tiết của bài
+        val wxText = p.weather
+        if (!wxText.isNullOrBlank()) writeAtomic(weatherFile(context, e.id), wxText.trim().toByteArray(Charsets.UTF_8))
+        else weatherFile(context, e.id).delete()
+        writeAtomic(entryFile(context, e.id), encode(entry).toString().toByteArray(Charsets.UTF_8))
+        existing[e.id] = e.updatedAt
+        return true
+    }
 }

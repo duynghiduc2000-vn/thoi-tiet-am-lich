@@ -70,7 +70,8 @@ private fun backgroundFile(context: Context) = File(context.filesDir, FILE_NAME)
 /** Ghi ra file tạm rồi mới đổi tên, để ghi lỗi giữa chừng không làm hỏng ảnh cũ. */
 private fun saveBackground(context: Context, bitmap: Bitmap): Boolean = try {
     val tmp = File(context.filesDir, "$FILE_NAME.tmp")
-    val written = tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+    // PNG không mất chi tiết. Giữ tên file cũ vì decodeFile tự nhận định dạng
+    val written = tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     written && tmp.renameTo(backgroundFile(context))
 } catch (_: Exception) {
     false
@@ -160,7 +161,10 @@ internal fun rememberAppBackgroundState(): AppBackgroundState {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
-                val photo = ShareCardHelper.loadPhotoAsync(context, uri)
+                // Android 9+: giữ đủ điểm ảnh để phủ màn hình. Máy cũ hơn dùng cách cũ vì cần tự xoay ảnh theo EXIF
+                val photo = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    withContext(Dispatchers.IO) { LockCalendar.decode(context, uri) }
+                } else ShareCardHelper.loadPhotoAsync(context, uri)
                 if (photo == null) {
                     Toast.makeText(context, "Không mở được ảnh này, hãy chọn ảnh khác", Toast.LENGTH_SHORT).show()
                 } else {
@@ -470,7 +474,7 @@ private fun CropCard(
                 ) { Text("Đặt lại", color = palette.popupTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1) }
                 GlassPillButton(
                     onClick = {
-                        val cropped = crop.toBitmap()
+                        val cropped = crop.toBitmap(maxOf(root.width, 1080))
                         if (cropped != null) {
                             saving = true
                             scope.launch {

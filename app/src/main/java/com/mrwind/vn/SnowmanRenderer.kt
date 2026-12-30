@@ -241,7 +241,7 @@ internal object SnowmanArt {
     }
 
     /** Bông tuyết 6 cánh, mỗi cánh có 2 nhánh nhỏ. */
-    private fun flake(cv: Canvas, cx: Float, cy: Float, r: Float, p: Paint) {
+    internal fun flake(cv: Canvas, cx: Float, cy: Float, r: Float, p: Paint) {
         for (i in 0 until 6) {
             val a = Math.toRadians(i * 60.0 - 90.0)
             cv.drawLine(cx, cy, cx + (r * cos(a)).toFloat(), cy + (r * sin(a)).toFloat(), p)

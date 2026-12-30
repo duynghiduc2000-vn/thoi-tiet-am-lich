@@ -43,11 +43,11 @@ internal object CayNeuArt {
     }
 
     @Synchronized
-    fun render(s: Scene): Bitmap {
+    fun render(s: Scene, rounded: Boolean = true): Bitmap {
         val bmp = Bitmap.createBitmap(680, 520, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(2f, 2f)
-        cv.clipPath(Path().apply { addRoundRect(0f, 0f, 340f, 260f, 26f, 26f, Path.Direction.CW) })
+        if (rounded) cv.clipPath(Path().apply { addRoundRect(0f, 0f, 340f, 260f, 26f, 26f, Path.Direction.CW) })
         if (!s.glass) sky(cv, s)
         if (s.fireworks) fireworks(cv, s.seed)
         if (!s.glass) land(cv, s)
@@ -67,6 +67,7 @@ internal object CayNeuArt {
             2 -> if (dull) 0xFF46314A to 0xFF8A5258 else 0xFF52265C to 0xFFD9603A
             else -> if (dull) 0xFF1B2236 to 0xFF333C52 else 0xFF10203F to 0xFF21396A
         }
+        fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
         fill.shader = LinearGradient(0f, 0f, 0f, 260f, top.toInt(), bottom.toInt(), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, 340f, 260f, fill)
         fill.shader = null

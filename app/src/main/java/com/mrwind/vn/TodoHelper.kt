@@ -314,7 +314,7 @@ object TodoHelper {
             .putString(KEY_TASKS, tasksToJson(tasks))
         if (commitNow) editor.commit() else editor.apply()
         TodoWidgetData.refreshWidgets(context) // widget đang ở chế độ Việc cần làm: thêm / sửa / xong / bỏ qua / tới giờ đều vẽ lại
-        LockCalendar.refreshAsync(context) // hình khóa cũng vẽ lại (bỏ qua nếu đang tắt)
+        LockCalendar.refreshForTodo(context) // chỉ vẽ khi thẻ đang chọn có Việc cần làm
     }
 
     fun scheduleAllTodayAlarms(context: Context, tasks: List<TodoTaskItem>) {

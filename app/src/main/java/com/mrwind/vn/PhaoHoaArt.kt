@@ -54,12 +54,34 @@ internal object PhaoHoaArt {
 
     private val SKY_BOTTOM = intArrayOf(0xFFFFD2B0.toInt(), 0xFFD8F1FF.toInt(), 0xFFD9703F.toInt(), 0xFF33205E.toInt())
 
+    // Phần trời nối thêm phía trên khung 360 x 180 (widget = 0)
+    private var up = 0
+
     @Synchronized
-    fun render(context: Context, s: Scene): Bitmap {
-        val bmp = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
+    fun render(context: Context, s: Scene): Bitmap = draw(context, s, 0, 2f, true)
+
+    /**
+     * Tranh cho thẻ màn hình khóa: cảnh giữ nguyên ở đáy thẻ, chỉ nối thêm trời lên trên.
+     * Không bo góc (thẻ tự cắt).
+     */
+    @Synchronized
+    fun renderCard(context: Context, s: Scene, width: Float, height: Float): Bitmap {
+        val scale = width / 360f
+        val extra = kotlin.math.ceil(height / scale - 180f).toInt().coerceAtLeast(0)
+        return draw(context, s, extra, scale, false)
+    }
+
+    private fun draw(context: Context, s: Scene, above: Int, scale: Float, rounded: Boolean): Bitmap {
+        up = above
+        val bmp = Bitmap.createBitmap(
+            kotlin.math.ceil(360 * scale).toInt(),
+            kotlin.math.ceil((180 + up) * scale).toInt(),
+            Bitmap.Config.ARGB_8888
+        )
         cv = Canvas(bmp)
-        cv.scale(2f, 2f)
-        cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 24f, 24f, Path.Direction.CW) })
+        cv.scale(scale, scale)
+        cv.translate(0f, up.toFloat())
+        if (rounded) cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 24f, 24f, Path.Direction.CW) })
         val p = s.period.coerceIn(0, 3)
 
         sky(s)
@@ -238,15 +260,18 @@ internal object PhaoHoaArt {
     private fun sky(s: Scene) {
         val top = intArrayOf(0xFF9DB6EA.toInt(), 0xFF5BB4F0.toInt(), 0xFF432463.toInt(), 0xFF090720.toInt())[s.period.coerceIn(0, 3)]
         val bottom = SKY_BOTTOM[s.period.coerceIn(0, 3)]
+        fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
         fill.shader = LinearGradient(0f, 0f, 0f, 180f, top, bottom, Shader.TileMode.CLAMP)
-        cv.drawRect(0f, 0f, 360f, 180f, fill)
+        cv.drawRect(0f, -up.toFloat(), 360f, 180f, fill)
         fill.shader = null
-        if (s.wx.overcast >= 0.4f) box(0f, 0f, 360f, 180f, alpha(0xFF8A93A6.toInt(), if (s.period >= 2) 70 else 90))
+        if (s.wx.overcast >= 0.4f) box(0f, -up.toFloat(), 360f, 180f + up, alpha(0xFF8A93A6.toInt(), if (s.period >= 2) 70 else 90))
 
         if (s.wx.overcast < 0.4f) {
             if (s.period == 3) {
                 val r = Random(11)
                 repeat(36) { dot(4f + r.nextFloat() * 352f, 4f + r.nextFloat() * 118f, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
+                // Phần trời nối thêm cũng có sao
+                repeat(up / 3) { dot(4f + r.nextFloat() * 352f, -r.nextFloat() * up, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
                 // Đêm thường có trăng; đêm pháo hoa nhường trời cho pháo
                 if (!s.fireworks) {
                     glow(178f, 30f, 30f, 30f, 0xFFFFF3C9.toInt(), 0.45f)
@@ -302,6 +327,7 @@ internal object PhaoHoaArt {
     }
 
     private fun burst(x: Float, y: Float, radius: Float, color: Int, rays: Int, a: Int) {
+        fill.color = -0x1 // độ đục của màu trước đó làm mờ cả dải chuyển màu
         fill.shader = RadialGradient(x, y, radius * 1.3f, alpha(color, a * 2 / 5), alpha(color, 0), Shader.TileMode.CLAMP)
         cv.drawCircle(x, y, radius * 1.3f, fill)
         fill.shader = null
@@ -352,8 +378,9 @@ internal object PhaoHoaArt {
             else -> 0
         }
         val r = Random(5)
-        repeat(drops) {
-            val x = r.nextFloat() * 370f; val y = r.nextFloat() * 170f
+        val tall = 180f + up
+        repeat((drops * tall / 180f).toInt()) {
+            val x = r.nextFloat() * 370f; val y = r.nextFloat() * (tall - 10f) - up
             stroke(x, y, x - 3.5f, y + 10f, 0.9f, 0x88E6F0FF.toInt())
         }
         if (w == SkyWeather.SNOW) repeat(45) { dot(r.nextFloat() * 360f, r.nextFloat() * 170f, 1.4f, 0xCCFFFFFF.toInt()) }

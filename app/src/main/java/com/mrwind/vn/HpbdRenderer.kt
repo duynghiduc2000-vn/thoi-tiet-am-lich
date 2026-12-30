@@ -127,7 +127,7 @@ object HpbdRenderer : StyleRenderer {
      * Bánh kem 2 tầng trên đĩa, nến là số tuổi ([age], vd "27" = 2 cây nến số 2 và 7) màu chủ đề, mỗi số có bấc + lửa.
      * [age] null (chưa có năm sinh) thì cắm 1 cây nến sọc thường.
      */
-    private fun cakeBitmap(age: Int?, accent: Int): android.graphics.Bitmap {
+    internal fun cakeBitmap(age: Int?, accent: Int): android.graphics.Bitmap {
         val w = 420
         val h = 320
         val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)

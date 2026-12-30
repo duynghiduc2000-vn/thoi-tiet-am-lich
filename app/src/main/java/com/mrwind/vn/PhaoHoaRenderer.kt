@@ -12,31 +12,11 @@ object PhaoHoaRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_phao_hoa
 
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
-        val now = Calendar.getInstance() // theo giờ máy, khớp TextClock
-        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        val period = SkyTime.of(context, minute).period
-        val weather = AppPrefs.getWeather(context)
+        val scene = sceneNow(context)
+        val period = scene.period
         val today = trueCalendar(AppTz.local())
 
-        // Chưa từng có vị trí thì không đoán tỉnh từ tọa độ mặc định
-        val province = if (AppPrefs.backupPrefs(context).contains("w_lat"))
-            PhaoHoaProvinces.find(weather.latitude, weather.longitude, weather.locationName)
-        else null
-
-        views.setImageViewBitmap(
-            R.id.w_ph_scene,
-            PhaoHoaArt.render(
-                context,
-                PhaoHoaArt.Scene(
-                    provinceId = province?.id,
-                    period = period,
-                    wx = SkyWeather.of(weather.weatherCode),
-                    seed = today.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30,
-                    fireworks = fireworksNight(today, minute),
-                    hour = minute / 60
-                )
-            )
-        )
+        views.setImageViewBitmap(R.id.w_ph_scene, PhaoHoaArt.render(context, scene))
 
         // Chỉ ghi tên phường / xã như các widget Tết khác; tỉnh chỉ dùng để chọn cảnh
         views.setTextViewText(R.id.w_ph_weather, "${d.location.substringBefore(",")} · ${d.temp} · ${d.desc}")
@@ -55,6 +35,28 @@ object PhaoHoaRenderer : StyleRenderer {
         views.setTextColor(R.id.w_ph_weather, 0xFFFFFFFF.toInt())
         // Đếm ngược nằm trên chip kính tối nên luôn là chữ vàng
         views.setTextColor(R.id.w_ph_countdown, 0xFFFFD04A.toInt())
+    }
+
+    /** Cảnh ngay lúc này theo giờ, thời tiết và tỉnh; widget và thẻ màn hình khóa dùng chung. */
+    internal fun sceneNow(context: Context, halfHourSeed: Boolean = true): PhaoHoaArt.Scene {
+        val now = Calendar.getInstance() // theo giờ máy, khớp TextClock
+        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        val weather = AppPrefs.getWeather(context)
+        val today = trueCalendar(AppTz.local())
+
+        // Chưa từng có vị trí thì không đoán tỉnh từ tọa độ mặc định
+        val province = if (AppPrefs.backupPrefs(context).contains("w_lat"))
+            PhaoHoaProvinces.find(weather.latitude, weather.longitude, weather.locationName)
+        else null
+
+        return PhaoHoaArt.Scene(
+            provinceId = province?.id,
+            period = SkyTime.of(context, minute).period,
+            wx = SkyWeather.of(weather.weatherCode),
+            seed = today.get(Calendar.DAY_OF_YEAR) * 48 + if (halfHourSeed) minute / 30 else 0,
+            fireworks = fireworksNight(today, minute),
+            hour = minute / 60
+        )
     }
 
     // Đêm Giao thừa đến hết đêm mùng 10; sau nửa đêm vẫn tính là đêm của ngày hôm trước

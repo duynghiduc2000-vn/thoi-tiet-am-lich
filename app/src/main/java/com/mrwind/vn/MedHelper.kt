@@ -339,6 +339,7 @@ object MedHelper {
 
     private fun saveAll(context: Context, list: List<MedItem>) {
         prefs(context).edit().putString(KEY_MEDS, toJsonArray(list).toString()).apply()
+        LockCalendar.refreshForHealth(context) // chỉ vẽ khi thẻ đang chọn có Thuốc / Thói quen
     }
 
     fun doseLogsToJson(list: List<DoseLog>): JSONArray {
@@ -378,6 +379,7 @@ object MedHelper {
         val cutoff = BillHelper.addDays(today(), -KEEP_DAYS)
         val kept = list.filter { it.date >= cutoff }
         prefs(context).edit().putString(KEY_LOGS, doseLogsToJson(kept).toString()).apply()
+        LockCalendar.refreshForHealth(context) // chỉ vẽ khi thẻ đang chọn có Thuốc / Thói quen
     }
 
     @Synchronized
@@ -990,7 +992,12 @@ class MedReceiver : BroadcastReceiver() {
                 MedHelper.handleIntent(app, intent)
             } catch (_: Exception) {
             } finally {
-                pending.finish()
+                // Vẽ hình khóa xong mới kết thúc receiver (không đổi gì thì không ghi lại hình nền)
+                if (LockCalendar.mode(app) == LockCalendar.MODE_BRIEF) {
+                    LockCalendar.refreshAsync(app) { pending.finish() }
+                } else {
+                    pending.finish()
+                }
             }
         }.start()
     }

@@ -34,11 +34,11 @@ internal object TrangTetArt {
     }
 
     @Synchronized
-    fun render(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky): Bitmap {
+    fun render(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky, rounded: Boolean = true): Bitmap {
         val bmp = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(2f, 2f)
-        cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 22f, 22f, Path.Direction.CW) })
+        if (rounded) cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 22f, 22f, Path.Direction.CW) })
 
         val wx = SkyWeather.of(weatherCode)
         val rainy = wx == SkyWeather.DRIZZLE || wx == SkyWeather.RAIN || wx == SkyWeather.STORM
