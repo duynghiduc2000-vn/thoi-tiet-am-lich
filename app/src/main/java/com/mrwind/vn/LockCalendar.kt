@@ -758,12 +758,12 @@ object LockCalendar {
 
             val weather = AppPrefs.getWeather(c)
             val place = "📍 " + placeLabel(weather.locationName, AppPrefs.getLocationDetail(c, weather.locationName))
-            // Tên địa điểm dài thì thu nhỏ chữ cho vừa một dòng
-            val measure = Paint().apply { typeface = Typeface.DEFAULT_BOLD }
+            // Tên địa điểm dài thì thu nhỏ chữ cho đủ một dòng, không cắt "..." và không xuống hàng
+            val measure = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD }
             var placeSize = 14f
             measure.textSize = placeSize * u
-            while (placeSize > 11f && measure.measureText(place) > inner) {
-                placeSize -= 0.5f
+            while (placeSize > 4f && Layout.getDesiredWidth(place, measure) > inner - 2 * u) {
+                placeSize -= 0.25f
                 measure.textSize = placeSize * u
             }
             if (weatherPlace(c)) draw(layout(place, placeSize, title, true, w = inner, shadow = false), start, box.top + 12 * u)
