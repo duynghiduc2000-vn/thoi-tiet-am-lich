@@ -131,6 +131,10 @@ object DailyAphorism {
         return pick(QUOTES, cal)
     }
 
+    /** Câu của hôm nay cho Màn hình khóa: chỉ lấy câu tối đa [maxLen] ký tự. */
+    fun todayUpTo(maxLen: Int): String =
+        pick(QUOTES.filter { it.length <= maxLen }.ifEmpty { QUOTES }, Calendar.getInstance(VN_TZ))
+
     /** Câu châm ngôn NGẮN của hôm nay (giờ VN), lấy từ [QUOTES] nhưng chỉ những câu <= [SHORT_MAX_LEN] ký tự. */
     fun todayShort(): String = pick(SHORT_QUOTES, Calendar.getInstance(VN_TZ))
 

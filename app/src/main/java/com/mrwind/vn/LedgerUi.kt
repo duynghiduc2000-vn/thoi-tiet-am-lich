@@ -14,6 +14,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.State
+import android.os.SystemClock
+import android.view.ViewConfiguration
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.onFocusChanged
@@ -1187,6 +1189,9 @@ private fun LedgerBudgetEditorDialog(
     val haptic = LocalHapticFeedback.current
     var editChips by remember { mutableStateOf(false) }
     var showAddCat by remember { mutableStateOf(false) }
+    // Chip "Khác": mốc lần chạm trước (để nhận chạm 2 lần) và lựa chọn trước đó (để trả lại)
+    var otherTapAt by remember { mutableLongStateOf(0L) }
+    var catsBeforeOther by remember { mutableStateOf(emptySet<String>()) }
     val base = request.draft ?: request.existing
     val newId = remember { UUID.randomUUID().toString() }
     val id = base?.id ?: newId
@@ -1258,6 +1263,7 @@ private fun LedgerBudgetEditorDialog(
                 fontSize = 12.sp,
                 color = palette.popupTextSecondary
             )
+            Text("Chạm 2 lần vào Khác để thêm mục mới.", fontSize = 12.sp, color = palette.popupTextSecondary)
             if (editChips) {
                 Text(
                     "Chạm dấu × để xóa danh mục. Chạm chỗ khác hoặc vuốt back để thoát.",
@@ -1300,10 +1306,23 @@ private fun LedgerBudgetEditorDialog(
                                                 vanishing -> Unit
                                                 editChips -> editChips = false
                                                 isOther -> {
-                                                    if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
-                                                        error = "Đã đủ ${LedgerCategories.MAX_EXPENSE_CHIPS} danh mục, hãy xóa bớt"
+                                                    // Chạm 1 lần = bật / tắt "Khác"; chạm nhanh 2 lần = thêm danh mục mới
+                                                    val now = SystemClock.elapsedRealtime()
+                                                    if (now - otherTapAt <= ViewConfiguration.getDoubleTapTimeout()) {
+                                                        otherTapAt = 0L
+                                                        cats = catsBeforeOther
+                                                        if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
+                                                            error = "Đã đủ ${LedgerCategories.MAX_EXPENSE_CHIPS} danh mục, hãy xóa bớt"
+                                                        } else {
+                                                            showAddCat = true
+                                                        }
                                                     } else {
-                                                        showAddCat = true
+                                                        otherTapAt = now
+                                                        catsBeforeOther = cats
+                                                        if (!isTaken) {
+                                                            cats = if (selected) cats - cat.id else cats + cat.id
+                                                            error = null
+                                                        }
                                                     }
                                                 }
                                                 isTaken -> Unit
@@ -1473,12 +1492,16 @@ private fun LedgerEntryDialog(
     val haptic = LocalHapticFeedback.current
     var editChips by remember { mutableStateOf(false) }
     var showAddCat by remember { mutableStateOf(false) }
+    // Chip "Khác": mốc lần chạm trước (để nhận chạm 2 lần) và danh mục đang chọn trước đó (để trả lại)
+    var otherTapAt by remember { mutableLongStateOf(0L) }
+    var categoryBeforeOther by remember { mutableStateOf("") }
 
     var isIncome by remember { mutableStateOf(editing?.isIncome ?: request.income) }
     var amountText by remember { mutableStateOf(editing?.amount?.toString() ?: "") }
     var category by remember {
         mutableStateOf(
-            editing?.category ?: request.category ?: if (request.income) "salary" else LedgerCategories.EXPENSE.first().id
+            // Giao dịch mới không chọn sẵn chip ("" = chưa chọn), trừ nút tắt như "Ghi lương"
+            editing?.category ?: request.category ?: ""
         )
     }
     var note by remember { mutableStateOf(editing?.note ?: "") }
@@ -1491,11 +1514,11 @@ private fun LedgerEntryDialog(
     val amount = amountText.toLongOrNull() ?: 0L
 
     fun setType(income: Boolean) {
+        // Đổi qua lại Chi / Thu thì bỏ chọn chip, không tự chọn chip nào
+        if (income != isIncome) category = ""
         isIncome = income
         editChips = false
-        if (LedgerCategories.list(income).none { it.id == category }) {
-            category = if (income) "salary" else LedgerCategories.EXPENSE.first().id
-        }
+        otherTapAt = 0L
     }
 
     fun save() {
@@ -1510,7 +1533,7 @@ private fun LedgerEntryDialog(
             date = date,
             amount = amount,
             isIncome = isIncome,
-            category = category,
+            category = category.ifEmpty { "other" }, // chưa chọn chip thì tính là "Khác"
             note = note.trim(),
             createdAt = editing?.createdAt ?: System.currentTimeMillis()
         )
@@ -1578,7 +1601,7 @@ private fun LedgerEntryDialog(
             }
 
             Text(
-                if (isIncome) "Danh mục" else "Danh mục (chạm Khác để thêm mục mới, ấn giữ để xóa)",
+                if (isIncome) "Danh mục" else "Danh mục (chạm 2 lần vào Khác để thêm mục mới, ấn giữ để xóa)",
                 fontSize = 12.sp,
                 color = palette.popupTextSecondary
             )
@@ -1626,11 +1649,21 @@ private fun LedgerEntryDialog(
                                                     vanishing -> Unit
                                                     editChips -> editChips = false
                                                     isOther -> {
-                                                        // Đủ số chip thì "Khác" chọn như danh mục thường, chưa đủ thì mở hộp thêm mới.
-                                                        if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
-                                                            category = cat.id
+                                                        // Chạm 1 lần = chọn "Khác"; chạm nhanh 2 lần = thêm danh mục mới
+                                                        val now = SystemClock.elapsedRealtime()
+                                                        if (now - otherTapAt <= ViewConfiguration.getDoubleTapTimeout()) {
+                                                            otherTapAt = 0L
+                                                            category = categoryBeforeOther
+                                                            if (LedgerCategories.EXPENSE.size >= LedgerCategories.MAX_EXPENSE_CHIPS) {
+                                                                category = cat.id
+                                                                error = "Đã đủ ${LedgerCategories.MAX_EXPENSE_CHIPS} danh mục, hãy xóa bớt"
+                                                            } else {
+                                                                showAddCat = true
+                                                            }
                                                         } else {
-                                                            showAddCat = true
+                                                            otherTapAt = now
+                                                            categoryBeforeOther = category
+                                                            category = cat.id
                                                         }
                                                     }
                                                     else -> category = cat.id

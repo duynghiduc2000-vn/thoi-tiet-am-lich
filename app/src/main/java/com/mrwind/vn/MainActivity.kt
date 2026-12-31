@@ -305,7 +305,7 @@ private const val FEEDBACK_EMAIL = "duynghiduc12@gmail.com"
 private const val DEFAULT_BG_MUSIC_VOLUME = 0.25f
 private const val CONTACT_FACEBOOK_URL = "https://www.facebook.com/share/1JGhc8m62i/"
 private const val CONTACT_XIAOMI_COMMUNITY_URL = "https://new.c.mi.com/vn/user/69262e0d27ba478accf81225d37774a7/"
-private const val CONTACT_DONATE_MBBANK_TEXT = "Ủng hộ anh ấy một cốc cà hê qua MBBank: 3231121997"
+private const val CONTACT_DONATE_MBBANK_TEXT = "Donate để ủng hộ anh ấy hoặc mua code tại đây!"
 
 private val FOOD_AND_DRINK_OPTIONS = listOf(
     "Bún bò Huế",
@@ -5636,66 +5636,6 @@ private fun homeGreetingForNow(context: Context): String {
         prefs.edit().putString(key, (recent + msg).takeLast(keep.coerceAtLeast(1)).joinToString("\u001F")).apply()
         // Câu đã kết thúc bằng emoji (vd. 😁, 👋) thì không thêm icon nữa cho khỏi lặp
         if (endsWithEmoji(msg)) msg else "$msg ${CHEERFUL_END_ICONS.random()}"
-    }
-}
-
-/** Lưu ảnh mã QR ủng hộ vào thư viện ảnh của máy (Pictures/ThoiTietAmLich). Trả về true nếu thành công. */
-private fun saveDonateQrToGallery(context: Context): Boolean {
-    return try {
-        val drawable = ContextCompat.getDrawable(context, R.drawable.donate_qr) ?: return false
-        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 1024
-        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 1024
-        val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-        canvas.drawColor(android.graphics.Color.WHITE)
-        drawable.setBounds(0, 0, w, h)
-        drawable.draw(canvas)
-
-        val fileName = "QR_UngHo_ThoiTietAmLich.png"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = context.contentResolver
-            val values = android.content.ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/ThoiTietAmLich")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-            try {
-                val stream = resolver.openOutputStream(uri) ?: throw java.io.IOException("Không mở được luồng ghi")
-                stream.use { out ->
-                    if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)) {
-                        throw java.io.IOException("Không ghi được ảnh")
-                    }
-                }
-                values.clear()
-                values.put(MediaStore.Images.Media.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-            } catch (e: Exception) {
-                resolver.delete(uri, null, null)
-                return false
-            }
-        } else {
-            // Android 9 trở xuống: ghi thẳng vào thư mục Pictures (cần quyền ghi bộ nhớ)
-            val dir = java.io.File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                "ThoiTietAmLich"
-            )
-            if (!dir.exists() && !dir.mkdirs()) return false
-            val file = java.io.File(dir, fileName)
-            java.io.FileOutputStream(file).use { out ->
-                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-            }
-            android.media.MediaScannerConnection.scanFile(
-                context,
-                arrayOf(file.absolutePath),
-                arrayOf("image/png"),
-                null
-            )
-        }
-        true
-    } catch (e: Exception) {
-        false
     }
 }
 
@@ -11675,6 +11615,8 @@ fun ThoiTietAmLichApp() {
     var showContactPopup by remember { mutableStateOf(false) }
     var showPlanPopup by remember { mutableStateOf(false) }
     var showDonateQrPopup by remember { mutableStateOf(false) }
+    var showDonatePopup by remember { mutableStateOf(false) }
+    var donateBuyCode by remember { mutableStateOf(false) }
     // Hướng dẫn sử dụng: pop-up chính, pop-up hỏi lần đầu mở app, và cờ "nhảy tới nút ? rồi mở hướng dẫn"
     var showGuidePopup by remember { mutableStateOf(false) }
     var showGuidePrompt by remember { mutableStateOf(false) }
@@ -12017,6 +11959,8 @@ fun ThoiTietAmLichApp() {
 
     var expandedSection by remember { mutableStateOf<ExpandableSection?>(null) }
     var showLockScreen by remember { mutableStateOf(false) }
+    var showBasicLockedPopup by remember { mutableStateOf(false) }
+    var showBasicWelcome by remember { mutableStateOf(AppLock.shouldWelcome(context)) }
     // Rời app là vẽ lại màn hình khóa để việc / sự kiện vừa sửa được cập nhật
     DisposableEffect(Unit) {
         val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
@@ -12222,7 +12166,9 @@ fun ThoiTietAmLichApp() {
         }
         if (t.tab == MainTab.WEATHER) {
             // Giao diện gọn: mục widget nằm ở trang "Widget", Hôm nay/Đếm ngược ở trang "Hôm nay"
-            homeSub = if (t.section == null && t.itemKey == "top_bento_editorial") 1 else 0
+            val toWidget = t.section == null && t.itemKey == "top_bento_editorial"
+            if (toWidget && AppLock.isBasic(context)) showBasicLockedPopup = true
+            homeSub = if (toWidget && !AppLock.isBasic(context)) 1 else 0
         }
         // Giao diện gọn: "Đếm ngược" là tab riêng
         selectedMainTab = if (t.section == ExpandableSection.COUNTDOWN) MainTab.COUNTDOWN else t.tab
@@ -12585,7 +12531,11 @@ fun ThoiTietAmLichApp() {
         luckyResultPopup,
         showLuckyDisclaimerPopup,
         showContactPopup,
+        showDonateQrPopup,
+        showDonatePopup,
         showPlanPopup,
+        showBasicWelcome,
+        showBasicLockedPopup,
         showGuidePopup,
         showGuidePrompt,
         showDownloadPopup,
@@ -12635,9 +12585,12 @@ fun ThoiTietAmLichApp() {
             showLuckyDisclaimerPopup ||
             showContactPopup ||
             showPlanPopup ||
+            showBasicWelcome ||
+            showBasicLockedPopup ||
             showGuidePopup ||
             showGuidePrompt ||
             showDonateQrPopup ||
+            showDonatePopup ||
             showDownloadPopup ||
             updateInfo != null ||
             isTossingCoin ||
@@ -13692,7 +13645,7 @@ fun ThoiTietAmLichApp() {
                                     if (!change.pressed) {
                                         if (horizontal && abs(dx) > commitDistance) {
                                             val dir = if (dx < 0) 1 else -1
-                                            if (selectedMainTab == MainTab.WEATHER && dir > 0 && homeSub == 0) {
+                                            if (selectedMainTab == MainTab.WEATHER && dir > 0 && homeSub == 0 && !AppLock.isBasic(context)) {
                                                 // Trang chủ: Hôm nay -> Widget (vuốt thêm lần nữa mới sang Lịch)
                                                 homeSub = 1
                                             } else if (selectedMainTab == MainTab.WEATHER && dir < 0 && homeSub == 1) {
@@ -14244,7 +14197,10 @@ fun ThoiTietAmLichApp() {
                                     CompactSegmentRow(
                                         labels = listOf("Hôm nay", "Widget"),
                                         selectedIndex = homeSub,
-                                        onSelect = { homeSub = it },
+                                        onSelect = {
+                                            if (it == 1 && AppLock.isBasic(context)) showBasicLockedPopup = true
+                                            else homeSub = it
+                                        },
                                         accentColor = accentCompose,
                                         palette = palette
                                     )
@@ -15452,11 +15408,14 @@ fun ThoiTietAmLichApp() {
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { showLockScreen = true }
+                                        .clickable {
+                                            if (AppLock.isBasic(context)) showBasicLockedPopup = true
+                                            else showLockScreen = true
+                                        }
                                         .height(52.dp)
                                 ) {
                                     Text(
-                                        "Màn hình khóa",
+                                        "Thông tin trên màn hình khóa",
                                         fontSize = 13.5.sp,
                                         color = palette.textPrimary,
                                         fontWeight = FontWeight.Bold,
@@ -19171,6 +19130,100 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
+                // Pop-up chào gói cơ bản ban đầu (chỉ hiện lần đầu)
+                val closeBasicWelcome = {
+                    AppLock.markWelcomed(context)
+                    showBasicWelcome = false
+                }
+                AnimatedPopupOverlay(
+                    visible = showBasicWelcome,
+                    onDismiss = closeBasicWelcome
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                "Bạn đang sử dụng gói cơ bản ban đầu!",
+                                fontSize = 17.sp,
+                                color = palette.popupTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                "Hạn sử dụng app là 24 giờ. Widget và thông tin trên màn hình khóa đang bị khóa.",
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                "Tôi đã có mã mở khóa",
+                                color = palette.accentText(accentCompose),
+                                fontWeight = FontWeight.Bold,
+                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                                modifier = Modifier
+                                    .clickable {
+                                        closeBasicWelcome()
+                                        showPlanPopup = true
+                                    }
+                                    .padding(vertical = 8.dp)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GlassPopupButton(
+                                    text = "OK",
+                                    palette = palette,
+                                    accent = accentCompose,
+                                    filled = false,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = closeBasicWelcome
+                                )
+                                GlassPopupButton(
+                                    text = "Mua code",
+                                    palette = palette,
+                                    accent = accentCompose,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        closeBasicWelcome()
+                                        donateBuyCode = true
+                                        showDonatePopup = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Pop-up tính năng bị khóa ở gói cơ bản ban đầu
+                AnimatedPopupOverlay(
+                    visible = showBasicLockedPopup,
+                    onDismiss = { showBasicLockedPopup = false }
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier.padding(20.dp)
+                        ) {
+                            Text(
+                                "Bạn đang sử dụng gói cơ bản ban đầu, các tính năng này đang bị khóa.",
+                                color = palette.popupTextPrimary,
+                                textAlign = TextAlign.Center
+                            )
+                            GlassPopupButton(
+                                text = "Đóng",
+                                palette = palette,
+                                accent = accentCompose,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { showBasicLockedPopup = false }
+                            )
+                        }
+                    }
+                }
+
                 // Pop-up Gói sử dụng
                 AnimatedPopupOverlay(
                     visible = showPlanPopup,
@@ -19338,32 +19391,17 @@ fun ThoiTietAmLichApp() {
                             modifier = Modifier.padding(22.dp)
                         ) {
                             Text(
-                                text = "Ủng hộ qua mã QR",
-                                style = MaterialTheme.typography.headlineSmall,
+                                text = "Donate hoặc mua code tại",
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                softWrap = false,
+                                fontSize = 20.sp,
                                 color = palette.popupTextPrimary,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center
                             )
 
                             Spacer(modifier = Modifier.height(16.dp))
-
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(210.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(Color.White)
-                                    .border(1.5.dp, accentCompose.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-                                    .padding(10.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.donate_qr),
-                                    contentDescription = "Mã QR chuyển khoản MBBank",
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
 
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -19394,55 +19432,38 @@ fun ThoiTietAmLichApp() {
                                         textAlign = TextAlign.Center
                                     )
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                    GlassPopupOutlinedButton(
-                                        palette = palette,
-                                        accentColor = accentCompose,
-                                        onClick = {
-                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                            clipboard?.setPrimaryClip(ClipData.newPlainText("Số tài khoản MBBank", "3231121997"))
-                                            Toast.makeText(
-                                                context,
-                                                "Đã sao chép số tài khoản 3231121997",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        },
-                                        cornerRadius = 12.dp) {
-                                        Text(
-                                            text = "Sao chép STK",
-                                            color = palette.popupTextPrimary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                    // Nút nhỏ: tải ảnh mã QR về máy
-                                    GlassPopupOutlinedButton(
-                                        palette = palette,
-                                        accentColor = accentCompose,
-                                        onClick = {
-                                            scope.launch {
-                                                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                    saveDonateQrToGallery(context)
-                                                }
-                                                Toast.makeText(
-                                                    context,
-                                                    if (ok) "Đã lưu mã QR vào thư viện ảnh" else "Không lưu được mã QR, vui lòng thử lại",
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        },
-                                        cornerRadius = 12.dp,
-                                        contentPadding = PaddingValues(0.dp),
-                                        modifier = Modifier.size(width = 46.dp, height = 40.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Download,
-                                            contentDescription = "Tải mã QR về máy",
-                                            tint = accentCompose,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
+                                        GlassPopupFilledButton(
+                                            palette = palette,
+                                            onClick = {
+                                                donateBuyCode = false
+                                                showDonateQrPopup = false
+                                                showDonatePopup = true
+                                            },
+                                            cornerRadius = 12.dp,
+                                            containerColor = accentCompose,
+                                            contentColor = palette.onAccentText,
+                                            modifier = Modifier.weight(1f).height(40.dp)
+                                        ) {
+                                            Text(text = "Donate", fontWeight = FontWeight.Bold)
+                                        }
+                                        GlassPopupFilledButton(
+                                            palette = palette,
+                                            onClick = {
+                                                donateBuyCode = true
+                                                showDonateQrPopup = false
+                                                showDonatePopup = true
+                                            },
+                                            cornerRadius = 12.dp,
+                                            containerColor = accentCompose,
+                                            contentColor = palette.onAccentText,
+                                            modifier = Modifier.weight(1f).height(40.dp)
+                                        ) {
+                                            Text(text = "Mua code", fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
@@ -19465,6 +19486,22 @@ fun ThoiTietAmLichApp() {
                                 )
                             }
                         }
+                    }
+                }
+
+                // Pop-up Donate: nhập số tiền, chọn ngân hàng rồi mở app ngân hàng
+                AnimatedPopupOverlay(
+                    visible = showDonatePopup,
+                    onDismiss = { showDonatePopup = false },
+                    dismissOnBackdropClick = false
+                ) {
+                    LiquidGlassPopupSurface(palette = palette) {
+                        DonatePopupContent(
+                            palette = palette,
+                            accentColor = accentCompose,
+                            buyCode = donateBuyCode,
+                            onClose = { showDonatePopup = false }
+                        )
                     }
                 }
 
