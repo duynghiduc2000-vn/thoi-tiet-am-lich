@@ -367,11 +367,7 @@ object WindowScene {
 
     /** Một đám mây: ba hình tròn + một thanh bo tròn ở đáy. Gọi trong lớp có alpha để chỗ chồng không bị đậm lên. */
     private fun drawCloud(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
-        val u = W * 0.055f * s
-        c.drawCircle(cx - u * 1.1f, cy, u * 0.9f, p)
-        c.drawCircle(cx, cy - u * 0.55f, u * 1.25f, p)
-        c.drawCircle(cx + u * 1.2f, cy - u * 0.05f, u, p)
-        c.drawRoundRect(RectF(cx - u * 2.0f, cy - u * 0.1f, cx + u * 2.2f, cy + u * 0.9f), u * 0.8f, u * 0.8f, p)
+        CloudArt.draw(c, cx, cy, W * 0.055f * s / 16f, p.color)
     }
 
     /** Tia chớp (đường gấp khúc) cho trời dông. */

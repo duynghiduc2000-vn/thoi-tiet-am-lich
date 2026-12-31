@@ -131,9 +131,7 @@ internal object TrangTetArt {
                 circle(cv, 262f, 96f, 62f, 0xFFFFE066.toInt())
                 for ((x, y) in listOf(178f to 58f, 340f to 108f)) {
                     val c = if (clear) 0xFFFFF4DA.toInt() else 0xFFD8CFCB.toInt()
-                    circle(cv, x - 11f, y, 8f, c)
-                    circle(cv, x, y - 5f, 11f, c)
-                    circle(cv, x + 12f, y + 1f, 7f, c)
+                    CloudArt.draw(cv, x, y, .65f, c)
                 }
             }
             2 -> {

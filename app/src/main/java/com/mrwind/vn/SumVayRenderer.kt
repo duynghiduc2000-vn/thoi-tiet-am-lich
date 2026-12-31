@@ -54,7 +54,7 @@ object SumVayRenderer : StyleRenderer {
             R.id.w_sv_date,
             "${d.weekdayFull}, ${pad(c.get(Calendar.DAY_OF_MONTH))}/${pad(c.get(Calendar.MONTH) + 1)}"
         )
-        views.setTextViewText(R.id.w_sv_lunar, "Âm ${d.lunarDay}/${d.lunarMonth} ${d.lunarYear}")
+        views.setTextViewText(R.id.w_sv_lunar, "Âm ${d.lunarDay}/${d.lunarMonth}\n${d.lunarYear}")
         views.setTextViewText(R.id.w_sv_countdown, countdownText(context, day))
 
         for (id in intArrayOf(R.id.w_clock, R.id.w_sv_weather, R.id.w_sv_date, R.id.w_sv_lunar, R.id.w_sv_countdown)) {

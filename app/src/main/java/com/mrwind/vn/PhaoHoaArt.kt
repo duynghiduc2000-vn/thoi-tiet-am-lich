@@ -300,13 +300,7 @@ internal object PhaoHoaArt {
     }
 
     private fun cloud(x: Float, y: Float, k: Float, c: Int) {
-        val p = Path().apply {
-            addRoundRect(x - 32 * k, y - 4 * k, x + 34 * k, y + 11 * k, 8 * k, 8 * k, Path.Direction.CW)
-            addCircle(x - 10 * k, y - 4 * k, 12 * k, Path.Direction.CW)
-            addCircle(x + 10 * k, y - 7 * k, 15 * k, Path.Direction.CW)
-        }
-        fill.color = c
-        cv.drawPath(p, fill)
+        CloudArt.draw(cv, x, y, k, c)
     }
 
     // ================= Pháo hoa =================

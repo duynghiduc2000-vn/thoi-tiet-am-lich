@@ -222,11 +222,8 @@ internal object ChoHoaArt {
                 wx.overcast >= 0.6f -> 0xEE9AA3B8.toInt()
                 else -> 0xCCFFFFFF.toInt()
             }
-            for ((x, y) in listOf(48f to 112f, 300f to 72f)) {
-                circle(cv, x - 18f, y, 16f, color)
-                circle(cv, x, y - 7f, 20f, color)
-                circle(cv, x + 21f, y + 2f, 14f, color)
-            }
+            CloudArt.draw(cv, 48f, 112f, 1.05f, color)
+            CloudArt.draw(cv, 300f, 72f, 1f, color)
         }
     }
 

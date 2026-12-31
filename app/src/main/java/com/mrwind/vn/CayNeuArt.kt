@@ -107,13 +107,7 @@ internal object CayNeuArt {
     }
 
     private fun cloud(cv: Canvas, x: Float, y: Float, k: Float, color: Int) {
-        val p = Path().apply {
-            addCircle(x, y, 13f * k, Path.Direction.CW)
-            addCircle(x + 17f * k, y - 5f * k, 16f * k, Path.Direction.CW)
-            addRoundRect(x - 27f * k, y - 1f * k, x + 45f * k, y + 14f * k, 8f * k, 8f * k, Path.Direction.CW)
-        }
-        fill.color = color
-        cv.drawPath(p, fill)
+        CloudArt.draw(cv, x + 9f * k, y, 1f * k, color)
     }
 
     private fun fireworks(cv: Canvas, seed: Int) {
