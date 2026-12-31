@@ -231,7 +231,11 @@ internal object DebtShopStore {
 /** Nhắc lúc 08:00: trước 1 ngày, đúng ngày, và khoản nợ quá hạn thì nhắc lại mỗi 7 ngày. */
 internal object DebtShopReminder {
     private const val WORK_NAME = "debt_shop_work"
-    private const val CHANNEL_ID = "debt_shop_channel"
+    // Kênh nợ giữ mã cũ để không mất cài đặt âm báo của người dùng; đi chợ có kênh riêng
+    private const val DEBT_CHANNEL_ID = "debt_shop_channel"
+    private const val SHOP_CHANNEL_ID = "shop_list_channel"
+    private const val DEBT_NOTIFICATION_ID = 1151
+    private const val SHOP_NOTIFICATION_ID = 1152
 
     fun ensureScheduled(context: Context) = enqueue(context, ExistingWorkPolicy.KEEP)
 
@@ -266,8 +270,10 @@ internal object DebtShopReminder {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
 
         val today = LedgerStore.todayKey()
-        val keys = mutableSetOf<String>()
-        val lines = mutableListOf<String>()
+        val debtKeys = mutableSetOf<String>()
+        val debtLines = mutableListOf<String>()
+        val shopKeys = mutableSetOf<String>()
+        val shopLines = mutableListOf<String>()
         DebtShopStore.debts(context).filter { !it.done }.forEach { d ->
             val days = DebtShopStore.daysUntil(d.due) ?: return@forEach
             val whenText = when {
@@ -277,25 +283,34 @@ internal object DebtShopReminder {
                 else -> return@forEach
             }
             val who = if (d.lent) "${d.name} nợ bạn" else "Bạn nợ ${d.name}"
-            keys.add("$today|${d.id}|${d.due}")
-            lines.add("$who ${LedgerStore.formatMoney(d.remaining)}: $whenText")
+            debtKeys.add("$today|${d.id}|${d.due}")
+            debtLines.add("$who ${LedgerStore.formatMoney(d.remaining)}: $whenText")
         }
         DebtShopStore.lists(context).forEach { l ->
             val days = DebtShopStore.daysUntil(l.date) ?: return@forEach
             val left = l.items.count { !it.done }
             if (left > 0 && (days == 0L || days == 1L)) {
-                keys.add("$today|${l.id}|${l.date}")
-                lines.add("Đi chợ \"${l.name}\" ${if (days == 0L) "hôm nay" else "ngày mai"}: còn $left món")
+                shopKeys.add("$today|${l.id}|${l.date}")
+                shopLines.add("Đi chợ \"${l.name}\" ${if (days == 0L) "hôm nay" else "ngày mai"}: còn $left món")
             }
         }
         val sent = DebtShopStore.notified(context, today)
-        // Không có mục nào mới so với lần nhắc trước trong ngày thì thôi
-        if (lines.isEmpty() || sent.containsAll(keys)) return
+        var done = sent
+        // Mỗi loại chỉ báo lại khi có mục mới so với lần nhắc trước trong ngày
+        if (debtLines.isNotEmpty() && !sent.containsAll(debtKeys) &&
+            post(context, DEBT_CHANNEL_ID, "Nhắc nợ", DEBT_NOTIFICATION_ID, debtLines)
+        ) done = done + debtKeys
+        if (shopLines.isNotEmpty() && !sent.containsAll(shopKeys) &&
+            post(context, SHOP_CHANNEL_ID, "Nhắc đi chợ", SHOP_NOTIFICATION_ID, shopLines)
+        ) done = done + shopKeys
+        if (done != sent) DebtShopStore.setNotified(context, done)
+    }
 
+    private fun post(context: Context, channelId: String, title: String, id: Int, lines: List<String>): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Nhắc nợ và đi chợ", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(channelId, title, NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
         val open = PendingIntent.getActivity(
@@ -305,19 +320,19 @@ internal object DebtShopReminder {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val text = lines.joinToString("\n")
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("🔔 Nhắc nợ và đi chợ")
+            .setContentTitle("${if (id == SHOP_NOTIFICATION_ID) "🛒" else "🔔"} $title")
             .setContentText(lines.first())
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        try {
-            NotificationManagerCompat.from(context).notify(1151, notification)
-            DebtShopStore.setNotified(context, sent + keys)
+        return try {
+            NotificationManagerCompat.from(context).notify(id, notification)
+            true
         } catch (_: SecurityException) {
+            false
         }
     }
 }

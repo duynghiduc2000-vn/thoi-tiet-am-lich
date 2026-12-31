@@ -1,6 +1,9 @@
 package com.mrwind.vn
 
 import android.Manifest
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.IntrinsicSize
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -76,37 +79,28 @@ internal fun DebtCardContent(accent: Color, palette: AdaptivePalette) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-        // Hai ô tổng: chạm để chỉ xem một phía, chạm lại để xem cả hai
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        // Hai số tổng trên một dòng: chạm để chỉ xem một phía, chạm lại để xem cả hai
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.fillMaxWidth()) {
             listOf(true, false).forEach { lent ->
-                val color = if (lent) lentColor(palette) else oweColor(palette)
                 val total = debts.filter { it.lent == lent }.sumOf { it.remaining }
-                val shape = RoundedCornerShape(18.dp)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(shape)
-                        .background(color.copy(alpha = if (filter == lent) 0.30f else 0.14f))
-                        .border(if (filter == lent) 2.dp else 1.dp, color, shape)
-                        .clickable { filter = if (filter == lent) null else lent }
-                        .padding(12.dp)
-                ) {
-                    Text(if (lent) "⬇ NỢ MÌNH" else "⬆ MÌNH NỢ", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = color)
-                    Text(LedgerStore.formatMoney(total), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
-                    Text(if (lent) "sẽ thu về" else "phải trả", fontSize = 12.sp, color = palette.textSecondary)
+                Column(Modifier.weight(1f).heightIn(min = 44.dp).clickable { filter = if (filter == lent) null else lent }) {
+                    Text(
+                        if (lent) "Nợ mình" else "Mình nợ", fontSize = 13.sp,
+                        fontWeight = if (filter == lent) FontWeight.ExtraBold else FontWeight.Normal,
+                        textDecoration = if (filter == lent) TextDecoration.Underline else TextDecoration.None,
+                        color = palette.textPrimary
+                    )
+                    Text(LedgerStore.formatMoney(total), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (lent) lentColor(palette) else oweColor(palette))
                 }
             }
         }
-        DsButton("+ Thêm khoản nợ", accent, palette, Modifier.fillMaxWidth(), solid = true) {
-            editing = Debt("", "", 0L, 0L, filter ?: true, "", "")
-        }
+        Text("Chạm một con số để chỉ xem phía đó", fontSize = 12.sp, color = palette.textSecondary)
 
         listOf(true, false).filter { filter == null || filter == it }.forEach { lent ->
             val color = if (lent) lentColor(palette) else oweColor(palette)
             val rows = debts.filter { it.lent == lent && !it.done }.sortedBy { it.due.ifEmpty { "9999" } }
             Text(
-                if (lent) "Người khác nợ mình (${rows.size})" else "Mình đang nợ (${rows.size})",
+                if (lent) "Người khác nợ mình · ${rows.size}" else "Mình đang nợ · ${rows.size}",
                 fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = color
             )
             if (rows.isEmpty()) Text("Chưa có khoản nào", fontSize = 12.5.sp, color = palette.textSecondary)
@@ -115,12 +109,15 @@ internal fun DebtCardContent(accent: Color, palette: AdaptivePalette) {
 
         val done = debts.filter { it.done && (filter == null || it.lent == filter) }
         if (done.isNotEmpty()) {
-            DsButton(if (showDone) "Ẩn khoản đã trả" else "Đã trả xong (${done.size})", accent, palette, Modifier.fillMaxWidth()) {
+            DsLink(if (showDone) "Ẩn khoản đã trả" else "Đã trả xong (${done.size})", palette.textSecondary, Modifier.fillMaxWidth()) {
                 showDone = !showDone
             }
             if (showDone) done.forEach { d ->
                 DebtRow(d, if (d.lent) lentColor(palette) else oweColor(palette), palette) { paying = d }
             }
+        }
+        DsButton("+ Thêm khoản nợ", accent, palette, Modifier.fillMaxWidth(), solid = true) {
+            editing = Debt("", "", 0L, 0L, filter ?: true, "", "")
         }
     }
 
@@ -153,16 +150,12 @@ internal fun DebtCardContent(accent: Color, palette: AdaptivePalette) {
 private fun DebtRow(d: Debt, color: Color, palette: AdaptivePalette, onClick: () -> Unit) {
     val days = DebtShopStore.daysUntil(d.due)
     val overdue = !d.done && days != null && days < 0
-    val shape = RoundedCornerShape(16.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(color.copy(alpha = 0.10f))
-            .border(1.dp, color.copy(alpha = 0.55f), shape)
             .clickable(onClick = onClick)
-            .padding(12.dp)
+            .padding(top = 4.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Text(d.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary, modifier = Modifier.weight(1f))
@@ -183,6 +176,7 @@ private fun DebtRow(d: Debt, color: Color, palette: AdaptivePalette, onClick: ()
             Text("Đã trả ${LedgerStore.formatMoney(d.paid)} / ${LedgerStore.formatMoney(d.amount)}", fontSize = 12.sp, color = palette.textSecondary)
         }
         if (d.note.isNotEmpty()) Text(d.note, fontSize = 12.sp, color = palette.textSecondary)
+        Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(1.dp).background(palette.textSecondary.copy(alpha = 0.25f)))
     }
 }
 
@@ -194,10 +188,19 @@ private fun DebtEditor(d: Debt, accent: Color, palette: AdaptivePalette, onCance
     var due by remember { mutableStateOf(d.due) }
     var note by remember { mutableStateOf(d.note) }
 
-    DsDialog(palette, if (d.id.isEmpty()) "Thêm khoản nợ" else "Sửa khoản nợ", onCancel) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            DsButton("Người ta nợ mình", lentColor(palette), palette, Modifier.weight(1f), solid = lent, inPopup = true) { lent = true }
-            DsButton("Mình nợ", oweColor(palette), palette, Modifier.weight(1f), solid = !lent, inPopup = true) { lent = false }
+    DsDialog(palette, if (d.id.isEmpty()) "Thêm khoản nợ" else "Sửa khoản nợ", onCancel, showClose = true) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            listOf(true, false).forEach { side ->
+                val c = if (side) lentColor(palette) else oweColor(palette)
+                Column(Modifier.width(IntrinsicSize.Max).clickable { lent = side }) {
+                    Text(
+                        if (side) "Người ta nợ mình" else "Mình nợ", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = if (lent == side) c else palette.popupTextSecondary,
+                        maxLines = 1, modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (lent == side) c else Color.Transparent))
+                }
+            }
         }
         DsField(name, { name = it.take(40) }, "Tên người", accent, palette)
         DsField(amount, { v -> amount = v.filter { it.isDigit() }.take(11) }, "Số tiền (đ)", accent, palette, number = true)
@@ -210,7 +213,6 @@ private fun DebtEditor(d: Debt, accent: Color, palette: AdaptivePalette, onCance
                 onSave(Debt(d.id.ifEmpty { UUID.randomUUID().toString() }, name.trim(), money, d.paid.coerceAtMost(money), lent, due, note.trim()))
             }
         }
-        DsButton("Hủy", accent, palette, Modifier.fillMaxWidth(), inPopup = true, onClick = onCancel)
     }
 }
 
@@ -230,7 +232,7 @@ private fun DebtPayDialog(
     var toLedger by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    DsDialog(palette, d.name, onClose) {
+    DsDialog(palette, d.name, onClose, showClose = true) {
         Text(
             (if (d.lent) "Còn nợ bạn " else "Bạn còn nợ ") + LedgerStore.formatMoney(d.remaining),
             fontSize = 14.sp, fontWeight = FontWeight.Bold,
@@ -243,14 +245,14 @@ private fun DebtPayDialog(
                 val money = (amount.toLongOrNull() ?: 0L).coerceAtMost(d.remaining)
                 if (money > 0L) onPay(money, toLedger && ledgerOpen)
             }
-            if (d.lent) DsButton("Gửi tin nhắc nợ", accent, palette, Modifier.fillMaxWidth(), inPopup = true) {
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            if (d.lent && !d.done) DsButton("Gửi tin nhắc", accent, palette, Modifier.weight(1f).height(48.dp), inPopup = true) {
                 val due = if (d.due.isEmpty()) "" else " (hẹn ngày ${LedgerStore.displayDate(d.due)})"
                 shareText(context, "${d.name} ơi, mình nhắc nhẹ khoản ${LedgerStore.formatMoney(d.remaining)}$due nhé. Cảm ơn nhiều!")
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            DsButton("Sửa", accent, palette, Modifier.weight(1f), inPopup = true, onClick = onEdit)
-            DsButton(if (confirmDelete) "Chắc chắn xóa?" else "Xóa", oweColor(palette), palette, Modifier.weight(1f), inPopup = true) {
+            DsButton("Sửa", accent, palette, Modifier.weight(1f).height(48.dp), inPopup = true, onClick = onEdit)
+            DsButton(if (confirmDelete) "Xóa thật?" else "Xóa", oweColor(palette), palette, Modifier.weight(1f).height(48.dp), inPopup = true) {
                 if (confirmDelete) {
                     onDelete()
                 } else {
@@ -258,7 +260,6 @@ private fun DebtPayDialog(
                 }
             }
         }
-        DsButton("Đóng", accent, palette, Modifier.fillMaxWidth(), inPopup = true, onClick = onClose)
     }
 }
 
@@ -693,13 +694,25 @@ private fun DsButton(
 }
 
 @Composable
-private fun DsDialog(palette: AdaptivePalette, title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun DsLink(text: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.heightIn(min = 44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color)
+    }
+}
+
+@Composable
+private fun DsDialog(palette: AdaptivePalette, title: String, onDismiss: () -> Unit, showClose: Boolean = false, content: @Composable () -> Unit) {
     LiquidGlassDialog(palette = palette, onDismissRequest = onDismiss) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(20.dp)
         ) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = palette.popupTextPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = palette.popupTextPrimary, modifier = Modifier.weight(1f))
+                if (showClose) IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Đóng", tint = palette.popupTextPrimary)
+                }
+            }
             content()
         }
     }

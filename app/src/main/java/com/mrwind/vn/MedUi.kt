@@ -1,6 +1,8 @@
 package com.mrwind.vn
 
 import android.widget.Toast
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,40 +117,16 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         // Tiến độ hôm nay
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(accent.copy(alpha = 0.08f))
-                .padding(14.dp)
-        ) {
+        Column {
             Text(
-                if (total == 0) "Hôm nay chưa có gì cần nhắc" else "Hôm nay: $doneCount/$total mục đã xong",
-                color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                if (total == 0) "Hôm nay chưa có gì cần nhắc" else "Hôm nay $doneCount/$total",
+                color = palette.textPrimary, fontSize = if (total == 0) 15.sp else 22.sp, fontWeight = FontWeight.ExtraBold
             )
-            if (total > 0) {
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(accent.copy(alpha = 0.18f))
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(doneCount.toFloat() / total)
-                            .height(8.dp)
-                            .background(accent)
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (next == null) "Bạn đã hoàn thành hết hôm nay." else
-                        "Tiếp theo: ${next.title}" + if (next.minute < 1440) " lúc ${BillHelper.timeLabel(next.minute)}" else "",
-                    color = palette.textSecondary, fontSize = 13.sp
-                )
-            }
+            if (total > 0) Text(
+                if (next == null) "Bạn đã hoàn thành hết hôm nay." else
+                    "Tiếp theo: ${next.title}" + if (next.minute < 1440) " lúc ${BillHelper.timeLabel(next.minute)}" else "",
+                color = palette.textSecondary, fontSize = 13.sp
+            )
         }
 
         if (needExact) {
@@ -163,9 +141,16 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             listOf("Hôm nay", "Thuốc", "Thói quen").forEachIndexed { i, label ->
-                KindChip(label, tab == i, palette, accent, compact = true) { tab = i }
+                Column(Modifier.width(IntrinsicSize.Max).clickable { tab = i }) {
+                    Text(
+                        label, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        color = if (tab == i) palette.accentText(accent) else palette.textSecondary,
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (tab == i) accent else Color.Transparent))
+                }
             }
         }
 
@@ -173,16 +158,24 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
             0 -> {
                 if (entries.isEmpty()) {
                     Text(
-                        "Chưa có thuốc hoặc thói quen nào cho hôm nay. Bấm + Thuốc hoặc + Thói quen bên dưới để thêm.",
+                        "Chưa có thuốc hoặc thói quen nào cho hôm nay. Bấm + Thêm thuốc hoặc + Thêm thói quen bên dưới.",
                         color = palette.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        entries.forEach { e ->
+                    // Mục đã xong dồn xuống cuối, trong mỗi nhóm vẫn theo giờ
+                    Column {
+                        entries.sortedBy { it.done }.forEach { e ->
+                            val habit = if (e.kind == MedHelper.KIND_MED) null else habits.firstOrNull { it.id == e.id }
+                            val counting = habit?.kind == 1
                             TodayRow(
-                                e = e, isNext = next != null && next.kind == e.kind && next.id == e.id && next.minute == e.minute,
-                                palette = palette, accent = accent,
-                                onToggle = { toggle(e) }
+                                e = e, counting = counting, palette = palette, accent = accent,
+                                onToggle = {
+                                    // Thói quen đếm lần: ô tròn chỉ báo đủ chỉ tiêu; đủ rồi bấm thì trừ 1
+                                    if (counting) {
+                                        HabitHelper.addCount(appCtx, e.id, MedHelper.today(), -1); refresh()
+                                    } else toggle(e)
+                                },
+                                onPlus = { HabitHelper.addCount(appCtx, e.id, MedHelper.today(), 1); refresh() }
                             )
                         }
                     }
@@ -191,22 +184,19 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
             1 -> {
                 if (meds.isEmpty()) {
                     Text(
-                        "Chưa có thuốc nào. Bấm + Thuốc để thêm.",
+                        "Chưa có thuốc nào. Bấm + Thêm thuốc bên dưới.",
                         color = palette.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column {
                         meds.forEach { m ->
                             val low = MedHelper.isLowStock(m)
                             val finished = MedHelper.isFinished(m)
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(accent.copy(alpha = 0.06f))
-                                    .border(1.dp, if (low) palette.medDanger().copy(alpha = 0.7f) else accent.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                                     .clickable { editingMed = m; medDialog = true }
-                                    .padding(14.dp)
+                                    .padding(top = 10.dp)
                             ) {
                                 Text(m.name, color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 val timing = MedHelper.timingLabel(m.timing)
@@ -224,6 +214,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                                 MedHelper.stockText(m)?.let {
                                     Text(it, color = if (low) palette.medDanger() else palette.medGood(), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
+                                RowDivider(palette)
                             }
                         }
                     }
@@ -232,12 +223,12 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
             else -> {
                 if (habits.isEmpty()) {
                     Text(
-                        "Chưa có thói quen nào. Bấm + Thói quen để thêm.",
+                        "Chưa có thói quen nào. Bấm + Thêm thói quen bên dưới.",
                         color = palette.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 } else {
                     val today = MedHelper.today()
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column {
                         habits.forEach { h ->
                             val streak = HabitHelper.streak(appCtx, h)
                             val week = HabitHelper.lastSevenDays(appCtx, h)
@@ -245,11 +236,8 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(accent.copy(alpha = 0.06f))
-                                    .border(1.dp, accent.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                                     .clickable { editingHabit = h; habitDialog = true }
-                                    .padding(14.dp)
+                                    .padding(top = 10.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
@@ -300,6 +288,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                                         }
                                     }
                                 }
+                                RowDivider(palette)
                             }
                         }
                     }
@@ -307,14 +296,14 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            GlassPopupButton("+ Thuốc", { editingMed = null; medDialog = true }, palette, accent, Modifier.weight(1f))
-            GlassPopupButton("+ Thói quen", { editingHabit = null; habitDialog = true }, palette, accent, Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            AddLink("+ Thêm thuốc", palette, accent) { editingMed = null; medDialog = true }
+            AddLink("+ Thêm thói quen", palette, accent) { editingHabit = null; habitDialog = true }
         }
         GlassPopupButton("Thống kê 7 ngày", { showStats = true }, palette, accent, Modifier.fillMaxWidth(), filled = false)
         Text(
             "Ứng dụng chỉ nhắc theo thông tin bạn nhập, không thay thế chỉ định của bác sĩ hay dược sĩ.",
-            color = palette.textSecondary, fontSize = 11.5.sp, modifier = Modifier.padding(horizontal = 4.dp)
+            color = palette.textSecondary, fontSize = 11.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
     }
 
@@ -362,44 +351,62 @@ private fun StepButton(text: String, palette: AdaptivePalette, accent: Color, on
 }
 
 @Composable
+private fun RowDivider(palette: AdaptivePalette) {
+    Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(1.dp).background(palette.textSecondary.copy(alpha = 0.25f)))
+}
+
+@Composable
+private fun AddLink(text: String, palette: AdaptivePalette, accent: Color, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.accentText(accent))
+    }
+}
+
+@Composable
 private fun TodayRow(
     e: TodayEntry,
-    isNext: Boolean,
+    counting: Boolean,
     palette: AdaptivePalette,
     accent: Color,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onPlus: () -> Unit
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    // Thuốc đã uống hoặc đã bỏ lỡ: thẻ mờ đi và khóa (không bấm hoàn thành / hoàn tác nữa). Thói quen đã xong thì mờ nhưng vẫn bỏ tích được.
-    // Thẻ này không mở màn sửa: muốn sửa thì vào tab Thuốc / Thói quen.
-    val rowAlpha by animateFloatAsState(if (e.done || e.locked) 0.45f else 1f)
+    // Thuốc đã uống hoặc đã bỏ lỡ thì khóa. Thói quen đã xong vẫn bỏ tích được.
+    // Dòng này không mở màn sửa: muốn sửa thì vào tab Thuốc / Thói quen.
+    val rowAlpha by animateFloatAsState(if (e.done) 0.5f else 1f)
+    Column(Modifier.fillMaxWidth()) {
     Row(
         Modifier
             .fillMaxWidth()
             .alpha(rowAlpha)
-            .clip(shape)
-            .background(accent.copy(alpha = 0.08f))
-            .border(1.dp, if (isNext) accent else accent.copy(alpha = 0.18f), shape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(top = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(if (e.done) accent else Color.Transparent)
-                .border(2.dp, if (e.done) accent else accent.copy(alpha = 0.55f), RoundedCornerShape(13.dp))
-                .clickable(enabled = !e.locked, onClick = onToggle),
+                .size(44.dp)
+                .clip(CircleShape)
+                .clickable(enabled = !e.locked && (!counting || e.done), onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
-            if (e.done) Icon(Icons.Default.Check, contentDescription = "Đã xong", tint = palette.onAccentText)
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(if (e.done) accent else Color.Transparent)
+                    .border(2.dp, if (e.done) accent else palette.textSecondary, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (e.done) Icon(Icons.Default.Check, contentDescription = "Đã xong", tint = palette.onAccentText, modifier = Modifier.size(18.dp))
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 e.title,
                 color = palette.textPrimary,
-                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                textDecoration = if (e.done) TextDecoration.LineThrough else TextDecoration.None
             )
             Text(e.sub, color = palette.textSecondary, fontSize = 12.sp, maxLines = 2)
             if (e.statusText.isNotEmpty()) {
@@ -412,17 +419,21 @@ private fun TodayRow(
             }
         }
         Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
+        if (counting && !e.done) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)).clickable(onClick = onPlus),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("+1", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        } else {
             Text(
                 if (e.minute < 1440) BillHelper.timeLabel(e.minute) else "Cả ngày",
-                color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                if (e.kind == MedHelper.KIND_MED) "Thuốc" else "Thói quen",
-                color = if (e.kind == MedHelper.KIND_MED) accent else palette.medGood(),
-                fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                color = palette.textSecondary, fontSize = 13.sp
             )
         }
+    }
+    RowDivider(palette)
     }
 }
 

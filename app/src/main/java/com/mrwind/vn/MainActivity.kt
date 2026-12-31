@@ -13682,7 +13682,10 @@ fun ThoiTietAmLichApp() {
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalLockSectionHeader provides (toolSubPage != null)) {
+                    CompositionLocalProvider(
+                        LocalLockSectionHeader provides (toolSubPage != null),
+                        LocalSubPageBack provides (if (toolSubPage != null) SubPageBack(subPageBackLabel(contentTab)) { expandedSection = null } else null)
+                    ) {
                     val monthState = rememberMonthCalendarState(
                         active = contentTab == MainTab.MONTH_GRID,
                         syncRefresh = calendarSyncRefresh
@@ -13709,16 +13712,7 @@ fun ThoiTietAmLichApp() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (contentTab in COMPACT_UTIL_GROUP || toolSubPage != null) {
-                            if (toolSubPage != null) {
-                                item(key = "compact_sub_back") {
-                                    CompactSubPageBack(
-                                        label = subPageBackLabel(contentTab),
-                                        onBack = { expandedSection = null },
-                                        accentColor = accentCompose,
-                                        palette = palette
-                                    )
-                                }
-                            } else {
+                            if (toolSubPage == null) {
                                 // 3 chip Tính năng / Nhắc nhở / Nhật kí nằm ở đầu danh sách
                                 item(key = "compact_util_tabs") {
                                     CompactSegmentRow(
@@ -21851,14 +21845,14 @@ private fun CompactDualCard(
     )
 
     val headerLocked = LocalLockSectionHeader.current
+    SectionHeaderRow(accentColor, palette) { headerModifier ->
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(if (headerLocked) 16.dp else 20.dp),
         color = Color.Transparent,
         contentColor = palette.textPrimary,
         modifier = modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(20.dp))
+            .then(headerModifier)
+            .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(if (headerLocked) 16.dp else 20.dp))
             .clickable(enabled = !headerLocked, onClick = onToggle)
     ) {
         Row(
@@ -21915,7 +21909,7 @@ private fun CompactDualCard(
                         color = if (expanded) accentColor else palette.textSecondary,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        modifier = Modifier.widthIn(max = 104.dp).basicMarquee(iterations = Int.MAX_VALUE).padding(horizontal = 9.dp, vertical = 3.dp)
                     )
                 }
                 if (!headerLocked) {
@@ -21929,6 +21923,7 @@ private fun CompactDualCard(
                 }
             }
         }
+    }
     }
 }
 
@@ -22053,6 +22048,10 @@ internal fun StaticSectionCard(
 /** true: đang ở trang phụ của một tính năng (Giao diện gọn): thẻ tên không gập được, không có mũi tên. */
 internal val LocalLockSectionHeader = androidx.compose.runtime.compositionLocalOf { false }
 
+/** Nút quay lại của trang phụ đang mở; null khi không ở trang phụ. */
+internal class SubPageBack(val label: String, val onBack: () -> Unit)
+internal val LocalSubPageBack = androidx.compose.runtime.compositionLocalOf<SubPageBack?> { null }
+
 @Composable
 internal fun CollapsibleSectionCard(
     title: String,
@@ -22077,14 +22076,13 @@ internal fun CollapsibleSectionCard(
         modifier = modifier
             .fillMaxWidth()
     ) {
+        SectionHeaderRow(accentColor, palette) { headerModifier ->
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(if (headerLocked) 16.dp else 20.dp),
             color = Color.Transparent,
             contentColor = palette.textPrimary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(20.dp))
+            modifier = headerModifier
+                                .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(if (headerLocked) 16.dp else 20.dp))
                 .clickable(enabled = !headerLocked, onClick = onToggle)
         ) {
             Row(
@@ -22142,7 +22140,7 @@ internal fun CollapsibleSectionCard(
                                 color = if (expanded) (if (darkAccentText) palette.accentText(accentColor) else accentColor) else palette.textSecondary,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                modifier = Modifier.widthIn(max = 104.dp).basicMarquee(iterations = Int.MAX_VALUE).padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
                         if (!headerLocked) Spacer(modifier = Modifier.width(4.dp))
@@ -22157,6 +22155,7 @@ internal fun CollapsibleSectionCard(
                     }
                 }
             }
+        }
         }
 
         AnimatedVisibility(
@@ -23851,10 +23850,27 @@ private fun CompactBentoTile(
     }
 }
 
+/** Hàng đầu "trang phụ": chip quay lại (tên tab) và chip tên tính năng nằm cùng một hàng. Ngoài trang phụ thì thẻ tên giữ nguyên. */
+@Composable
+private fun SectionHeaderRow(accentColor: Color, palette: AdaptivePalette, header: @Composable (Modifier) -> Unit) {
+    val back = LocalSubPageBack.current
+    if (back == null) {
+        header(Modifier.fillMaxWidth().height(60.dp))
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            CompactSubPageBack(back.label, back.onBack, accentColor, palette)
+            header(Modifier.weight(1f).height(40.dp))
+        }
+    }
+}
+
 /** Nút quay lại ở đầu "trang phụ" của một thẻ (Tính năng / Nhắc nhở / Cài đặt). */
 @Composable
 private fun CompactSubPageBack(label: String, onBack: () -> Unit, accentColor: Color, palette: AdaptivePalette) {
-    Row(modifier = Modifier.fillMaxWidth()) {
         GlassPillButton(
             onClick = onBack,
             accentColor = accentColor,
@@ -23866,6 +23882,5 @@ private fun CompactSubPageBack(label: String, onBack: () -> Unit, accentColor: C
         ) {
             Text("‹  $label", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-    }
 }
 
