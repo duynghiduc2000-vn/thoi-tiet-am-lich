@@ -11,10 +11,10 @@ object CayNeuRenderer : StyleRenderer {
     override val layoutRes = R.layout.widget_cay_neu
 
     /** CHỈ ĐỂ TEST: cộng thêm số ngày. Nếu hôm nay 26/12/2026: 35 = dựng nêu, 42 = Mùng 1, 51 = Mùng 10. */
-    private const val TEST_DAY_OFFSET = 37
+    private const val TEST_DAY_OFFSET = 0
 
     /** CHỈ ĐỂ TEST: ép giờ (0..23). -1 = giờ máy. */
-    private const val TEST_HOUR = 20
+    private const val TEST_HOUR = -1
 
     private val QUOTES = listOf(
         "Đèn nêu sáng, đợi người về", "Nêu cao trước ngõ, Tết về", "Tết là để trở về nhà",
