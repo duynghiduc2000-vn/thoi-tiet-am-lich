@@ -11861,8 +11861,7 @@ fun ThoiTietAmLichApp() {
 
     val lunarInsight = remember(context) { BirthdayHelper.getLunarUsefulInsightForToday(context) }
     var dailyNotifyEnabled by remember { mutableStateOf(AppPrefs.isLunarUsefulNotifyEnabled(context)) }
-    // Nhắc ngày kỵ: công tắc riêng (mặc định tắt) + tình trạng kỵ của hôm nay / ngày mai
-    var kyNotifyEnabled by remember { mutableStateOf(AppPrefs.isKyNotifyEnabled(context)) }
+    // Tình trạng kỵ của hôm nay / ngày mai
     val kyToday = remember(LunarCalendar.formatVietnameseSolarDate()) { KyDayHelper.forToday() }
     var morningBriefNotifyEnabled by remember { mutableStateOf(MorningBriefHelper.isNotifyEnabled(context)) }
     // Hộp chọn loại thẻ: null = đóng, 0 = đang chọn để chia sẻ, 1 = đang chọn để lưu
@@ -13048,7 +13047,7 @@ fun ThoiTietAmLichApp() {
             solarLabel = solarToday,
             location = weather.locationName,
             weatherLine = if (hasWeather) "${weather.currentTemp} • ${weather.description}" else "Chưa có dữ liệu thời tiết",
-            lunarLine = "${lunarInsight.lunarDateLabel} • Ngày ${lunarInsight.dayCanChi}",
+            lunarLine = lunarInsight.lunarDateLabel,
             dayLine = "${lunarInsight.auspiciousStatus}: ${lunarInsight.auspiciousDetail}",
             hoursLine = lunarInsight.auspiciousHours,
             todoLine = todoLine,
@@ -14220,22 +14219,6 @@ fun ThoiTietAmLichApp() {
                                 }
                             }
                             item(key = "home_brief_card") {
-                                val briefNotifySwitch: @Composable () -> Unit = {
-                                    FlatSwitchRow(
-                                    title = "Thông báo Bản tin sáng",
-                                    subtitle = "Gửi 1 lần mỗi sáng (5h-12h): việc, hóa đơn, sự kiện, mưa, thuốc, thói quen. Không có gì thì không gửi",
-                                    checked = morningBriefNotifyEnabled,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onCheckedChange = { checked ->
-                                        morningBriefNotifyEnabled = checked
-                                        MorningBriefHelper.setNotifyEnabled(context, checked)
-                                        if (checked) {
-                                            MorningBriefHelper.notifyOncePerDay(context)
-                                        }
-                                    }
-                                    )
-                                }
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                     // Giao diện gọn: 2 mục luôn mở. Bản tin sáng (cần hành động) đặt trên Hôm nay cần biết
                                     val briefVisible = morningBriefRows.withIndex().filter { !it.value.empty }
@@ -14245,13 +14228,37 @@ fun ThoiTietAmLichApp() {
                                         palette = palette,
                                         titleInside = true,
                                         headerAction = {
-                                            CardShareSaveMenu(
-                                                enabled = !isSharingCard,
-                                                palette = palette,
-                                                accent = accentCompose,
-                                                onShare = { shareTodayCard(1) },
-                                                onSave = { saveTodayCard(1) }
-                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                // Chuông sáng = đang bật thông báo Bản tin sáng
+                                                IconButton(
+                                                    onClick = {
+                                                        val checked = !morningBriefNotifyEnabled
+                                                        morningBriefNotifyEnabled = checked
+                                                        MorningBriefHelper.setNotifyEnabled(context, checked)
+                                                        if (checked) MorningBriefHelper.notifyOncePerDay(context)
+                                                        Toast.makeText(
+                                                            context,
+                                                            if (checked) "Đã bật thông báo Bản tin sáng" else "Đã tắt thông báo Bản tin sáng",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Notifications,
+                                                        contentDescription = if (morningBriefNotifyEnabled) "Tắt thông báo Bản tin sáng" else "Bật thông báo Bản tin sáng",
+                                                        tint = if (morningBriefNotifyEnabled) palette.accentText(accentCompose) else palette.textSecondary.copy(alpha = 0.4f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                                CardShareSaveMenu(
+                                                    enabled = !isSharingCard,
+                                                    palette = palette,
+                                                    accent = accentCompose,
+                                                    onShare = { shareTodayCard(1) },
+                                                    onSave = { saveTodayCard(1) }
+                                                )
+                                            }
                                         }
                                     ) {
                                         if (briefVisible.isEmpty()) {
@@ -14259,7 +14266,27 @@ fun ThoiTietAmLichApp() {
                                         } else {
                                             briefVisible.forEachIndexed { pos, (idx, row) ->
                                                 if (pos > 0) SectionHairline(palette)
-                                                TodayInfoRow(
+                                                val lateColor = if (palette.isDark) Color(0xFFFFB74D) else Color(0xFFA35200)
+                                                val highlight = palette.accentText(accentCompose)
+                                                if (idx == 0 && morningBrief.todoPending > 0) {
+                                                    BriefGroupRow(
+                                                        row.emoji, row.label, "còn ${morningBrief.todoPending}/${morningBrief.todoTotal}",
+                                                        briefTodoText(morningBrief, palette.textPrimary, highlight, lateColor),
+                                                        palette.textPrimary, highlight
+                                                    ) {
+                                                        expandedSection = ExpandableSection.TODO
+                                                        selectedMainTab = MainTab.REMINDERS
+                                                    }
+                                                } else if (idx == 4 && morningBrief.medPending.isNotEmpty()) {
+                                                    BriefGroupRow(
+                                                        row.emoji, row.label, "còn ${morningBrief.medPending.size}/${morningBrief.medTotal}",
+                                                        briefMedText(morningBrief, palette.textPrimary, highlight, lateColor),
+                                                        palette.textPrimary, highlight
+                                                    ) {
+                                                        expandedSection = ExpandableSection.MEDS
+                                                        selectedMainTab = MainTab.REMINDERS
+                                                    }
+                                                } else TodayInfoRow(
                                                     row.emoji, row.label, row.text, palette, accentCompose,
                                                     when {
                                                         idx == 1 -> ({
@@ -14276,60 +14303,52 @@ fun ThoiTietAmLichApp() {
                                                 )
                                             }
                                         }
-                                        SectionHairline(palette)
-                                        briefNotifySwitch()
                                     }
                                 }
                             }
                             item(key = "home_today_card") {
-                                val dailyNotifySwitch: @Composable () -> Unit = {
-                                    FlatSwitchRow(
-                                    title = "Thông báo mỗi ngày",
-                                    subtitle = "Gửi 1 lần/ngày: ngày Âm lịch & ngày Hoàng Đạo",
-                                    checked = dailyNotifyEnabled,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onCheckedChange = { checked ->
-                                        dailyNotifyEnabled = checked
-                                        AppPrefs.setLunarUsefulNotifyEnabled(context, checked)
-                                        if (checked) {
-                                            BirthdayHelper.notifyLunarUsefulInfoOncePerDay(context)
-                                        }
-                                    }
-                                    )
-                                }
-                                val kyNotifySwitch: @Composable () -> Unit = {
-                                    FlatSwitchRow(
-                                    title = "Nhắc ngày kỵ",
-                                    subtitle = "Mỗi sáng, báo nếu hôm nay hoặc ngày mai là ngày kỵ (Tam Nương, Nguyệt kỵ, Dương công kỵ nhật)",
-                                    checked = kyNotifyEnabled,
-                                    accentColor = accentCompose,
-                                    palette = palette,
-                                    onCheckedChange = { checked ->
-                                        kyNotifyEnabled = checked
-                                        AppPrefs.setKyNotifyEnabled(context, checked)
-                                        if (checked) {
-                                            KyDayHelper.notifyOncePerDay(context)
-                                        }
-                                    }
-                                    )
-                                }
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                     StaticSectionCard(
                                         title = "Hôm nay cần biết",
-                                        badgeText = lunarInsight.auspiciousStatus,
                                         accentColor = accentCompose,
                                         palette = palette,
                                         titleInside = true,
                                         modifier = Modifier.bringIntoViewRequester(todayInfoBringIntoView),
                                         headerAction = {
-                                            CardShareSaveMenu(
-                                                enabled = !isSharingCard,
-                                                palette = palette,
-                                                accent = accentCompose,
-                                                onShare = { shareTodayCard(0) },
-                                                onSave = { saveTodayCard(0) }
-                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                // Một chuông cho cả thông báo mỗi ngày và nhắc ngày kỵ (ngày kỵ còn theo chip ở tab Lịch)
+                                                IconButton(
+                                                    onClick = {
+                                                        val checked = !dailyNotifyEnabled
+                                                        dailyNotifyEnabled = checked
+                                                        AppPrefs.setLunarUsefulNotifyEnabled(context, checked)
+                                                        if (checked) {
+                                                            BirthdayHelper.notifyLunarUsefulInfoOncePerDay(context)
+                                                            KyDayHelper.notifyOncePerDay(context)
+                                                        }
+                                                        Toast.makeText(
+                                                            context,
+                                                            if (checked) "Đã bật thông báo mỗi ngày" else "Đã tắt thông báo mỗi ngày",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Notifications,
+                                                        contentDescription = if (dailyNotifyEnabled) "Tắt thông báo mỗi ngày" else "Bật thông báo mỗi ngày",
+                                                        tint = if (dailyNotifyEnabled) palette.accentText(accentCompose) else palette.textSecondary.copy(alpha = 0.4f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                                CardShareSaveMenu(
+                                                    enabled = !isSharingCard,
+                                                    palette = palette,
+                                                    accent = accentCompose,
+                                                    onShare = { shareTodayCard(0) },
+                                                    onSave = { saveTodayCard(0) }
+                                                )
+                                            }
                                         }
                                     ) {
                                         CompactLunarDayBlock(
@@ -14362,10 +14381,6 @@ fun ThoiTietAmLichApp() {
                                             SectionHairline(palette)
                                             TodayInfoRow("💡", "Gợi ý hôm nay", line, palette, accentCompose, null)
                                         }
-                                        SectionHairline(palette)
-                                        dailyNotifySwitch()
-                                        SectionHairline(palette)
-                                        kyNotifySwitch()
                                     }
 
                                     // Chọn loại thẻ (Hôm nay cần biết / Bản tin sáng) trước khi chia sẻ hoặc lưu

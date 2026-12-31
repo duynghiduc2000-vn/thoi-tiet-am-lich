@@ -80,6 +80,14 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
         intro = "Màn hình chính của app: xem trước và ghim widget, cập nhật thời tiết, xem tóm tắt trong ngày.",
         entries = listOf(
             GuideEntry(
+                title = "Hai mục Hôm nay và Widget",
+                body = "Đầu Trang chủ có hai mục: “Hôm nay” để xem thời tiết, Bản tin sáng, Hôm nay cần biết; “Widget” để xem trước và ghim widget."
+            ),
+            GuideEntry(
+                title = "Chi tiết thời tiết",
+                body = "Chạm vào thẻ thời tiết để mở màn hình chi tiết: dự báo 24 giờ, dự báo 3 ngày, bình minh, hoàng hôn, áp suất và các chỉ số khác."
+            ),
+            GuideEntry(
                 title = "Xem trước widget và chọn kiểu",
                 body = "Khung “Xem trước widget” cho bạn xem thử các kiểu widget trước khi ghim ra màn hình chính.",
                 steps = listOf(
@@ -119,8 +127,8 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "Hôm nay cần biết",
                 body = "Thẻ tóm tắt trong ngày: Âm lịch, ngày tốt xấu, giờ Hoàng đạo, ngày kỵ (chỉ hiện khi hôm nay hoặc ngày mai là ngày kỵ), sinh nhật hôm nay hoặc sắp tới (trong 30 ngày) và gợi ý theo thời tiết (mưa, dông, nóng, lạnh). Chạm vào một dòng để sang tab liên quan.",
                 steps = listOf(
-                    "Công tắc “Thông báo mỗi ngày”: gửi 1 lần mỗi ngày về ngày Âm lịch và ngày Hoàng đạo.",
-                    "Công tắc “Nhắc ngày kỵ” (mặc định tắt): mỗi sáng báo nếu hôm nay hoặc ngày mai là ngày Tam Nương, Nguyệt kỵ hoặc Dương công kỵ nhật. Không có ngày kỵ thì không gửi.",
+                    "Nút chuông trên thẻ Hôm nay cần biết (sáng là đang bật): gửi 1 lần mỗi ngày về ngày Âm lịch và ngày Hoàng đạo.",
+                    "Khi chuông bật và chip “Ngày kỵ” ở tab Lịch bật: mỗi sáng báo nếu hôm nay hoặc ngày mai là ngày Tam Nương, Nguyệt kỵ hoặc Dương công kỵ nhật.",
                     "Biểu tượng chia sẻ ở góc thẻ: chọn “Chia sẻ thẻ” hoặc “Lưu thẻ vào ảnh”."
                 ),
                 jumpLabel = "Hôm nay cần biết"
@@ -129,7 +137,9 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "Bản tin sáng",
                 body = "Thẻ riêng nằm phía trên “Hôm nay cần biết”, gom việc cần làm, hóa đơn, sự kiện, mưa, thuốc và thói quen của hôm nay vào một chỗ.",
                 steps = listOf(
-                    "Công tắc “Thông báo Bản tin sáng”: gửi 1 lần mỗi sáng (5h đến 12h), không có gì cần nhắc thì không gửi.",
+                    "Việc cần làm hiện hai việc đầu và số việc còn lại. Thuốc cùng tên gộp một dòng, chỉ hiện giờ chưa uống.",
+                    "Giờ đã qua có màu cam vàng, giờ sắp tới gần nhất theo màu chủ đề. Chạm vào Việc cần làm hoặc Thuốc để mở đúng mục.",
+                    "Nút chuông trên thẻ Bản tin sáng (sáng là đang bật): gửi 1 lần mỗi sáng (5h đến 12h), không có gì cần nhắc thì không gửi.",
                     "Biểu tượng chia sẻ ở góc thẻ: chọn “Chia sẻ thẻ” hoặc “Lưu thẻ vào ảnh” để gửi hoặc lưu thẻ Bản tin sáng."
                 ),
                 jumpLabel = "Bản tin sáng"
@@ -197,7 +207,7 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
     // ------------------------------------------------------------------ TÍNH NĂNG
     GuideTab(
         title = "Tính năng",
-        intro = "Các công cụ tra cứu Âm lịch, tuổi, tử vi, tarot, chiêm tinh, phong thủy và thần số học. Nội dung mang tính tham khảo, giải trí.",
+        intro = "Nằm trong Tiện ích ở thanh dưới, cùng Nhắc nhở và Nhật kí. Các công cụ tra cứu Âm lịch, tuổi, tử vi, tarot, chiêm tinh, phong thủy và thần số học. Nội dung mang tính tham khảo, giải trí.",
         entries = listOf(
             GuideEntry(
                 title = "Tra cứu ngày",
@@ -248,6 +258,16 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "Thần số học",
                 body = "Nhập họ tên khai sinh (có dấu cũng được) và ngày sinh Dương lịch, bấm “Xem Thần số học” để biết số đường đời, sứ mệnh, linh hồn, nhân cách, trưởng thành, năm, tháng, ngày cá nhân, 4 đỉnh cao, 4 thách thức và biểu đồ ngày sinh (hệ Pythagoras).",
                 jumpLabel = "Thần số học"
+            ),
+            GuideEntry(
+                title = "Kiểm tra MBTI",
+                body = "Bài trắc nghiệm tính cách rút gọn 20 câu, trả lời theo thang 5 mức. Kết quả chỉ mang tính tham khảo, giải trí.",
+                steps = listOf(
+                    "Trả lời hết các câu để xem nhóm tính cách của bạn.",
+                    "Bấm “Tải ảnh” hoặc “Chia sẻ” để lưu hoặc gửi kết quả.",
+                    "“Làm lại / đổi gói câu hỏi” để làm bài khác."
+                ),
+                jumpLabel = "Kiểm tra MBTI"
             ),
             GuideEntry(
                 title = "Kiểm tra Vận hạn",
@@ -375,12 +395,20 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 steps = listOf(
                     "Nền ứng dụng: Hệ thống, Sáng, Tối hoặc Amoled.",
                     "Bật hoặc tắt hiệu ứng thời tiết trong nền app. Hiệu ứng có 2 mức: Thường và HD (đẹp hơn nhưng tốn pin hơn).",
-                    "Ảnh nền của bạn: chọn ảnh làm nền ứng dụng, chỉnh được độ mờ. Muốn bật lại hiệu ứng thời tiết thì tắt ảnh nền trước.",
-                    "Kho ảnh theo chủ đề: xem trước rồi tải ảnh về làm nền, lần sau dùng lại không cần mạng.",
                     "Nhạc nền trong ứng dụng: bật tắt và chỉnh âm lượng.",
-                    "Nhắc điểm danh mỗi ngày: chọn giờ nhắc, app chỉ nhắc khi hôm đó bạn chưa mở app."
+                    "Nhắc điểm danh mỗi ngày: chọn giờ nhắc, app chỉ nhắc khi hôm đó bạn chưa mở app.",
+                    "Widget tự động cập nhật sau: 30 phút, 1 giờ (mặc định) hoặc 2 giờ. Các kiểu có hiệu ứng theo giờ luôn tự cập nhật riêng."
                 ),
                 jumpLabel = "Giao diện, Hiệu ứng & Nhạc nền ứng dụng"
+            ),
+            GuideEntry(
+                title = "Hình nền và màn hình khóa",
+                body = "Đổi nền trong app và đưa thông tin lên hình nền khóa của máy.",
+                steps = listOf(
+                    "Ảnh nền của bạn: chọn ảnh từ máy hoặc từ “Kho ảnh theo chủ đề”, chỉnh được độ mờ. Muốn bật lại hiệu ứng thời tiết thì tắt ảnh nền trước.",
+                    "“Thông tin trên màn hình khóa”: bật để tạo hình nền khóa có lịch Dương và Âm. Hình nền khóa hiện tại sẽ được thay.",
+                    "Có thể chọn hiện thời tiết và vị trí, mã QR ngân hàng, câu quote, đổi ảnh, màu thẻ, vị trí và hiệu ứng."
+                )
             ),
             GuideEntry(
                 title = "Vị trí cập nhật thời tiết",
@@ -478,6 +506,13 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "😊 Cảm xúc hiện tại",
                 body = "Chọn cảm xúc của bạn lúc này trong 12 trạng thái (Vui, Buồn, Muốn khóc, Bệnh, Đang yêu, Tức giận, Thản nhiên, Lo lắng, Mệt mỏi, Ngạc nhiên, Vỡ òa, Căng thẳng). Có thể đổi lại trong ngày. App lưu thành nhật ký tâm trạng, vẽ biểu đồ, đánh giá theo tháng và so sánh tâm trạng của bạn lúc trời mưa với lúc không mưa. Ghi mỗi ngày để tích huy hiệu Cảm xúc.",
                 jumpLabel = "Cảm xúc hiện tại"
+            ),
+            GuideEntry(
+                title = "Hiệu ứng dịp đặc biệt",
+                body = "Nền app tự đổi hiệu ứng vào dịp lễ: Tết, Giáng sinh (15/12 đến 25/12) và sinh nhật của bạn.",
+                steps = listOf(
+                    "Hiệu ứng sinh nhật lấy ngày sinh từ Thông tin cá nhân, hiện đúng một ngày."
+                )
             ),
             GuideEntry(
                 title = "Nút Tải xuống",
