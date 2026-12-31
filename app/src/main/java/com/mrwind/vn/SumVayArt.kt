@@ -172,9 +172,17 @@ internal object SumVayArt {
 
         // Mái ngói cong, cửa sổ và câu đối
         val lit = time.lampsOn
+        // Tường vàng đất, mái xanh đậm khi tối (ngói đỏ ban ngày) để nhà nổi trên trời đỏ sẫm
+        val dusk = period >= 2
+        val wall = if (dusk) 0xFFB9824A.toInt() else 0xFFE0A860.toInt()
+        val roof = if (dusk) 0xFF223C52.toInt() else 0xFF8A3A28.toInt()
+        val tile = if (dusk) 0xFF41627A.toInt() else 0xFFB8583A.toInt()
+        val rim = if (dusk) 0xFFF0C274.toInt() else 0xFF5A2418.toInt()
         for ((x, top) in listOf(146f to 108f, 196f to 118f, 248f to 96f, 308f to 112f)) {
-            rect(cv, x - 23f, top, x + 23f, 150f, 0xFF5A2028.toInt())
-            fill.color = 0xFF2E0E16.toInt()
+            rect(cv, x - 23f, top, x + 23f, 150f, wall)
+            rect(cv, x - 23f, top, x + 23f, top + 7f, 0x33000000) // bóng mái
+            rect(cv, x - 23f, 143f, x + 23f, 150f, 0xFF8A5A3A.toInt()) // chân tường
+            fill.color = roof
             cv.drawPath(Path().apply {
                 moveTo(x - 32f, top + 4f)
                 cubicTo(x - 21f, top - 3f, x - 19f, top - 9f, x - 13f, top - 14f)
@@ -183,9 +191,11 @@ internal object SumVayArt {
                 close()
             }, fill)
             var tx = x - 17f
-            while (tx <= x + 17f) { stroke(cv, tx, top - 11f, tx - 2f, top + 2f, 1f, 0xFF6A2A2C.toInt()); tx += 5f }
+            while (tx <= x + 17f) { stroke(cv, tx, top - 11f, tx - 2f, top + 2f, 1f, tile); tx += 5f }
+            stroke(cv, x - 13f, top - 14f, x + 13f, top - 14f, 2.2f, rim) // bờ nóc
+            stroke(cv, x - 31f, top + 4f, x + 31f, top + 4f, 1.2f, rim)   // diềm mái
             if (lit) circle(cv, x, top + 20f, 13f, 0x33FFB050)
-            rect(cv, x - 6f, top + 10f, x + 6f, top + 29f, if (lit) 0xFFFFD27A.toInt() else 0xFF7A4A50.toInt(), 5f)
+            rect(cv, x - 6f, top + 10f, x + 6f, top + 29f, if (lit) 0xFFFFE6A0.toInt() else 0xFF5A3428.toInt(), 5f)
             stroke(cv, x, top + 11f, x, top + 28f, .8f, 0xFF7A3A20.toInt())
             for (dx in floatArrayOf(-11f, 8f)) rect(cv, x + dx, top + 9f, x + dx + 3f, top + 32f, 0xFFC9261E.toInt())
         }

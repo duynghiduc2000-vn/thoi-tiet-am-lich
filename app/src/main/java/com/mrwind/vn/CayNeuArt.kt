@@ -36,7 +36,6 @@ internal object CayNeuArt {
         val pot: Boolean = false,      // nồi bánh chưng: 28 đến 30 Tết
         val urn: Boolean = false,      // lò hóa vàng: mùng 3
         val bigFireworks: Boolean = false, // đêm giao thừa
-        val hedge: Boolean = false,    // lũy tre xa sau nhà (ngày thường)
         val fireflies: Boolean = false
     )
 
@@ -165,8 +164,6 @@ internal object CayNeuArt {
             quadTo(315f, 190f, 340f, 200f); lineTo(340f, 260f); lineTo(0f, 260f); close()
         }, fill)
 
-        if (s.hedge) hedge(cv)
-
         // Nhà mái ngói cong
         fill.color = 0x66200C0C
         cv.drawRect(203f, 218f, 259f, 242f, fill)
@@ -190,31 +187,7 @@ internal object CayNeuArt {
         }, fill)
     }
 
-    // ---------- Lũy tre phía xa: thấp, nhạt màu, nằm sau nhà ----------
-    private fun hedge(cv: Canvas) {
-        val rnd = Random(21)
-        val leaf = Path().apply { moveTo(0f, 0f); quadTo(5f, -2.6f, 12f, 0f); quadTo(5f, 1.6f, 0f, 0f) }
-        var x = 164f
-        while (x < 312f) {
-            val base = 224f
-            val top = base - 30f - rnd.nextFloat() * 24f
-            val lean = rnd.nextFloat() * 18f - 9f
-            line.color = 0xFF3A6A5C.toInt()
-            line.strokeWidth = 1.3f
-            cv.drawPath(Path().apply { moveTo(x, base); quadTo(x, (base + top) / 2, x + lean, top) }, line)
-            for (i in 0 until 7) {
-                val k = i / 7f
-                cv.save()
-                cv.translate(x + lean * (1f - k * .8f), top + k * 24f)
-                cv.rotate((if (i % 2 == 0) 25f else 155f) + rnd.nextFloat() * 30f - 15f)
-                fill.color = if (i % 3 == 0) 0xFF4F8068.toInt() else 0xFF3F705F.toInt()
-                cv.drawPath(leaf, fill)
-                cv.restore()
-            }
-            x += 11f + rnd.nextFloat() * 7f
-        }
-    }
-
+    // ---------- Đom đóm ----------
     private fun fireflies(cv: Canvas, seed: Int) {
         val rnd = Random(seed)
         repeat(16) {
@@ -804,10 +777,7 @@ C #FFD76A 0 1 2.6
                 }
             }
             SkyWeather.SNOW -> repeat(45) { dot(cv, rnd.nextFloat() * 340f, rnd.nextFloat() * 255f, 1.5f, 0xBBFFFFFF.toInt()) }
-            SkyWeather.FOG -> for (y in floatArrayOf(130f, 180f, 220f)) {
-                fill.color = 0x22FFFFFF
-                cv.drawRoundRect(-20f, y, 360f, y + 22f, 11f, 11f, fill)
-            }
+            SkyWeather.FOG -> FogArt.draw(cv, 0f, 0f, 340f, 260f, strength = 0.7f)
             else -> Unit
         }
     }

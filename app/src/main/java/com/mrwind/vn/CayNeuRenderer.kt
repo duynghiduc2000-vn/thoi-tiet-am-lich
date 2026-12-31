@@ -116,7 +116,7 @@ object CayNeuRenderer : StyleRenderer {
 
         // Gió từ 8 km/h trở lên mới thấy nghiêng, tối đa 17 độ
         val kmh = try { AppPrefs.getWeather(context).windSpeed.filter { it.isDigit() }.toIntOrNull() ?: 0 } catch (_: Exception) { 0 }
-        val hedge = pole == CayNeuArt.Pole.GROUND && !tetTime
+        val quiet = pole == CayNeuArt.Pole.GROUND && !tetTime // ngày thường
         val midnight = (lastDayOfYear && minute >= 1380) || (gieng && lunar.day == 1 && minute < 60)
 
         val scene = CayNeuArt.Scene(
@@ -140,8 +140,7 @@ object CayNeuRenderer : StyleRenderer {
             pot = chap && lunar.day >= 28,
             urn = gieng && lunar.day == 3,
             bigFireworks = midnight && !rainy,
-            hedge = hedge,
-            fireflies = hedge && sky.period == 3 && !rainy
+            fireflies = quiet && sky.period == 3 && !rainy
         )
         return scene
     }

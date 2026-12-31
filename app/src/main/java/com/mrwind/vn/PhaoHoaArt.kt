@@ -382,11 +382,7 @@ internal object PhaoHoaArt {
         }
         if (w == SkyWeather.SNOW) repeat(45) { dot(r.nextFloat() * 360f, r.nextFloat() * 170f, 1.4f, 0xCCFFFFFF.toInt()) }
         if (w == SkyWeather.STORM) poly(0x99FFF3A0.toInt(), 232f, 36f, 224f, 58f, 231f, 58f, 225f, 78f, 241f, 52f, 233f, 52f, 240f, 36f)
-        if (w == SkyWeather.FOG) {
-            box(-20f, 56f, 300f, 16f, 0x33FFFFFF, 8f)
-            box(70f, 98f, 320f, 18f, 0x33FFFFFF, 9f)
-            box(-20f, 138f, 320f, 18f, 0x3DFFFFFF, 9f)
-        }
+        if (w == SkyWeather.FOG) FogArt.draw(cv, 0f, 0f, 360f, 180f)
     }
 
     // ================= Công cụ vẽ =================

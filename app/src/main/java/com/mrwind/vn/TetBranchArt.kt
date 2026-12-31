@@ -22,29 +22,6 @@ internal object TetBranchArt {
         floatArrayOf(163f, 272f, 23f, 180.1f, 284.4f, 23f, 173.6f, 304.6f, 23f, 152.4f, 304.6f, 23f, 145.9f, 284.4f, 23f, 163f, 290f, 11f, 163f, 290f, 4.5f),
         floatArrayOf(103f, 333f, 23f, 120.1f, 345.4f, 23f, 113.6f, 365.6f, 23f, 92.4f, 365.6f, 23f, 85.9f, 345.4f, 23f, 103f, 351f, 11f, 103f, 351f, 4.5f)
     )
-    private val DAO = arrayOf(
-        intArrayOf(0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFFFC4D3.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt()),
-        intArrayOf(0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFFF9DB5.toInt(), 0xFFC2410C.toInt(), 0xFFFFD36B.toInt())
-    )
-    private val MAI = arrayOf(
-        intArrayOf(0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFFFE14D.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt()),
-        intArrayOf(0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFFFCB05.toInt(), 0xFFD97706.toInt(), 0xFFFFF6C2.toInt())
-    )
-
     private val FALL_ORDER = intArrayOf(4, 1, 7, 2, 8, 0, 5, 3, 6)
 
     fun render(today: Calendar, mai: Boolean): Bitmap {
@@ -78,10 +55,8 @@ internal object TetBranchArt {
             cv.drawCircle(x, y, r, fill)
         }
 
-        val colors = if (mai) MAI else DAO
         for ((i, f) in FLOWERS.withIndex()) {
-            val col = colors[i]
-            // Cánh mở khi số ngày còn lại <= ngày nở của nó (1..60)
+                        // Cánh mở khi số ngày còn lại <= ngày nở của nó (1..60)
             val open = BooleanArray(5) {
                 val bloomAt = 1 + timing.nextInt(TetCountdown.BLOOM_DAYS)
                 tetDay != null || (daysLeft != null && daysLeft <= bloomAt)
@@ -89,25 +64,14 @@ internal object TetBranchArt {
             val cx = f[15]
             val cy = f[16]
             if (tetDay != null && FALL_ORDER.indexOf(i) < tetDay - 1) {
-                circle(cx, cy, 6f, col[5]) // đã rụng: còn đài hoa
+                circle(cx, cy, 6f, if (mai) 0xFFD97706.toInt() else 0xFFC2410C.toInt()) // đã rụng: còn đài hoa
                 continue
             }
             val count = open.count { it }
             // Chưa nở đủ: nụ nằm giữa, to nhất khi chưa bung cánh nào
-            if (count < 5) circle(cx, cy, if (count == 0) 15f else 12f, if (mai) 0xFFEDBB47.toInt() else 0xFFF4799A.toInt())
-            // cánh 2 lớp: viền đậm, lòng sáng lệch về phía nhụy
-            for (k in 0..4) if (open[k]) {
-                val px = f[k * 3]
-                val py = f[k * 3 + 1]
-                val r = f[k * 3 + 2]
-                circle(px, py, r, if (mai) 0xFFF2A900.toInt() else 0xFFE8558A.toInt())
-                circle(px + (cx - px) * .2f, py + (cy - py) * .2f, r * .72f, col[k])
-            }
-            if (count >= 3) {
-                circle(f[15], f[16], f[17], col[5])
-                circle(f[18], f[19], f[20], col[6])
-                for (k in 0..4) circle(cx + (f[k * 3] - cx) * .72f, cy + (f[k * 3 + 1] - cy) * .72f, 2.6f, col[6])
-            }
+            if (count < 5) FlowerArt.bud(cv, cx, cy, if (count == 0) 15f else 12f, mai)
+            // Cánh nào tới ngày thì mở, cùng nét vẽ đào / mai với các widget khác
+            if (count > 0) FlowerArt.flower(cv, cx, cy, if (i % 2 == 0) 33f else 30f, mai, i * 29f, open)
         }
         return bmp
     }

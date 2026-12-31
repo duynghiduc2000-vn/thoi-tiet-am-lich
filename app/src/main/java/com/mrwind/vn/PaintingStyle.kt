@@ -298,13 +298,7 @@ internal object PaintingScene {
         drawRidge(cv, paint, FAR, far)
         drawRidge(cv, paint, MTN, mtn)
         if (wx == SkyWeather.FOG) {
-            val fog = ColorUtils.blendARGB(hor, Color.WHITE, 0.5f)
-            paint.shader = LinearGradient(
-                0f, h * 0.35f, 0f, h * 0.88f, intArrayOf(a(fog, 0f), a(fog, 0.6f), a(fog, 0f)),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-            )
-            cv.drawRect(0f, 0f, w, h, paint)
-            paint.shader = null
+            FogArt.draw(cv, 0f, h * 0.12f, w, h * 0.76f, ColorUtils.blendARGB(hor, Color.WHITE, 0.6f), 1.5f)
         }
         drawRidge(cv, paint, NEAR, near)
 

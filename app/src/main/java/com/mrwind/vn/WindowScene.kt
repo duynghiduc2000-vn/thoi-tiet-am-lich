@@ -253,15 +253,7 @@ object WindowScene {
         // 7) Sương mù: phủ mờ dần về phía chân trời
         if (wx.fog > 0f) {
             val fogColor = lerpColor(0xFF8F8CA6.toInt(), 0xFFE8EDF2.toInt(), sky.light)
-            fill.shader = LinearGradient(
-                0f, t + h * 0.30f, 0f, t + h * 0.92f,
-                Color.argb(0, Color.red(fogColor), Color.green(fogColor), Color.blue(fogColor)),
-                Color.argb((200 * wx.fog).roundToInt(), Color.red(fogColor), Color.green(fogColor), Color.blue(fogColor)),
-                Shader.TileMode.CLAMP
-            )
-            c.drawRect(l, t, r, b, fill)
-            paint.color = Color.argb((46 * wx.fog).roundToInt(), Color.red(fogColor), Color.green(fogColor), Color.blue(fogColor))
-            c.drawRect(l, t, r, b, paint)
+            FogArt.draw(c, l, t, r - l, h, fogColor, 2.2f * wx.fog)
         }
 
         // 8) Mưa

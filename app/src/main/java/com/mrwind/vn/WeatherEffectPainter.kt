@@ -339,14 +339,8 @@ object WeatherEffectPainter {
                 cloud(x, w * 0.42f, h * 0.30f, h * 0.15f, pal.cloud, 0.12f)
             }
             Kind.FOG -> {
-                val ys = floatArrayOf(0.22f, 0.42f, 0.62f, 0.82f)
-                val xs = floatArrayOf(0.30f, 0.72f, 0.40f, 0.78f)
-                for (i in ys.indices) {
-                    puff(x, w * xs[i], h * ys[i], h * 0.28f, pal.fog, 0.15f, 3.6f)
-                }
-                // Hai dải sương mỏng, rộng, tạo cảm giác lớp sương trôi ngang
-                puff(x, w * 0.50f, h * 0.34f, h * 0.20f, pal.fog, 0.10f, 8f)
-                puff(x, w * 0.45f, h * 0.70f, h * 0.20f, pal.fog, 0.10f, 8f)
+                // Cùng kiểu sương mềm với các widget tranh; nền sáng thì dùng xám xanh
+                if (x.soft) FogArt.draw(x.c, 0f, 0f, w, h, pal.fog, 0.9f)
             }
             Kind.RAIN -> {
                 skyTint(x, w, h, pal, 0.26f)
