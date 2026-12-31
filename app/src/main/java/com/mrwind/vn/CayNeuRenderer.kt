@@ -126,6 +126,8 @@ object CayNeuRenderer : StyleRenderer {
             period = sky.period,
             lampsOn = sky.lampsOn,
             sunProgress = (minute - rise).toFloat() / (set - rise).coerceAtLeast(1),
+            lunarDay = lunar.day,
+            moonProgress = MoonPainter.nightProgress(minute, rise, set),
             seed = day.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30,
             glass = glass
         )

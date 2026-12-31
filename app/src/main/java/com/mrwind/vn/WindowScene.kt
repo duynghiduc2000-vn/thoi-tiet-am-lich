@@ -144,7 +144,9 @@ object WindowScene {
         /** Độ dày nét viền khung (px). Mặc định như cũ. */
         frameWidth: Float = W * 0.014f,
         /** 1 = rõ hẳn; nhỏ hơn = ô mờ đi (kiểu "Ô vòm" làm mờ các ô không phải "bây giờ"). */
-        alpha: Float = 1f
+        alpha: Float = 1f,
+        /** Ngày âm, để vẽ đúng pha trăng. */
+        lunarDay: Int = MoonPainter.lunarDayNow()
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -207,7 +209,7 @@ object WindowScene {
         } else if (moonT in -0.02f..1.02f) {
             val tt = moonT.coerceIn(0f, 1f)
             val p = arcPos(tt, l, w, horizonY, t + h * 0.23f)
-            drawBody(c, paint, p, W * 0.075f, MOON_COLOR, wx, true)
+            drawBody(c, paint, p, W * 0.075f, MOON_COLOR, wx, true, lunarDay)
         }
 
         // 4) Mây
@@ -332,7 +334,7 @@ object WindowScene {
     // ---------------------------------------------------------------------------------
 
     /** Vẽ mặt trời hoặc mặt trăng (lưỡi liềm) kèm vầng sáng. Mặt trời/trăng mờ đi theo thời tiết. */
-    private fun drawBody(c: Canvas, p: Paint, pos: PointF, radius: Float, color: Int, wx: Wx, moon: Boolean) {
+    private fun drawBody(c: Canvas, p: Paint, pos: PointF, radius: Float, color: Int, wx: Wx, moon: Boolean, lunarDay: Int = 15) {
         // Vầng sáng
         if (wx.glow > 0.02f) {
             val glowAlpha = ((if (moon) 0x55 else 0x80) * wx.glow).roundToInt()
@@ -350,10 +352,7 @@ object WindowScene {
         p.style = Paint.Style.FILL
         p.color = Color.argb((255 * wx.disc).roundToInt(), Color.red(color), Color.green(color), Color.blue(color))
         if (moon) {
-            val outer = Path().apply { addCircle(pos.x, pos.y, radius, Path.Direction.CW) }
-            val cut = Path().apply { addCircle(pos.x + radius * 0.52f, pos.y - radius * 0.16f, radius * 0.9f, Path.Direction.CW) }
-            outer.op(cut, Path.Op.DIFFERENCE)
-            c.drawPath(outer, p)
+            MoonPainter.draw(c, pos.x, pos.y, radius, lunarDay, color, wx.disc)
         } else {
             c.drawCircle(pos.x, pos.y, radius, p)
         }

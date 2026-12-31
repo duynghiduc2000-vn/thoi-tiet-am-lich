@@ -6,7 +6,7 @@ import android.content.Context
 internal object SkyTime {
 
     /** [period]: 0 = sáng, 1 = trưa, 2 = hoàng hôn, 3 = tối. [lampsOn]: đèn lồng / đèn cửa sổ bật. */
-    class Sky(val period: Int, val lampsOn: Boolean)
+    class Sky(val period: Int, val lampsOn: Boolean, val riseMin: Int = 360, val setMin: Int = 1080)
 
     fun of(context: Context, minute: Int): Sky {
         val sun = try {
@@ -21,6 +21,6 @@ internal object SkyTime {
             minute < rise + 180 -> 0
             else -> 1
         }
-        return Sky(period, minute >= set - 15 || minute < rise)
+        return Sky(period, minute >= set - 15 || minute < rise, rise, set)
     }
 }

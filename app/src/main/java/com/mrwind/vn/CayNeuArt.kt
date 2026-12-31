@@ -26,6 +26,8 @@ internal object CayNeuArt {
         val period: Int,           // theo SkyTime: 0 sáng, 1 trưa, 2 hoàng hôn, 3 tối
         val lampsOn: Boolean,
         val sunProgress: Float,    // 0 = vừa mọc, 1 = lặn
+        val lunarDay: Int = 15,
+        val moonProgress: Float = 0.5f,   // 0 = chập tối, 1 = rạng sáng
         val seed: Int,
         val glass: Boolean = false // nền kính: không vẽ trời, đồi, nhà, mưa
     )
@@ -79,12 +81,12 @@ internal object CayNeuArt {
                 repeat(34) { dot(cv, rnd.nextFloat() * 340f, rnd.nextFloat() * 190f, 0.5f + rnd.nextFloat(), 0xCCFFF3DC.toInt()) }
             }
             if (s.wx.overcast < 0.6f) {
-                dot(cv, 193f, 40f, 24f, 0x22FFE3A1)
-                val moon = Path().apply { addCircle(193f, 40f, 14f, Path.Direction.CW) }
-                val cut = Path().apply { addCircle(201f, 35f, 13f, Path.Direction.CW) }
-                moon.op(cut, Path.Op.DIFFERENCE)
-                fill.color = 0xFFFFE3A1.toInt()
-                cv.drawPath(moon, fill)
+                // Trăng đi theo cùng đường cung với mặt trời
+                val t = s.moonProgress.coerceIn(0f, 1f)
+                val mx = 170f + 140f * t
+                val my = 150f - 118f * kotlin.math.sin(t * Math.PI).toFloat()
+                dot(cv, mx, my, 24f, 0x22FFE3A1)
+                MoonPainter.draw(cv, mx, my, 14f, s.lunarDay, 0xFFFFE3A1.toInt())
             }
         } else if (s.wx.overcast < 0.6f) {
             // Mặt trời đi theo cung từ lúc mọc đến lúc lặn

@@ -91,6 +91,7 @@ internal object ChoHoaArt {
         val lampsOn = sky.lampsOn
 
         drawSky(cv, period, wx)
+        if (period == 3 && wx.overcast < 0.45f) drawMoon(cv, today, minute, sky)
         drawStreet(cv)
 
         // Phủ tối / u ám lên trời + phố TRƯỚC, rồi mới vẽ cửa sổ để đèn không bị tối theo
@@ -173,6 +174,14 @@ internal object ChoHoaArt {
         cv.drawPath(path, fill)
     }
 
+    /** Trăng đi một cung bên phải khối đồng hồ, pha theo ngày âm. */
+    private fun drawMoon(cv: Canvas, today: Calendar, minute: Int, sky: SkyTime.Sky) {
+        val t = MoonPainter.nightProgress(minute, sky.riseMin, sky.setMin)
+        val x = 272f + 62f * t
+        val y = 112f - 62f * kotlin.math.sin(t * Math.PI).toFloat()
+        MoonPainter.draw(cv, x, y, 14f, MoonPainter.lunarDayOf(today), 0xFFF4F1D8.toInt())
+    }
+
     private fun drawSky(cv: Canvas, period: Int, wx: SkyWeather) {
         val sky = arrayOf(
             intArrayOf(0xFF7FB6E8.toInt(), 0xFFFFD9B0.toInt()),
@@ -191,11 +200,10 @@ internal object ChoHoaArt {
             repeat(50) { circle(cv, rnd.nextFloat() * 360f, rnd.nextFloat() * 120f, 0.4f + rnd.nextFloat(), 0x99FFFFFF.toInt()) }
         }
         if (wx.overcast < 0.45f) {
-            when (period) {
+            when (period) { // ban đêm: trăng vẽ riêng ở drawMoon
                 0 -> circle(cv, 62f, 130f, 22f, 0xFFFFE08A.toInt())
                 1 -> circle(cv, 318f, 84f, 20f, 0xFFFFF3B0.toInt())
                 2 -> circle(cv, 180f, 160f, 34f, 0xFFFFD58A.toInt())
-                else -> circle(cv, 318f, 84f, 14f, 0xFFF4F1D8.toInt())
             }
         }
         if (wx != SkyWeather.CLEAR) {

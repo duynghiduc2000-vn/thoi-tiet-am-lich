@@ -33,7 +33,9 @@ internal object PhaoHoaArt {
         val wx: SkyWeather,
         val seed: Int,
         val hour: Int,             // giờ hiện tại, cho đồng hồ chợ Bến Thành
-        val fireworks: Boolean   // đêm Giao thừa đến hết đêm mùng 10
+        val fireworks: Boolean,   // đêm Giao thừa đến hết đêm mùng 10
+        val lunarDay: Int = 15,
+        val moonProgress: Float = 0.5f   // 0 = chập tối, 1 = rạng sáng
     )
 
     private const val YELLOW = 0xFFFFD04A.toInt()
@@ -272,13 +274,6 @@ internal object PhaoHoaArt {
                 repeat(36) { dot(4f + r.nextFloat() * 352f, 4f + r.nextFloat() * 118f, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
                 // Phần trời nối thêm cũng có sao
                 repeat(up / 3) { dot(4f + r.nextFloat() * 352f, -r.nextFloat() * up, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
-                // Đêm thường có trăng; đêm pháo hoa nhường trời cho pháo
-                if (!s.fireworks) {
-                    glow(178f, 30f, 30f, 30f, 0xFFFFF3C9.toInt(), 0.45f)
-                    dot(178f, 30f, 12f, 0xFFFFF3C9.toInt())
-                    dot(174f, 27f, 2.5f, 0xFFE8D9A8.toInt())
-                    dot(182f, 34f, 1.8f, 0xFFE8D9A8.toInt())
-                }
             } else {
                 val y = if (s.period == 1) 32f else 74f
                 val c = if (s.period == 2) 0xFFFFB347.toInt() else 0xFFFFD84D.toInt()
@@ -293,6 +288,14 @@ internal object PhaoHoaArt {
             }
             cloud(198f, 30f, 1f, c); cloud(306f, 20f, 1.15f, c)
             if (s.wx.overcast >= 0.4f) cloud(130f, 12f, 0.8f, c)
+        }
+        // Đêm thường có trăng (vẽ sau mây để không bị che); đêm pháo hoa nhường trời cho pháo
+        if (s.period == 3 && s.wx.overcast < 0.4f && !s.fireworks) {
+            val t = s.moonProgress.coerceIn(0f, 1f)
+            val mx = 175f + 150f * t
+            val my = 80f - 52f * kotlin.math.sin(t * Math.PI).toFloat()
+            glow(mx, my, 30f, 30f, 0xFFFFF3C9.toInt(), 0.45f)
+            MoonPainter.draw(cv, mx, my, 12f, s.lunarDay, 0xFFFFF3C9.toInt())
         }
     }
 
