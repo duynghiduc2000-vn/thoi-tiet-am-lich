@@ -1,6 +1,10 @@
 package com.mrwind.vn
 
 import android.Manifest
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -291,6 +295,7 @@ private fun parseShopItem(text: String): Pair<String, String> {
     return t to ""
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     val context = LocalContext.current
@@ -312,6 +317,7 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     var newQty by remember { mutableStateOf("") }
     var quick by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
+    var editIndex by remember { mutableStateOf<Int?>(null) } // món đang sửa (nhấn giữ)
     var scheduling by remember { mutableStateOf(false) }
     val askNotify = rememberNotifyPermission()
     val current = lists.firstOrNull { it.id == selectedId }
@@ -353,6 +359,14 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
                 ShopLink(if (current.date.isEmpty()) "Chọn ngày" else "Đổi ngày", link) { scheduling = true }
             }
 
+            if (current.items.isNotEmpty()) {
+                Text(
+                    "Ấn giữ vào tên món để sửa", fontSize = 12.sp, color = palette.textSecondary,
+                    maxLines = 1, softWrap = false,
+                    modifier = Modifier.fillMaxWidth().clipToBounds().basicMarquee(iterations = Int.MAX_VALUE)
+                )
+            }
+
             if (current.items.isEmpty()) {
                 Text("Chưa có món nào.", fontSize = 13.sp, color = palette.textSecondary, modifier = Modifier.padding(vertical = 14.dp))
             }
@@ -364,9 +378,13 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable {
-                            update(current.copy(items = current.items.mapIndexed { j, x -> if (j == i) x.copy(done = !x.done) else x }))
-                        }
+                        .combinedClickable(
+                            onClick = {
+                                update(current.copy(items = current.items.mapIndexed { j, x -> if (j == i) x.copy(done = !x.done) else x }))
+                            },
+                            onLongClickLabel = "Sửa món",
+                            onLongClick = { editIndex = i }
+                        )
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -492,6 +510,23 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
                     newQty = ""
                     newUnit = ""
                     adding = false
+                }
+            }
+        }
+    }
+
+    val editAt = editIndex
+    val editItem = editAt?.let { current?.items?.getOrNull(it) }
+    if (editAt != null && editItem != null && current != null) {
+        var name by remember(editAt) { mutableStateOf(editItem.name) }
+        var qty by remember(editAt) { mutableStateOf(editItem.qty) }
+        DsDialog(palette, "Sửa món", { editIndex = null }, showClose = true) {
+            DsField(name, { name = it.take(40) }, "Tên món", accent, palette)
+            DsField(qty, { qty = it.take(20) }, "Số lượng, vd: 1 con", accent, palette)
+            DsButton("Lưu", accent, palette, Modifier.fillMaxWidth(), solid = true) {
+                if (name.isNotBlank()) {
+                    update(current.copy(items = current.items.mapIndexed { j, x -> if (j == editAt) x.copy(name = name.trim(), qty = qty.trim()) else x }))
+                    editIndex = null
                 }
             }
         }
