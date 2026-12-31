@@ -1255,7 +1255,7 @@ private fun TopBarLuckyButton(
 // ============================================================
 
 /** Bật true để thử tính năng ngoài dịp Tết. NHỚ ĐỂ false khi phát hành. */
-private const val LIXI_FORCE_SHOW_FOR_TESTING = true // TODO: đổi lại false trước khi phát hành
+private const val LIXI_FORCE_SHOW_FOR_TESTING = false // TODO: đổi lại false trước khi phát hành
 private const val LIXI_FIRST_DAY = 1
 private const val LIXI_LAST_DAY = 5
 /** Ngưỡng lực lắc (đơn vị g; 1g = đứng yên). Thấp hơn = nhạy hơn. */
