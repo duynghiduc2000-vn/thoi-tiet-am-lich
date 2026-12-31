@@ -274,6 +274,22 @@ private val SHOP_TEMPLATES: List<Pair<String, List<Pair<String, String>>>> = lis
 
 private val SHOP_UNITS = listOf("kg", "g", "lạng", "lít", "cái", "con", "bó", "hộp", "gói", "chai", "quả", "phần")
 
+private val PARSE_UNITS = SHOP_UNITS + listOf("ký", "cân", "xấp", "mâm", "đĩa", "chén", "bộ", "túi", "lon", "vỉ", "ổ", "miếng")
+
+/** Tách "Gà 1 con", "2 kg gạo", "Thịt 500g" thành (tên, số lượng kèm đơn vị). Không tách được thì giữ nguyên làm tên. */
+private fun parseShopItem(text: String): Pair<String, String> {
+    val t = text.trim()
+    val number = "(\\d+(?:[.,/]\\d+)?)"
+    fun known(unit: String) = unit.lowercase() in PARSE_UNITS
+    Regex("^(.+?)\\s+$number\\s*(\\p{L}*)$").find(t)?.destructured?.let { (name, n, unit) ->
+        if (known(unit) || (unit.isEmpty() && n.length <= 2)) return name to "$n $unit".trim()
+    }
+    Regex("^$number\\s*(\\p{L}+)\\s+(.+)$").find(t)?.destructured?.let { (n, unit, name) ->
+        if (known(unit)) return name to "$n $unit"
+    }
+    return t to ""
+}
+
 @Composable
 internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     val context = LocalContext.current
@@ -293,6 +309,9 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     var confirmDelete by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newQty by remember { mutableStateOf("") }
+    var quick by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(false) }
+    var scheduling by remember { mutableStateOf(false) }
     val askNotify = rememberNotifyPermission()
     val current = lists.firstOrNull { it.id == selectedId }
 
@@ -305,46 +324,129 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     }
     fun update(l: ShopList) = save(lists.map { if (it.id == l.id) l else it })
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+    fun addItem(name: String, qty: String) {
+        val l = current ?: return
+        update(l.copy(items = l.items + ShopItem(name.take(40), qty, false)))
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         if (current == null) {
             DsButton("+ Tạo danh sách", accent, palette, Modifier.fillMaxWidth(), solid = true) { creating = true }
+            Text(
+                "Chọn mẫu Rằm, Mùng 1, giỗ, Tết hoặc tự tạo danh sách.",
+                fontSize = 13.sp, color = palette.textSecondary, modifier = Modifier.padding(top = 10.dp)
+            )
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                val left = current.items.count { !it.done }
-                DsButton("${current.name} · còn $left món  ▾", accent, palette, Modifier.weight(1f)) { choosing = true }
-                DsButton("+", accent, palette, solid = true) { creating = true }
+            val link = palette.accentText(accent)
+            Text(
+                "${current.name}  ▾", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary,
+                modifier = Modifier.fillMaxWidth().clickable { choosing = true }.padding(vertical = 6.dp)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                val date = if (current.date.isEmpty()) "Chưa chọn ngày" else LedgerStore.displayDate(current.date)
+                val repeatText = repeatLabel(current).ifEmpty { if (current.date.isEmpty()) "" else "không lặp" }
+                Text(
+                    listOf(date, repeatText, "còn ${current.items.count { !it.done }} món").filter { it.isNotEmpty() }.joinToString(" · "),
+                    fontSize = 12.5.sp, color = palette.textSecondary, modifier = Modifier.weight(1f)
+                )
+                ShopLink(if (current.date.isEmpty()) "Chọn ngày" else "Đổi ngày", link) { scheduling = true }
+            }
+
+            if (current.items.isEmpty()) {
+                Text("Chưa có món nào.", fontSize = 13.sp, color = palette.textSecondary, modifier = Modifier.padding(vertical = 14.dp))
+            }
+            // Món đã mua dồn xuống cuối, vẫn sửa đúng vị trí gốc
+            current.items.withIndex().sortedBy { it.value.done }.forEach { (i, item) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable {
+                            update(current.copy(items = current.items.mapIndexed { j, x -> if (j == i) x.copy(done = !x.done) else x }))
+                        }
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(22.dp).clip(RoundedCornerShape(11.dp))
+                            .background(if (item.done) accent else Color.Transparent)
+                            .border(2.dp, if (item.done) accent else palette.textSecondary, RoundedCornerShape(11.dp))
+                    ) {
+                        if (item.done) Text("✓", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.onAccentText)
+                    }
+                    Text(
+                        item.name,
+                        fontSize = 15.sp,
+                        color = if (item.done) palette.textSecondary else palette.textPrimary,
+                        textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(item.qty, fontSize = 12.5.sp, color = palette.textSecondary)
+                    Text(
+                        "×", fontSize = 18.sp, color = palette.textSecondary.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .clickable { update(current.copy(items = current.items.filterIndexed { j, _ -> j != i })) }
+                            .padding(horizontal = 6.dp, vertical = 8.dp)
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.subtleBg))
+            }
+
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                ShopLink("Chia sẻ", link) {
+                    val body = current.items.filter { !it.done }.joinToString("\n") { "- ${it.name} ${it.qty}".trim() }
+                    shareText(context, "${current.name}\n$body")
+                }
+                ShopLink("Mua lại", link) { update(current.copy(items = current.items.map { it.copy(done = false) })) }
+                if (!LedgerStore.isClosed(app)) ShopLink("Ghi chi phí", link) { finishing = true }
+                ShopLink(if (confirmDelete) "Chạm để xóa" else "Xóa", oweColor(palette)) {
+                    if (confirmDelete) {
+                        val rest = lists.filterNot { it.id == current.id }
+                        save(rest)
+                        selectedId = rest.lastOrNull()?.id ?: ""
+                    } else {
+                        confirmDelete = true
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+                DsField(quick, { quick = it.take(60) }, "Thêm món, vd: Gà 1 con", accent, palette, inPopup = false, modifier = Modifier.weight(1f))
+                // Canh theo phần viền của ô nhập (chừa 8dp cho nhãn, cao 56dp)
+                DsButton("+", accent, palette, Modifier.padding(top = 8.dp).width(56.dp).height(56.dp), solid = true) {
+                    if (quick.isBlank()) {
+                        adding = true
+                    } else {
+                        val (name, qty) = parseShopItem(quick)
+                        addItem(name, qty)
+                        quick = ""
+                    }
+                }
             }
         }
+    }
 
-        if (current == null) {
-            Text("Chọn mẫu Rằm, Mùng 1, giỗ, Tết hoặc tự tạo danh sách.", fontSize = 13.sp, color = palette.textSecondary)
-        } else {
-            val bought = current.items.count { it.done }
-            val total = current.items.size
-            Text("Đã mua $bought/$total món", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
-            Box(
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.subtleBg)
-            ) {
-                if (bought > 0) Box(Modifier.fillMaxWidth(bought.toFloat() / total).height(6.dp).background(accent))
-            }
+    if (scheduling && current != null) {
+        DsDialog(palette, "Ngày đi chợ", { scheduling = false }) {
             DsDateRow(
-                current.date, "Ngày đi chợ", accent, palette, inPopup = false,
+                current.date, "Ngày đi chợ", accent, palette,
                 autoOpen = pickDateFor == current.id, onAutoOpened = { pickDateFor = null }
             ) {
                 update(ShopRepeat.apply(current, it, current.repeat, current.lunar))
                 if (it.isNotEmpty()) askNotify()
             }
             if (current.date.isEmpty()) {
-                Text("Chọn ngày đi chợ để được nhắc.", fontSize = 12.sp, color = palette.textSecondary)
+                Text("Chọn ngày đi chợ để được nhắc.", fontSize = 12.sp, color = palette.popupTextSecondary)
             } else {
-                Text("Lặp lại", fontSize = 12.sp, color = palette.textSecondary)
+                Text("Lặp lại", fontSize = 12.sp, color = palette.popupTextSecondary)
                 listOf(
                     ShopRepeat.NONE to "Không lặp", ShopRepeat.DAY to "Hằng ngày",
                     ShopRepeat.MONTH to "Hằng tháng", ShopRepeat.YEAR to "Hằng năm"
                 ).chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         pair.forEach { (value, label) ->
-                            DsButton(label, accent, palette, Modifier.weight(1f), solid = current.repeat == value) {
+                            DsButton(label, accent, palette, Modifier.weight(1f), solid = current.repeat == value, inPopup = true) {
                                 update(ShopRepeat.apply(current, current.date, value, current.lunar))
                             }
                         }
@@ -353,7 +455,7 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
                 if (current.repeat == ShopRepeat.MONTH || current.repeat == ShopRepeat.YEAR) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf(false to "Dương lịch", true to "Âm lịch").forEach { (value, label) ->
-                            DsButton(label, accent, palette, Modifier.weight(1f), solid = current.lunar == value) {
+                            DsButton(label, accent, palette, Modifier.weight(1f), solid = current.lunar == value, inPopup = true) {
                                 update(ShopRepeat.apply(current, current.date, current.repeat, value))
                             }
                         }
@@ -364,82 +466,31 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
                         ShopRepeat.next(current, ShopRepeat.dayAfter(current.date))
                     }
                     if (after.isNotEmpty()) {
-                        Text("Lần sau: ${LedgerStore.displayDate(after)}", fontSize = 12.sp, color = palette.textSecondary)
+                        Text("Lần sau: ${LedgerStore.displayDate(after)}", fontSize = 12.sp, color = palette.popupTextSecondary)
                     }
                 }
             }
+            DsButton("Xong", accent, palette, Modifier.fillMaxWidth(), solid = true) { scheduling = false }
+        }
+    }
 
-            current.items.forEachIndexed { i, item ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .clickable {
-                            update(current.copy(items = current.items.mapIndexed { j, x -> if (j == i) x.copy(done = !x.done) else x }))
-                        }
-                ) {
-                    val box = RoundedCornerShape(7.dp)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(24.dp).clip(box)
-                            .background(if (item.done) accent else Color.Transparent)
-                            .border(2.dp, if (item.done) accent else palette.textSecondary, box)
-                    ) {
-                        if (item.done) Text("✓", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = palette.onAccentText)
-                    }
-                    Text(
-                        item.name,
-                        fontSize = 14.sp,
-                        color = if (item.done) palette.textSecondary else palette.textPrimary,
-                        textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(item.qty, fontSize = 12.sp, color = palette.textSecondary)
-                    Text(
-                        "×", fontSize = 20.sp, color = palette.textSecondary,
-                        modifier = Modifier
-                            .clickable { update(current.copy(items = current.items.filterIndexed { j, _ -> j != i })) }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
-            }
-
-            DsField(newName, { newName = it.take(40) }, "Thêm món", accent, palette, inPopup = false)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                DsField(newQty, { newQty = it.take(10) }, "Số lượng", accent, palette, inPopup = false, modifier = Modifier.weight(1f))
-                DsButton("${newUnit.ifEmpty { "Đơn vị" }}  ▾", accent, palette, Modifier.weight(1f)) { pickingUnit = true }
+    if (adding && current != null) {
+        DsDialog(palette, "Thêm món", { adding = false }) {
+            DsField(newName, { newName = it.take(40) }, "Tên món", accent, palette)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                DsField(newQty, { newQty = it.take(10) }, "Số lượng", accent, palette, modifier = Modifier.weight(1f))
+                DsButton(
+                    "${newUnit.ifEmpty { "Đơn vị" }}  ▾", accent, palette,
+                    Modifier.weight(1f).padding(top = 8.dp).height(56.dp), inPopup = true
+                ) { pickingUnit = true }
             }
             DsButton("Thêm", accent, palette, Modifier.fillMaxWidth(), solid = true) {
                 if (newName.isNotBlank()) {
-                    val qty = "${newQty.trim()} ${newUnit.trim()}".trim()
-                    update(current.copy(items = current.items + ShopItem(newName.trim(), qty, false)))
+                    addItem(newName.trim(), "${newQty.trim()} ${newUnit.trim()}".trim())
                     newName = ""
                     newQty = ""
                     newUnit = ""
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                DsButton("Chia sẻ", accent, palette, Modifier.weight(1f)) {
-                    val body = current.items.filter { !it.done }.joinToString("\n") { "- ${it.name} ${it.qty}".trim() }
-                    shareText(context, "${current.name}\n$body")
-                }
-                DsButton("Mua lại từ đầu", accent, palette, Modifier.weight(1f)) {
-                    update(current.copy(items = current.items.map { it.copy(done = false) }))
-                }
-            }
-            if (!LedgerStore.isClosed(app)) {
-                DsButton("Lưu chi phí vào Sổ thu chi", accent, palette, Modifier.fillMaxWidth()) { finishing = true }
-            }
-            DsButton(if (confirmDelete) "Chạm lần nữa để xóa" else "Xóa danh sách", oweColor(palette), palette, Modifier.fillMaxWidth()) {
-                if (confirmDelete) {
-                    val rest = lists.filterNot { it.id == current.id }
-                    save(rest)
-                    selectedId = rest.lastOrNull()?.id ?: ""
-                } else {
-                    confirmDelete = true
+                    adding = false
                 }
             }
         }
@@ -459,7 +510,12 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
             save(lists + l)
             selectedId = l.id
             creating = false
-            if (l.date.isEmpty()) pickDateFor = l.id else askNotify()
+            if (l.date.isEmpty()) {
+                pickDateFor = l.id
+                scheduling = true
+            } else {
+                askNotify()
+            }
         }
         DsDialog(palette, "Tạo danh sách", { creating = false }) {
             SHOP_TEMPLATES.forEach { (name, items) ->
@@ -475,12 +531,7 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     if (choosing) {
         DsDialog(palette, "Danh sách của bạn", { choosing = false }) {
             lists.forEach { l ->
-                val repeatText = when (l.repeat) {
-                    ShopRepeat.DAY -> "hằng ngày"
-                    ShopRepeat.MONTH -> if (l.lunar) "hằng tháng (âm)" else "hằng tháng"
-                    ShopRepeat.YEAR -> if (l.lunar) "hằng năm (âm)" else "hằng năm"
-                    else -> ""
-                }
+                val repeatText = repeatLabel(l)
                 val info = listOf(
                     if (l.date.isEmpty()) "" else LedgerStore.displayDate(l.date),
                     repeatText,
@@ -539,6 +590,21 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
 }
 
 // ================================================================= dùng chung
+
+private fun repeatLabel(l: ShopList): String = when (l.repeat) {
+    ShopRepeat.DAY -> "hằng ngày"
+    ShopRepeat.MONTH -> if (l.lunar) "hằng tháng (âm)" else "hằng tháng"
+    ShopRepeat.YEAR -> if (l.lunar) "hằng năm (âm)" else "hằng năm"
+    else -> ""
+}
+
+@Composable
+private fun ShopLink(text: String, color: Color, onClick: () -> Unit) {
+    Text(
+        text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color,
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 10.dp)
+    )
+}
 
 /** Ngày dương (yyyy-MM-dd) gần nhất, tính cả hôm nay, rơi vào ngày âm [lunarDay]. */
 private fun nextLunarDay(lunarDay: Int): String {
