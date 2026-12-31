@@ -313,6 +313,7 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     var finishing by remember { mutableStateOf(false) }
     var pickDateFor by remember { mutableStateOf<String?>(null) } // danh sách vừa tạo, cần hỏi ngày đi chợ
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmRebuy by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newQty by remember { mutableStateOf("") }
     var quick by remember { mutableStateOf("") }
@@ -322,7 +323,7 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     val askNotify = rememberNotifyPermission()
     val current = lists.firstOrNull { it.id == selectedId }
 
-    LaunchedEffect(selectedId) { confirmDelete = false }
+    LaunchedEffect(selectedId) { confirmDelete = false; confirmRebuy = false }
 
     fun save(all: List<ShopList>) {
         lists = all
@@ -361,7 +362,7 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
 
             if (current.items.isNotEmpty()) {
                 Text(
-                    "Ấn giữ vào tên món để sửa", fontSize = 12.sp, color = palette.textSecondary,
+                    "Ấn giữ vào tên món để sửa · Ấn nhanh 2 lần để hoàn tác", fontSize = 12.sp, color = palette.textSecondary,
                     maxLines = 1, softWrap = false,
                     modifier = Modifier.fillMaxWidth().clipToBounds().basicMarquee(iterations = Int.MAX_VALUE)
                 )
@@ -379,9 +380,13 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .combinedClickable(
+                            // Chạm một lần chỉ đánh dấu đã mua; món đã mua phải chạm nhanh 2 lần mới hoàn tác (tránh bấm nhầm)
                             onClick = {
-                                update(current.copy(items = current.items.mapIndexed { j, x -> if (j == i) x.copy(done = !x.done) else x }))
+                                if (!item.done) update(current.copy(items = current.items.mapIndexed { j, x -> if (j == i) x.copy(done = true) else x }))
                             },
+                            onDoubleClick = if (!item.done) null else ({
+                                update(current.copy(items = current.items.mapIndexed { j, x -> if (j == i) x.copy(done = false) else x }))
+                            }),
                             onLongClickLabel = "Sửa món",
                             onLongClick = { editIndex = i }
                         )
@@ -417,7 +422,14 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
                     val body = current.items.filter { !it.done }.joinToString("\n") { "- ${it.name} ${it.qty}".trim() }
                     shareText(context, "${current.name}\n$body")
                 }
-                ShopLink("Mua lại", link) { update(current.copy(items = current.items.map { it.copy(done = false) })) }
+                ShopLink(if (confirmRebuy) "Chạm để mua lại" else "Mua lại", link) {
+                    if (confirmRebuy) {
+                        update(current.copy(items = current.items.map { it.copy(done = false) }))
+                        confirmRebuy = false
+                    } else {
+                        confirmRebuy = true
+                    }
+                }
                 if (!LedgerStore.isClosed(app)) ShopLink("Ghi chi phí", link) { finishing = true }
                 ShopLink(if (confirmDelete) "Chạm để xóa" else "Xóa", oweColor(palette)) {
                     if (confirmDelete) {
