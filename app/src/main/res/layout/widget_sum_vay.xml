@@ -22,8 +22,8 @@
         android:orientation="vertical">
 
         <LinearLayout
-            android:layout_width="124dp"
-            android:layout_height="124dp"
+            android:layout_width="132dp"
+            android:layout_height="132dp"
             android:background="@drawable/bg_w_sum_vay_sun"
             android:gravity="center"
             android:orientation="vertical">
@@ -48,7 +48,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="#6E1B1B"
-                android:textSize="36dp"
+                android:textSize="32dp"
                 android:format12Hour="HH:mm"
                 android:format24Hour="HH:mm"
                 android:textStyle="bold" />
