@@ -454,7 +454,7 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             ),
             GuideEntry(
                 title = "≡ Menu công cụ",
-                body = "Nút ba gạch mở bảng các công cụ nhanh: Gợi ý món ăn, Số may mắn, Tung đồng xu, Tối ưu hóa ứng dụng, Chia sẻ thẻ thời tiết. Từ mùng 1 đến mùng 5 Tết có thêm Lắc lì xì và Rút xăm đầu năm. Từng công cụ được mô tả ngay bên dưới."
+                body = "Nút ba gạch mở bảng các công cụ nhanh: Gợi ý món ăn, Số may mắn, Tung đồng xu, Chia sẻ thẻ thời tiết. Từ mùng 1 đến mùng 5 Tết có thêm Lắc lì xì và Rút xăm đầu năm. Từng công cụ được mô tả ngay bên dưới."
             ),
             GuideEntry(
                 title = "Gợi ý món ăn",
@@ -470,11 +470,6 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 title = "Tung đồng xu",
                 body = "Cần quyết định “có hay không”? Bấm nút để tung đồng xu, kết quả là “Có” hoặc “Không” kèm một câu nhắn vui.",
                 jumpLabel = "Tung đồng xu"
-            ),
-            GuideEntry(
-                title = "Tối ưu hóa ứng dụng",
-                body = "Bấm để app rà soát và đồng bộ lại báo thức việc cần làm, nhắc nhở ngày mới và lịch Âm, cùng trạng thái widget. Dùng khi thấy nhắc việc hoặc widget cập nhật chậm.",
-                jumpLabel = "Tối ưu hóa ứng dụng"
             ),
             GuideEntry(
                 title = "Chia sẻ thẻ thời tiết",

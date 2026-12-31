@@ -1255,7 +1255,7 @@ private fun TopBarLuckyButton(
 // ============================================================
 
 /** Bật true để thử tính năng ngoài dịp Tết. NHỚ ĐỂ false khi phát hành. */
-private const val LIXI_FORCE_SHOW_FOR_TESTING = false
+private const val LIXI_FORCE_SHOW_FOR_TESTING = true // TODO: đổi lại false trước khi phát hành
 private const val LIXI_FIRST_DAY = 1
 private const val LIXI_LAST_DAY = 5
 /** Ngưỡng lực lắc (đơn vị g; 1g = đứng yên). Thấp hơn = nhạy hơn. */
@@ -3564,7 +3564,6 @@ private enum class QuickToolAction(val inMenu: Boolean, val emoji: String? = nul
     FOOD(true),
     LUCKY(true),
     COIN(true),
-    OPTIMIZE(true),
     SHARE_CARD(true),
     LIXI(true, "🧧"),
     XAM(true, "🎋"),
@@ -3749,11 +3748,6 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         "Tung đồng xu", MainTab.WEATHER, null, "",
         listOf("đồng xu", "tung xu", "sấp ngửa", "có hay không", "quyết định", "may rủi"),
         QuickToolAction.COIN
-    ),
-    FeatureSearchTarget(
-        "Tối ưu hóa ứng dụng", MainTab.WEATHER, null, "",
-        listOf("tối ưu", "tối ưu pin", "tiết kiệm pin", "pin", "chạy nền", "đồng bộ", "báo thức"),
-        QuickToolAction.OPTIMIZE
     ),
     FeatureSearchTarget(
         "Chia sẻ thẻ thời tiết", MainTab.WEATHER, null, "",
@@ -4933,165 +4927,6 @@ private fun buildSoftCloudPath(baseX: Float, baseY: Float, scale: Float): Path {
             baseX + 6f * scale, baseY + 11f * scale
         )
         close()
-    }
-}
-
-@Composable
-private fun BatteryOptimizationIconGlyph(
-    tint: Color,
-    isAnimated: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val pulseScale: State<Float>
-    if (isAnimated) {
-        val transition = rememberInfiniteTransition(label = "battery_opt_glyph_pulse")
-        pulseScale = transition.animateFloat(
-            initialValue = 0.94f,
-            targetValue = 1.07f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "bolt_pulse"
-        )
-    } else {
-        pulseScale = FLOAT_ONE
-    }
-
-    Canvas(
-        modifier = modifier.graphicsLayer {
-            scaleX = pulseScale.value
-            scaleY = pulseScale.value
-        }
-    ) {
-        val w = size.width
-        val h = size.height
-        val strokeW = w * 0.085f
-
-        val bodyLeft = w * 0.24f
-        val bodyTop = h * 0.26f
-        val bodyWidth = w * 0.52f
-        val bodyHeight = h * 0.54f
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(bodyLeft, bodyTop),
-            size = Size(bodyWidth, bodyHeight),
-            cornerRadius = CornerRadius(w * 0.11f, w * 0.11f),
-            style = Stroke(width = strokeW, join = StrokeJoin.Round)
-        )
-
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(w * 0.40f, h * 0.15f),
-            size = Size(w * 0.20f, h * 0.08f),
-            cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
-        )
-
-        val boltPath = Path().apply {
-            moveTo(w * 0.53f, h * 0.35f)
-            lineTo(w * 0.41f, h * 0.55f)
-            lineTo(w * 0.51f, h * 0.55f)
-            lineTo(w * 0.47f, h * 0.71f)
-            lineTo(w * 0.60f, h * 0.50f)
-            lineTo(w * 0.50f, h * 0.50f)
-            close()
-        }
-        drawPath(path = boltPath, color = tint)
-    }
-}
-
-@Composable
-private fun TopBarBatteryOptimizeButton(
-    palette: AdaptivePalette,
-    accentColor: Color,
-    isActive: Boolean,
-    isOptimizing: Boolean,
-    onClick: () -> Unit,
-    tooltipText: String = "Tối ưu hóa ứng dụng",
-    modifier: Modifier = Modifier
-) {
-    val ringRotation: State<Float>
-    if (isOptimizing) {
-        val transition = rememberInfiniteTransition(label = "top_battery_opt_spin")
-        ringRotation = transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "opt_ring_rotation"
-        )
-    } else {
-        ringRotation = FLOAT_ZERO
-    }
-
-    val idleTilt: State<Float>
-    if (!isOptimizing && isActive) {
-        val transition = rememberInfiniteTransition(label = "top_battery_idle_tilt")
-        idleTilt = transition.animateFloat(
-            initialValue = -5f,
-            targetValue = 5f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1300, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "battery_idle_tilt"
-        )
-    } else {
-        idleTilt = FLOAT_ZERO
-    }
-
-    CircleActionTooltipWrapper(
-        tooltipText = tooltipText,
-        palette = palette,
-        accentColor = accentColor,
-        enabled = !isOptimizing,
-        onClick = onClick,
-        pressFeedback = true,
-        modifier = modifier.size(35.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .glassSurface(
-                    opaqueBase = true,
-                    palette = palette,
-                    accentColor = accentColor,
-                    cornerRadius = 12.dp,
-                    borderColor = accentColor.copy(alpha = if (isOptimizing) 0.80f else 0.45f)
-                )
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (isOptimizing) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        rotate(degrees = ringRotation.value) {
-                            drawArc(
-                                color = accentColor,
-                                startAngle = 0f,
-                                sweepAngle = 115f,
-                                useCenter = false,
-                                topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                                size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-                    }
-                }
-                BatteryOptimizationIconGlyph(
-                    tint = accentColor,
-                    isAnimated = isOptimizing || isActive,
-                    modifier = Modifier
-                        .size(19.dp)
-                        .graphicsLayer {
-                            rotationZ = idleTilt.value
-                        }
-                )
-            }
-        }
     }
 }
 
@@ -11508,9 +11343,6 @@ fun ThoiTietAmLichApp() {
         BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.map { it.id }.toSet()
     }
 
-    var isOptimizingBattery by remember { mutableStateOf(false) }
-    var optimizationStepText by remember { mutableStateOf("Đang chuẩn bị tối ưu hóa...") }
-    var optimizationProgress by remember { mutableFloatStateOf(0f) }
 
     var isSearchingFood by remember { mutableStateOf(false) }
     var pendingFoodResult by remember { mutableStateOf<FoodChoiceResult?>(null) }
@@ -12311,37 +12143,6 @@ fun ThoiTietAmLichApp() {
         luckyResultPopup = todayLucky
     }
 
-    LaunchedEffect(isOptimizingBattery) {
-        if (!isOptimizingBattery) return@LaunchedEffect
-
-        optimizationProgress = 0.20f
-        optimizationStepText = "Đang rà soát & đồng bộ báo thức việc cần làm..."
-        val syncedTasks = TodoHelper.ensureCurrentDayOrReset(appContext)
-        TodoHelper.scheduleAllTodayAlarms(appContext, syncedTasks)
-        todoTasks = syncedTasks
-        delay(500L)
-
-        optimizationProgress = 0.62f
-        optimizationStepText = "Đang kiểm tra nhắc nhở ngày mới & lịch âm..."
-        BirthdayHelper.runDailyBackgroundReminders(appContext)
-        delay(500L)
-
-        optimizationProgress = 0.92f
-        optimizationStepText = "Đang đồng bộ trạng thái Widget..."
-        WidgetHub.updateAllWidgets(appContext)
-        delay(450L)
-
-        optimizationProgress = 1.0f
-        isOptimizingBattery = false
-        if (isAppResumed) {
-            Toast.makeText(
-                appContext,
-                "Đã tối ưu hóa pin và ứng dụng",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -12393,7 +12194,6 @@ fun ThoiTietAmLichApp() {
     }
 
     val hasBlockingPopup = remember(
-        isOptimizingBattery,
         isSearchingFood,
         foodResultPopup,
         isRollingLucky,
@@ -12444,7 +12244,6 @@ fun ThoiTietAmLichApp() {
         showAddManualEvent,
         appBackground.hasPopup
     ) {
-        isOptimizingBattery ||
             isSearchingFood ||
             foodResultPopup != null ||
             isRollingLucky ||
@@ -12800,13 +12599,6 @@ fun ThoiTietAmLichApp() {
                 if (!isTossingCoin) {
                     coinOutcomePopup = null
                     isTossingCoin = true
-                }
-            }
-            QuickToolAction.OPTIMIZE -> {
-                if (!isOptimizingBattery) {
-                    optimizationProgress = 0.05f
-                    optimizationStepText = "Đang khởi động tối ưu hóa..."
-                    isOptimizingBattery = true
                 }
             }
             QuickToolAction.SHARE_CARD -> openShareCard()
@@ -13786,27 +13578,11 @@ fun ThoiTietAmLichApp() {
                                                             )
                                                         }
 
-                                                        // Hàng 2: Tối ưu hóa ứng dụng, Chia sẻ thẻ thời tiết
+                                                        // Hàng 2: Chia sẻ thẻ thời tiết
                                                         Row(
                                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
-                                                            TopBarBatteryOptimizeButton(
-                                                                palette = palette,
-                                                                accentColor = accentCompose,
-                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
-                                                                isOptimizing = isOptimizingBattery,
-                                                                tooltipText = "Tối ưu hóa ứng dụng",
-                                                                onClick = {
-                                                                    showQuickToolsMenu = false
-                                                                    if (!isOptimizingBattery) {
-                                                                        optimizationProgress = 0.05f
-                                                                        optimizationStepText = "Đang khởi động tối ưu hóa..."
-                                                                        isOptimizingBattery = true
-                                                                    }
-                                                                },
-                                                                modifier = Modifier.size(38.dp)
-                                                            )
                                                             TopBarShareCardButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
@@ -19531,111 +19307,6 @@ fun ThoiTietAmLichApp() {
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                        }
-                    }
-                }
-
-                AnimatedPopupOverlay(
-                    visible = isOptimizingBattery,
-                    onDismiss = {},
-                    dismissOnBackdropClick = false
-                ) {
-                    val animTransition = rememberInfiniteTransition(label = "liquid_battery_opt_popup")
-                    val haloAngle by animTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 1500, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "halo_angle"
-                    )
-                    val animatedProgress by animateFloatAsState(
-                        targetValue = optimizationProgress.coerceIn(0f, 1f),
-                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                        label = "opt_progress_bar"
-                    )
-
-                    LiquidGlassPopupSurface(palette = palette) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(24.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(80.dp)
-                            ) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    drawCircle(
-                                        color = accentCompose.copy(alpha = 0.14f),
-                                        radius = size.minDimension * 0.46f
-                                    )
-                                    rotate(degrees = haloAngle) {
-                                        drawArc(
-                                            color = accentCompose,
-                                            startAngle = 0f,
-                                            sweepAngle = 140f,
-                                            useCenter = false,
-                                            topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
-                                            size = Size(
-                                                size.width - 6.dp.toPx(),
-                                                size.height - 6.dp.toPx()
-                                            ),
-                                            style = Stroke(
-                                                width = 3.dp.toPx(),
-                                                cap = StrokeCap.Round
-                                            )
-                                        )
-                                    }
-                                }
-
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(58.dp)
-                                        .clip(CircleShape)
-                                        .background(accentCompose.copy(alpha = 0.16f))
-                                        .border(1.2.dp, accentCompose.copy(alpha = 0.45f), CircleShape)
-                                ) {
-                                    BatteryOptimizationIconGlyph(
-                                        tint = accentCompose,
-                                        isAnimated = true,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                "Đang tối ưu hóa pin và ứng dụng...",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.popupTextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                optimizationStepText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.popupTextSecondary,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                color = accentCompose,
-                                trackColor = palette.popupBoxBg,
-                                strokeCap = StrokeCap.Round,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(CircleShape)
-                            )
                         }
                     }
                 }
