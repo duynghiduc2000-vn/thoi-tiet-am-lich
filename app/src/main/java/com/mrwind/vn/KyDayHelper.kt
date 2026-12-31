@@ -123,7 +123,8 @@ object KyDayHelper {
      * Công tắc riêng (mặc định TẮT), không ảnh hưởng thông báo "Hôm nay cần biết".
      */
     fun notifyOncePerDay(context: Context) {
-        if (!AppPrefs.isKyNotifyEnabled(context)) return
+        // Theo chuông của thẻ "Hôm nay cần biết" và chip "Ngày kỵ" ở tab Lịch
+        if (!AppPrefs.isLunarUsefulNotifyEnabled(context) || !mcKyChipOn(context)) return
 
         val key = BirthdayHelper.todayDateKey()
         if (AppPrefs.getLastKyNotifyDate(context) == key) return
