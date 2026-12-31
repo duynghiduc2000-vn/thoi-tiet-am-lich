@@ -112,7 +112,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
 
     val doneCount = entries.count { it.done }
     val total = entries.size
-    val next = entries.firstOrNull { !it.done }
+    val next = entries.firstOrNull { !it.done && !it.missed }
     val needExact = (meds.isNotEmpty() || habits.any { it.times.isNotEmpty() }) && !TodoHelper.canScheduleExactAlarms(appCtx)
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -123,7 +123,7 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                 color = palette.textPrimary, fontSize = if (total == 0) 15.sp else 22.sp, fontWeight = FontWeight.ExtraBold
             )
             if (total > 0) Text(
-                if (next == null) "Bạn đã hoàn thành hết hôm nay." else
+                if (next == null) (if (doneCount == total) "Bạn đã hoàn thành hết hôm nay." else "Không còn mục nào chờ hôm nay.") else
                     "Tiếp theo: ${next.title}" + if (next.minute < 1440) " lúc ${BillHelper.timeLabel(next.minute)}" else "",
                 color = palette.textSecondary, fontSize = 13.sp
             )
@@ -162,9 +162,9 @@ internal fun MedHabitCardContent(accent: Color, palette: AdaptivePalette, onChan
                         color = palette.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 } else {
-                    // Mục đã xong dồn xuống cuối, trong mỗi nhóm vẫn theo giờ
+                    // Mục đã xong và thuốc bỏ lỡ dồn xuống cuối, trong mỗi nhóm vẫn theo giờ
                     Column {
-                        entries.sortedBy { it.done }.forEach { e ->
+                        entries.sortedBy { it.done || it.missed }.forEach { e ->
                             val habit = if (e.kind == MedHelper.KIND_MED) null else habits.firstOrNull { it.id == e.id }
                             val counting = habit?.kind == 1
                             TodayRow(
@@ -350,6 +350,9 @@ private fun StepButton(text: String, palette: AdaptivePalette, accent: Color, on
     }
 }
 
+/** Thuốc đã quá giờ và bị tính là bỏ lỡ: mờ và xuống cuối như mục đã xong, nhưng không có dấu tích. */
+private val TodayEntry.missed: Boolean get() = statusText == "Bỏ lỡ"
+
 @Composable
 private fun RowDivider(palette: AdaptivePalette) {
     Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(1.dp).background(palette.textSecondary.copy(alpha = 0.25f)))
@@ -373,7 +376,7 @@ private fun TodayRow(
 ) {
     // Thuốc đã uống hoặc đã bỏ lỡ thì khóa. Thói quen đã xong vẫn bỏ tích được.
     // Dòng này không mở màn sửa: muốn sửa thì vào tab Thuốc / Thói quen.
-    val rowAlpha by animateFloatAsState(if (e.done) 0.5f else 1f)
+    val rowAlpha by animateFloatAsState(if (e.done || e.missed) 0.5f else 1f)
     Column(Modifier.fillMaxWidth()) {
     Row(
         Modifier
