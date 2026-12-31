@@ -199,8 +199,12 @@ internal object SumVayArt {
             floatArrayOf(0f, -48f, -6f, -100f), floatArrayOf(-18f, -56f, -46f, -54f),
             floatArrayOf(12f, -58f, 32f, -52f)
         )
-        stroke(cv, x, mouth, x, mouth - 36f * s, 5f * s, wood)
-        for (b in branches) stroke(cv, x + b[0] * s, mouth + b[1] * s, x + b[2] * s, mouth + b[3] * s, 2.6f * s, wood)
+        FlowerArt.limb(cv, x, mouth, x - 4f * s, mouth - 18f * s, x, mouth - 36f * s, 7f * s, 3.5f * s, wood)
+        for (b in branches) FlowerArt.limb(
+            cv, x + b[0] * s, mouth + b[1] * s,
+            x + (b[0] + b[2]) / 2 * s, mouth + ((b[1] + b[3]) / 2 - 6f) * s,
+            x + b[2] * s, mouth + b[3] * s, 3.6f * s, 1.2f * s, wood
+        )
 
         val petal = if (mai) 0xFFFFD33D.toInt() else 0xFFF58AAE.toInt()
         val heart = if (mai) 0xFFC2410C.toInt() else 0xFFFFD54A.toInt()
@@ -217,19 +221,13 @@ internal object SumVayArt {
             val fallen = season.since != null && fallAt <= season.since
             val open = !fallen && (season.since != null || (season.daysLeft != null && season.daysLeft <= bloomAt))
             when {
-                open -> {
-                    for (k in 0..4) {
-                        val a = Math.toRadians(72.0 * k + i * 23)
-                        circle(cv, fx + 3f * s * Math.cos(a).toFloat(), fy + 3f * s * Math.sin(a).toFloat(), 2.8f * s, petal)
-                    }
-                    circle(cv, fx, fy, 1.6f * s, heart)
-                }
+                open -> FlowerArt.flower(cv, fx, fy, 4.6f * s, mai, i * 23f)
                 fallen -> {
                     circle(cv, fx, fy, 1.1f * s, 0xFF8A4A30.toInt())
                     val px = x + (place.nextFloat() - 0.5f) * 76f * s
                     oval(cv, px - 3f * s, base - 2f * s, px + 3f * s, base + 2f * s, petal)
                 }
-                else -> circle(cv, fx, fy, 2f * s, bud)
+                else -> FlowerArt.bud(cv, fx, fy, 2f * s, mai)
             }
         }
         poly(cv, 0xFFB83E30.toInt(), x - 20f * s, mouth, x + 20f * s, mouth, x + 14f * s, base, x - 14f * s, base)

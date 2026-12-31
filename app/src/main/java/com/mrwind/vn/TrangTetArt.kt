@@ -162,11 +162,10 @@ internal object TrangTetArt {
     }
 
     private fun drawBranch(cv: Canvas, season: Season, mai: Boolean) {
-        line.color = DARK
-        line.strokeWidth = 5f
-        cv.drawPath(Path().apply { moveTo(368f, 6f); quadTo(318f, 40f, 270f, 30f); quadTo(232f, 22f, 196f, 14f) }, line)
-        stroke(cv, 322f, 30f, 300f, 66f, 3f, DARK)
-        stroke(cv, 262f, 29f, 254f, 6f, 3f, DARK)
+        FlowerArt.limb(cv, 368f, 6f, 318f, 40f, 270f, 30f, 7.5f, 4f, DARK)
+        FlowerArt.limb(cv, 270f, 30f, 232f, 22f, 196f, 14f, 4f, 1.5f, DARK)
+        FlowerArt.limb(cv, 322f, 30f, 305f, 45f, 300f, 66f, 3.6f, 1.2f, DARK)
+        FlowerArt.limb(cv, 262f, 29f, 262f, 16f, 254f, 6f, 3f, 1f, DARK)
         val spots = floatArrayOf(202f, 16f, 222f, 22f, 244f, 30f, 256f, 9f, 272f, 32f, 290f, 34f, 312f, 30f, 334f, 22f, 350f, 14f, 316f, 46f, 306f, 58f, 300f, 67f, 260f, 20f)
         val petal = if (mai) GOLD else 0xFFFF8FB0.toInt()
         val bud = if (mai) 0xFF9DB33A.toInt() else 0xFFE0607F.toInt()
@@ -181,15 +180,9 @@ internal object TrangTetArt {
             val fallen = season.since != null && fallAt <= season.since
             val open = !fallen && (season.since != null || (season.daysLeft != null && season.daysLeft <= bloomAt))
             when {
-                open -> {
-                    for (p in 0..4) {
-                        val a = Math.toRadians(72.0 * p - 90)
-                        circle(cv, x + 4f * Math.cos(a).toFloat(), y + 4f * Math.sin(a).toFloat(), 3.8f, petal)
-                    }
-                    circle(cv, x, y, 2f, 0xFFB5380F.toInt())
-                }
+                open -> FlowerArt.flower(cv, x, y, 6.2f, mai, i * 23f)
                 fallen -> circle(cv, 190f + place.nextFloat() * 160f, 166f + place.nextFloat() * 10f, 2.4f, petal)
-                else -> circle(cv, x, y, 2.4f, bud)
+                else -> FlowerArt.bud(cv, x, y, 2.4f, mai)
             }
         }
     }

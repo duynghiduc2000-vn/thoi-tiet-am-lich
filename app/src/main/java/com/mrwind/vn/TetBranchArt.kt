@@ -57,8 +57,7 @@ internal object TetBranchArt {
             color = 0xFF4A1F14.toInt()
         }
         fun branch(x1: Float, y1: Float, qx: Float, qy: Float, x2: Float, y2: Float, width: Float) {
-            line.strokeWidth = width
-            cv.drawPath(Path().apply { moveTo(x1, y1); quadTo(qx, qy, x2, y2) }, line)
+            FlowerArt.limb(cv, x1, y1, qx, qy, x2, y2, width * 1.3f, width * .6f)
         }
         branch(0f, 90f, 105f, 115f, 185f, 185f, 16f)
         branch(185f, 185f, 280f, 285f, 375f, 180f, 16f)
@@ -96,10 +95,18 @@ internal object TetBranchArt {
             val count = open.count { it }
             // Chưa nở đủ: nụ nằm giữa, to nhất khi chưa bung cánh nào
             if (count < 5) circle(cx, cy, if (count == 0) 15f else 12f, if (mai) 0xFFEDBB47.toInt() else 0xFFF4799A.toInt())
-            for (k in 0..4) if (open[k]) circle(f[k * 3], f[k * 3 + 1], f[k * 3 + 2], col[k])
+            // cánh 2 lớp: viền đậm, lòng sáng lệch về phía nhụy
+            for (k in 0..4) if (open[k]) {
+                val px = f[k * 3]
+                val py = f[k * 3 + 1]
+                val r = f[k * 3 + 2]
+                circle(px, py, r, if (mai) 0xFFF2A900.toInt() else 0xFFE8558A.toInt())
+                circle(px + (cx - px) * .2f, py + (cy - py) * .2f, r * .72f, col[k])
+            }
             if (count >= 3) {
                 circle(f[15], f[16], f[17], col[5])
                 circle(f[18], f[19], f[20], col[6])
+                for (k in 0..4) circle(cx + (f[k * 3] - cx) * .72f, cy + (f[k * 3 + 1] - cy) * .72f, 2.6f, col[6])
             }
         }
         return bmp

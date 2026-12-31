@@ -168,11 +168,8 @@ internal object CayNeuArt {
     // ---------- Cành đào / mai ----------
     private fun branch(cv: Canvas, s: Scene) {
         val wood = 0xFF5A3416.toInt()
-        fun limb(w: Float, vararg p: Float) {
-            line.color = wood
-            line.strokeWidth = w
-            cv.drawPath(Path().apply { moveTo(p[0], p[1]); quadTo(p[2], p[3], p[4], p[5]) }, line)
-        }
+        fun limb(w: Float, vararg p: Float) =
+            FlowerArt.limb(cv, p[0], p[1], p[2], p[3], p[4], p[5], w * 1.3f, w * .5f, wood)
         limb(5f, 346f, 226f, 312f, 205f, 318f, 160f)
         limb(3.5f, 318f, 162f, 322f, 130f, 309f, 107f)
         limb(3f, 320f, 190f, 300f, 184f, 297f, 130f)
@@ -184,10 +181,8 @@ internal object CayNeuArt {
         for (i in 0 until FLOWERS) {
             val x = FLOWER_XY[i * 2]
             val y = FLOWER_XY[i * 2 + 1]
-            if (s.bloom[i]) flower(cv, x, y, if (i % 3 == 0) 1.15f else 0.9f, s.mai) else {
-                dot(cv, x, y, 3f, if (s.mai) 0xFFC9C23A.toInt() else 0xFFE8607F.toInt())
-                dot(cv, x - 1f, y + 2f, 1.8f, 0xFF6E8B2F.toInt())
-            }
+            if (s.bloom[i]) FlowerArt.flower(cv, x, y, if (i % 3 == 0) 8.6f else 7f, s.mai, i * 23f)
+            else FlowerArt.bud(cv, x, y, 3f, s.mai)
         }
         if (s.petals) {
             val rnd = Random(s.seed / 48)
@@ -198,16 +193,6 @@ internal object CayNeuArt {
                 cv.drawOval(x, y, x + 5f, y + 2.8f, fill)
             }
         }
-    }
-
-    private fun flower(cv: Canvas, x: Float, y: Float, k: Float, mai: Boolean) {
-        val petal = if (mai) 0xFFFFD23F.toInt() else 0xFFFF8FAB.toInt()
-        for (j in 0 until 5) {
-            val a = Math.toRadians(-90.0 + 72 * j)
-            dot(cv, x + 5f * k * Math.cos(a).toFloat(), y + 5f * k * Math.sin(a).toFloat(), 4.3f * k, petal)
-        }
-        dot(cv, x, y, 2.6f * k, if (mai) 0xFFC9571C.toInt() else 0xFFC2244F.toInt())
-        dot(cv, x, y, 1f * k, 0xFFFFF3B0.toInt())
     }
 
     // ---------- Tre dưới đất (chưa dựng / đã hạ nêu) ----------
