@@ -40,7 +40,87 @@ internal data class Debt(
 
 internal data class ShopItem(val name: String, val qty: String, val done: Boolean)
 
-internal data class ShopList(val id: String, val name: String, val date: String, val items: List<ShopItem>)
+internal data class ShopList(
+    val id: String,
+    val name: String,
+    val date: String,
+    val items: List<ShopItem>,
+    /** Một trong các giá trị của [ShopRepeat]. */
+    val repeat: String = ShopRepeat.NONE,
+    val lunar: Boolean = false,
+    /** Ngày / tháng gốc (âm hoặc dương theo [lunar]) để tính kỳ kế tiếp. */
+    val anchorDay: Int = 0,
+    val anchorMonth: Int = 0
+)
+
+/** Lặp lại ngày đi chợ. */
+internal object ShopRepeat {
+    const val NONE = ""
+    const val DAY = "day"
+    const val MONTH = "month"
+    const val YEAR = "year"
+
+    private fun calendarOf(date: String): Calendar? {
+        val p = date.split('-').mapNotNull { it.toIntOrNull() }
+        if (p.size != 3) return null
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(p[0], p[1] - 1, p[2], 12, 0)
+        }
+    }
+
+    private fun key(c: Calendar) = "%04d-%02d-%02d".format(
+        java.util.Locale.US, c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+    )
+
+    private fun lunarOf(c: Calendar) = LunarCalendar.convertSolarToLunar(
+        c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.MONTH) + 1, c.get(Calendar.YEAR)
+    )
+
+    fun dayAfter(date: String): String = calendarOf(date)?.let { it.add(Calendar.DAY_OF_MONTH, 1); key(it) } ?: date
+
+    /** Gán ngày và kiểu lặp mới, ghi lại ngày gốc. */
+    fun apply(l: ShopList, date: String, repeat: String, lunar: Boolean): ShopList {
+        val c = calendarOf(date) ?: return l.copy(date = "", repeat = NONE, lunar = false, anchorDay = 0, anchorMonth = 0)
+        val useLunar = lunar && (repeat == MONTH || repeat == YEAR)
+        val (day, month) = if (useLunar) {
+            lunarOf(c).let { it.day to it.month }
+        } else {
+            c.get(Calendar.DAY_OF_MONTH) to c.get(Calendar.MONTH) + 1
+        }
+        return l.copy(date = date, repeat = repeat, lunar = useLunar, anchorDay = day, anchorMonth = month)
+    }
+
+    /** Ngày đầu tiên từ [from] trở đi khớp kiểu lặp của [l]; rỗng nếu không lặp. */
+    fun next(l: ShopList, from: String): String {
+        if (l.repeat == NONE) return ""
+        if (l.repeat == DAY) return from
+        val c = calendarOf(from) ?: return ""
+        repeat(800) {
+            val match = if (l.lunar) {
+                val today = lunarOf(c)
+                // Tháng âm thiếu (29 ngày) thì ngày 30 dời về ngày 29
+                val dayOk = today.day == l.anchorDay || (l.anchorDay == 30 && today.day == 29 &&
+                    lunarOf((c.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }).day == 1)
+                dayOk && (l.repeat == MONTH || (today.month == l.anchorMonth && !today.isLeap))
+            } else {
+                // Ngày 29-31 ở tháng ngắn hơn thì lấy ngày cuối tháng
+                c.get(Calendar.DAY_OF_MONTH) == minOf(l.anchorDay, c.getActualMaximum(Calendar.DAY_OF_MONTH)) &&
+                    (l.repeat == MONTH || c.get(Calendar.MONTH) + 1 == l.anchorMonth)
+            }
+            if (match) return key(c)
+            c.add(Calendar.DAY_OF_MONTH, 1)
+        }
+        return ""
+    }
+
+    /** Đã qua ngày đi chợ của danh sách có lặp: chuyển sang kỳ kế tiếp và bỏ tích các món. */
+    fun roll(l: ShopList, today: String): ShopList {
+        if (l.repeat == NONE || l.date.isEmpty() || l.date >= today) return l
+        val date = next(l, today)
+        return if (date.isEmpty()) l else l.copy(date = date, items = l.items.map { it.copy(done = false) })
+    }
+}
 
 internal object DebtShopStore {
     private const val PREFS = "debt_shop"
@@ -75,10 +155,21 @@ internal object DebtShopStore {
         prefs(c).edit().putString(KEY_DEBTS, a.toString()).apply()
     }
 
-    fun lists(c: Context): List<ShopList> = array(c, KEY_LISTS).objects().map { o ->
+    fun lists(c: Context): List<ShopList> {
+        val stored = storedLists(c)
+        val today = LedgerStore.todayKey()
+        val rolled = stored.map { ShopRepeat.roll(it, today) }
+        if (rolled != stored) saveLists(c, rolled)
+        return rolled
+    }
+
+    private fun storedLists(c: Context): List<ShopList> = array(c, KEY_LISTS).objects().map { o ->
         val items = (o.optJSONArray("items") ?: JSONArray()).objects()
             .map { ShopItem(it.optString("n"), it.optString("q"), it.optBoolean("d")) }
-        ShopList(o.optString("id"), o.optString("name"), o.optString("date"), items)
+        ShopList(
+            o.optString("id"), o.optString("name"), o.optString("date"), items,
+            o.optString("r"), o.optBoolean("lu"), o.optInt("ad"), o.optInt("am")
+        )
     }.filter { it.id.isNotEmpty() }
 
     fun saveLists(c: Context, list: List<ShopList>) {
@@ -86,7 +177,9 @@ internal object DebtShopStore {
         list.forEach { l ->
             val items = JSONArray()
             l.items.forEach { items.put(JSONObject().put("n", it.name).put("q", it.qty).put("d", it.done)) }
-            a.put(JSONObject().put("id", l.id).put("name", l.name).put("date", l.date).put("items", items))
+            a.put(JSONObject().put("id", l.id).put("name", l.name).put("date", l.date).put("items", items)
+                    .put("r", l.repeat).put("lu", l.lunar).put("ad", l.anchorDay).put("am", l.anchorMonth)
+            )
         }
         prefs(c).edit().putString(KEY_LISTS, a.toString()).apply()
     }
@@ -102,6 +195,21 @@ internal object DebtShopStore {
         data.optJSONArray(KEY_LISTS)?.let { e.putString(KEY_LISTS, it.toString()) }
         e.commit()
         DebtShopReminder.ensureScheduled(c)
+    }
+
+    /** Số khoản nợ chưa trả xong đã tới hạn hoặc quá hạn. */
+    fun dueDebtCount(c: Context): Int =
+        debts(c).count { d -> !d.done && daysUntil(d.due)?.let { it <= 0L } == true }
+
+    /** Tổng số món chưa mua của mọi danh sách. */
+    fun itemsLeft(c: Context): Int = lists(c).sumOf { l -> l.items.count { !it.done } }
+
+    /** Các mục đã nhắc trong ngày [today], để không nhắc lặp. */
+    fun notified(c: Context, today: String): Set<String> =
+        prefs(c).getStringSet("notified", emptySet()).orEmpty().filter { it.startsWith("$today|") }.toSet()
+
+    fun setNotified(c: Context, keys: Set<String>) {
+        prefs(c).edit().putStringSet("notified", keys).apply()
     }
 
     /** Số ngày từ hôm nay đến [date]; âm = đã qua; null = không có ngày. */
@@ -145,12 +253,20 @@ internal object DebtShopReminder {
         }
     }
 
+    /** Nhắc bù: mục đến hạn được thêm (hoặc app được mở) sau 08:00 thì báo ngay, không đợi tới hôm sau. */
+    fun catchUp(context: Context) {
+        if (Calendar.getInstance(AppTz.local()).get(Calendar.HOUR_OF_DAY) >= 8) notifyDue(context)
+    }
+
     fun notifyDue(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
 
+        val today = LedgerStore.todayKey()
+        val keys = mutableSetOf<String>()
         val lines = mutableListOf<String>()
         DebtShopStore.debts(context).filter { !it.done }.forEach { d ->
             val days = DebtShopStore.daysUntil(d.due) ?: return@forEach
@@ -161,16 +277,20 @@ internal object DebtShopReminder {
                 else -> return@forEach
             }
             val who = if (d.lent) "${d.name} nợ bạn" else "Bạn nợ ${d.name}"
+            keys.add("$today|${d.id}|${d.due}")
             lines.add("$who ${LedgerStore.formatMoney(d.remaining)}: $whenText")
         }
         DebtShopStore.lists(context).forEach { l ->
             val days = DebtShopStore.daysUntil(l.date) ?: return@forEach
             val left = l.items.count { !it.done }
             if (left > 0 && (days == 0L || days == 1L)) {
+                keys.add("$today|${l.id}|${l.date}")
                 lines.add("Đi chợ \"${l.name}\" ${if (days == 0L) "hôm nay" else "ngày mai"}: còn $left món")
             }
         }
-        if (lines.isEmpty()) return
+        val sent = DebtShopStore.notified(context, today)
+        // Không có mục nào mới so với lần nhắc trước trong ngày thì thôi
+        if (lines.isEmpty() || sent.containsAll(keys)) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -196,6 +316,7 @@ internal object DebtShopReminder {
             .build()
         try {
             NotificationManagerCompat.from(context).notify(1151, notification)
+            DebtShopStore.setNotified(context, sent + keys)
         } catch (_: SecurityException) {
         }
     }
@@ -205,6 +326,7 @@ class DebtShopReminderWorker(context: Context, params: WorkerParameters) : Worke
     override fun doWork(): Result {
         try {
             DebtShopReminder.notifyDue(applicationContext)
+            LockCalendar.refreshForHealth(applicationContext)
         } catch (_: Exception) {
         }
         DebtShopReminder.enqueue(applicationContext, ExistingWorkPolicy.APPEND_OR_REPLACE)

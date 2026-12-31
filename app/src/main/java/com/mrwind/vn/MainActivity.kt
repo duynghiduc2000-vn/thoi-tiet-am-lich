@@ -12722,7 +12722,7 @@ fun ThoiTietAmLichApp() {
     }
 
     // ----- Bản tin sáng (Trang chủ): việc cần làm, hóa đơn, sự kiện, mưa, thuốc, thói quen hôm nay -----
-    val morningBrief = remember(weather, todoTasks, todoScheduled, countdownTick, manualEventRefresh) {
+    val morningBrief = remember(weather, todoTasks, todoScheduled, countdownTick, manualEventRefresh, selectedMainTab) {
         MorningBriefHelper.build(context)
     }
     val morningBriefRows = remember(morningBrief) { MorningBriefHelper.rows(morningBrief) }
@@ -12998,7 +12998,10 @@ fun ThoiTietAmLichApp() {
     LaunchedEffect(Unit) { LedgerPayday.ensureScheduled(appContext) }
 
     // ----- Nhắc nợ và đi chợ -----
-    LaunchedEffect(Unit) { DebtShopReminder.ensureScheduled(appContext) }
+    LaunchedEffect(Unit) {
+        DebtShopReminder.ensureScheduled(appContext)
+        DebtShopReminder.catchUp(appContext)
+    }
 
     val sharePhotoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -13731,6 +13734,8 @@ fun ThoiTietAmLichApp() {
                         if (bentoMode && (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS)) {
                             item(key = "compact_bento") {
                                 val medBadgeBento = remember(countdownTick) { MedHelper.todaySummary(context) }
+                                val debtDue = remember(countdownTick) { DebtShopStore.dueDebtCount(context) }
+                                val itemsLeft = remember(countdownTick) { DebtShopStore.itemsLeft(context) }
                                 val tiles = if (contentTab == MainTab.CALENDAR) listOf(
                                     BentoTile(ExpandableSection.LUNAR_LOOKUP, "Tra cứu ngày", "${lunarHistory.size} lưu", "\uD83D\uDD0D"),
                                     BentoTile(ExpandableSection.AGE_CALC, "Tính tuổi", "${ageHistory.size} lưu", "\uD83C\uDF82"),
@@ -13750,8 +13755,8 @@ fun ThoiTietAmLichApp() {
                                         "\uD83C\uDF89"
                                     ),
                                     BentoTile(ExpandableSection.LEDGER, "Sổ thu chi", null, "\uD83D\uDCB0"),
-                                    BentoTile(ExpandableSection.DEBT, "Sổ nợ", null, "\uD83D\uDCD2"),
-                                    BentoTile(ExpandableSection.SHOPPING, "Nhắc đi chợ", null, "\uD83D\uDED2"),
+                                    BentoTile(ExpandableSection.DEBT, "Sổ nợ", if (debtDue > 0) "$debtDue đến hạn" else null, "\uD83D\uDCD2"),
+                                    BentoTile(ExpandableSection.SHOPPING, "Nhắc đi chợ", if (itemsLeft > 0) "còn $itemsLeft món" else null, "\uD83D\uDED2"),
                                     BentoTile(ExpandableSection.MEDS, "Thuốc & thói quen", medBadgeBento, "\uD83D\uDC8A")
                                 )
                                 CompactBentoGrid(
@@ -13833,7 +13838,11 @@ fun ThoiTietAmLichApp() {
                             item(key = "home_brief_card") {
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                     // Giao diện gọn: 2 mục luôn mở. Bản tin sáng (cần hành động) đặt trên Hôm nay cần biết
-                                    val briefVisible = morningBriefRows.withIndex().filter { !it.value.empty }
+                                    // Trong app, dòng Sổ nợ chỉ hiện khi có khoản đến hạn / quá hạn
+                                    val briefVisible = morningBriefRows.withIndex().filter {
+                                        !it.value.empty &&
+                                            (it.value.label != MorningBriefHelper.LABEL_DEBT || morningBrief.debtDue.isNotEmpty())
+                                    }
                                     StaticSectionCard(
                                         title = "Bản tin sáng",
                                         accentColor = accentCompose,
@@ -13880,7 +13889,29 @@ fun ThoiTietAmLichApp() {
                                                 if (pos > 0) SectionHairline(palette)
                                                 val lateColor = if (palette.isDark) Color(0xFFFFB74D) else Color(0xFFA35200)
                                                 val highlight = palette.accentText(accentCompose)
-                                                if (idx == 0 && morningBrief.todoPending > 0) {
+                                                if (row.label == MorningBriefHelper.LABEL_DEBT) {
+                                                    val more = morningBrief.debtDue.size - 3
+                                                    TodayInfoRow(
+                                                        row.emoji, "${row.label} · ${morningBrief.debtDue.size} đến hạn",
+                                                        morningBrief.debtDue.take(3).joinToString("\n") +
+                                                            if (more > 0) "\nvà $more khoản khác" else "",
+                                                        palette, accentCompose,
+                                                        {
+                                                            expandedSection = ExpandableSection.DEBT
+                                                            selectedMainTab = MainTab.REMINDERS
+                                                        }
+                                                    )
+                                                } else if (row.label == MorningBriefHelper.LABEL_SHOP) {
+                                                    TodayInfoRow(
+                                                        row.emoji,
+                                                        if (morningBrief.shopLeft > 0) "${row.label} · còn ${morningBrief.shopLeft} món" else row.label,
+                                                        row.text, palette, accentCompose,
+                                                        {
+                                                            expandedSection = ExpandableSection.SHOPPING
+                                                            selectedMainTab = MainTab.REMINDERS
+                                                        }
+                                                    )
+                                                } else if (idx == 0 && morningBrief.todoPending > 0) {
                                                     BriefGroupRow(
                                                         row.emoji, row.label, "còn ${morningBrief.todoPending}/${morningBrief.todoTotal}",
                                                         briefTodoText(morningBrief, palette.textPrimary, highlight, lateColor),

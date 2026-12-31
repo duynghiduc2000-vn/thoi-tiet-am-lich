@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.UUID
 
 private fun lentColor(p: AdaptivePalette) = if (p.isDark) Color(0xFF4ADBB5) else Color(0xFF0B7A5A)
@@ -65,6 +72,7 @@ internal fun DebtCardContent(accent: Color, palette: AdaptivePalette) {
     fun save(list: List<Debt>) {
         debts = list
         DebtShopStore.saveDebts(app, list)
+        LockCalendar.refreshForHealth(app)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -264,15 +272,24 @@ private val SHOP_TEMPLATES: List<Pair<String, List<Pair<String, String>>>> = lis
     "Đi chợ hằng ngày" to emptyList()
 )
 
+private val SHOP_UNITS = listOf("kg", "g", "lạng", "lít", "cái", "con", "bó", "hộp", "gói", "chai", "quả", "phần")
+
 @Composable
 internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     val context = LocalContext.current
     val app = context.applicationContext
     val scope = rememberCoroutineScope()
     var lists by remember { mutableStateOf(DebtShopStore.lists(app)) }
-    var selectedId by remember { mutableStateOf(lists.lastOrNull()?.id ?: "") }
+    // Ưu tiên mở danh sách cần đi chợ hôm nay
+    var selectedId by remember {
+        mutableStateOf((lists.firstOrNull { it.date == LedgerStore.todayKey() } ?: lists.lastOrNull())?.id ?: "")
+    }
+    var choosing by remember { mutableStateOf(false) }
+    var pickingUnit by remember { mutableStateOf(false) }
+    var newUnit by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
     var finishing by remember { mutableStateOf(false) }
+    var pickDateFor by remember { mutableStateOf<String?>(null) } // danh sách vừa tạo, cần hỏi ngày đi chợ
     var confirmDelete by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newQty by remember { mutableStateOf("") }
@@ -284,16 +301,18 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     fun save(all: List<ShopList>) {
         lists = all
         DebtShopStore.saveLists(app, all)
+        LockCalendar.refreshForHealth(app)
     }
     fun update(l: ShopList) = save(lists.map { if (it.id == l.id) l else it })
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        DsButton("+ Tạo danh sách", accent, palette, Modifier.fillMaxWidth(), solid = true) { creating = true }
-        lists.chunked(2).forEach { pair ->
+        if (current == null) {
+            DsButton("+ Tạo danh sách", accent, palette, Modifier.fillMaxWidth(), solid = true) { creating = true }
+        } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                pair.forEach { l ->
-                    DsButton(l.name, accent, palette, Modifier.weight(1f), solid = l.id == selectedId) { selectedId = l.id }
-                }
+                val left = current.items.count { !it.done }
+                DsButton("${current.name} · còn $left món  ▾", accent, palette, Modifier.weight(1f)) { choosing = true }
+                DsButton("+", accent, palette, solid = true) { creating = true }
             }
         }
 
@@ -308,9 +327,46 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
             ) {
                 if (bought > 0) Box(Modifier.fillMaxWidth(bought.toFloat() / total).height(6.dp).background(accent))
             }
-            DsDateRow(current.date, "Ngày đi chợ", accent, palette, inPopup = false) {
-                update(current.copy(date = it))
+            DsDateRow(
+                current.date, "Ngày đi chợ", accent, palette, inPopup = false,
+                autoOpen = pickDateFor == current.id, onAutoOpened = { pickDateFor = null }
+            ) {
+                update(ShopRepeat.apply(current, it, current.repeat, current.lunar))
                 if (it.isNotEmpty()) askNotify()
+            }
+            if (current.date.isEmpty()) {
+                Text("Chọn ngày đi chợ để được nhắc.", fontSize = 12.sp, color = palette.textSecondary)
+            } else {
+                Text("Lặp lại", fontSize = 12.sp, color = palette.textSecondary)
+                listOf(
+                    ShopRepeat.NONE to "Không lặp", ShopRepeat.DAY to "Hằng ngày",
+                    ShopRepeat.MONTH to "Hằng tháng", ShopRepeat.YEAR to "Hằng năm"
+                ).chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { (value, label) ->
+                            DsButton(label, accent, palette, Modifier.weight(1f), solid = current.repeat == value) {
+                                update(ShopRepeat.apply(current, current.date, value, current.lunar))
+                            }
+                        }
+                    }
+                }
+                if (current.repeat == ShopRepeat.MONTH || current.repeat == ShopRepeat.YEAR) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(false to "Dương lịch", true to "Âm lịch").forEach { (value, label) ->
+                            DsButton(label, accent, palette, Modifier.weight(1f), solid = current.lunar == value) {
+                                update(ShopRepeat.apply(current, current.date, current.repeat, value))
+                            }
+                        }
+                    }
+                }
+                if (current.repeat != ShopRepeat.NONE) {
+                    val after = remember(current.date, current.repeat, current.lunar) {
+                        ShopRepeat.next(current, ShopRepeat.dayAfter(current.date))
+                    }
+                    if (after.isNotEmpty()) {
+                        Text("Lần sau: ${LedgerStore.displayDate(after)}", fontSize = 12.sp, color = palette.textSecondary)
+                    }
+                }
             }
 
             current.items.forEachIndexed { i, item ->
@@ -352,13 +408,16 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
 
             DsField(newName, { newName = it.take(40) }, "Thêm món", accent, palette, inPopup = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                DsField(newQty, { newQty = it.take(20) }, "Số lượng", accent, palette, inPopup = false, modifier = Modifier.weight(1f))
-                DsButton("Thêm", accent, palette, solid = true) {
-                    if (newName.isNotBlank()) {
-                        update(current.copy(items = current.items + ShopItem(newName.trim(), newQty.trim(), false)))
-                        newName = ""
-                        newQty = ""
-                    }
+                DsField(newQty, { newQty = it.take(10) }, "Số lượng", accent, palette, inPopup = false, modifier = Modifier.weight(1f))
+                DsButton("${newUnit.ifEmpty { "Đơn vị" }}  ▾", accent, palette, Modifier.weight(1f)) { pickingUnit = true }
+            }
+            DsButton("Thêm", accent, palette, Modifier.fillMaxWidth(), solid = true) {
+                if (newName.isNotBlank()) {
+                    val qty = "${newQty.trim()} ${newUnit.trim()}".trim()
+                    update(current.copy(items = current.items + ShopItem(newName.trim(), qty, false)))
+                    newName = ""
+                    newQty = ""
+                    newUnit = ""
                 }
             }
 
@@ -389,10 +448,18 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
     if (creating) {
         var custom by remember { mutableStateOf("") }
         fun create(name: String, items: List<Pair<String, String>>) {
-            val l = ShopList(UUID.randomUUID().toString(), name, "", items.map { ShopItem(it.first, it.second, false) })
+            // Mẫu cúng lặp hằng tháng theo âm lịch, mẫu hằng ngày lặp mỗi ngày; còn lại mở lịch để chọn
+            val base = ShopList(UUID.randomUUID().toString(), name, "", items.map { ShopItem(it.first, it.second, false) })
+            val l = when (name) {
+                "Mâm cúng Rằm" -> ShopRepeat.apply(base, nextLunarDay(15), ShopRepeat.MONTH, true)
+                "Cúng Mùng 1" -> ShopRepeat.apply(base, nextLunarDay(1), ShopRepeat.MONTH, true)
+                "Đi chợ hằng ngày" -> ShopRepeat.apply(base, LedgerStore.todayKey(), ShopRepeat.DAY, false)
+                else -> base
+            }
             save(lists + l)
             selectedId = l.id
             creating = false
+            if (l.date.isEmpty()) pickDateFor = l.id else askNotify()
         }
         DsDialog(palette, "Tạo danh sách", { creating = false }) {
             SHOP_TEMPLATES.forEach { (name, items) ->
@@ -401,6 +468,55 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
             DsField(custom, { custom = it.take(30) }, "Hoặc tên tự đặt", accent, palette)
             DsButton("Tạo", accent, palette, Modifier.fillMaxWidth(), solid = true) {
                 if (custom.isNotBlank()) create(custom.trim(), emptyList())
+            }
+        }
+    }
+
+    if (choosing) {
+        DsDialog(palette, "Danh sách của bạn", { choosing = false }) {
+            lists.forEach { l ->
+                val repeatText = when (l.repeat) {
+                    ShopRepeat.DAY -> "hằng ngày"
+                    ShopRepeat.MONTH -> if (l.lunar) "hằng tháng (âm)" else "hằng tháng"
+                    ShopRepeat.YEAR -> if (l.lunar) "hằng năm (âm)" else "hằng năm"
+                    else -> ""
+                }
+                val info = listOf(
+                    if (l.date.isEmpty()) "" else LedgerStore.displayDate(l.date),
+                    repeatText,
+                    if (l.items.isEmpty()) "chưa có món" else "còn ${l.items.count { !it.done }} món"
+                ).filter { it.isNotEmpty() }.joinToString(" · ")
+                DsButton("${l.name}\n$info", accent, palette, Modifier.fillMaxWidth(), solid = l.id == selectedId, inPopup = true) {
+                    selectedId = l.id
+                    choosing = false
+                }
+            }
+            DsButton("+ Tạo danh sách", accent, palette, Modifier.fillMaxWidth(), inPopup = true) {
+                choosing = false
+                creating = true
+            }
+        }
+    }
+
+    if (pickingUnit) {
+        var custom by remember { mutableStateOf("") }
+        DsDialog(palette, "Chọn đơn vị", { pickingUnit = false }) {
+            SHOP_UNITS.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { unit ->
+                        DsButton(unit, accent, palette, Modifier.weight(1f), solid = unit == newUnit, inPopup = true) {
+                            newUnit = unit
+                            pickingUnit = false
+                        }
+                    }
+                }
+            }
+            DsField(custom, { custom = it.take(10) }, "Hoặc nhập đơn vị khác", accent, palette)
+            DsButton("Dùng đơn vị này", accent, palette, Modifier.fillMaxWidth(), solid = true) {
+                if (custom.isNotBlank()) {
+                    newUnit = custom.trim()
+                    pickingUnit = false
+                }
             }
         }
     }
@@ -424,6 +540,24 @@ internal fun ShopCardContent(accent: Color, palette: AdaptivePalette) {
 
 // ================================================================= dùng chung
 
+/** Ngày dương (yyyy-MM-dd) gần nhất, tính cả hôm nay, rơi vào ngày âm [lunarDay]. */
+private fun nextLunarDay(lunarDay: Int): String {
+    val p = LedgerStore.todayKey().split('-').map { it.toInt() }
+    val cal = Calendar.getInstance()
+    cal.clear()
+    cal.set(p[0], p[1] - 1, p[2], 12, 0)
+    repeat(62) {
+        val d = cal.get(Calendar.DAY_OF_MONTH)
+        val m = cal.get(Calendar.MONTH) + 1
+        val y = cal.get(Calendar.YEAR)
+        if (LunarCalendar.convertSolarToLunar(d, m, y).day == lunarDay) {
+            return "%04d-%02d-%02d".format(java.util.Locale.US, y, m, d)
+        }
+        cal.add(Calendar.DAY_OF_MONTH, 1)
+    }
+    return ""
+}
+
 private suspend fun addToLedger(context: Context, amount: Long, income: Boolean, note: String, category: String = "other") {
     val ok = LedgerStore.upsert(
         context,
@@ -444,7 +578,9 @@ private fun shareText(context: Context, text: String) {
 @Composable
 private fun rememberNotifyPermission(): () -> Unit {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) DebtShopReminder.catchUp(context.applicationContext)
+    }
     return {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -452,6 +588,7 @@ private fun rememberNotifyPermission(): () -> Unit {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         DebtShopReminder.ensureScheduled(context.applicationContext)
+        DebtShopReminder.catchUp(context.applicationContext)
     }
 }
 
@@ -463,6 +600,7 @@ private fun DsButton(
     modifier: Modifier = Modifier,
     solid: Boolean = false,
     inPopup: Boolean = false,
+    icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
     GlassPillButton(
@@ -473,17 +611,18 @@ private fun DsButton(
         style = if (solid) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
         cornerRadius = 14.dp
     ) {
-        Text(
-            text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            color = when {
-                solid -> palette.onAccentText
-                inPopup -> palette.popupTextPrimary
-                else -> palette.textPrimary
+        val textColor = when {
+            solid -> palette.onAccentText
+            inPopup -> palette.popupTextPrimary
+            else -> palette.textPrimary
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = textColor, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
             }
-        )
+            Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, color = textColor)
+        }
     }
 }
 
@@ -539,12 +678,20 @@ private fun DsDateRow(
     accent: Color,
     palette: AdaptivePalette,
     inPopup: Boolean = true,
+    autoOpen: Boolean = false,
+    onAutoOpened: () -> Unit = {},
     onChange: (String) -> Unit
 ) {
     var picking by remember { mutableStateOf(false) }
+    LaunchedEffect(autoOpen) {
+        if (autoOpen) {
+            picking = true
+            onAutoOpened()
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        val shown = if (date.isEmpty()) "📅 $label: chưa chọn" else "📅 $label: ${LedgerStore.displayDate(date)}"
-        DsButton(shown, accent, palette, Modifier.weight(1f), inPopup = inPopup) { picking = true }
+        val shown = if (date.isEmpty()) "$label: chưa chọn" else "$label: ${LedgerStore.displayDate(date)}"
+        DsButton(shown, accent, palette, Modifier.weight(1f), inPopup = inPopup, icon = Icons.Default.DateRange) { picking = true }
         if (date.isNotEmpty()) DsButton("×", accent, palette, inPopup = inPopup) { onChange("") }
     }
     if (picking) {

@@ -306,6 +306,8 @@ object LockCalendar {
         when (mode(c)) {
             MODE_BRIEF -> {
                 val rows = MorningBriefHelper.rows(MorningBriefHelper.build(c)).filter { !it.empty }
+                    // Sổ nợ, Đi chợ lên đầu để không bị cắt khi thẻ hết chỗ
+                    .sortedByDescending { it.label == MorningBriefHelper.LABEL_DEBT || it.label == MorningBriefHelper.LABEL_SHOP }
                 listOf(Section("Bản tin sáng", rows.map { "${it.emoji} ${it.label}: ${it.text}" }))
             }
             MODE_TODAY -> {
