@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Phần sao lưu thêm: tùy chọn Màn hình khóa, nhật ký tâm trạng, kết quả MBTI.
+ * Phần sao lưu thêm: tùy chọn Màn hình khóa, nhật ký tâm trạng, kết quả MBTI, sổ nợ, danh sách đi chợ.
  * Chỉ các khóa liệt kê ở đây được ghi / đọc. Không gồm ảnh hình khóa và công tắc bật hình khóa.
  */
 internal object ExtraBackup {
@@ -41,11 +41,13 @@ internal object ExtraBackup {
             .put("history", prefs(context, MBTI).getString("history", "").orEmpty())
 
         return JSONObject().put("lockScreen", lock).put("moodLog", mood).put("mbti", mbti)
+            .put("debtShop", DebtShopStore.export(context))
     }
 
     /** [extras] = null (file sao lưu cũ) thì giữ nguyên dữ liệu trên máy. */
     fun restore(context: Context, extras: JSONObject?) {
         if (extras == null) return
+        DebtShopStore.restore(context, extras.optJSONObject("debtShop"))
         extras.optJSONObject("lockScreen")?.let { lock ->
             val e = prefs(context, LOCK).edit()
             LOCK_BOOLS.forEach { k ->
