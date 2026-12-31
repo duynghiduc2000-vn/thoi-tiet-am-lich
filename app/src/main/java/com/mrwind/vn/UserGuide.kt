@@ -396,7 +396,6 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                     "Nền ứng dụng: Hệ thống, Sáng, Tối hoặc Amoled.",
                     "Bật hoặc tắt hiệu ứng thời tiết trong nền app. Hiệu ứng có 2 mức: Thường và HD (đẹp hơn nhưng tốn pin hơn).",
                     "Nhạc nền trong ứng dụng: bật tắt và chỉnh âm lượng.",
-                    "Nhắc điểm danh mỗi ngày: chọn giờ nhắc, app chỉ nhắc khi hôm đó bạn chưa mở app.",
                     "Widget tự động cập nhật sau: 30 phút, 1 giờ (mặc định) hoặc 2 giờ. Các kiểu có hiệu ứng theo giờ luôn tự cập nhật riêng."
                 ),
                 jumpLabel = "Giao diện, Hiệu ứng & Nhạc nền ứng dụng"
@@ -427,7 +426,7 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             ),
             GuideEntry(
                 title = "Sao lưu và khôi phục",
-                body = "Lưu cài đặt, thông tin cá nhân, lịch sử, sinh nhật, kỷ niệm, điểm danh, huy hiệu... ra một file để không mất dữ liệu khi đổi điện thoại.",
+                body = "Lưu cài đặt, thông tin cá nhân, lịch sử, sinh nhật, kỷ niệm... ra một file để không mất dữ liệu khi đổi điện thoại.",
                 steps = listOf(
                     "“Sao lưu” tạo file, “Khôi phục” nạp lại từ file.",
                     "“Tự động sao lưu 7 ngày/lần” lưu vào thư mục Download, chỉ giữ 1 file mới nhất.",
@@ -455,16 +454,16 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
             ),
             GuideEntry(
                 title = "≡ Menu công cụ",
-                body = "Nút ba gạch mở bảng các công cụ nhanh: Gợi ý món ăn, Số may mắn, Tung đồng xu, Tối ưu hóa ứng dụng, Chia sẻ thẻ thời tiết, Điểm danh và huy hiệu. Từ mùng 1 đến mùng 5 Tết có thêm Lắc lì xì và Rút xăm đầu năm. Từng công cụ được mô tả ngay bên dưới."
+                body = "Nút ba gạch mở bảng các công cụ nhanh: Gợi ý món ăn, Số may mắn, Tung đồng xu, Tối ưu hóa ứng dụng, Chia sẻ thẻ thời tiết. Từ mùng 1 đến mùng 5 Tết có thêm Lắc lì xì và Rút xăm đầu năm. Từng công cụ được mô tả ngay bên dưới."
             ),
             GuideEntry(
                 title = "Gợi ý món ăn",
-                body = "Chưa biết ăn hay uống gì? Bấm nút, app quay vài giây rồi chọn ngẫu nhiên một món ăn hoặc thức uống kèm lời chúc. Dùng mỗi ngày để tích huy hiệu Ăn uống.",
+                body = "Chưa biết ăn hay uống gì? Bấm nút, app quay vài giây rồi chọn ngẫu nhiên một món ăn hoặc thức uống kèm lời chúc.",
                 jumpLabel = "Gợi ý món ăn"
             ),
             GuideEntry(
                 title = "Số may mắn",
-                body = "Mỗi ngày một lần: app quay ra con số may mắn (01 đến 99), màu may mắn và 1 đến 2 việc nên làm. Mở lại trong ngày vẫn hiện đúng kết quả đó. Bấm mỗi ngày liên tục để tích huy hiệu Thần số may mắn.",
+                body = "Mỗi ngày một lần: app quay ra con số may mắn (01 đến 99), màu may mắn và 1 đến 2 việc nên làm. Mở lại trong ngày vẫn hiện đúng kết quả đó.",
                 jumpLabel = "Số may mắn"
             ),
             GuideEntry(
@@ -488,23 +487,12 @@ internal val USER_GUIDE_TABS: List<GuideTab> = listOf(
                 jumpLabel = "Chia sẻ thẻ thời tiết"
             ),
             GuideEntry(
-                title = "Điểm danh và Huy hiệu",
-                body = "App tự điểm danh khi bạn mở lần đầu trong ngày. Có 9 nhóm huy hiệu (Điểm danh, Cảm xúc, Ăn uống, Dậy sớm, Quan tâm người khác, Tử vi, Nhật kí, Số may mắn, Mùng 1 Tết), tổng cộng 47 huy hiệu.",
-                steps = listOf(
-                    "Quên đúng 1 ngày thì dùng “Điểm danh bù”: 3 lượt mỗi tháng, tăng dần khi đạt các mốc điểm danh lớn.",
-                    "Các nhóm tính chuỗi khác có “Nối chuỗi” riêng, 3 lượt mỗi tháng, mỗi mốc đạt được thêm 1 lượt.",
-                    "Huy hiệu đã đạt được giữ vĩnh viễn, chỉ mất khi bấm “Reset chuỗi”. Riêng huy hiệu Quan tâm người khác bị thu hồi nếu bạn xóa bớt sinh nhật.",
-                    "Ấn giữ một huy hiệu để xem trước hiệu ứng, bấm “Chia sẻ thành tích” để gửi bạn bè."
-                ),
-                jumpLabel = "Điểm danh & Huy hiệu"
-            ),
-            GuideEntry(
                 title = "🧧 Lắc lì xì và 🎋 Rút xăm đầu năm",
                 body = "Chỉ xuất hiện trong menu từ mùng 1 đến mùng 5 Tết. Lắc điện thoại (hoặc bấm nút) để nhận lì xì ngẫu nhiên hoặc rút một quẻ xăm vui đầu năm. Quẻ xăm có thể chia sẻ. Số tiền lì xì có thể ghi vào Sổ thu chi."
             ),
             GuideEntry(
                 title = "😊 Cảm xúc hiện tại",
-                body = "Chọn cảm xúc của bạn lúc này trong 12 trạng thái (Vui, Buồn, Muốn khóc, Bệnh, Đang yêu, Tức giận, Thản nhiên, Lo lắng, Mệt mỏi, Ngạc nhiên, Vỡ òa, Căng thẳng). Có thể đổi lại trong ngày. App lưu thành nhật ký tâm trạng, vẽ biểu đồ, đánh giá theo tháng và so sánh tâm trạng của bạn lúc trời mưa với lúc không mưa. Ghi mỗi ngày để tích huy hiệu Cảm xúc.",
+                body = "Chọn cảm xúc của bạn lúc này trong 12 trạng thái (Vui, Buồn, Muốn khóc, Bệnh, Đang yêu, Tức giận, Thản nhiên, Lo lắng, Mệt mỏi, Ngạc nhiên, Vỡ òa, Căng thẳng). Có thể đổi lại trong ngày. App lưu thành nhật ký tâm trạng, vẽ biểu đồ, đánh giá theo tháng và so sánh tâm trạng của bạn lúc trời mưa với lúc không mưa.",
                 jumpLabel = "Cảm xúc hiện tại"
             ),
             GuideEntry(
