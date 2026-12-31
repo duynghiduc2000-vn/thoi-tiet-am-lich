@@ -15,7 +15,7 @@ import java.util.UUID
 
 /**
  * Sao lưu & chuyển máy: xuất / nhập cài đặt, thông tin cá nhân, lịch sử, ghi chú ngày Âm lịch,
- * sinh nhật, ngày kỷ niệm Âm lịch, điểm danh và huy hiệu ra một file JSON.
+ * sinh nhật, ngày kỷ niệm Âm lịch ra một file JSON.
  *
  * - File chỉ chứa dữ liệu của người dùng, KHÔNG chứa mật khẩu hay khoá nào.
  * - Khi nhập, mọi giá trị đều được kiểm tra (kiểu, phạm vi, độ dài) và chỉ những khoá
@@ -114,9 +114,6 @@ object BackupHelper {
         val goodBadHistory: Int,
         val notes: Int,
         val manualEvents: Int = 0,
-        /** Số huy hiệu đã đạt trong file (chỉ có nghĩa khi [hasBadges] = true). */
-        val badges: Int = 0,
-        val hasBadges: Boolean = false,
         /** Có ngày sinh xem Tử vi / Can chi trong file (chỉ có nghĩa khi file có mục này). */
         val hasTuVi: Boolean = false,
         /** Số lần rút bài Tarot trong file (0 nếu file cũ không có mục này). */
@@ -153,8 +150,6 @@ object BackupHelper {
         internal val bills: List<BillItem>? = null,
         /** null = file sao lưu cũ không có mục này -> giữ nguyên thuốc và thói quen hiện có trên máy. */
         internal val medHabit: MedBackup? = null,
-        /** null = file sao lưu cũ không có mục này -> giữ nguyên điểm danh / huy hiệu hiện có trên máy. */
-        internal val badges: BadgeState? = null,
         /** false = file sao lưu cũ không có mục này -> giữ nguyên ngày sinh Tử vi hiện có trên máy. */
         internal val tuViProvided: Boolean = false,
         /** Khi [tuViProvided] = true: null nghĩa là file không có ngày sinh (xóa ngày sinh trên máy). */
@@ -309,9 +304,6 @@ object BackupHelper {
             if (NOTE_KEY_REGEX.matches(noteKey)) notes.put(noteKey, text.take(MAX_NOTE_LEN))
         }
         root.put("notes", notes)
-
-        // Điểm danh & huy hiệu
-        root.put("badges", BadgeHelper.exportJson(context))
 
         // Ngày sinh Tử vi / Can chi (object rỗng = chưa nhập)
         root.put("tuvi", readTuViJson(context))
@@ -645,9 +637,6 @@ object BackupHelper {
             }
         }
 
-        // ----- Điểm danh & huy hiệu -----
-        val badges = BadgeHelper.fromJson(root.optJSONObject("badges"))?.let { BadgeHelper.sanitizeRestored(it) }
-
         // ----- Ngày sinh Tử vi / Can chi -----
         val tuViProvided = root.has("tuvi")
         var tuVi: TuViData? = null
@@ -695,8 +684,6 @@ object BackupHelper {
             goodBadHistory = goodBad.length(),
             notes = notes.size,
             manualEvents = manualEvents?.size ?: 0,
-            badges = badges?.unlocked?.size ?: 0,
-            hasBadges = badges != null,
             hasTuVi = tuVi != null,
             tarotHistory = tarot?.length() ?: 0,
             hasPersonalInfo = personal != null
@@ -715,7 +702,6 @@ object BackupHelper {
             manualEvents = manualEvents,
             bills = bills,
             medHabit = medHabit,
-            badges = badges,
             tuViProvided = tuViProvided,
             tuVi = tuVi,
             tarotHistory = tarot,
@@ -807,7 +793,6 @@ object BackupHelper {
         data.manualEvents?.let { ManualEventHelper.replaceAll(context, it) }
         data.bills?.let { BillHelper.replaceAll(context, it) }
         data.medHabit?.let { MedHelper.restore(context, it) }
-        data.badges?.let { BadgeHelper.restore(context, BadgeHelper.mergeUsageLogs(BadgeHelper.load(context), it)) }
         if (data.tuViProvided) {
             val tp = context.getSharedPreferences(TUVI_PREFS, Context.MODE_PRIVATE).edit()
             val t = data.tuVi

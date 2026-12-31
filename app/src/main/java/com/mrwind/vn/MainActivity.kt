@@ -1079,81 +1079,6 @@ private fun TopBarXamButton(
 }
 
 @Composable
-private fun TopBarCheckInButton(
-    palette: AdaptivePalette,
-    accentColor: Color,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    tooltipText: String = "Điểm danh & huy hiệu",
-    modifier: Modifier = Modifier
-) {
-    val scale: State<Float>
-    val tilt: State<Float>
-    if (isActive) {
-        val transition = rememberInfiniteTransition(label = "top_checkin_anim")
-        scale = transition.animateFloat(
-            initialValue = 0.94f,
-            targetValue = 1.08f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "checkin_btn_scale"
-        )
-        tilt = transition.animateFloat(
-            initialValue = -6f,
-            targetValue = 6f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1300, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "checkin_btn_tilt"
-        )
-    } else {
-        scale = FLOAT_ONE
-        tilt = FLOAT_ZERO
-    }
-
-    CircleActionTooltipWrapper(
-        tooltipText = tooltipText,
-        palette = palette,
-        accentColor = accentColor,
-        onClick = onClick,
-        pressFeedback = true,
-        modifier = modifier.size(35.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .glassSurface(
-                    opaqueBase = true,
-                    palette = palette,
-                    accentColor = accentColor,
-                    cornerRadius = 12.dp,
-                    borderColor = Color(0xFFFF8A3D).copy(alpha = 0.60f)
-                )
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Text(
-                    text = "📅",
-                    fontSize = 16.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = scale.value
-                        scaleY = scale.value
-                        rotationZ = tilt.value
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun TopBarFoodChoiceButton(
     palette: AdaptivePalette,
     accentColor: Color,
@@ -1330,7 +1255,7 @@ private fun TopBarLuckyButton(
 // ============================================================
 
 /** Bật true để thử tính năng ngoài dịp Tết. NHỚ ĐỂ false khi phát hành. */
-private const val LIXI_FORCE_SHOW_FOR_TESTING = false
+private const val LIXI_FORCE_SHOW_FOR_TESTING = false // TODO: đổi lại false trước khi phát hành
 private const val LIXI_FIRST_DAY = 1
 private const val LIXI_LAST_DAY = 5
 /** Ngưỡng lực lắc (đơn vị g; 1g = đứng yên). Thấp hơn = nhạy hơn. */
@@ -3639,11 +3564,9 @@ private enum class QuickToolAction(val inMenu: Boolean, val emoji: String? = nul
     FOOD(true),
     LUCKY(true),
     COIN(true),
-    OPTIMIZE(true),
     SHARE_CARD(true),
     LIXI(true, "🧧"),
     XAM(true, "🎋"),
-    CHECKIN(true, "📅"),
     MOOD(false, "😊")
 }
 
@@ -3827,11 +3750,6 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         QuickToolAction.COIN
     ),
     FeatureSearchTarget(
-        "Tối ưu hóa ứng dụng", MainTab.WEATHER, null, "",
-        listOf("tối ưu", "tối ưu pin", "tiết kiệm pin", "pin", "chạy nền", "đồng bộ", "báo thức"),
-        QuickToolAction.OPTIMIZE
-    ),
-    FeatureSearchTarget(
         "Chia sẻ thẻ thời tiết", MainTab.WEATHER, null, "",
         listOf("chia sẻ", "thẻ thời tiết", "ảnh thời tiết", "gửi thời tiết", "share", "tạo thẻ", "lưu ảnh"),
         QuickToolAction.SHARE_CARD
@@ -3851,14 +3769,6 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         listOf("xăm", "rút xăm", "xin xăm", "xin quẻ", "quẻ", "lắc xăm", "bói", "vận may", "tết", "mùng 1", "đầu năm", "xam"),
         QuickToolAction.XAM
     ),
-    FeatureSearchTarget(
-        "Điểm danh & Huy hiệu", MainTab.WEATHER, null, "",
-        listOf(
-            "điểm danh", "diem danh", "huy hiệu", "sưu tập", "check-in", "checkin", "chuỗi ngày",
-            "thành tích", "badge", "lịch điểm danh", "vua cảm xúc", "sành ăn", "food reviewer"
-        ),
-        QuickToolAction.CHECKIN
-    )
 ) + WidgetStyle.values().map { style ->
     // Mỗi chip kiểu widget tự có mặt trong tìm kiếm: thêm kiểu mới vào enum WidgetStyle là tìm được ngay, khỏi sửa ở đây.
     FeatureSearchTarget(
@@ -5017,165 +4927,6 @@ private fun buildSoftCloudPath(baseX: Float, baseY: Float, scale: Float): Path {
             baseX + 6f * scale, baseY + 11f * scale
         )
         close()
-    }
-}
-
-@Composable
-private fun BatteryOptimizationIconGlyph(
-    tint: Color,
-    isAnimated: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val pulseScale: State<Float>
-    if (isAnimated) {
-        val transition = rememberInfiniteTransition(label = "battery_opt_glyph_pulse")
-        pulseScale = transition.animateFloat(
-            initialValue = 0.94f,
-            targetValue = 1.07f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "bolt_pulse"
-        )
-    } else {
-        pulseScale = FLOAT_ONE
-    }
-
-    Canvas(
-        modifier = modifier.graphicsLayer {
-            scaleX = pulseScale.value
-            scaleY = pulseScale.value
-        }
-    ) {
-        val w = size.width
-        val h = size.height
-        val strokeW = w * 0.085f
-
-        val bodyLeft = w * 0.24f
-        val bodyTop = h * 0.26f
-        val bodyWidth = w * 0.52f
-        val bodyHeight = h * 0.54f
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(bodyLeft, bodyTop),
-            size = Size(bodyWidth, bodyHeight),
-            cornerRadius = CornerRadius(w * 0.11f, w * 0.11f),
-            style = Stroke(width = strokeW, join = StrokeJoin.Round)
-        )
-
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(w * 0.40f, h * 0.15f),
-            size = Size(w * 0.20f, h * 0.08f),
-            cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
-        )
-
-        val boltPath = Path().apply {
-            moveTo(w * 0.53f, h * 0.35f)
-            lineTo(w * 0.41f, h * 0.55f)
-            lineTo(w * 0.51f, h * 0.55f)
-            lineTo(w * 0.47f, h * 0.71f)
-            lineTo(w * 0.60f, h * 0.50f)
-            lineTo(w * 0.50f, h * 0.50f)
-            close()
-        }
-        drawPath(path = boltPath, color = tint)
-    }
-}
-
-@Composable
-private fun TopBarBatteryOptimizeButton(
-    palette: AdaptivePalette,
-    accentColor: Color,
-    isActive: Boolean,
-    isOptimizing: Boolean,
-    onClick: () -> Unit,
-    tooltipText: String = "Tối ưu hóa ứng dụng",
-    modifier: Modifier = Modifier
-) {
-    val ringRotation: State<Float>
-    if (isOptimizing) {
-        val transition = rememberInfiniteTransition(label = "top_battery_opt_spin")
-        ringRotation = transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "opt_ring_rotation"
-        )
-    } else {
-        ringRotation = FLOAT_ZERO
-    }
-
-    val idleTilt: State<Float>
-    if (!isOptimizing && isActive) {
-        val transition = rememberInfiniteTransition(label = "top_battery_idle_tilt")
-        idleTilt = transition.animateFloat(
-            initialValue = -5f,
-            targetValue = 5f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1300, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "battery_idle_tilt"
-        )
-    } else {
-        idleTilt = FLOAT_ZERO
-    }
-
-    CircleActionTooltipWrapper(
-        tooltipText = tooltipText,
-        palette = palette,
-        accentColor = accentColor,
-        enabled = !isOptimizing,
-        onClick = onClick,
-        pressFeedback = true,
-        modifier = modifier.size(35.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .glassSurface(
-                    opaqueBase = true,
-                    palette = palette,
-                    accentColor = accentColor,
-                    cornerRadius = 12.dp,
-                    borderColor = accentColor.copy(alpha = if (isOptimizing) 0.80f else 0.45f)
-                )
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (isOptimizing) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        rotate(degrees = ringRotation.value) {
-                            drawArc(
-                                color = accentColor,
-                                startAngle = 0f,
-                                sweepAngle = 115f,
-                                useCenter = false,
-                                topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                                size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-                                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-                    }
-                }
-                BatteryOptimizationIconGlyph(
-                    tint = accentColor,
-                    isAnimated = isOptimizing || isActive,
-                    modifier = Modifier
-                        .size(19.dp)
-                        .graphicsLayer {
-                            rotationZ = idleTilt.value
-                        }
-                )
-            }
-        }
     }
 }
 
@@ -11592,9 +11343,6 @@ fun ThoiTietAmLichApp() {
         BirthdayHelper.DEFAULT_VIETNAM_AND_INTERNATIONAL_HOLIDAYS.map { it.id }.toSet()
     }
 
-    var isOptimizingBattery by remember { mutableStateOf(false) }
-    var optimizationStepText by remember { mutableStateOf("Đang chuẩn bị tối ưu hóa...") }
-    var optimizationProgress by remember { mutableFloatStateOf(0f) }
 
     var isSearchingFood by remember { mutableStateOf(false) }
     var pendingFoodResult by remember { mutableStateOf<FoodChoiceResult?>(null) }
@@ -11648,34 +11396,6 @@ fun ThoiTietAmLichApp() {
     var moodConfirmedPreviousLabel by remember { mutableStateOf<String?>(null) }
     // 0 = đóng, 1 = nhật ký theo giờ, 2 = biểu đồ tâm trạng, 3 = đánh giá cảm xúc theo tháng
     var moodJournalScreen by remember { mutableIntStateOf(0) }
-
-    // ----- Điểm danh & sưu tập huy hiệu -----
-    var showCheckInPopup by remember { mutableStateOf(false) }
-    var showResetStreakConfirm by remember { mutableStateOf(false) }
-    var showReminderTimePicker by remember { mutableStateOf(false) }
-    var checkInReloadSignal by remember { mutableIntStateOf(0) }
-    // Nhắc điểm danh mỗi ngày (mặc định 20:00)
-    var reminderEnabled by remember { mutableStateOf(CheckInReminder.isEnabled(context)) }
-    var reminderHour by remember { mutableIntStateOf(CheckInReminder.hour(context)) }
-    var reminderMinute by remember { mutableIntStateOf(CheckInReminder.minute(context)) }
-    var badgeUnlockQueue by remember { mutableStateOf<List<BadgeDef>>(emptyList()) }
-    fun recordBadgeProgress(track: BadgeTrack, announceCheckIn: Boolean = false) {
-        val result = BadgeHelper.record(appContext, track)
-        if (result.unlocked.isNotEmpty()) {
-            badgeUnlockQueue = badgeUnlockQueue + result.unlocked
-        }
-        if (announceCheckIn && result.firstToday) {
-            Toast.makeText(
-                appContext,
-                "📅 Đã tự động điểm danh hôm nay • chuỗi ${result.streak} ngày",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-        // Mở app đúng Mùng 1 Tết Âm lịch -> ghi nhận huy hiệu Mùng 1 Tết (mỗi năm chỉ tính 1 lần)
-        if (track == BadgeTrack.CHECKIN && BadgeHelper.isTetDay()) {
-            recordBadgeProgress(BadgeTrack.TET)
-        }
-    }
 
     var appThemeMode by remember { mutableIntStateOf(AppPrefs.getAppThemeMode(context)) }
     var topWeatherBgEnabled by remember {
@@ -11894,12 +11614,6 @@ fun ThoiTietAmLichApp() {
     var todoScheduledExpanded by remember { mutableStateOf(false) }
 
     var birthdays by remember { mutableStateOf(AppPrefs.getBirthdays(context)) }
-    // Huy hiệu "Quan tâm người khác": đủ mốc -> trao, xóa bớt sinh nhật làm hụt mốc -> thu hồi
-    LaunchedEffect(birthdays.size) {
-        val newly = BadgeHelper.syncCareBadges(appContext, birthdays.size)
-        if (newly.isNotEmpty()) badgeUnlockQueue = badgeUnlockQueue + newly
-        checkInReloadSignal++
-    }
     var bdayNameInput by remember { mutableStateOf("") }
     var bdayDayInput by remember { mutableStateOf("") }
     var bdayMonthInput by remember { mutableStateOf("") }
@@ -11990,14 +11704,6 @@ fun ThoiTietAmLichApp() {
 
     // ----- Nhật kí -----
     val diaryState = rememberDiaryUiState()
-    // Viết nhật kí đạt mốc -> xếp hàng pop-up nhận huy hiệu
-    LaunchedEffect(diaryState) {
-        diaryState.onBadgesUnlocked = { list -> badgeUnlockQueue = badgeUnlockQueue + list }
-    }
-    // Mở mục Số may mắn (đã quay hoặc xem lại số hôm nay) -> ghi nhận chuỗi Thần số may mắn
-    LaunchedEffect(luckyResultPopup) {
-        if (luckyResultPopup != null) recordBadgeProgress(BadgeTrack.LUCKY)
-    }
 
     // ----- Tự động cập nhật từ GitHub Releases -----
     // updateInfo != null -> pop-up hiện. stage: 0 = hỏi, 1 = đang tải, 2 = đã tải xong, 3 = lỗi
@@ -12173,7 +11879,6 @@ fun ThoiTietAmLichApp() {
         selectedMainTab = if (t.section == ExpandableSection.COUNTDOWN) MainTab.COUNTDOWN else t.tab
         delay(140)
         expandedSection = t.section
-        if (t.section == ExpandableSection.TUVI_CANCHI) recordBadgeProgress(BadgeTrack.TUVI)
         delay(160)
         val idx = if (t.section != null && t.section in subPageSectionsOf(t.tab)) 0 else (MAIN_TAB_ITEM_KEYS[t.tab]?.indexOf(t.itemKey) ?: 0).coerceAtLeast(0) +
             (when {
@@ -12323,7 +12028,6 @@ fun ThoiTietAmLichApp() {
         isSearchingFood = false
         if (result != null) {
             foodResultPopup = result
-            recordBadgeProgress(BadgeTrack.FOOD)
         }
     }
 
@@ -12439,37 +12143,6 @@ fun ThoiTietAmLichApp() {
         luckyResultPopup = todayLucky
     }
 
-    LaunchedEffect(isOptimizingBattery) {
-        if (!isOptimizingBattery) return@LaunchedEffect
-
-        optimizationProgress = 0.20f
-        optimizationStepText = "Đang rà soát & đồng bộ báo thức việc cần làm..."
-        val syncedTasks = TodoHelper.ensureCurrentDayOrReset(appContext)
-        TodoHelper.scheduleAllTodayAlarms(appContext, syncedTasks)
-        todoTasks = syncedTasks
-        delay(500L)
-
-        optimizationProgress = 0.62f
-        optimizationStepText = "Đang kiểm tra nhắc nhở ngày mới & lịch âm..."
-        BirthdayHelper.runDailyBackgroundReminders(appContext)
-        delay(500L)
-
-        optimizationProgress = 0.92f
-        optimizationStepText = "Đang đồng bộ trạng thái Widget..."
-        WidgetHub.updateAllWidgets(appContext)
-        delay(450L)
-
-        optimizationProgress = 1.0f
-        isOptimizingBattery = false
-        if (isAppResumed) {
-            Toast.makeText(
-                appContext,
-                "Đã tối ưu hóa pin và ứng dụng",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -12480,8 +12153,6 @@ fun ThoiTietAmLichApp() {
                     weather = AppPrefs.getWeather(context)
                     applyBgMusicState()
                     TodoHelper.ensureChannel(context)
-                    recordBadgeProgress(BadgeTrack.CHECKIN, announceCheckIn = true)
-                    if (BadgeHelper.isEarlyNow()) recordBadgeProgress(BadgeTrack.EARLY)
                     dailyMoodState = DailyMoodHelper.loadOrResetToday(context)
                     liXiSeason = isLiXiSeasonNow()
                     refreshTodosAndCheckDueTasks()
@@ -12523,7 +12194,6 @@ fun ThoiTietAmLichApp() {
     }
 
     val hasBlockingPopup = remember(
-        isOptimizingBattery,
         isSearchingFood,
         foodResultPopup,
         isRollingLucky,
@@ -12569,14 +12239,11 @@ fun ThoiTietAmLichApp() {
         showPersonalBirthdayPopup,
         showMonthDetail,
         showCalendarSync,
-        showCheckInPopup,
-        badgeUnlockQueue,
         bdayCardName,
         showBdayWishInput,
         showAddManualEvent,
         appBackground.hasPopup
     ) {
-        isOptimizingBattery ||
             isSearchingFood ||
             foodResultPopup != null ||
             isRollingLucky ||
@@ -12618,8 +12285,6 @@ fun ThoiTietAmLichApp() {
             showPersonalBirthdayPopup ||
             showMonthDetail ||
             showCalendarSync ||
-            showCheckInPopup ||
-            badgeUnlockQueue.isNotEmpty() ||
             bdayCardName != null ||
             showBdayWishInput ||
             // Pop-up Thêm sự kiện / hóa đơn: tạm dừng hiệu ứng nền phía sau để vuốt trong pop-up không bị lag
@@ -12809,8 +12474,6 @@ fun ThoiTietAmLichApp() {
 
         while (true) {
             delay(60_000L)
-            // Qua nửa đêm khi app đang mở: điểm danh cho ngày mới
-            if (isAppResumed) recordBadgeProgress(BadgeTrack.CHECKIN, announceCheckIn = true)
             dailyMoodState = DailyMoodHelper.loadOrResetToday(context)
             liXiSeason = isLiXiSeasonNow()
             refreshTodosAndCheckDueTasks()
@@ -12938,13 +12601,6 @@ fun ThoiTietAmLichApp() {
                     isTossingCoin = true
                 }
             }
-            QuickToolAction.OPTIMIZE -> {
-                if (!isOptimizingBattery) {
-                    optimizationProgress = 0.05f
-                    optimizationStepText = "Đang khởi động tối ưu hóa..."
-                    isOptimizingBattery = true
-                }
-            }
             QuickToolAction.SHARE_CARD -> openShareCard()
             QuickToolAction.MOOD -> {
                 dailyMoodState = DailyMoodHelper.loadOrResetToday(context)
@@ -12955,9 +12611,6 @@ fun ThoiTietAmLichApp() {
             }
             QuickToolAction.XAM -> {
                 if (liXiSeason && xamStage == 0 && liXiStage == 0) xamStage = 1
-            }
-            QuickToolAction.CHECKIN -> {
-                showCheckInPopup = true
             }
         }
         pendingQuickToolAction = null
@@ -13324,43 +12977,14 @@ fun ThoiTietAmLichApp() {
         }
     }
 
-    // ----- Nhắc điểm danh -----
-    LaunchedEffect(Unit) { CheckInReminder.ensureScheduled(appContext) }
+    // Tính năng điểm danh đã gỡ: hủy lịch nhắc và kênh thông báo còn lại từ bản cũ
+    LaunchedEffect(Unit) {
+        androidx.work.WorkManager.getInstance(appContext).cancelUniqueWork("checkin_reminder_work")
+        androidx.core.app.NotificationManagerCompat.from(appContext).deleteNotificationChannel("checkin_reminder_channel")
+    }
 
     // ----- Nhắc ngày nhận lương (Sổ thu chi) -----
     LaunchedEffect(Unit) { LedgerPayday.ensureScheduled(appContext) }
-
-    fun applyReminderEnabled(enabled: Boolean) {
-        reminderEnabled = enabled
-        CheckInReminder.setEnabled(appContext, enabled)
-    }
-
-    val reminderPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            applyReminderEnabled(true)
-        } else {
-            Toast.makeText(context, "Cần cấp quyền thông báo để nhận nhắc điểm danh", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    fun onReminderToggle(checked: Boolean) {
-        if (!checked) {
-            applyReminderEnabled(false)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            reminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            applyReminderEnabled(true)
-        }
-    }
-
-    fun pickReminderTime() {
-        showReminderTimePicker = true
-    }
 
     val sharePhotoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -13954,27 +13578,11 @@ fun ThoiTietAmLichApp() {
                                                             )
                                                         }
 
-                                                        // Hàng 2: Tối ưu hóa ứng dụng, Chia sẻ thẻ thời tiết, Điểm danh & huy hiệu
+                                                        // Hàng 2: Chia sẻ thẻ thời tiết
                                                         Row(
                                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
-                                                            TopBarBatteryOptimizeButton(
-                                                                palette = palette,
-                                                                accentColor = accentCompose,
-                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
-                                                                isOptimizing = isOptimizingBattery,
-                                                                tooltipText = "Tối ưu hóa ứng dụng",
-                                                                onClick = {
-                                                                    showQuickToolsMenu = false
-                                                                    if (!isOptimizingBattery) {
-                                                                        optimizationProgress = 0.05f
-                                                                        optimizationStepText = "Đang khởi động tối ưu hóa..."
-                                                                        isOptimizingBattery = true
-                                                                    }
-                                                                },
-                                                                modifier = Modifier.size(38.dp)
-                                                            )
                                                             TopBarShareCardButton(
                                                                 palette = palette,
                                                                 accentColor = accentCompose,
@@ -13983,17 +13591,6 @@ fun ThoiTietAmLichApp() {
                                                                 onClick = {
                                                                     showQuickToolsMenu = false
                                                                     openShareCard()
-                                                                },
-                                                                modifier = Modifier.size(38.dp)
-                                                            )
-                                                            TopBarCheckInButton(
-                                                                palette = palette,
-                                                                accentColor = accentCompose,
-                                                                isActive = false, // icon tĩnh (đỡ lag khi cuộn)
-                                                                tooltipText = "Điểm danh & huy hiệu",
-                                                                onClick = {
-                                                                    showQuickToolsMenu = false
-                                                                    showCheckInPopup = true
                                                                 },
                                                                 modifier = Modifier.size(38.dp)
                                                             )
@@ -14147,7 +13744,6 @@ fun ThoiTietAmLichApp() {
                                     palette = palette,
                                     onOpen = { sec ->
                                         expandedSection = sec
-                                        if (sec == ExpandableSection.TUVI_CANCHI) recordBadgeProgress(BadgeTrack.TUVI)
                                     }
                                 )
                             }
@@ -14798,7 +14394,7 @@ fun ThoiTietAmLichApp() {
                                     onChanged = {
                                         countdownTick++
                                         manualEventRefresh++
-                                        // Sửa sinh nhật / kỷ niệm Âm lịch: đọc lại để huy hiệu & nhắc nhở cập nhật
+                                        // Sửa sinh nhật / kỷ niệm Âm lịch: đọc lại để nhắc nhở cập nhật
                                         birthdays = AppPrefs.getBirthdays(context)
                                         lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
                                         activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
@@ -14830,7 +14426,7 @@ fun ThoiTietAmLichApp() {
                                 },
                                 onManualEventsChanged = {
                                     manualEventRefresh++
-                                    // Sinh nhật / kỷ niệm Âm lịch cũng nằm trong danh sách này: đọc lại để huy hiệu & nhắc nhở cập nhật
+                                    // Sinh nhật / kỷ niệm Âm lịch cũng nằm trong danh sách này: đọc lại để nhắc nhở cập nhật
                                     birthdays = AppPrefs.getBirthdays(context)
                                     lunarCustomEvents = AppPrefs.getLunarCustomEvents(context)
                                     activeHolidayAlerts = BirthdayHelper.getActiveHolidaysForToday(context)
@@ -15163,73 +14759,6 @@ fun ThoiTietAmLichApp() {
                                                         } catch (_: Exception) {
                                                         }
                                                     }
-                                                )
-                                            }
-
-                                            SectionHairline(palette)
-
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(52.dp)
-                                            ) {
-                                                Text(
-                                                    "Nhắc điểm danh mỗi ngày",
-                                                    fontSize = 13.5.sp,
-                                                    color = palette.textPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                GlassSwitch(
-                                                    checked = reminderEnabled,
-                                                    accentColor = accentCompose,
-                                                    palette = palette,
-                                                    onCheckedChange = { checked -> onReminderToggle(checked) }
-                                                )
-                                            }
-
-                                            if (reminderEnabled) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(44.dp)
-                                                ) {
-                                                    Text(
-                                                        "Giờ nhắc",
-                                                        fontSize = 13.sp,
-                                                        color = palette.textPrimary,
-                                                        fontWeight = FontWeight.Medium,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                    GlassPillButton(
-                                                        onClick = { pickReminderTime() },
-                                                        accentColor = accentCompose,
-                                                        palette = palette,
-                                                        style = GlassPillStyle.GLASS,
-                                                        cornerRadius = 50.dp,
-                                                        labelTextStyle = false,
-                                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
-                                                    ) {
-                                                        Text(
-                                                            "⏰ " + CheckInReminder.timeLabel(reminderHour, reminderMinute),
-                                                            fontSize = 14.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = palette.accentText(accentCompose)
-                                                        )
-                                                    }
-                                                }
-                                                Text(
-                                                    "Chỉ nhắc khi hôm đó bạn chưa mở app. Giờ nhắc có thể trễ vài phút khi máy ở chế độ tiết kiệm pin.",
-                                                    fontSize = 12.sp,
-                                                    color = palette.textSecondary
                                                 )
                                             }
 
@@ -16503,10 +16032,7 @@ fun ThoiTietAmLichApp() {
                             TuViCanChiSection(
                                 expanded = expandedSection == ExpandableSection.TUVI_CANCHI,
                                 onToggle = {
-                                    val willOpen = expandedSection != ExpandableSection.TUVI_CANCHI
                                     toggleSection(ExpandableSection.TUVI_CANCHI)
-                                    // Huy hiệu Chuyên gia tướng số: mỗi ngày mở thẻ Tử vi / Can chi tính 1 lần (không cần liên tiếp)
-                                    if (willOpen) recordBadgeProgress(BadgeTrack.TUVI)
                                 },
                                 accentColor = accentCompose,
                                 palette = palette,
@@ -16960,7 +16486,7 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.BACKUP_RESTORE) }
                             ) {
                                 Text(
-                                    "Sao lưu cài đặt, thông tin cá nhân, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, sự kiện, hóa đơn, thuốc và thói quen, sổ thu chi, điểm danh và huy hiệu, tùy chọn màn hình khóa, nhật ký tâm trạng, kết quả MBTI ra 1 file để không mất dữ liệu khi đổi điện thoại.",
+                                    "Sao lưu cài đặt, thông tin cá nhân, lịch sử, ghi chú ngày Âm lịch, sinh nhật, ngày kỷ niệm Âm lịch, sự kiện, hóa đơn, thuốc và thói quen, sổ thu chi, tùy chọn màn hình khóa, nhật ký tâm trạng, kết quả MBTI ra 1 file để không mất dữ liệu khi đổi điện thoại.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary
                                 )
@@ -18727,7 +18253,6 @@ fun ThoiTietAmLichApp() {
                                                                 mood = moodItem,
                                                                 weatherCode = weather.weatherCode
                                                             )
-                                                            recordBadgeProgress(BadgeTrack.MOOD)
                                                             showMoodPickerPopup = false
                                                             moodConfirmedPreviousLabel = prevBeforePick
                                                             moodConfirmedPopup = moodItem
@@ -19787,111 +19312,6 @@ fun ThoiTietAmLichApp() {
                 }
 
                 AnimatedPopupOverlay(
-                    visible = isOptimizingBattery,
-                    onDismiss = {},
-                    dismissOnBackdropClick = false
-                ) {
-                    val animTransition = rememberInfiniteTransition(label = "liquid_battery_opt_popup")
-                    val haloAngle by animTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 1500, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "halo_angle"
-                    )
-                    val animatedProgress by animateFloatAsState(
-                        targetValue = optimizationProgress.coerceIn(0f, 1f),
-                        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-                        label = "opt_progress_bar"
-                    )
-
-                    LiquidGlassPopupSurface(palette = palette) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(24.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.size(80.dp)
-                            ) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    drawCircle(
-                                        color = accentCompose.copy(alpha = 0.14f),
-                                        radius = size.minDimension * 0.46f
-                                    )
-                                    rotate(degrees = haloAngle) {
-                                        drawArc(
-                                            color = accentCompose,
-                                            startAngle = 0f,
-                                            sweepAngle = 140f,
-                                            useCenter = false,
-                                            topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
-                                            size = Size(
-                                                size.width - 6.dp.toPx(),
-                                                size.height - 6.dp.toPx()
-                                            ),
-                                            style = Stroke(
-                                                width = 3.dp.toPx(),
-                                                cap = StrokeCap.Round
-                                            )
-                                        )
-                                    }
-                                }
-
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(58.dp)
-                                        .clip(CircleShape)
-                                        .background(accentCompose.copy(alpha = 0.16f))
-                                        .border(1.2.dp, accentCompose.copy(alpha = 0.45f), CircleShape)
-                                ) {
-                                    BatteryOptimizationIconGlyph(
-                                        tint = accentCompose,
-                                        isAnimated = true,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                "Đang tối ưu hóa pin và ứng dụng...",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.popupTextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                optimizationStepText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.popupTextSecondary,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                color = accentCompose,
-                                trackColor = palette.popupBoxBg,
-                                strokeCap = StrokeCap.Round,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(CircleShape)
-                            )
-                        }
-                    }
-                }
-
-                AnimatedPopupOverlay(
                     visible = showHolidayPopup && activeHolidayAlerts.isNotEmpty(),
                     onDismiss = {
                         showHolidayPopup = false
@@ -20658,143 +20078,6 @@ fun ThoiTietAmLichApp() {
                     }
                 }
 
-                // Pop-up Điểm danh & Sưu tập huy hiệu
-                AnimatedPopupOverlay(
-                    visible = showCheckInPopup,
-                    onDismiss = { showCheckInPopup = false },
-                    dismissOnBackdropClick = true
-                ) {
-                    LiquidGlassPopupSurface(palette = palette) {
-                        CheckInPopupContent(
-                            palette = palette,
-                            accent = accentCompose,
-                            animate = isAppResumed,
-                            reloadSignal = checkInReloadSignal,
-                            onRequestReset = { showResetStreakConfirm = true },
-                            onBadgesUnlocked = { badgeUnlockQueue = badgeUnlockQueue + it },
-                            onClose = { showCheckInPopup = false }
-                        )
-                    }
-                }
-
-                // Pop-up chọn giờ nhắc điểm danh (kiểu kính, thay cho bộ chọn giờ của hệ thống)
-                AnimatedPopupOverlay(
-                    visible = showReminderTimePicker,
-                    onDismiss = { showReminderTimePicker = false },
-                    dismissOnBackdropClick = true
-                ) {
-                    LiquidGlassPopupSurface(palette = palette) {
-                        GlassTimePickerContent(
-                            palette = palette,
-                            accent = accentCompose,
-                            hour = reminderHour,
-                            minute = reminderMinute,
-                            title = "⏰ Giờ nhắc điểm danh",
-                            onCancel = { showReminderTimePicker = false },
-                            onConfirm = { h, m ->
-                                reminderHour = h
-                                reminderMinute = m
-                                CheckInReminder.setTime(appContext, h, m)
-                                showReminderTimePicker = false
-                            }
-                        )
-                    }
-                }
-
-                // Pop-up xác nhận reset chuỗi (nằm trên pop-up Điểm danh)
-                AnimatedPopupOverlay(
-                    visible = showResetStreakConfirm,
-                    onDismiss = { showResetStreakConfirm = false },
-                    dismissOnBackdropClick = true
-                ) {
-                    LiquidGlassPopupSurface(palette = palette) {
-                        val resetRed = Color(0xFFD32F2F)
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(20.dp)
-                        ) {
-                            Text(
-                                text = "↺ Reset chuỗi",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.popupTextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Tính năng này sẽ reset toàn bộ chuỗi điểm danh, chuỗi cảm xúc, chuỗi món ăn, chuỗi dậy sớm và số ngày xem tử vi của bạn. Bạn chắc chắn chứ?",
-                                fontSize = 14.sp,
-                                color = palette.popupTextPrimary,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "Khi đồng ý, toàn bộ chuỗi sẽ về 0, huy hiệu đã đạt (kể cả Chuyên gia tướng số, Chuyên gia Nhật kí và Thần số may mắn) sẽ biến mất và bạn phải điểm danh lại từ đầu " +
-                                    "(huy hiệu Quan tâm người khác và Mùng 1 Tết không bị ảnh hưởng).",
-                                fontSize = 12.5.sp,
-                                color = palette.popupTextSecondary,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                GlassPopupOutlinedButton(
-                                    palette = palette,
-                                    accentColor = accentCompose,
-                                    onClick = { showResetStreakConfirm = false },
-                                    cornerRadius = 16.dp,
-                                    contentColor = palette.popupTextPrimary,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(46.dp)
-                                ) {
-                                    Text("Hủy", fontWeight = FontWeight.Bold)
-                                }
-                                GlassPopupFilledButton(
-                                    palette = palette,
-                                    onClick = {
-                                        BadgeHelper.resetStreaks(appContext)
-                                        badgeUnlockQueue = emptyList()
-                                        checkInReloadSignal++
-                                        showResetStreakConfirm = false
-                                        Toast.makeText(appContext, "Đã reset toàn bộ chuỗi", Toast.LENGTH_SHORT).show()
-                                    },
-                                    cornerRadius = 16.dp,
-                                    containerColor = resetRed,
-                                    contentColor = Color.White,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(46.dp)
-                                ) {
-                                    Text("Đồng ý", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Pop-up chúc mừng nhận huy hiệu mới (xếp hàng nếu đạt nhiều huy hiệu cùng lúc)
-                val newBadgeNow = badgeUnlockQueue.firstOrNull()
-                val lastNewBadgeHolder = remember { arrayOfNulls<BadgeDef>(1) }
-                if (newBadgeNow != null) lastNewBadgeHolder[0] = newBadgeNow
-                AnimatedPopupOverlay(
-                    visible = newBadgeNow != null,
-                    onDismiss = {},
-                    onBack = { badgeUnlockQueue = badgeUnlockQueue.drop(1) },
-                    dismissOnBackdropClick = false
-                ) {
-                    val shownBadge = lastNewBadgeHolder[0]
-                    if (shownBadge != null) {
-                        LiquidGlassPopupSurface(palette = palette) {
-                            BadgeUnlockedContent(
-                                palette = palette,
-                                accent = accentCompose,
-                                badge = shownBadge,
-                                animate = isAppResumed,
-                                onOk = { badgeUnlockQueue = badgeUnlockQueue.drop(1) }
-                            )
-                        }
-                    }
-                }
-
                 // Pop-up xác nhận khôi phục dữ liệu từ file sao lưu
                 AnimatedPopupOverlay(
                     visible = showRestoreConfirm,
@@ -20831,7 +20114,6 @@ fun ThoiTietAmLichApp() {
                                         "• Sự kiện thủ công: ${sm.manualEvents}\n" +
                                         "• Lịch sử: ${sm.historyTotal}\n" +
                                         "• Ghi chú ngày Âm lịch: ${sm.notes}" +
-                                        (if (sm.hasBadges) "\n• Điểm danh & huy hiệu: ${sm.badges} huy hiệu" else "") +
                                         (if (sm.hasTuVi) "\n• Ngày sinh xem Tử vi / Can chi" else "") +
                                         (if (sm.hasPersonalInfo) "\n• Thông tin cá nhân" else ""),
                                     style = MaterialTheme.typography.bodyMedium,
