@@ -68,7 +68,8 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
-                android:maxLines="1"
+                android:maxLines="2"
+                android:gravity="center"
                 android:textColor="#6E1B1B"
                 android:textSize="11dp"
                 android:text="Âm 16/11 Bính Ngọ" />
