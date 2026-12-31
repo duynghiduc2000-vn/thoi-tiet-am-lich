@@ -3491,7 +3491,8 @@ private val TOOL_SUBPAGE_SECTIONS = setOf(
 
 /** Giao diện gọn: các thẻ ở tab Nhắc nhở mở thành trang phụ. */
 private val REMINDER_SUBPAGE_SECTIONS = setOf(
-    ExpandableSection.TODO, ExpandableSection.LEDGER, ExpandableSection.MEDS, ExpandableSection.HOLIDAY
+    ExpandableSection.TODO, ExpandableSection.LEDGER, ExpandableSection.DEBT, ExpandableSection.SHOPPING,
+    ExpandableSection.MEDS, ExpandableSection.HOLIDAY
 )
 
 /** Giao diện gọn: các thẻ ở tab Cài đặt mở thành trang phụ. */
@@ -3544,7 +3545,7 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "mbti_section",
         "van_han_section"
     ),
-    MainTab.REMINDERS to listOf("todo_section", "ledger_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
+    MainTab.REMINDERS to listOf("todo_section", "ledger_section", "debt_section", "shopping_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
     MainTab.SETTINGS to listOf(
         "personal_info_section",
@@ -3675,6 +3676,14 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Sổ thu chi", MainTab.REMINDERS, ExpandableSection.LEDGER, "ledger_section",
         listOf("sổ thu chi", "thu chi", "chi tiêu", "tiền", "ngân sách", "tài chính", "lương", "ngày lương", "lì xì", "quỹ", "kế toán")
+    ),
+    FeatureSearchTarget(
+        "Sổ nợ", MainTab.REMINDERS, ExpandableSection.DEBT, "debt_section",
+        listOf("sổ nợ", "nợ", "cho vay", "vay", "mượn", "trả nợ", "đến hạn", "so no")
+    ),
+    FeatureSearchTarget(
+        "Nhắc đi chợ", MainTab.REMINDERS, ExpandableSection.SHOPPING, "shopping_section",
+        listOf("đi chợ", "mua sắm", "danh sách mua", "mâm cúng", "mâm giỗ", "sắm tết", "di cho")
     ),
     FeatureSearchTarget(
         "Thuốc và thói quen", MainTab.REMINDERS, ExpandableSection.MEDS, "meds_section",
@@ -4667,6 +4676,8 @@ private enum class ExpandableSection {
     WEATHER_SOURCE,
     TODO,
     LEDGER,
+    DEBT,
+    SHOPPING,
     MEDS,
     LUNAR_LOOKUP,
     TUVI_CANCHI,
@@ -11858,7 +11869,7 @@ fun ThoiTietAmLichApp() {
     // Giao diện gọn: đang ở màn "lưới ô" của Tính năng / Nhắc nhở / Cài đặt (chưa mở trang phụ nào)
     val bentoMode = toolSubPage == null &&
         (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS || contentTab == MainTab.SETTINGS)
-    // Thẻ [s] có được dựng ra không: giao diện thường = luôn; giao diện gọn = chỉ khi đang ở đúng trang phụ của nó
+    // Thẻ [s] chỉ được dựng khi không ở màn lưới ô; đang ở trang phụ thì chỉ dựng đúng thẻ của trang đó
     val showSub: (ExpandableSection) -> Boolean = { s -> !bentoMode && (toolSubPage == null || toolSubPage == s) }
     LaunchedEffect(toolSubPage) {
         if (toolSubPage != null) mainListState.scrollToItem(0)
@@ -12986,6 +12997,9 @@ fun ThoiTietAmLichApp() {
     // ----- Nhắc ngày nhận lương (Sổ thu chi) -----
     LaunchedEffect(Unit) { LedgerPayday.ensureScheduled(appContext) }
 
+    // ----- Nhắc nợ và đi chợ -----
+    LaunchedEffect(Unit) { DebtShopReminder.ensureScheduled(appContext) }
+
     val sharePhotoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -13736,6 +13750,8 @@ fun ThoiTietAmLichApp() {
                                         "\uD83C\uDF89"
                                     ),
                                     BentoTile(ExpandableSection.LEDGER, "Sổ thu chi", null, "\uD83D\uDCB0"),
+                                    BentoTile(ExpandableSection.DEBT, "Sổ nợ", null, "\uD83D\uDCD2"),
+                                    BentoTile(ExpandableSection.SHOPPING, "Nhắc đi chợ", null, "\uD83D\uDED2"),
                                     BentoTile(ExpandableSection.MEDS, "Thuốc & thói quen", medBadgeBento, "\uD83D\uDC8A")
                                 )
                                 CompactBentoGrid(
@@ -15407,6 +15423,28 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.LEDGER) }
                             ) {
                                 LedgerCardContent(accent = accentCompose, palette = palette)
+                            }
+                        }
+                        if (showSub(ExpandableSection.DEBT)) item(key = "debt_section") {
+                            CollapsibleSectionCard(
+                                title = "Sổ nợ",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                expanded = expandedSection == ExpandableSection.DEBT,
+                                onToggle = { toggleSection(ExpandableSection.DEBT) }
+                            ) {
+                                DebtCardContent(accent = accentCompose, palette = palette)
+                            }
+                        }
+                        if (showSub(ExpandableSection.SHOPPING)) item(key = "shopping_section") {
+                            CollapsibleSectionCard(
+                                title = "Nhắc đi chợ",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                expanded = expandedSection == ExpandableSection.SHOPPING,
+                                onToggle = { toggleSection(ExpandableSection.SHOPPING) }
+                            ) {
+                                ShopCardContent(accent = accentCompose, palette = palette)
                             }
                         }
                         if (showSub(ExpandableSection.MEDS)) item(key = "meds_section") {
@@ -21624,7 +21662,7 @@ internal fun Modifier.glassHeaderSurface(
                 )
             }
             val outline = shape.createOutline(size, layoutDirection, this)
-            // Giao diện thường: viền không đổi màu khi mở (thẻ mở nổi bằng nền, tên và chấm).
+            // Ngoài Amoled: viền không đổi màu khi mở (thẻ mở nổi bằng nền, tên và chấm).
             // Amoled: thẻ mở có viền màu chủ đề.
             drawOutline(outline, closedBorder, alpha = borderAlpha * (1f - (if (mono) e else 0f)), style = Stroke(width = borderWidth.toPx()))
             if (mono && e > 0f) {
