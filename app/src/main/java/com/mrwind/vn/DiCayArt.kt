@@ -95,7 +95,7 @@ internal object DiCayArt {
             DiCayRenderer.Scene.TET_CAKE -> { indoor("an_bg", "an_cua", "toi"); draw("dd_banh") }
             DiCayRenderer.Scene.TET_VISIT -> { indoor("an_bg", "an_cua", "toi"); draw("dd_tet"); draw("dd_lixi") }
             DiCayRenderer.Scene.FIREWORKS -> outdoor("nha", "venha_$g", "dd_phao")
-            DiCayRenderer.Scene.BIRTHDAY -> { indoor("an_bg", "an_cua", "toi"); draw("dd_sn") }
+            DiCayRenderer.Scene.BIRTHDAY -> { indoor("an_bg", "an_cua", "toi"); draw("dd_sn"); ageCandles(context, cv, day) }
             DiCayRenderer.Scene.MID_AUTUMN -> outdoor("nha", "venha_$g", "dd_tt")
             DiCayRenderer.Scene.XMAS -> { indoor("an_bg", "an_cua", "toi"); draw("dd_gs") }
             DiCayRenderer.Scene.JAM -> outdoor("pho", "dd_ket", (if (rain) "xemua_" else "xe_") + g)
@@ -106,6 +106,37 @@ internal object DiCayArt {
         textScrim(cv)
         bottomBar(cv, minute, scene)
         return bmp
+    }
+
+    // ---------- Nến sinh nhật ----------
+    private val digits = arrayOf(
+        "M 0 0 L 8 0 L 8 14 L 0 14 Z", "M 1 3 L 4 0 L 4 14", "M 0 0 L 8 0 L 8 7 L 0 7 L 0 14 L 8 14",
+        "M 0 0 L 8 0 L 8 14 L 0 14 M 0 7 L 8 7", "M 0 0 L 0 7 L 8 7 M 8 0 L 8 14",
+        "M 8 0 L 0 0 L 0 7 L 8 7 L 8 14 L 0 14", "M 8 0 L 0 0 L 0 14 L 8 14 L 8 7 L 0 7",
+        "M 0 0 L 8 0 L 3 14", "M 0 0 L 8 0 L 8 14 L 0 14 Z M 0 7 L 8 7", "M 8 7 L 0 7 L 0 0 L 8 0 L 8 14 L 0 14"
+    )
+
+    /** Nến hình số = số tuổi tròn trong ngày sinh nhật. Chưa có năm sinh hợp lệ thì cắm 1 cây nến thường. */
+    private fun ageCandles(context: Context, cv: Canvas, day: Calendar) {
+        val born = PersonalInfoStore.load(context)?.year ?: 0
+        val age = day.get(Calendar.YEAR) - born
+        val s = if (born > 0 && age in 1..120) age.toString() else ""
+        val n = maxOf(s.length, 1)
+        var x = 182f - (n * 12f - 4f) / 2f
+        for (i in 0 until n) {
+            cv.save()
+            cv.translate(x, 99f)
+            val d = if (s.isEmpty()) "M 4 0 L 4 14" else digits[s[i] - '0']
+            for ((color, width) in listOf(0xFFFFFFFF.toInt() to 5f, 0xFF2F80C9.toInt() to 3f)) {
+                line.color = color
+                line.strokeWidth = width
+                cv.drawPath(parse(d), line)
+            }
+            circle(cv, 4f, -6f, 2.8f, 0xFFFFB300.toInt())
+            circle(cv, 4f, -5f, 1.3f, 0xFFFFF2A0.toInt())
+            cv.restore()
+            x += 12f
+        }
     }
 
     // ---------- Bầu trời ----------
