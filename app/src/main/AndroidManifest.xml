@@ -585,6 +585,22 @@
                 android:resource="@xml/widget_sum_vay_info" />
         </receiver>
 
+        <!-- Widget kiểu "Đường về quê" (4x2) -->
+        <receiver
+            android:name=".DuongVeWidget"
+            android:label="Đường về quê"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_duong_ve_info" />
+        </receiver>
+
         <!-- Widget kiểu "Trăng Tết" (4x2) -->
         <receiver
             android:name=".TrangTetWidget"
