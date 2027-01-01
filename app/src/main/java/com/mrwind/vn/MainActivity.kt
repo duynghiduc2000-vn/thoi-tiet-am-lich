@@ -6107,7 +6107,8 @@ internal fun LiquidGlassVolumeSlider(
     modifier: Modifier = Modifier,
     title: String = "Âm lượng nhạc nền",
     valueText: String? = null,
-    onChangeFinished: () -> Unit = {}
+    onChangeFinished: () -> Unit = {},
+    framed: Boolean = true // false: đặt bên trong thẻ khác, không vẽ khung riêng
 ) {
     val density = LocalDensity.current
     val currentOnVolumeChange by rememberUpdatedState(onVolumeChange)
@@ -6151,10 +6152,14 @@ internal fun LiquidGlassVolumeSlider(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(glassFill)
-            .border(1.2.dp, glassBorder, RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 11.dp)
+            .then(
+                if (framed) Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(glassFill)
+                    .border(1.2.dp, glassBorder, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+                else Modifier
+            )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(

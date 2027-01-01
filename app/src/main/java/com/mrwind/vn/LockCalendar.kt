@@ -1505,6 +1505,39 @@ internal fun LockCalendarPage(
                 }
                 // Chưa bật thì ẩn hết các thẻ tùy chỉnh
                 if (enabled) {
+                // Ảnh nền: chọn ảnh và chỉnh độ tối chung một thẻ
+                LockCard(accentColor, palette) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassPillButton(
+                            onClick = { store.showStore = true },
+                            accentColor = accentColor,
+                            palette = palette,
+                            modifier = Modifier.weight(1f).height(46.dp)
+                        ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
+                        GlassPillButton(
+                            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            accentColor = accentColor,
+                            palette = palette,
+                            modifier = Modifier.weight(1f).height(46.dp)
+                        ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    LiquidGlassVolumeSlider(
+                        volume = dim / 0.7f,
+                        accentColor = accentColor,
+                        palette = palette,
+                        onVolumeChange = { dim = it * 0.7f },
+                        title = "Độ tối ảnh",
+                        valueText = "${(dim * 100).roundToInt()}%",
+                        onChangeFinished = {
+                            LockCalendar.setDim(app, dim)
+                            LockCalendar.refreshAsync(app)
+                        },
+                        framed = false
+                    )
+                }
+                // Lưu độ tối ngay để khung xem trước vẽ đúng
+                SideEffect { LockCalendar.setDim(app, dim) }
                 LockCard(accentColor, palette) {
                     Text("Thời tiết và vị trí", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1859,36 +1892,6 @@ internal fun LockCalendarPage(
                             LockCalendar.setBlur(app, it)
                             LockCalendar.refreshAsync(app)
                         })
-                    }
-                }
-                LiquidGlassVolumeSlider(
-                    volume = dim / 0.7f,
-                    accentColor = accentColor,
-                    palette = palette,
-                    onVolumeChange = { dim = it * 0.7f },
-                    title = "Độ tối ảnh",
-                    valueText = "${(dim * 100).roundToInt()}%",
-                    onChangeFinished = {
-                        LockCalendar.setDim(app, dim)
-                        LockCalendar.refreshAsync(app)
-                    }
-                )
-                // Lưu độ tối ngay để khung xem trước vẽ đúng
-                SideEffect { LockCalendar.setDim(app, dim) }
-                LockCard(accentColor, palette) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassPillButton(
-                        onClick = { store.showStore = true },
-                        accentColor = accentColor,
-                        palette = palette,
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
-                    GlassPillButton(
-                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        accentColor = accentColor,
-                        palette = palette,
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
                 GlassPillButton(
