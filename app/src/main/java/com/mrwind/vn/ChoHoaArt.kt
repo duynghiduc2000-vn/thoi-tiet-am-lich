@@ -239,30 +239,39 @@ internal object ChoHoaArt {
             House(246, 118, 48, 0xFFE0A052.toInt()), House(294, 100, 66, 0xFFD9824A.toInt())
     )
 
+    private fun mix(from: Int, to: Int, t: Float) = Color.rgb(
+        (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt(),
+        (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt(),
+        (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt()
+    )
+
     private fun drawStreet(cv: Canvas) {
         for ((i, h) in HOUSES.withIndex()) {
             val x = h.x.toFloat()
             val y = h.y.toFloat()
             val w = h.width.toFloat()
+            // Phố xa mờ dần: pha màu sương thẳng vào từng nét vẽ (phủ hình chữ nhật sẽ lộ ô vuông quanh mái)
+            val far = when (i) { 3, 4 -> 0x66; 2, 5 -> 0x40; 1, 6 -> 0x14; else -> 0 }
+            fun haze(color: Int) = mix(color, 0xFF7A68A8.toInt(), far / 255f)
             fill.color = -0x1
-            fill.shader = LinearGradient(0f, y, 0f, 195f, h.color, 0xFF8A4A38.toInt(), Shader.TileMode.CLAMP)
+            fill.shader = LinearGradient(0f, y, 0f, 195f, haze(h.color), haze(0xFF8A4A38.toInt()), Shader.TileMode.CLAMP)
             cv.drawRect(x, y, x + w, 195f, fill)
             fill.shader = null
             // mái ngói
-            poly(cv, 0xFF4E2028.toInt(), x - 5f, y + 6f, x + 6f, y - 12f, x + w - 6f, y - 12f, x + w + 5f, y + 6f)
+            poly(cv, haze(0xFF4E2028.toInt()), x - 5f, y + 6f, x + 6f, y - 12f, x + w - 6f, y - 12f, x + w + 5f, y + 6f)
             var tx = x - 2f
             line.strokeWidth = 1.5f
             while (tx < x + w + 3f) {
-                line.color = 0xFF8A3B38.toInt()
+                line.color = haze(0xFF8A3B38.toInt())
                 cv.drawLine(tx + 2f, y - 10f, tx, y + 4f, line)
-                circle(cv, tx, y + 5f, 1.3f, 0xFFB5563F.toInt())
+                circle(cv, tx, y + 5f, 1.3f, haze(0xFFB5563F.toInt()))
                 tx += 4f
             }
-            rect(cv, x + 5f, y - 13f, x + w - 5f, y - 11f, 0xFFB5563F.toInt())
+            rect(cv, x + 5f, y - 13f, x + w - 5f, y - 11f, haze(0xFFB5563F.toInt()))
             // ban công gỗ
             val by = y + 36f
             if (by < 165f) {
-                val wood = 0xFF4A2620.toInt()
+                val wood = haze(0xFF4A2620.toInt())
                 rect(cv, x + 2f, by, x + w - 2f, by + 2f, wood)
                 rect(cv, x + 2f, by - 7f, x + w - 2f, by - 6f, wood)
                 var bx = x + 3f
@@ -270,11 +279,8 @@ internal object ChoHoaArt {
             }
             // cửa và câu đối đỏ
             val mid = x + w / 2
-            rect(cv, mid - 7f, 172f, mid + 7f, 195f, 0xFF3A1A18.toInt())
-            for (dx in floatArrayOf(-11f, 8f)) rect(cv, mid + dx, 171f, mid + dx + 3f, 190f, 0xFFC9261E.toInt())
-            // phố xa mờ dần
-            val far = when (i) { 3, 4 -> 0x66; 2, 5 -> 0x40; 1, 6 -> 0x14; else -> 0 }
-            if (far > 0) rect(cv, x - 5f, y - 13f, x + w + 5f, 195f, (far shl 24) or 0x7A68A8)
+            rect(cv, mid - 7f, 172f, mid + 7f, 195f, haze(0xFF3A1A18.toInt()))
+            for (dx in floatArrayOf(-11f, 8f)) rect(cv, mid + dx, 171f, mid + dx + 3f, 190f, haze(0xFFC9261E.toInt()))
         }
         rect(cv, 0f, 190f, 360f, 270f, 0xFF6D4258.toInt())
         poly(cv, 0xFF9A6272.toInt(), 148f, 190f, 212f, 190f, 300f, 270f, 60f, 270f)
