@@ -1,5 +1,7 @@
 package com.mrwind.vn
 
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.conflate
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -84,15 +86,19 @@ object LockCalendar {
     fun setDim(c: Context, v: Float) = prefs(c).edit().putFloat("dim", v).apply()
     fun atBottom(c: Context) = prefs(c).getBoolean("bottom", false)
     fun setAtBottom(c: Context, v: Boolean) = prefs(c).edit().putBoolean("bottom", v).apply()
+    fun atTop(c: Context) = prefs(c).getBoolean("top", false)
+    /** Chọn Trên / Giữa / Dưới (không bật cái nào là Giữa). */
+    fun setAnchor(c: Context, top: Boolean, bottom: Boolean) =
+        prefs(c).edit().putBoolean("top", top).putBoolean("bottom", bottom).putBoolean("custom_pos", false).apply()
     fun blur(c: Context) = prefs(c).getBoolean("blur", true)
     fun setBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("blur", v).apply()
     // Vị trí tùy chỉnh. Các số là tỉ lệ so với chiều cao màn hình; last/min/max do lần vẽ gần nhất ghi lại
     fun customPos(c: Context) = prefs(c).getBoolean("custom_pos", false)
     fun clearCustomPos(c: Context) = prefs(c).edit().putBoolean("custom_pos", false).apply()
-    /** [direction]: -1 lên, +1 xuống. Đang ở Giữa / Dưới thì bắt đầu từ đúng chỗ thẻ đang đứng. */
+    /** [direction]: -1 lên, +1 xuống. Đang ở Trên / Giữa / Dưới thì bắt đầu từ đúng chỗ thẻ đang đứng. */
     fun nudge(c: Context, direction: Int) {
         val p = prefs(c)
-        val lo = p.getFloat("pos_min", 0.34f)
+        val lo = p.getFloat("pos_min", 0f)
         val hi = max(lo, p.getFloat("pos_max", 0.6f))
         val base = if (customPos(c)) p.getFloat("pos", 0.4f) else p.getFloat("pos_last", 0.4f)
         val next = (base.coerceIn(lo, hi) + direction * 0.02f).coerceIn(lo, hi)
@@ -161,7 +167,7 @@ object LockCalendar {
     fun resetOptions(c: Context) {
         val edit = prefs(c).edit()
         listOf(
-            "mode", "bottom", "custom_pos", "pos", "pos_last", "pos_min", "pos_max", "blur", "dim", "card_color",
+            "mode", "top", "bottom", "custom_pos", "pos", "pos_last", "pos_min", "pos_max", "pos_end", "blur", "dim", "card_color",
             "map", "art", "scene_kind", "place_scene", "birthday_deco", "qr", "qr_mask", "qr_frame", "weather", "weather_place", "weather_frame",
             "quote", "quote_daily", "quote_frame", "quote_bold", "quote_italic", "quote_underline", "quote_color"
         ).forEach { edit.remove(it) }
@@ -305,8 +311,17 @@ object LockCalendar {
     private fun sections(c: Context): List<Section> = try {
         when (mode(c)) {
             MODE_BRIEF -> {
-                val rows = MorningBriefHelper.rows(MorningBriefHelper.build(c)).filter { !it.empty }
-                listOf(Section("Bản tin sáng", rows.map { "${it.emoji} ${it.label}: ${it.text}" }))
+                val brief = MorningBriefHelper.build(c)
+                // Giống Trang chủ: Sổ nợ chỉ hiện khi có khoản đến hạn / quá hạn. Không ghi tên, số tiền trên màn hình khóa
+                val lines = MorningBriefHelper.rows(brief)
+                    .filter { !it.empty && (it.label != MorningBriefHelper.LABEL_DEBT || brief.debtDue.isNotEmpty()) }
+                    // Sổ nợ, Đi chợ lên đầu để không bị cắt khi thẻ hết chỗ
+                    .sortedByDescending { it.label == MorningBriefHelper.LABEL_DEBT || it.label == MorningBriefHelper.LABEL_SHOP }
+                    .map {
+                        val text = if (it.label == MorningBriefHelper.LABEL_DEBT) "${brief.debtDue.size} khoản đến hạn" else it.text
+                        "${it.emoji} ${it.label}: $text"
+                    }
+                listOf(Section("Bản tin sáng", lines.ifEmpty { listOf("🌿 Bản tin: Hôm nay thảnh thơi") }))
             }
             MODE_TODAY -> {
                 val i = BirthdayHelper.getLunarUsefulInsightForToday(c)
@@ -650,16 +665,16 @@ object LockCalendar {
             else -> used + 32 * u
         }
         val group = topSpace + cardHeight
-        // Tùy chỉnh được đi rộng hơn Giữa / Dưới: từ ngay dưới đồng hồ tới sát nút mở khóa
-        val customMin = height * 0.34f
-        val customMax = max(customMin, height * 0.90f - group)
+        // Tùy chỉnh đi được từ mép trên tới mép dưới, chỉ chặn để thẻ không ra ngoài màn hình
+        val customMax = max(0f, height - group)
         val groupTop = when {
-            customPos(c) -> (height * prefs(c).getFloat("pos", 0.4f)).coerceIn(customMin, customMax)
-            atBottom(c) -> maxBottom - group
-            else -> (height * 0.40f).coerceAtMost(maxBottom - group).coerceAtLeast(minTop)
-        }
-        prefs(c).edit().putFloat("pos_last", groupTop / height)
-            .putFloat("pos_min", customMin / height).putFloat("pos_max", customMax / height).apply()
+            customPos(c) -> (height * prefs(c).getFloat("pos", 0.4f)).coerceIn(0f, customMax)
+            atTop(c) -> height * 0.055f // chừa thanh trạng thái
+            atBottom(c) -> height * 0.95f - group
+            else -> (height - group) / 2
+        }.coerceIn(0f, customMax)
+        prefs(c).edit().putFloat("pos_last", groupTop / height).putFloat("pos_end", (groupTop + group) / height)
+            .putFloat("pos_min", 0f).putFloat("pos_max", customMax / height).apply()
         val top = groupTop + topSpace
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
         val radius = 24 * u
@@ -1083,22 +1098,26 @@ object LockCalendar {
     }
 
     /** Đồng hồ giả, chỉ vẽ trên khung xem trước để biết thẻ có bị che không. */
-    fun drawFakeClock(bitmap: Bitmap) {
+    fun drawFakeClock(c: Context, bitmap: Bitmap, showCard: Boolean) {
         val canvas = Canvas(bitmap)
         val w = bitmap.width.toFloat()
         val h = bitmap.height.toFloat()
+        // Thẻ nằm sát phía trên thì đẩy đồng hồ xuống dưới thẻ
+        val start = prefs(c).getFloat("pos_last", 0.4f)
+        val end = prefs(c).getFloat("pos_end", 0.6f)
+        val shift = if (showCard && start < 0.15f) (h * (end - 0.07f)).coerceIn(0f, h * 0.60f) else 0f
         val now = Calendar.getInstance(AppTz.local())
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xCCE6EAF8.toInt()
             textAlign = Paint.Align.CENTER
             textSize = w * 0.05f
         }
-        canvas.drawText("${now.get(Calendar.DAY_OF_MONTH)} Thg ${now.get(Calendar.MONTH) + 1}", w / 2, h * 0.12f, p)
+        canvas.drawText("${now.get(Calendar.DAY_OF_MONTH)} Thg ${now.get(Calendar.MONTH) + 1}", w / 2, h * 0.12f + shift, p)
         p.typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
         p.textSize = h * 0.30f
         val time = "%02d%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
         p.textScaleX = minOf(1f, w * 0.82f / p.measureText(time))
-        canvas.drawText(time, w / 2, h * 0.38f, p)
+        canvas.drawText(time, w / 2, h * 0.38f + shift, p)
     }
 
     /** Làm nhòe vùng ảnh sau thẻ: thu nhỏ dần rồi phóng lại (chạy được trên mọi phiên bản Android). */
@@ -1326,6 +1345,7 @@ internal fun LockCalendarPage(
     var enabled by remember { mutableStateOf(LockCalendar.isEnabled(app)) }
     var mode by remember { mutableIntStateOf(LockCalendar.mode(app)) }
     var atBottom by remember { mutableStateOf(LockCalendar.atBottom(app)) }
+    var atTop by remember { mutableStateOf(LockCalendar.atTop(app)) }
     var customPos by remember { mutableStateOf(LockCalendar.customPos(app)) }
     var moves by remember { mutableIntStateOf(0) }
     var blur by remember { mutableStateOf(LockCalendar.blur(app)) }
@@ -1393,6 +1413,7 @@ internal fun LockCalendarPage(
     fun resetAll() {
         LockCalendar.resetOptions(app)
         mode = LockCalendar.mode(app)
+        atTop = LockCalendar.atTop(app)
         atBottom = LockCalendar.atBottom(app)
         customPos = LockCalendar.customPos(app)
         blur = LockCalendar.blur(app)
@@ -1420,14 +1441,33 @@ internal fun LockCalendarPage(
 
     BackHandler { onClose() }
 
-    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, moves, birthdayDeco,
-        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily, showWeather, weatherPlace, weatherFrame) {
-        delay(150)
+    suspend fun renderPreview() {
         preview = withContext(Dispatchers.IO) {
             val photo = LockCalendar.photoFile(app).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-            LockCalendar.render(app, photo, 540, (540 / aspect).toInt(), showCard = enabled)
-                .also { LockCalendar.drawFakeClock(it) }
+            val card = enabled
+            LockCalendar.render(app, photo, 540, (540 / aspect).toInt(), showCard = card)
+                .also { LockCalendar.drawFakeClock(app, it, card) }
         }
+    }
+
+    LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, atTop, birthdayDeco,
+        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily, showWeather, weatherPlace, weatherFrame) {
+        delay(150)
+        renderPreview()
+    }
+    // Nhấn giữ ↑ ↓: vẽ xong khung này mới lấy vị trí mới nhất, để khung xem trước chạy theo tay
+    LaunchedEffect(Unit) {
+        snapshotFlow { moves }.drop(1).conflate().collect { renderPreview() }
+    }
+    // Ngừng bấm một lúc mới đặt lại hình khóa. Đóng trang sớm thì cập nhật ngay
+    LaunchedEffect(moves) {
+        if (moves > 0) {
+            delay(600)
+            LockCalendar.refreshAsync(app)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (moves > 0) LockCalendar.refreshAsync(app) }
     }
 
     // Gõ xong một lúc mới đặt lại hình khóa, tránh vẽ lại sau từng phím. Đóng trang sớm thì cập nhật ngay
@@ -1503,6 +1543,39 @@ internal fun LockCalendarPage(
                 }
                 // Chưa bật thì ẩn hết các thẻ tùy chỉnh
                 if (enabled) {
+                // Ảnh nền: chọn ảnh và chỉnh độ tối chung một thẻ
+                LockCard(accentColor, palette) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassPillButton(
+                            onClick = { store.showStore = true },
+                            accentColor = accentColor,
+                            palette = palette,
+                            modifier = Modifier.weight(1f).height(46.dp)
+                        ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
+                        GlassPillButton(
+                            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            accentColor = accentColor,
+                            palette = palette,
+                            modifier = Modifier.weight(1f).height(46.dp)
+                        ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    LiquidGlassVolumeSlider(
+                        volume = dim / 0.7f,
+                        accentColor = accentColor,
+                        palette = palette,
+                        onVolumeChange = { dim = it * 0.7f },
+                        title = "Độ tối ảnh",
+                        valueText = "${(dim * 100).roundToInt()}%",
+                        onChangeFinished = {
+                            LockCalendar.setDim(app, dim)
+                            LockCalendar.refreshAsync(app)
+                        },
+                        framed = false
+                    )
+                }
+                // Lưu độ tối ngay để khung xem trước vẽ đúng
+                SideEffect { LockCalendar.setDim(app, dim) }
                 LockCard(accentColor, palette) {
                     Text("Thời tiết và vị trí", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1761,35 +1834,39 @@ internal fun LockCalendarPage(
                 LockCard(accentColor, palette) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Vị trí", Modifier.weight(1f), color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                        listOf("Giữa" to false, "Dưới" to true).forEach { (label, bottom) ->
-                            GlassPillButton(
-                                onClick = {
-                                    atBottom = bottom
-                                    customPos = false
-                                    LockCalendar.clearCustomPos(app)
-                                    LockCalendar.setAtBottom(app, bottom)
-                                    LockCalendar.refreshAsync(app)
-                                },
-                                accentColor = accentColor,
-                                palette = palette,
-                                style = if (!customPos && atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
-                                contentPadding = PaddingValues(horizontal = 4.dp),
-                                modifier = Modifier.width(68.dp).height(40.dp)
-                            ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                        }
                         listOf("↑" to -1, "↓" to 1).forEach { (label, direction) ->
                             GlassPillButton(
                                 onClick = {
                                     LockCalendar.nudge(app, direction)
                                     customPos = true
                                     moves++
+                                },
+                                accentColor = accentColor,
+                                palette = palette,
+                                repeatWhilePressed = true,
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.width(56.dp).height(40.dp)
+                            ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Trên", "Giữa", "Dưới").forEachIndexed { i, label ->
+                            val top = i == 0
+                            val bottom = i == 2
+                            GlassPillButton(
+                                onClick = {
+                                    atTop = top
+                                    atBottom = bottom
+                                    customPos = false
+                                    LockCalendar.setAnchor(app, top, bottom)
                                     LockCalendar.refreshAsync(app)
                                 },
                                 accentColor = accentColor,
                                 palette = palette,
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.width(40.dp).height(40.dp)
-                            ) { Text(label, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                                style = if (!customPos && atTop == top && atBottom == bottom) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.weight(1f).height(40.dp)
+                            ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         }
                     }
                     Text("Họa tiết", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
@@ -1857,36 +1934,6 @@ internal fun LockCalendarPage(
                             LockCalendar.setBlur(app, it)
                             LockCalendar.refreshAsync(app)
                         })
-                    }
-                }
-                LiquidGlassVolumeSlider(
-                    volume = dim / 0.7f,
-                    accentColor = accentColor,
-                    palette = palette,
-                    onVolumeChange = { dim = it * 0.7f },
-                    title = "Độ tối ảnh",
-                    valueText = "${(dim * 100).roundToInt()}%",
-                    onChangeFinished = {
-                        LockCalendar.setDim(app, dim)
-                        LockCalendar.refreshAsync(app)
-                    }
-                )
-                // Lưu độ tối ngay để khung xem trước vẽ đúng
-                SideEffect { LockCalendar.setDim(app, dim) }
-                LockCard(accentColor, palette) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassPillButton(
-                        onClick = { store.showStore = true },
-                        accentColor = accentColor,
-                        palette = palette,
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) { Text("🖼️ Kho ảnh chủ đề", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
-                    GlassPillButton(
-                        onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        accentColor = accentColor,
-                        palette = palette,
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) { Text("📷 Đổi ảnh", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
                 GlassPillButton(

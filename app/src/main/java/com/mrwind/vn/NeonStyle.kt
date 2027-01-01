@@ -353,7 +353,7 @@ internal object NeonScene {
         drawMoon(c, p, bodyX, 0.31f * hf, bodyR, lunarDay, nf * (1f - 0.95f * wx.cover))
         val sunE = sin(PI * (minute - 350) / 720.0).toFloat()
         if (minute in 350..1070 && sunE > 0f) {
-            drawSun(c, p, bodyX, lerp(0.72f, 0.28f, sunE) * hf, bodyR, sunE, (1f - 1.05f * wx.cover).coerceAtLeast(0f))
+            drawSun(c, p, wf * (0.68f + 0.24f * ((minute - 350) / 720f)), lerp(0.72f, 0.28f, sunE) * hf, bodyR, sunE, (1f - 1.05f * wx.cover).coerceAtLeast(0f))
         }
 
         // 5. Mây
@@ -367,12 +367,7 @@ internal object NeonScene {
         // 7. Sương mù (che phần nhà xa)
         if (wx.fog > 0.02f) {
             val fogCol = mix(0xFFE6EEF5.toInt(), 0xFF7A4A9E.toInt(), nf)
-            p.shader = LinearGradient(
-                0f, 0.35f * hf, 0f, hf,
-                intArrayOf(fade(fogCol), withAlpha(fogCol, lerp(0.55f, 0.35f, nf) * wx.fog)), null, Shader.TileMode.CLAMP
-            )
-            c.drawRect(0f, 0.35f * hf, wf, hf, p)
-            p.shader = null
+            FogArt.draw(c, 0f, 0.15f * hf, wf, 0.85f * hf, fogCol, lerp(1.7f, 1.1f, nf) * wx.fog)
         }
 
         // 8. Thành phố gần: đêm = đen, ngày = xám xanh có lưới cửa sổ

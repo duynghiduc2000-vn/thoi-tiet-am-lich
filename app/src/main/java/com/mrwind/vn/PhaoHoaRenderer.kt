@@ -55,7 +55,10 @@ object PhaoHoaRenderer : StyleRenderer {
             wx = SkyWeather.of(weather.weatherCode),
             seed = today.get(Calendar.DAY_OF_YEAR) * 48 + if (halfHourSeed) minute / 30 else 0,
             fireworks = fireworksNight(today, minute),
-            hour = minute / 60
+            hour = minute / 60,
+            lunarDay = MoonPainter.lunarDayOf(today),
+            moonProgress = MoonPainter.nightProgress(context, minute),
+            sunProgress = SkyTime.of(context, minute).sunProgress(minute)
         )
     }
 

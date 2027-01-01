@@ -82,9 +82,8 @@ object CayNeuRenderer : StyleRenderer {
 
         val pole = when {
             chap && lunar.day >= 23 -> CayNeuArt.Pole.UP
-            gieng && lunar.day <= 7 -> CayNeuArt.Pole.UP
-            gieng && lunar.day <= 9 -> CayNeuArt.Pole.TILT
-            gieng && lunar.day == 10 -> CayNeuArt.Pole.LOWERING
+            gieng && lunar.day <= 6 -> CayNeuArt.Pole.UP
+            gieng && lunar.day == 7 -> CayNeuArt.Pole.LOWERING
             else -> CayNeuArt.Pole.GROUND
         }
 
@@ -115,6 +114,11 @@ object CayNeuRenderer : StyleRenderer {
         val tetTime = (gieng && lunar.day <= 10) || (lastDayOfYear && minute >= 1080)
         val lion = tetTime && !rainy && (newYearNight || minute in 360 until 1380)
 
+        // Gió từ 8 km/h trở lên mới thấy nghiêng, tối đa 17 độ
+        val kmh = try { AppPrefs.getWeather(context).windSpeed.filter { it.isDigit() }.toIntOrNull() ?: 0 } catch (_: Exception) { 0 }
+        val quiet = pole == CayNeuArt.Pole.GROUND && !tetTime // ngày thường
+        val midnight = (lastDayOfYear && minute >= 1380) || (gieng && lunar.day == 1 && minute < 60)
+
         val scene = CayNeuArt.Scene(
             pole = pole,
             mai = isMai(context),
@@ -126,8 +130,17 @@ object CayNeuRenderer : StyleRenderer {
             period = sky.period,
             lampsOn = sky.lampsOn,
             sunProgress = (minute - rise).toFloat() / (set - rise).coerceAtLeast(1),
+            lunarDay = lunar.day,
+            moonProgress = MoonPainter.nightProgress(minute, rise, set),
             seed = day.get(Calendar.DAY_OF_YEAR) * 48 + minute / 30,
-            glass = glass
+            glass = glass,
+            wind = ((kmh - 8) / 2f).coerceIn(0f, 17f),
+            couplets = (chap && lunar.day >= 23) || (gieng && lunar.day <= 10),
+            tray = chap && lunar.day == 23,
+            pot = chap && lunar.day >= 28,
+            urn = gieng && lunar.day == 3,
+            bigFireworks = midnight && !rainy,
+            fireflies = quiet && sky.period == 3 && !rainy
         )
         return scene
     }

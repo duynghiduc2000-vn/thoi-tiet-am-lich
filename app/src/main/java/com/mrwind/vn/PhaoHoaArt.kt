@@ -33,7 +33,10 @@ internal object PhaoHoaArt {
         val wx: SkyWeather,
         val seed: Int,
         val hour: Int,             // giờ hiện tại, cho đồng hồ chợ Bến Thành
-        val fireworks: Boolean   // đêm Giao thừa đến hết đêm mùng 10
+        val fireworks: Boolean,   // đêm Giao thừa đến hết đêm mùng 10
+        val lunarDay: Int = 15,
+        val moonProgress: Float = 0.5f,  // 0 = chập tối, 1 = rạng sáng
+        val sunProgress: Float = 0.5f    // 0 = vừa mọc, 1 = lặn
     )
 
     private const val YELLOW = 0xFFFFD04A.toInt()
@@ -272,17 +275,13 @@ internal object PhaoHoaArt {
                 repeat(36) { dot(4f + r.nextFloat() * 352f, 4f + r.nextFloat() * 118f, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
                 // Phần trời nối thêm cũng có sao
                 repeat(up / 3) { dot(4f + r.nextFloat() * 352f, -r.nextFloat() * up, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
-                // Đêm thường có trăng; đêm pháo hoa nhường trời cho pháo
-                if (!s.fireworks) {
-                    glow(178f, 30f, 30f, 30f, 0xFFFFF3C9.toInt(), 0.45f)
-                    dot(178f, 30f, 12f, 0xFFFFF3C9.toInt())
-                    dot(174f, 27f, 2.5f, 0xFFE8D9A8.toInt())
-                    dot(182f, 34f, 1.8f, 0xFFE8D9A8.toInt())
-                }
             } else {
-                val y = if (s.period == 1) 32f else 74f
+                // Mặt trời đi theo cung từ lúc mọc đến lúc lặn
+                val t = s.sunProgress.coerceIn(0f, 1f)
+                val x = 175f + 150f * t
+                val y = 80f - 52f * kotlin.math.sin(t * Math.PI).toFloat()
                 val c = if (s.period == 2) 0xFFFFB347.toInt() else 0xFFFFD84D.toInt()
-                dot(196f, y, 30f, alpha(c, 60)); dot(196f, y, 17f, c)
+                dot(x, y, 30f, alpha(c, 60)); dot(x, y, 17f, c)
             }
         }
         if (s.wx != SkyWeather.CLEAR) {
@@ -294,16 +293,18 @@ internal object PhaoHoaArt {
             cloud(198f, 30f, 1f, c); cloud(306f, 20f, 1.15f, c)
             if (s.wx.overcast >= 0.4f) cloud(130f, 12f, 0.8f, c)
         }
+        // Đêm thường có trăng (vẽ sau mây để không bị che); đêm pháo hoa nhường trời cho pháo
+        if (s.period == 3 && s.wx.overcast < 0.4f && !s.fireworks) {
+            val t = s.moonProgress.coerceIn(0f, 1f)
+            val mx = 175f + 150f * t
+            val my = 80f - 52f * kotlin.math.sin(t * Math.PI).toFloat()
+            glow(mx, my, 30f, 30f, 0xFFFFF3C9.toInt(), 0.45f)
+            MoonPainter.draw(cv, mx, my, 12f, s.lunarDay, 0xFFFFF3C9.toInt())
+        }
     }
 
     private fun cloud(x: Float, y: Float, k: Float, c: Int) {
-        val p = Path().apply {
-            addRoundRect(x - 32 * k, y - 4 * k, x + 34 * k, y + 11 * k, 8 * k, 8 * k, Path.Direction.CW)
-            addCircle(x - 10 * k, y - 4 * k, 12 * k, Path.Direction.CW)
-            addCircle(x + 10 * k, y - 7 * k, 15 * k, Path.Direction.CW)
-        }
-        fill.color = c
-        cv.drawPath(p, fill)
+        CloudArt.draw(cv, x, y, k, c)
     }
 
     // ================= Pháo hoa =================
@@ -385,11 +386,7 @@ internal object PhaoHoaArt {
         }
         if (w == SkyWeather.SNOW) repeat(45) { dot(r.nextFloat() * 360f, r.nextFloat() * 170f, 1.4f, 0xCCFFFFFF.toInt()) }
         if (w == SkyWeather.STORM) poly(0x99FFF3A0.toInt(), 232f, 36f, 224f, 58f, 231f, 58f, 225f, 78f, 241f, 52f, 233f, 52f, 240f, 36f)
-        if (w == SkyWeather.FOG) {
-            box(-20f, 56f, 300f, 16f, 0x33FFFFFF, 8f)
-            box(70f, 98f, 320f, 18f, 0x33FFFFFF, 9f)
-            box(-20f, 138f, 320f, 18f, 0x3DFFFFFF, 9f)
-        }
+        if (w == SkyWeather.FOG) FogArt.draw(cv, 0f, 0f, 360f, 180f)
     }
 
     // ================= Công cụ vẽ =================

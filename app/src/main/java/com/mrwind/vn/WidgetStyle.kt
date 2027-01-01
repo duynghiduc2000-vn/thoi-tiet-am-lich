@@ -58,7 +58,7 @@ enum class WidgetStyle(
     CHO_HOA("Chợ hoa", "Phố hoa ngày Tết đổi theo giờ và thời tiết, chậu đào mai nở dần, rụng sau Tết; giờ bold, chip kính", ChoHoaWidget::class.java, 272),
     SUM_VAY("Sum vầy", "Cả nhà chuẩn bị Tết, cảnh đổi theo giờ, thời tiết, ngày; chậu đào / mai nở dần; giờ bold", SumVayWidget::class.java, 182),
     TRANG_TET("Trăng Tết", "Tranh cắt giấy: gia đình trong vầng trăng, cành đào / mai nở dần, đổi theo giờ, thời tiết, ngày; giờ bold", TrangTetWidget::class.java, 182),
-    CAY_NEU("Cây nêu", "Cây nêu ngày Tết: dựng 23 tháng Chạp, hạ mùng 10; đào / mai nở dần; nền đổi theo giờ, thời tiết; đếm ngược Tết; giờ bold", CayNeuWidget::class.java, 272),
+    CAY_NEU("Cây nêu", "Cây nêu ngày Tết: dựng 23 tháng Chạp, hạ mùng 7; đào / mai nở dần; nền đổi theo giờ, thời tiết; đếm ngược Tết; giờ bold", CayNeuWidget::class.java, 272),
     CAY_NEU2("Cây nêu 2", "Cây nêu trên nền kính: đào / mai nở dần, pháo hoa, múa lân, đếm ngược Tết; giờ bold, chữ theo màu chủ đề", CayNeu2Widget::class.java, 272),
     PHAO_HOA("Pháo hoa", "Nền đổi theo giờ, thời tiết và tỉnh đang ở (63 cảnh); pháo hoa ban đêm; đếm ngược Tết; giờ bold", PhaoHoaWidget::class.java, 180),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
@@ -221,6 +221,17 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
 
     /** Nội dung widget; provider có bản layout khác (vd Mã QR 2x2) ghi đè hàm này. */
     protected open fun buildViews(context: Context) = style.renderer.build(context)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        // Tới mốc đổi lời chào (Việt Nam 2 / 3 / 4): vẽ lại widget của kiểu này
+        if (intent.action == WidgetGreeting.ACTION_TICK) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, style.providerClass))
+            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            return
+        }
+        super.onReceive(context, intent)
+    }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         manager.gatedUpdate(appWidgetIds, buildViews(context))

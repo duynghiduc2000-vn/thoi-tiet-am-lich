@@ -30,7 +30,7 @@ internal object ChoHoaArt {
         floatArrayOf(0f, -56f, 20f, -68f, 20f, -96f),
         floatArrayOf(0f, -10f, 20f, -18f, 34f, -40f)
     )
-    private const val FLOWERS = 34
+    private const val FLOWERS = 56
 
     // Người đi chợ hoa: chỉ có mặt trong khoảng giờ [PEOPLE_FROM, PEOPLE_UNTIL)
     private const val PEOPLE_FROM = 6 * 60    // 6h sáng
@@ -90,7 +90,8 @@ internal object ChoHoaArt {
         val wx = SkyWeather.of(weatherCode)
         val lampsOn = sky.lampsOn
 
-        drawSky(cv, period, wx)
+        drawSky(cv, period, wx, sky.sunProgress(minute))
+        if (period == 3 && wx.overcast < 0.45f) drawMoon(cv, today, minute, sky)
         drawStreet(cv)
 
         // Phủ tối / u ám lên trời + phố TRƯỚC, rồi mới vẽ cửa sổ để đèn không bị tối theo
@@ -107,6 +108,9 @@ internal object ChoHoaArt {
         if (lampsOn) drawStreetGlow(cv)
 
         val season = seasonOf(today)
+        // Đang mùa chợ hoa: từ lúc hoa bắt đầu nở tới trước khi rụng hết
+        val flowering = season.daysLeft != null || (season.since != null && season.since < 29)
+        if (flowering) drawStringLanterns(cv, lampsOn && !lateNight)
         // Pháo hoa: đêm Giao Thừa và các đêm Mùng 1..10, từ khi trời tối đến 6h sáng.
         // Sau 0h vẫn tính là đêm hôm trước, nên rạng sáng Mùng 11 (since = 10) còn pháo hoa.
         val since = season.since
@@ -123,8 +127,6 @@ internal object ChoHoaArt {
         val items = mutableListOf<Pair<Float, () -> Unit>>()
         for ((i, p) in POTS.withIndex()) items.add(p[1] to { drawPot(cv, i, p, season) })
 
-        // Có người khi đang có hoa nở: từ lúc bắt đầu nở tới trước khi rụng hết
-        val flowering = season.daysLeft != null || (season.since != null && season.since < 29)
         if (flowering && minute >= PEOPLE_FROM && minute < PEOPLE_UNTIL) {
             val rainy = wx == SkyWeather.DRIZZLE || wx == SkyWeather.RAIN || wx == SkyWeather.STORM
             // Seed theo khung 30 phút: mỗi lần cập nhật đổi số người / chỗ đứng / động tác / màu áo.
@@ -137,6 +139,15 @@ internal object ChoHoaArt {
                 val woman = n % 5 != 1 && n % 5 != 3 // cứ 5 người có 2 nam, nhóm nào cũng có nam
                 items.add(spot[1] to { drawPerson(cv, spot, seed, rainy, woman) })
             }
+            // Trẻ em (0..2), người bán hoa, người dắt xe đạp chở đào: cùng giờ và luật mưa như mọi người
+            val kids = arrayOf(floatArrayOf(122f, 222f, .45f), floatArrayOf(246f, 219f, .42f))
+            for (kid in kids.take(rnd.nextInt(3))) {
+                val seed = rnd.nextInt()
+                val girl = rnd.nextBoolean()
+                items.add(kid[1] to { drawPerson(cv, kid, seed, rainy, girl) })
+            }
+            items.add(229f to { drawSeller(cv, 106f, 229f, rainy) })
+            if (rnd.nextBoolean()) items.add(228f to { drawBike(cv, 238f, 228f, rainy) })
         }
         // Chậu và người vẽ trên lớp riêng, phủ tối riêng (chỉ ăn vào nét vẽ, không đè lên cửa sổ)
         val grayLayer = cv.saveLayer(null, tintPaint(grayColor))
@@ -173,7 +184,15 @@ internal object ChoHoaArt {
         cv.drawPath(path, fill)
     }
 
-    private fun drawSky(cv: Canvas, period: Int, wx: SkyWeather) {
+    /** Trăng đi một cung bên phải khối đồng hồ, phía trên mái nhà, pha theo ngày âm. */
+    private fun drawMoon(cv: Canvas, today: Calendar, minute: Int, sky: SkyTime.Sky) {
+        val t = MoonPainter.nightProgress(minute, sky.riseMin, sky.setMin)
+        val x = 286f + 36f * t
+        val y = 74f - 26f * kotlin.math.sin(t * Math.PI).toFloat()
+        MoonPainter.draw(cv, x, y, 14f, MoonPainter.lunarDayOf(today), 0xFFF4F1D8.toInt())
+    }
+
+    private fun drawSky(cv: Canvas, period: Int, wx: SkyWeather, sunT: Float) {
         val sky = arrayOf(
             intArrayOf(0xFF7FB6E8.toInt(), 0xFFFFD9B0.toInt()),
             intArrayOf(0xFF2F86D6.toInt(), 0xFFA9D8F5.toInt()),
@@ -191,12 +210,7 @@ internal object ChoHoaArt {
             repeat(50) { circle(cv, rnd.nextFloat() * 360f, rnd.nextFloat() * 120f, 0.4f + rnd.nextFloat(), 0x99FFFFFF.toInt()) }
         }
         if (wx.overcast < 0.45f) {
-            when (period) {
-                0 -> circle(cv, 62f, 130f, 22f, 0xFFFFE08A.toInt())
-                1 -> circle(cv, 318f, 84f, 20f, 0xFFFFF3B0.toInt())
-                2 -> circle(cv, 180f, 160f, 34f, 0xFFFFD58A.toInt())
-                else -> circle(cv, 318f, 84f, 14f, 0xFFF4F1D8.toInt())
-            }
+            if (period != 3) drawSun(cv, period, sunT) // ban đêm: trăng vẽ riêng ở drawMoon
         }
         if (wx != SkyWeather.CLEAR) {
             val color = when {
@@ -204,12 +218,22 @@ internal object ChoHoaArt {
                 wx.overcast >= 0.6f -> 0xEE9AA3B8.toInt()
                 else -> 0xCCFFFFFF.toInt()
             }
-            for ((x, y) in listOf(48f to 112f, 300f to 72f)) {
-                circle(cv, x - 18f, y, 16f, color)
-                circle(cv, x, y - 7f, 20f, color)
-                circle(cv, x + 21f, y + 2f, 14f, color)
-            }
+            CloudArt.draw(cv, 48f, 112f, 1.05f, color)
+            CloudArt.draw(cv, 300f, 72f, 1f, color)
         }
+    }
+
+    /**
+     * Buổi sáng mặt trời lên dần bên trái khối đồng hồ, buổi chiều hạ dần bên phải
+     * (giữa trưa chuyển sang bên phải để không bị khối đồng hồ che).
+     */
+    private fun drawSun(cv: Canvas, period: Int, t: Float) {
+        val morning = t < 0.5f
+        val k = if (morning) t * 2f else (1f - t) * 2f // 0 = chân trời, 1 = cao nhất
+        val x = if (morning) 38f + 28f * k else 322f - 28f * k
+        val y = 88f - 42f * k
+        val color = intArrayOf(0xFFFFE08A.toInt(), 0xFFFFF3B0.toInt(), 0xFFFFD58A.toInt())[period]
+        circle(cv, x, y, 15f, color)
     }
 
     private fun tintPaint(color: Int) = Paint().apply {
@@ -224,13 +248,78 @@ internal object ChoHoaArt {
             House(246, 118, 48, 0xFFE0A052.toInt()), House(294, 100, 66, 0xFFD9824A.toInt())
     )
 
+    private fun mix(from: Int, to: Int, t: Float) = Color.rgb(
+        (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt(),
+        (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt(),
+        (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt()
+    )
+
     private fun drawStreet(cv: Canvas) {
-        for ((x, y, width, color) in HOUSES) {
-            rect(cv, x.toFloat(), y.toFloat(), (x + width).toFloat(), 195f, color)
-            poly(cv, 0xFF6E2F35.toInt(), x - 4f, y + 5f, x + 7f, y - 9f, x + width - 7f, y - 9f, x + width + 4f, y + 5f)
+        for ((i, h) in HOUSES.withIndex()) {
+            val x = h.x.toFloat()
+            val y = h.y.toFloat()
+            val w = h.width.toFloat()
+            // Phố xa mờ dần: pha màu sương thẳng vào từng nét vẽ (phủ hình chữ nhật sẽ lộ ô vuông quanh mái)
+            val far = when (i) { 3, 4 -> 0x66; 2, 5 -> 0x40; 1, 6 -> 0x14; else -> 0 }
+            fun haze(color: Int) = mix(color, 0xFF7A68A8.toInt(), far / 255f)
+            fill.color = -0x1
+            fill.shader = LinearGradient(0f, y, 0f, 195f, haze(h.color), haze(0xFF8A4A38.toInt()), Shader.TileMode.CLAMP)
+            cv.drawRect(x, y, x + w, 195f, fill)
+            fill.shader = null
+            // mái ngói
+            poly(cv, haze(0xFF4E2028.toInt()), x - 5f, y + 6f, x + 6f, y - 12f, x + w - 6f, y - 12f, x + w + 5f, y + 6f)
+            var tx = x - 2f
+            line.strokeWidth = 1.5f
+            while (tx < x + w + 3f) {
+                line.color = haze(0xFF8A3B38.toInt())
+                cv.drawLine(tx + 2f, y - 10f, tx, y + 4f, line)
+                circle(cv, tx, y + 5f, 1.3f, haze(0xFFB5563F.toInt()))
+                tx += 4f
+            }
+            rect(cv, x + 5f, y - 13f, x + w - 5f, y - 11f, haze(0xFFB5563F.toInt()))
+            // ban công gỗ
+            val by = y + 36f
+            if (by < 165f) {
+                val wood = haze(0xFF4A2620.toInt())
+                rect(cv, x + 2f, by, x + w - 2f, by + 2f, wood)
+                rect(cv, x + 2f, by - 7f, x + w - 2f, by - 6f, wood)
+                var bx = x + 3f
+                while (bx < x + w - 2f) { rect(cv, bx, by - 7f, bx + .9f, by, wood); bx += 5f }
+            }
+            // cửa và câu đối đỏ
+            val mid = x + w / 2
+            rect(cv, mid - 7f, 172f, mid + 7f, 195f, haze(0xFF3A1A18.toInt()))
+            for (dx in floatArrayOf(-11f, 8f)) rect(cv, mid + dx, 171f, mid + dx + 3f, 190f, haze(0xFFC9261E.toInt()))
         }
         rect(cv, 0f, 190f, 360f, 270f, 0xFF6D4258.toInt())
         poly(cv, 0xFF9A6272.toInt(), 148f, 190f, 212f, 190f, 300f, 270f, 60f, 270f)
+        for (y in floatArrayOf(199f, 207f, 217f, 230f, 246f, 265f)) {
+            val half = 34f + (y - 193f) * 1.15f
+            rect(cv, 180f - half, y, 180f + half, y + .7f, 0x666A3C52)
+        }
+    }
+
+    /** Hai dây đèn lồng ngang phố; tắt cùng giờ phố ngủ. */
+    private fun drawStringLanterns(cv: Canvas, on: Boolean) {
+        // cao giữa dây, độ võng, x đầu, x cuối, số khoảng, cỡ đèn
+        for (r in arrayOf(floatArrayOf(62f, 30f, 0f, 360f, 9f, 4.5f), floatArrayOf(128f, 14f, 100f, 260f, 7f, 2.6f))) {
+            val (y0, sag, x0, x1, n) = r
+            val size = r[5]
+            line.color = 0xFF2A1830.toInt()
+            line.strokeWidth = .6f
+            cv.drawPath(Path().apply { moveTo(x0, y0); quadTo((x0 + x1) / 2, y0 + sag * 2, x1, y0) }, line)
+            for (i in 1 until n.toInt()) {
+                val t = i / n
+                if (y0 < 100f && t > .25f && t < .75f) continue // chừa khối đồng hồ
+                val x = x0 + (x1 - x0) * t
+                val y = y0 + 4f * sag * t * (1 - t) + size
+                if (on) circle(cv, x, y, size * 2.6f, 0x33FFB040)
+                circle(cv, x, y, size, if (on) 0xFFF0441F.toInt() else 0xFF8C1C18.toInt())
+                if (on) circle(cv, x, y, size * .45f, 0xFFFFC96A.toInt())
+                rect(cv, x - size * .45f, y - size * 1.15f, x + size * .45f, y - size * .85f, 0xFFF4C04E.toInt())
+                rect(cv, x - size * .45f, y + size * .85f, x + size * .45f, y + size * 1.15f, 0xFFF4C04E.toInt())
+            }
+        }
     }
 
     private data class House(val x: Int, val y: Int, val width: Int, val color: Int)
@@ -247,6 +336,8 @@ internal object ChoHoaArt {
                     } else {
                         rect(cv, wX, wy, wX + 10f, wy + 14f, 0x66200A10, 4f)
                     }
+                    for (sx in floatArrayOf(wX - 3.5f, wX + 10.5f)) rect(cv, sx, wy, sx + 3f, wy + 14f, 0xFF2F6B62.toInt())
+                    rect(cv, wX + 4.6f, wy, wX + 5.4f, wy + 14f, 0x998A4A28.toInt())
                     wX += 18f
                 }
                 wy += 24f
@@ -275,13 +366,18 @@ internal object ChoHoaArt {
         val petal = if (mai) 0xFFFFD21F.toInt() else 0xFFFF7FA2.toInt()
         val bud = if (mai) 0xFFC9A53A.toInt() else 0xFFD94F77.toInt()
 
-        line.color = 0xFF5A3322.toInt()
+        fill.color = 0x55100610
+        cv.drawOval(x - 27f * s, base - 5f * s, x + 27f * s, base + 5f * s, fill)
         for ((n, b) in BRANCHES.withIndex()) {
-            line.strokeWidth = (if (n == 0) 6f else 3.2f) * s
-            val path = Path()
-            path.moveTo(x + b[0] * s, mouth + b[1] * s)
-            path.quadTo(x + b[2] * s, mouth + b[3] * s, x + b[4] * s, mouth + b[5] * s)
-            cv.drawPath(path, line)
+            val ax = x + b[0] * s
+            val ay = mouth + b[1] * s
+            val ex = x + b[4] * s
+            val ey = mouth + b[5] * s
+            val w = (if (n == 0) 7f else 4f) * s
+            FlowerArt.limb(cv, ax, ay, x + b[2] * s, mouth + b[3] * s, ex, ey, w, 1.6f * s)
+            // nhánh con ở đầu cành
+            val side = if (b[4] < b[0]) -1f else 1f
+            FlowerArt.limb(cv, ex, ey, ex + 6f * side * s, ey - 2f * s, ex + 11f * side * s, ey - 11f * s, 1.6f * s, .7f * s)
         }
 
         val place = Random(1000 + index)                  // vị trí cố định
@@ -312,21 +408,74 @@ internal object ChoHoaArt {
                         cv.restore()
                     }
                 }
-                open -> {
-                    for (k in 0..4) {
-                        val a = Math.toRadians(72.0 * k + i * 23)
-                        circle(cv, fx + 3.3f * s * Math.cos(a).toFloat(), fy + 3.3f * s * Math.sin(a).toFloat(), 3.1f * s, petal)
-                    }
-                    circle(cv, fx, fy, 1.9f * s, if (mai) 0xFFC2410C.toInt() else 0xFFFFD54A.toInt())
-                }
-                else -> circle(cv, fx, fy, 2.3f * s, bud)
+                open -> FlowerArt.flower(cv, fx, fy, (3.9f + (i % 4) * .35f) * s, mai, i * 23f)
+                else -> FlowerArt.bud(cv, fx, fy, 2.2f * s, mai)
             }
+            if (!fallen && i % 7 == 0) FlowerArt.leaf(cv, fx, fy, 8f * s, -30f - i * 9f)
         }
 
         // Chậu vẽ sau cùng phần gốc: thân chậu + vành vàng
-        poly(cv, 0xFFC23A2A.toInt(), x - 19f * s, mouth, x + 19f * s, mouth, x + 13f * s, base, x - 13f * s, base)
+        // Chậu men xanh bóng
+        fill.color = -0x1
+        fill.shader = LinearGradient(x - 19f * s, 0f, x + 19f * s, 0f,
+            intArrayOf(0xFF12305C.toInt(), 0xFF4F8AD0.toInt(), 0xFF12305C.toInt()),
+            floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
+        cv.drawPath(Path().apply {
+            moveTo(x - 18f * s, mouth)
+            cubicTo(x - 23f * s, mouth + 14f * s, x - 13f * s, base, x - 12f * s, base)
+            lineTo(x + 12f * s, base)
+            cubicTo(x + 13f * s, base, x + 23f * s, mouth + 14f * s, x + 18f * s, mouth)
+            close()
+        }, fill)
+        fill.shader = null
         rect(cv, x - 21f * s, mouth - 3f * s, x + 21f * s, mouth + 3f * s, 0xFFF4C04E.toInt(), 2f * s)
-        circle(cv, x, mouth + 15f * s, 5f * s, 0xFFF4C04E.toInt())
+        rect(cv, x - 7f * s, mouth + 8f * s, x + 7f * s, mouth + 22f * s, 0xFFC9261E.toInt(), 2f * s)
+        FlowerArt.flower(cv, x, mouth + 15f * s, 5f * s, true)
+    }
+
+    /** Nón lá, hoặc áo mưa trùm kín kèm nón khi trời mưa. */
+    private fun drawCapeAndHat(cv: Canvas, x: Float, headY: Float, rainy: Boolean) {
+        if (rainy) poly(cv, 0xCC5FB4E8.toInt(), x - 5f, headY + 2f, x + 5f, headY + 2f, x + 13f, headY + 27f, x - 13f, headY + 27f)
+        poly(cv, 0xFFEBD7A0.toInt(), x - 9f, headY - 1f, x, headY - 10f, x + 9f, headY - 1f)
+    }
+
+    private fun drawSeller(cv: Canvas, x: Float, base: Float, rainy: Boolean) {
+        rect(cv, x - 8f, base - 30f, x + 8f, base, 0xFF6B4A8A.toInt(), 6f)
+        circle(cv, x, base - 35f, 5f, 0xFF241713.toInt())
+        drawCapeAndHat(cv, x, base - 37f, rainy)
+        // thúng hoa bên cạnh
+        for (i in 0..6) FlowerArt.flower(cv, x + 9f + (i % 4) * 4f, base - 10f - (i % 3) * 3f, 2.6f, i % 2 == 0, i * 31f)
+        poly(cv, 0xFFB08A52.toInt(), x + 7f, base - 8f, x + 25f, base - 8f, x + 22f, base, x + 10f, base)
+    }
+
+    private fun drawBike(cv: Canvas, x: Float, base: Float, rainy: Boolean) {
+        fun seg(x1: Float, y1: Float, x2: Float, y2: Float, color: Int, w: Float) {
+            line.color = color
+            line.strokeWidth = w
+            cv.drawLine(x1, y1, x2, y2, line)
+        }
+        // người dắt xe
+        seg(x + 12f, base - 2f, x + 14f, base - 18f, 0xFF23232B.toInt(), 4f)
+        rect(cv, x + 8f, base - 40f, x + 20f, base - 16f, 0xFF2E6B4F.toInt(), 5f)
+        circle(cv, x + 14f, base - 45f, 5f, 0xFF241713.toInt())
+        drawCapeAndHat(cv, x + 14f, base - 47f, rainy)
+        for (wx in floatArrayOf(x - 13f, x + 13f)) {
+            line.color = 0xFF20141C.toInt()
+            line.strokeWidth = 1.6f
+            cv.drawCircle(wx, base - 8f, 8f, line)
+        }
+        val teal = 0xFF12998E.toInt()
+        seg(x - 13f, base - 8f, x - 3f, base - 20f, teal, 1.5f)
+        seg(x - 3f, base - 20f, x + 9f, base - 19f, teal, 1.5f)
+        seg(x + 9f, base - 19f, x + 1f, base - 8f, teal, 1.5f)
+        seg(x + 1f, base - 8f, x - 13f, base - 8f, teal, 1.5f)
+        seg(x + 13f, base - 8f, x + 8f, base - 25f, teal, 1.5f)
+        // cành đào buộc sau xe
+        for ((ex, ey) in listOf(-26f to -34f, -18f to -41f, -9f to -40f)) {
+            FlowerArt.limb(cv, x - 11f, base - 20f, x - 14f, base - 30f, x + ex, base + ey, 2f, .8f)
+            FlowerArt.flower(cv, x + ex, base + ey, 3.4f, false, ex)
+            FlowerArt.flower(cv, x + (ex - 11f) / 2, base + (ey - 20f) / 2, 2.8f, false, ey)
+        }
     }
 
     /** Người mặc áo dài nhìn từ sau lưng (cao khoảng 62 đơn vị ở tỉ lệ 1), đứng xem hoặc đưa tay lựa hoa; mưa thì che ô. */
@@ -364,13 +513,29 @@ internal object ChoHoaArt {
         // Quần
         stroke(trousers, 5f, -3.5f, 18f, -3.5f, 2f)
         stroke(trousers, 5f, 3.5f, 18f, 3.5f, 2f)
-        if (woman) {
-            // Áo dài nữ: ôm eo, tà xòe nhẹ
-            shape(dress, -6f, 43f, 6f, 43f, 4f, 31f, 9f, 10f, -9f, 10f, -4f, 31f)
-        } else {
-            // Áo dài nam: vai rộng, dáng suông, tà ngắn hơn
-            shape(dress, -8.5f, 43f, 8.5f, 43f, 7f, 14f, -7f, 14f)
+        val body = Path().apply {
+            if (woman) {
+                moveTo(px(-6f), py(43f))
+                cubicTo(px(-7f), py(36f), px(-3f), py(33f), px(-4.5f), py(29f))
+                cubicTo(px(-6f), py(22f), px(-10f), py(15f), px(-10f), py(9f))
+                cubicTo(px(-3f), py(13f), px(4f), py(7f), px(10f), py(10f))
+                cubicTo(px(9f), py(18f), px(5f), py(24f), px(4.5f), py(29f))
+                cubicTo(px(3f), py(33f), px(7f), py(36f), px(6f), py(43f))
+            } else {
+                moveTo(px(-8.5f), py(43f))
+                quadTo(px(-6f), py(28f), px(-8f), py(14f))
+                quadTo(px(0f), py(12f), px(8f), py(14f))
+                quadTo(px(6f), py(28f), px(8.5f), py(43f))
+            }
+            close()
         }
+        fill.color = dress
+        cv.drawPath(body, fill)
+        cv.save()
+        cv.clipPath(body)
+        rect(cv, px(-12f), py(46f), px(-3f), py(5f), 0x33000000)
+        rect(cv, px(3.5f), py(46f), px(12f), py(5f), 0x44FFD08A)
+        cv.restore()
         // Đường xẻ tà hai bên
         stroke(trousers, 1.1f, -4.5f, 27f, -6.5f, if (woman) 10f else 14f)
         stroke(trousers, 1.1f, 4.5f, 27f, 6.5f, if (woman) 10f else 14f)

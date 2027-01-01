@@ -50,13 +50,7 @@ internal object Tet2Art {
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val path = Path()
-        for (b in BRANCHES) {
-            path.reset()
-            path.moveTo(b[0], b[1])
-            path.quadTo(b[2], b[3], b[4], b[5])
-            line.strokeWidth = b[6]
-            cv.drawPath(path, line)
-        }
+        for (b in BRANCHES) FlowerArt.limb(cv, b[0], b[1], b[2], b[3], b[4], b[5], b[6] * 1.35f, b[6] * .55f, BARK)
         // Cuống ngắn nối từng nụ vào cành gần nhất
         line.strokeWidth = 5f
         for (i in 0 until TetCountdown.BUDS) {
@@ -89,20 +83,8 @@ internal object Tet2Art {
                     fill.color = HEART
                     cv.drawCircle(x, y, 6f, fill)
                 }
-                i < branch.bloomed -> {
-                    fill.color = petal
-                    for (k in 0..4) {
-                        val a = Math.toRadians(-90.0 + 72 * k)
-                        cv.drawCircle(x + 15f * cos(a).toFloat(), y + 15f * sin(a).toFloat(), 18f, fill)
-                    }
-                    cv.drawCircle(x, y, 14f, fill)
-                    fill.color = HEART
-                    cv.drawCircle(x, y, 9f, fill)
-                }
-                else -> {
-                    fill.color = bud
-                    cv.drawCircle(x, y, 12f, fill)
-                }
+                i < branch.bloomed -> FlowerArt.flower(cv, x, y, 26f, mai, i * 29f)
+                else -> FlowerArt.bud(cv, x, y, 12f, mai)
             }
         }
 

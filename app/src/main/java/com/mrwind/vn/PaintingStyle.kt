@@ -27,7 +27,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 // =====================================================================================
-// Kiểu "Tranh" (khung 4x3): tranh phong cảnh núi non. Bầu trời, mặt trời / trăng khuyết, sao, mây, mưa... đổi theo
+// Kiểu "Tranh" (khung 4x3): tranh phong cảnh núi non. Bầu trời, mặt trời / trăng theo ngày âm, sao, mây, mưa... đổi theo
 // GIỜ của máy (khớp đồng hồ đang hiện) và MÃ THỜI TIẾT đã lưu: bình minh, trưa nắng, chiều vàng, hoàng hôn, đêm, mưa.
 // Giờ lớn ở trên, ngày âm + thời tiết nằm ở phần núi phía dưới.
 //
@@ -247,7 +247,7 @@ internal object PaintingScene {
             }
         }
 
-        // 3. Mặt trời (06:00 - 18:00) hoặc trăng khuyết (còn lại), đi theo một cung bên phải, mọc / lặn sau núi xa
+        // 3. Mặt trời (06:00 - 18:00) hoặc trăng theo ngày âm (còn lại), đi theo một cung bên phải, mọc / lặn sau núi xa
         val vis = (1f - 1.25f * g).coerceIn(0f, 1f)
         if (vis > 0.02f) {
             val isDay = minute in 360 until 1080
@@ -270,11 +270,7 @@ internal object PaintingScene {
                 paint.shader = RadialGradient(cx, cy, r * 2.8f, intArrayOf(a(moon, 0.26f * vis), a(moon, 0f)), null, Shader.TileMode.CLAMP)
                 cv.drawCircle(cx, cy, r * 2.8f, paint)
                 paint.shader = null
-                val crescent = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
-                val cut = Path().apply { addCircle(cx + r * 0.5f, cy - r * 0.2f, r * 0.86f, Path.Direction.CW) }
-                crescent.op(cut, Path.Op.DIFFERENCE)
-                paint.color = a(moon, vis)
-                cv.drawPath(crescent, paint)
+                MoonPainter.draw(cv, cx, cy, r, MoonPainter.lunarDayNow(), moon, vis)
             }
         }
 
@@ -302,13 +298,7 @@ internal object PaintingScene {
         drawRidge(cv, paint, FAR, far)
         drawRidge(cv, paint, MTN, mtn)
         if (wx == SkyWeather.FOG) {
-            val fog = ColorUtils.blendARGB(hor, Color.WHITE, 0.5f)
-            paint.shader = LinearGradient(
-                0f, h * 0.35f, 0f, h * 0.88f, intArrayOf(a(fog, 0f), a(fog, 0.6f), a(fog, 0f)),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-            )
-            cv.drawRect(0f, 0f, w, h, paint)
-            paint.shader = null
+            FogArt.draw(cv, 0f, h * 0.12f, w, h * 0.76f, ColorUtils.blendARGB(hor, Color.WHITE, 0.6f), 1.5f)
         }
         drawRidge(cv, paint, NEAR, near)
 

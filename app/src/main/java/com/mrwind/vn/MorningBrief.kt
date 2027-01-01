@@ -65,12 +65,20 @@ data class MorningBrief(
     /** Tổng số thói quen có lịch hôm nay. */
     val habitTotal: Int = 0,
     /** Tên các thói quen hôm nay chưa xong. */
-    val habitPending: List<String> = emptyList()
+    val habitPending: List<String> = emptyList(),
+    /** Số khoản chưa trả xong: người khác nợ mình / mình nợ. */
+    val debtCollect: Int = 0,
+    val debtPay: Int = 0,
+    /** Câu chi tiết cho khoản đến hạn / quá hạn, chỉ hiện trong app (có tên và số tiền). */
+    val debtDue: List<String> = emptyList(),
+    /** Tên các danh sách cần đi chợ hôm nay và tổng số món còn lại của chúng. */
+    val shopToday: List<String> = emptyList(),
+    val shopLeft: Int = 0
 ) {
     /** true khi không có gì đáng báo: không việc chưa xong, không hóa đơn, không sự kiện, không mưa, không thuốc / thói quen chưa xong. */
     val isEmpty: Boolean
         get() = todoPending == 0 && billsToday.isEmpty() && billsOverdue.isEmpty() && events.isEmpty() && rainHour == null &&
-            medPending.isEmpty() && habitPending.isEmpty()
+            medPending.isEmpty() && habitPending.isEmpty() && debtDue.isEmpty() && shopToday.isEmpty()
 }
 
 object MorningBriefHelper {
@@ -153,6 +161,23 @@ object MorningBriefHelper {
         val habits = entries.filter { it.kind == MedHelper.KIND_HABIT }
         val habitPending = habits.filter { !it.done }.map { it.title }
 
+        // Sổ nợ và đi chợ
+        val debts = DebtShopStore.debts(context).filter { !it.done }
+        val debtDue = debts.mapNotNull { d ->
+            val days = DebtShopStore.daysUntil(d.due) ?: return@mapNotNull null
+            val money = LedgerStore.formatMoney(d.remaining)
+            when {
+                days == 0L && d.lent -> "Hôm nay ${d.name} đến hạn trả bạn $money"
+                days == 0L -> "Hôm nay bạn đến hạn trả ${d.name} $money"
+                days < 0L && d.lent -> "${d.name} quá hạn trả bạn ${-days} ngày: $money"
+                days < 0L -> "Bạn quá hạn trả ${d.name} ${-days} ngày: $money"
+                else -> null
+            }
+        }
+        val todayShop = DebtShopStore.lists(context).filter { l ->
+            l.date == LedgerStore.todayKey() && (l.items.isEmpty() || l.items.any { !it.done })
+        }
+
         return MorningBrief(
             todoTotal = tasks.size,
             todoPending = pending.size,
@@ -167,7 +192,12 @@ object MorningBriefHelper {
             medTotal = meds.size,
             medPending = medPending,
             habitTotal = habits.size,
-            habitPending = habitPending
+            habitPending = habitPending,
+            debtCollect = debts.count { it.lent },
+            debtPay = debts.count { !it.lent },
+            debtDue = debtDue,
+            shopToday = todayShop.map { it.name },
+            shopLeft = todayShop.sumOf { l -> l.items.count { !it.done } }
         )
     }
 
@@ -205,7 +235,25 @@ object MorningBriefHelper {
             if (b.habitPending.size > 3) " và ${b.habitPending.size - 3} thói quen khác" else ""
     }
 
-    /** Các dòng hiển thị trên Trang chủ và thẻ ảnh. Luôn đủ 6 dòng để người dùng thấy bản tin có gì. */
+    const val LABEL_DEBT = "Sổ nợ"
+    const val LABEL_SHOP = "Đi chợ"
+
+    /** Dòng Sổ nợ và Đi chợ, chỉ có khi có việc. Không ghi tên người, số tiền vì còn hiện ở màn hình khóa và thẻ ảnh. */
+    private fun extraRows(b: MorningBrief): List<MorningBriefRow> {
+        val out = mutableListOf<MorningBriefRow>()
+        val debt = listOfNotNull(
+            if (b.debtCollect > 0) "${b.debtCollect} khoản vay cần thu hồi" else null,
+            if (b.debtPay > 0) "${b.debtPay} khoản vay cần trả" else null
+        )
+        if (debt.isNotEmpty()) out += MorningBriefRow("📒", LABEL_DEBT, "Bạn có " + debt.joinToString(" và "))
+        if (b.shopToday.isNotEmpty()) {
+            val more = if (b.shopToday.size > 1) " và ${b.shopToday.size - 1} danh sách khác" else ""
+            out += MorningBriefRow("🛒", LABEL_SHOP, "Hôm nay bạn cần ${b.shopToday.first()}$more")
+        }
+        return out
+    }
+
+    /** Các dòng hiển thị trên Trang chủ, màn hình khóa và thẻ ảnh: 6 dòng cố định, thêm Sổ nợ / Đi chợ khi có. */
     fun rows(b: MorningBrief): List<MorningBriefRow> {
         val todo = when {
             b.todoTotal == 0 -> "Hôm nay chưa có việc nào trong danh sách"
@@ -221,7 +269,7 @@ object MorningBriefHelper {
             MorningBriefRow("☔", "Mưa hôm nay", rainText(b), empty = !b.hasWeather || b.rainHour == null),
             MorningBriefRow("💊", "Thuốc", medText(b), empty = b.medTotal == 0),
             MorningBriefRow("🌱", "Thói quen", habitText(b), empty = b.habitTotal == 0)
-        )
+        ) + extraRows(b)
     }
 
     /** Dòng ngắn cho thông báo, ví dụ "Hôm nay 3 việc, 1 hóa đơn đến hạn, 15h có mưa". Null nếu không có gì để báo. */
@@ -242,7 +290,8 @@ object MorningBriefHelper {
         MorningBriefCardData(
             solarLabel = solarLabel,
             location = location,
-            summaryLine = summary(brief) ?: "Hôm nay chưa có gì cần nhắc",
+            summaryLine = summary(brief)
+                ?: if (extraRows(brief).isEmpty()) "Hôm nay chưa có gì cần nhắc" else "Đừng quên các mục dưới đây",
             rows = rows(brief).map { "${it.emoji} ${it.label}" to it.text }
         )
 
@@ -290,7 +339,8 @@ object MorningBriefHelper {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val details = rows(brief).joinToString("\n") { "${it.emoji} ${it.label}: ${it.text}" }
+        // Sổ nợ và đi chợ có lời nhắc 08:00 riêng nên không lặp lại trong thông báo này
+        val details = rows(brief).take(6).joinToString("\n") { "${it.emoji} ${it.label}: ${it.text}" }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_agenda)

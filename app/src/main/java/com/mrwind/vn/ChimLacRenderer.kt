@@ -17,15 +17,9 @@ object ChimLacRenderer : StyleRenderer {
 
         val cal = trueCalendar(AppTz.local())
         val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val greet = when (hour) {
-            in 5..10 -> "Chào buổi sáng"
-            in 11..12 -> "Chào buổi trưa"
-            in 13..17 -> "Chào buổi chiều"
-            else -> "Chào buổi tối"
-        }
         views.setImageViewResource(R.id.w_cl_sky, if (hour in 5..17) R.drawable.ic_w_sun else R.drawable.ic_w_cl_moon)
-        views.setTextViewText(R.id.w_cl_greet, greet)
-        views.setTextColor(R.id.w_cl_greet, accent)
+        // Lời chào dùng chung với các widget Việt Nam: có tên, in nghiêng, màu chủ đề, tự đổi theo buổi
+        WidgetGreeting.bind(context, views, WidgetStyle.CHIM_LAC, R.id.w_cl_greet, 13f, true, accent)
         views.setInt(R.id.w_cl_sky, "setColorFilter", accent)
         val date = String.format(Locale.US, "%02d/%02d/%04d", cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.YEAR))
         views.setTextViewText(R.id.w_solar, "${d.weekdayFull}, $date")

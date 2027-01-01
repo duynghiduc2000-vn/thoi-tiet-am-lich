@@ -3491,7 +3491,8 @@ private val TOOL_SUBPAGE_SECTIONS = setOf(
 
 /** Giao diện gọn: các thẻ ở tab Nhắc nhở mở thành trang phụ. */
 private val REMINDER_SUBPAGE_SECTIONS = setOf(
-    ExpandableSection.TODO, ExpandableSection.LEDGER, ExpandableSection.MEDS, ExpandableSection.HOLIDAY
+    ExpandableSection.TODO, ExpandableSection.LEDGER, ExpandableSection.DEBT, ExpandableSection.SHOPPING,
+    ExpandableSection.MEDS, ExpandableSection.HOLIDAY
 )
 
 /** Giao diện gọn: các thẻ ở tab Cài đặt mở thành trang phụ. */
@@ -3544,7 +3545,7 @@ private val MAIN_TAB_ITEM_KEYS: Map<MainTab, List<String>> = mapOf(
         "mbti_section",
         "van_han_section"
     ),
-    MainTab.REMINDERS to listOf("todo_section", "ledger_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
+    MainTab.REMINDERS to listOf("todo_section", "ledger_section", "debt_section", "shopping_section", "meds_section", "birthday_and_holiday_row_section", "weather_alert_section"),
     MainTab.JOURNAL to listOf("diary_tab"),
     MainTab.SETTINGS to listOf(
         "personal_info_section",
@@ -3675,6 +3676,14 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
     FeatureSearchTarget(
         "Sổ thu chi", MainTab.REMINDERS, ExpandableSection.LEDGER, "ledger_section",
         listOf("sổ thu chi", "thu chi", "chi tiêu", "tiền", "ngân sách", "tài chính", "lương", "ngày lương", "lì xì", "quỹ", "kế toán")
+    ),
+    FeatureSearchTarget(
+        "Sổ nợ", MainTab.REMINDERS, ExpandableSection.DEBT, "debt_section",
+        listOf("sổ nợ", "nợ", "cho vay", "vay", "mượn", "trả nợ", "đến hạn", "so no")
+    ),
+    FeatureSearchTarget(
+        "Nhắc đi chợ", MainTab.REMINDERS, ExpandableSection.SHOPPING, "shopping_section",
+        listOf("đi chợ", "mua sắm", "danh sách mua", "mâm cúng", "mâm giỗ", "sắm tết", "di cho")
     ),
     FeatureSearchTarget(
         "Thuốc và thói quen", MainTab.REMINDERS, ExpandableSection.MEDS, "meds_section",
@@ -4667,6 +4676,8 @@ private enum class ExpandableSection {
     WEATHER_SOURCE,
     TODO,
     LEDGER,
+    DEBT,
+    SHOPPING,
     MEDS,
     LUNAR_LOOKUP,
     TUVI_CANCHI,
@@ -6096,7 +6107,8 @@ internal fun LiquidGlassVolumeSlider(
     modifier: Modifier = Modifier,
     title: String = "Âm lượng nhạc nền",
     valueText: String? = null,
-    onChangeFinished: () -> Unit = {}
+    onChangeFinished: () -> Unit = {},
+    framed: Boolean = true // false: đặt bên trong thẻ khác, không vẽ khung riêng
 ) {
     val density = LocalDensity.current
     val currentOnVolumeChange by rememberUpdatedState(onVolumeChange)
@@ -6140,10 +6152,14 @@ internal fun LiquidGlassVolumeSlider(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(glassFill)
-            .border(1.2.dp, glassBorder, RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 11.dp)
+            .then(
+                if (framed) Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(glassFill)
+                    .border(1.2.dp, glassBorder, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+                else Modifier
+            )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -11858,7 +11874,7 @@ fun ThoiTietAmLichApp() {
     // Giao diện gọn: đang ở màn "lưới ô" của Tính năng / Nhắc nhở / Cài đặt (chưa mở trang phụ nào)
     val bentoMode = toolSubPage == null &&
         (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS || contentTab == MainTab.SETTINGS)
-    // Thẻ [s] có được dựng ra không: giao diện thường = luôn; giao diện gọn = chỉ khi đang ở đúng trang phụ của nó
+    // Thẻ [s] chỉ được dựng khi không ở màn lưới ô; đang ở trang phụ thì chỉ dựng đúng thẻ của trang đó
     val showSub: (ExpandableSection) -> Boolean = { s -> !bentoMode && (toolSubPage == null || toolSubPage == s) }
     LaunchedEffect(toolSubPage) {
         if (toolSubPage != null) mainListState.scrollToItem(0)
@@ -12711,7 +12727,7 @@ fun ThoiTietAmLichApp() {
     }
 
     // ----- Bản tin sáng (Trang chủ): việc cần làm, hóa đơn, sự kiện, mưa, thuốc, thói quen hôm nay -----
-    val morningBrief = remember(weather, todoTasks, todoScheduled, countdownTick, manualEventRefresh) {
+    val morningBrief = remember(weather, todoTasks, todoScheduled, countdownTick, manualEventRefresh, selectedMainTab) {
         MorningBriefHelper.build(context)
     }
     val morningBriefRows = remember(morningBrief) { MorningBriefHelper.rows(morningBrief) }
@@ -12985,6 +13001,12 @@ fun ThoiTietAmLichApp() {
 
     // ----- Nhắc ngày nhận lương (Sổ thu chi) -----
     LaunchedEffect(Unit) { LedgerPayday.ensureScheduled(appContext) }
+
+    // ----- Nhắc nợ và đi chợ -----
+    LaunchedEffect(Unit) {
+        DebtShopReminder.ensureScheduled(appContext)
+        DebtShopReminder.catchUp(appContext)
+    }
 
     val sharePhotoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -13665,7 +13687,10 @@ fun ThoiTietAmLichApp() {
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalLockSectionHeader provides (toolSubPage != null)) {
+                    CompositionLocalProvider(
+                        LocalLockSectionHeader provides (toolSubPage != null),
+                        LocalSubPageBack provides (if (toolSubPage != null) SubPageBack(subPageBackLabel(contentTab)) { expandedSection = null } else null)
+                    ) {
                     val monthState = rememberMonthCalendarState(
                         active = contentTab == MainTab.MONTH_GRID,
                         syncRefresh = calendarSyncRefresh
@@ -13692,16 +13717,7 @@ fun ThoiTietAmLichApp() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (contentTab in COMPACT_UTIL_GROUP || toolSubPage != null) {
-                            if (toolSubPage != null) {
-                                item(key = "compact_sub_back") {
-                                    CompactSubPageBack(
-                                        label = subPageBackLabel(contentTab),
-                                        onBack = { expandedSection = null },
-                                        accentColor = accentCompose,
-                                        palette = palette
-                                    )
-                                }
-                            } else {
+                            if (toolSubPage == null) {
                                 // 3 chip Tính năng / Nhắc nhở / Nhật kí nằm ở đầu danh sách
                                 item(key = "compact_util_tabs") {
                                     CompactSegmentRow(
@@ -13717,6 +13733,8 @@ fun ThoiTietAmLichApp() {
                         if (bentoMode && (contentTab == MainTab.CALENDAR || contentTab == MainTab.REMINDERS)) {
                             item(key = "compact_bento") {
                                 val medBadgeBento = remember(countdownTick) { MedHelper.todaySummary(context) }
+                                val debtDue = remember(countdownTick) { DebtShopStore.dueDebtCount(context) }
+                                val itemsLeft = remember(countdownTick) { DebtShopStore.itemsLeft(context) }
                                 val tiles = if (contentTab == MainTab.CALENDAR) listOf(
                                     BentoTile(ExpandableSection.LUNAR_LOOKUP, "Tra cứu ngày", "${lunarHistory.size} lưu", "\uD83D\uDD0D"),
                                     BentoTile(ExpandableSection.AGE_CALC, "Tính tuổi", "${ageHistory.size} lưu", "\uD83C\uDF82"),
@@ -13736,6 +13754,8 @@ fun ThoiTietAmLichApp() {
                                         "\uD83C\uDF89"
                                     ),
                                     BentoTile(ExpandableSection.LEDGER, "Sổ thu chi", null, "\uD83D\uDCB0"),
+                                    BentoTile(ExpandableSection.DEBT, "Sổ nợ", if (debtDue > 0) "$debtDue đến hạn" else null, "\uD83D\uDCD2"),
+                                    BentoTile(ExpandableSection.SHOPPING, "Nhắc đi chợ", if (itemsLeft > 0) "còn $itemsLeft món" else null, "\uD83D\uDED2"),
                                     BentoTile(ExpandableSection.MEDS, "Thuốc & thói quen", medBadgeBento, "\uD83D\uDC8A")
                                 )
                                 CompactBentoGrid(
@@ -13817,7 +13837,11 @@ fun ThoiTietAmLichApp() {
                             item(key = "home_brief_card") {
                                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                                     // Giao diện gọn: 2 mục luôn mở. Bản tin sáng (cần hành động) đặt trên Hôm nay cần biết
-                                    val briefVisible = morningBriefRows.withIndex().filter { !it.value.empty }
+                                    // Trong app, dòng Sổ nợ chỉ hiện khi có khoản đến hạn / quá hạn
+                                    val briefVisible = morningBriefRows.withIndex().filter {
+                                        !it.value.empty &&
+                                            (it.value.label != MorningBriefHelper.LABEL_DEBT || morningBrief.debtDue.isNotEmpty())
+                                    }
                                     StaticSectionCard(
                                         title = "Bản tin sáng",
                                         accentColor = accentCompose,
@@ -13864,7 +13888,29 @@ fun ThoiTietAmLichApp() {
                                                 if (pos > 0) SectionHairline(palette)
                                                 val lateColor = if (palette.isDark) Color(0xFFFFB74D) else Color(0xFFA35200)
                                                 val highlight = palette.accentText(accentCompose)
-                                                if (idx == 0 && morningBrief.todoPending > 0) {
+                                                if (row.label == MorningBriefHelper.LABEL_DEBT) {
+                                                    val more = morningBrief.debtDue.size - 3
+                                                    TodayInfoRow(
+                                                        row.emoji, "${row.label} · ${morningBrief.debtDue.size} đến hạn",
+                                                        morningBrief.debtDue.take(3).joinToString("\n") +
+                                                            if (more > 0) "\nvà $more khoản khác" else "",
+                                                        palette, accentCompose,
+                                                        {
+                                                            expandedSection = ExpandableSection.DEBT
+                                                            selectedMainTab = MainTab.REMINDERS
+                                                        }
+                                                    )
+                                                } else if (row.label == MorningBriefHelper.LABEL_SHOP) {
+                                                    TodayInfoRow(
+                                                        row.emoji,
+                                                        if (morningBrief.shopLeft > 0) "${row.label} · còn ${morningBrief.shopLeft} món" else row.label,
+                                                        row.text, palette, accentCompose,
+                                                        {
+                                                            expandedSection = ExpandableSection.SHOPPING
+                                                            selectedMainTab = MainTab.REMINDERS
+                                                        }
+                                                    )
+                                                } else if (idx == 0 && morningBrief.todoPending > 0) {
                                                     BriefGroupRow(
                                                         row.emoji, row.label, "còn ${morningBrief.todoPending}/${morningBrief.todoTotal}",
                                                         briefTodoText(morningBrief, palette.textPrimary, highlight, lateColor),
@@ -15407,6 +15453,28 @@ fun ThoiTietAmLichApp() {
                                 onToggle = { toggleSection(ExpandableSection.LEDGER) }
                             ) {
                                 LedgerCardContent(accent = accentCompose, palette = palette)
+                            }
+                        }
+                        if (showSub(ExpandableSection.DEBT)) item(key = "debt_section") {
+                            CollapsibleSectionCard(
+                                title = "Sổ nợ",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                expanded = expandedSection == ExpandableSection.DEBT,
+                                onToggle = { toggleSection(ExpandableSection.DEBT) }
+                            ) {
+                                DebtCardContent(accent = accentCompose, palette = palette)
+                            }
+                        }
+                        if (showSub(ExpandableSection.SHOPPING)) item(key = "shopping_section") {
+                            CollapsibleSectionCard(
+                                title = "Nhắc đi chợ",
+                                accentColor = accentCompose,
+                                palette = palette,
+                                expanded = expandedSection == ExpandableSection.SHOPPING,
+                                onToggle = { toggleSection(ExpandableSection.SHOPPING) }
+                            ) {
+                                ShopCardContent(accent = accentCompose, palette = palette)
                             }
                         }
                         if (showSub(ExpandableSection.MEDS)) item(key = "meds_section") {
@@ -21624,7 +21692,7 @@ internal fun Modifier.glassHeaderSurface(
                 )
             }
             val outline = shape.createOutline(size, layoutDirection, this)
-            // Giao diện thường: viền không đổi màu khi mở (thẻ mở nổi bằng nền, tên và chấm).
+            // Ngoài Amoled: viền không đổi màu khi mở (thẻ mở nổi bằng nền, tên và chấm).
             // Amoled: thẻ mở có viền màu chủ đề.
             drawOutline(outline, closedBorder, alpha = borderAlpha * (1f - (if (mono) e else 0f)), style = Stroke(width = borderWidth.toPx()))
             if (mono && e > 0f) {
@@ -21782,14 +21850,14 @@ private fun CompactDualCard(
     )
 
     val headerLocked = LocalLockSectionHeader.current
+    SectionHeaderRow(accentColor, palette) { headerModifier ->
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(if (headerLocked) 16.dp else 20.dp),
         color = Color.Transparent,
         contentColor = palette.textPrimary,
         modifier = modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(20.dp))
+            .then(headerModifier)
+            .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(if (headerLocked) 16.dp else 20.dp))
             .clickable(enabled = !headerLocked, onClick = onToggle)
     ) {
         Row(
@@ -21846,7 +21914,7 @@ private fun CompactDualCard(
                         color = if (expanded) accentColor else palette.textSecondary,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        modifier = Modifier.widthIn(max = 104.dp).basicMarquee(iterations = Int.MAX_VALUE).padding(horizontal = 9.dp, vertical = 3.dp)
                     )
                 }
                 if (!headerLocked) {
@@ -21860,6 +21928,7 @@ private fun CompactDualCard(
                 }
             }
         }
+    }
     }
 }
 
@@ -21984,6 +22053,10 @@ internal fun StaticSectionCard(
 /** true: đang ở trang phụ của một tính năng (Giao diện gọn): thẻ tên không gập được, không có mũi tên. */
 internal val LocalLockSectionHeader = androidx.compose.runtime.compositionLocalOf { false }
 
+/** Nút quay lại của trang phụ đang mở; null khi không ở trang phụ. */
+internal class SubPageBack(val label: String, val onBack: () -> Unit)
+internal val LocalSubPageBack = androidx.compose.runtime.compositionLocalOf<SubPageBack?> { null }
+
 @Composable
 internal fun CollapsibleSectionCard(
     title: String,
@@ -22008,14 +22081,13 @@ internal fun CollapsibleSectionCard(
         modifier = modifier
             .fillMaxWidth()
     ) {
+        SectionHeaderRow(accentColor, palette) { headerModifier ->
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(if (headerLocked) 16.dp else 20.dp),
             color = Color.Transparent,
             contentColor = palette.textPrimary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(20.dp))
+            modifier = headerModifier
+                                .glassHeaderSurface(palette, accentColor, expanded, RoundedCornerShape(if (headerLocked) 16.dp else 20.dp))
                 .clickable(enabled = !headerLocked, onClick = onToggle)
         ) {
             Row(
@@ -22073,7 +22145,7 @@ internal fun CollapsibleSectionCard(
                                 color = if (expanded) (if (darkAccentText) palette.accentText(accentColor) else accentColor) else palette.textSecondary,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                modifier = Modifier.widthIn(max = 104.dp).basicMarquee(iterations = Int.MAX_VALUE).padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
                         if (!headerLocked) Spacer(modifier = Modifier.width(4.dp))
@@ -22088,6 +22160,7 @@ internal fun CollapsibleSectionCard(
                     }
                 }
             }
+        }
         }
 
         AnimatedVisibility(
@@ -23782,10 +23855,27 @@ private fun CompactBentoTile(
     }
 }
 
+/** Hàng đầu "trang phụ": chip quay lại (tên tab) và chip tên tính năng nằm cùng một hàng. Ngoài trang phụ thì thẻ tên giữ nguyên. */
+@Composable
+private fun SectionHeaderRow(accentColor: Color, palette: AdaptivePalette, header: @Composable (Modifier) -> Unit) {
+    val back = LocalSubPageBack.current
+    if (back == null) {
+        header(Modifier.fillMaxWidth().height(60.dp))
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            CompactSubPageBack(back.label, back.onBack, accentColor, palette)
+            header(Modifier.weight(1f).height(40.dp))
+        }
+    }
+}
+
 /** Nút quay lại ở đầu "trang phụ" của một thẻ (Tính năng / Nhắc nhở / Cài đặt). */
 @Composable
 private fun CompactSubPageBack(label: String, onBack: () -> Unit, accentColor: Color, palette: AdaptivePalette) {
-    Row(modifier = Modifier.fillMaxWidth()) {
         GlassPillButton(
             onClick = onBack,
             accentColor = accentColor,
@@ -23797,6 +23887,5 @@ private fun CompactSubPageBack(label: String, onBack: () -> Unit, accentColor: C
         ) {
             Text("‹  $label", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-    }
 }
 

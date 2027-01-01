@@ -144,7 +144,9 @@ object WindowScene {
         /** Độ dày nét viền khung (px). Mặc định như cũ. */
         frameWidth: Float = W * 0.014f,
         /** 1 = rõ hẳn; nhỏ hơn = ô mờ đi (kiểu "Ô vòm" làm mờ các ô không phải "bây giờ"). */
-        alpha: Float = 1f
+        alpha: Float = 1f,
+        /** Ngày âm, để vẽ đúng pha trăng. */
+        lunarDay: Int = MoonPainter.lunarDayNow()
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -207,7 +209,7 @@ object WindowScene {
         } else if (moonT in -0.02f..1.02f) {
             val tt = moonT.coerceIn(0f, 1f)
             val p = arcPos(tt, l, w, horizonY, t + h * 0.23f)
-            drawBody(c, paint, p, W * 0.075f, MOON_COLOR, wx, true)
+            drawBody(c, paint, p, W * 0.075f, MOON_COLOR, wx, true, lunarDay)
         }
 
         // 4) Mây
@@ -251,15 +253,7 @@ object WindowScene {
         // 7) Sương mù: phủ mờ dần về phía chân trời
         if (wx.fog > 0f) {
             val fogColor = lerpColor(0xFF8F8CA6.toInt(), 0xFFE8EDF2.toInt(), sky.light)
-            fill.shader = LinearGradient(
-                0f, t + h * 0.30f, 0f, t + h * 0.92f,
-                Color.argb(0, Color.red(fogColor), Color.green(fogColor), Color.blue(fogColor)),
-                Color.argb((200 * wx.fog).roundToInt(), Color.red(fogColor), Color.green(fogColor), Color.blue(fogColor)),
-                Shader.TileMode.CLAMP
-            )
-            c.drawRect(l, t, r, b, fill)
-            paint.color = Color.argb((46 * wx.fog).roundToInt(), Color.red(fogColor), Color.green(fogColor), Color.blue(fogColor))
-            c.drawRect(l, t, r, b, paint)
+            FogArt.draw(c, l, t, r - l, h, fogColor, 2.2f * wx.fog)
         }
 
         // 8) Mưa
@@ -332,7 +326,7 @@ object WindowScene {
     // ---------------------------------------------------------------------------------
 
     /** Vẽ mặt trời hoặc mặt trăng (lưỡi liềm) kèm vầng sáng. Mặt trời/trăng mờ đi theo thời tiết. */
-    private fun drawBody(c: Canvas, p: Paint, pos: PointF, radius: Float, color: Int, wx: Wx, moon: Boolean) {
+    private fun drawBody(c: Canvas, p: Paint, pos: PointF, radius: Float, color: Int, wx: Wx, moon: Boolean, lunarDay: Int = 15) {
         // Vầng sáng
         if (wx.glow > 0.02f) {
             val glowAlpha = ((if (moon) 0x55 else 0x80) * wx.glow).roundToInt()
@@ -350,10 +344,7 @@ object WindowScene {
         p.style = Paint.Style.FILL
         p.color = Color.argb((255 * wx.disc).roundToInt(), Color.red(color), Color.green(color), Color.blue(color))
         if (moon) {
-            val outer = Path().apply { addCircle(pos.x, pos.y, radius, Path.Direction.CW) }
-            val cut = Path().apply { addCircle(pos.x + radius * 0.52f, pos.y - radius * 0.16f, radius * 0.9f, Path.Direction.CW) }
-            outer.op(cut, Path.Op.DIFFERENCE)
-            c.drawPath(outer, p)
+            MoonPainter.draw(c, pos.x, pos.y, radius, lunarDay, color, wx.disc)
         } else {
             c.drawCircle(pos.x, pos.y, radius, p)
         }
@@ -368,11 +359,7 @@ object WindowScene {
 
     /** Một đám mây: ba hình tròn + một thanh bo tròn ở đáy. Gọi trong lớp có alpha để chỗ chồng không bị đậm lên. */
     private fun drawCloud(c: Canvas, p: Paint, cx: Float, cy: Float, s: Float) {
-        val u = W * 0.055f * s
-        c.drawCircle(cx - u * 1.1f, cy, u * 0.9f, p)
-        c.drawCircle(cx, cy - u * 0.55f, u * 1.25f, p)
-        c.drawCircle(cx + u * 1.2f, cy - u * 0.05f, u, p)
-        c.drawRoundRect(RectF(cx - u * 2.0f, cy - u * 0.1f, cx + u * 2.2f, cy + u * 0.9f), u * 0.8f, u * 0.8f, p)
+        CloudArt.draw(c, cx, cy, W * 0.055f * s / 16f, p.color)
     }
 
     /** Tia chớp (đường gấp khúc) cho trời dông. */
