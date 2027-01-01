@@ -51,7 +51,8 @@ internal object DuongVeArt {
         fun pick(n: Long) = kotlin.random.Random(n).nextInt(ROAD_SCENES.size)
         var index = pick(slot)
         if (index == pick(slot - 1)) index = (index + 1) % ROAD_SCENES.size
-        scene(context, cv, ROAD_SCENES[index], sky.period)
+        // Nhà, phố lên đèn từ 18h đến trước 22h
+        scene(context, cv, ROAD_SCENES[index], sky.period, lightsOn = minute / 60 in 18..21)
         highway(cv, night)
         val rnd = kotlin.random.Random(slot * 31 + 7)
         val spots = listOf(28f to .7f, 108f to .42f, 255f to .5f, 292f to .6f, 334f to .95f)
@@ -328,8 +329,8 @@ internal object DuongVeArt {
     // ---------- Cảnh vẽ sẵn (res/raw/duong_ve_canh.txt) ----------
     private val ROAD_SCENES = listOf("pho", "ruong", "bien", "doi", "cau", "lang")
 
-    /** Dòng: màu|độ dày (0 = tô)|đường vẽ|cờ ('l' luôn sáng, 'n' chỉ hiện ban đêm). */
-    private fun scene(context: Context, cv: Canvas, id: String, period: Int) {
+    /** Dòng: màu|độ dày (0 = tô)|đường vẽ|cờ ('l' luôn sáng, 'n' chỉ hiện khi lên đèn). */
+    private fun scene(context: Context, cv: Canvas, id: String, period: Int, lightsOn: Boolean = false) {
         var inside = false
         context.resources.openRawResource(R.raw.duong_ve_canh).bufferedReader().useLines { lines ->
             for (row in lines) {
@@ -345,7 +346,7 @@ internal object DuongVeArt {
                     continue
                 }
                 val flag = f[3]
-                if (flag == "n" && period != 3) continue
+                if (flag == "n" && !lightsOn) continue
                 val color = tint(f[0], period, flag.isNotEmpty())
                 val width = f[1].toFloat()
                 if (width == 0f) {
