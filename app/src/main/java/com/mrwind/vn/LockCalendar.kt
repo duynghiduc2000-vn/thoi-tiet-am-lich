@@ -311,10 +311,17 @@ object LockCalendar {
     private fun sections(c: Context): List<Section> = try {
         when (mode(c)) {
             MODE_BRIEF -> {
-                val rows = MorningBriefHelper.rows(MorningBriefHelper.build(c)).filter { !it.empty }
+                val brief = MorningBriefHelper.build(c)
+                // Giống Trang chủ: Sổ nợ chỉ hiện khi có khoản đến hạn / quá hạn. Không ghi tên, số tiền trên màn hình khóa
+                val lines = MorningBriefHelper.rows(brief)
+                    .filter { !it.empty && (it.label != MorningBriefHelper.LABEL_DEBT || brief.debtDue.isNotEmpty()) }
                     // Sổ nợ, Đi chợ lên đầu để không bị cắt khi thẻ hết chỗ
                     .sortedByDescending { it.label == MorningBriefHelper.LABEL_DEBT || it.label == MorningBriefHelper.LABEL_SHOP }
-                listOf(Section("Bản tin sáng", rows.map { "${it.emoji} ${it.label}: ${it.text}" }))
+                    .map {
+                        val text = if (it.label == MorningBriefHelper.LABEL_DEBT) "${brief.debtDue.size} khoản đến hạn" else it.text
+                        "${it.emoji} ${it.label}: $text"
+                    }
+                listOf(Section("Bản tin sáng", lines.ifEmpty { listOf("🌿 Bản tin: Hôm nay thảnh thơi") }))
             }
             MODE_TODAY -> {
                 val i = BirthdayHelper.getLunarUsefulInsightForToday(c)
