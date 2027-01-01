@@ -494,16 +494,9 @@ class DuongVeWidget : StyleWidgetProvider(WidgetStyle.DUONG_VE) {
         private fun scheduleNext(context: Context) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             try {
-                val now = java.util.Calendar.getInstance()
-                val hour = now.get(java.util.Calendar.HOUR_OF_DAY)
-                val next = DuongVeSeason.SWITCH_HOURS.firstOrNull { it > hour }
-                val c = (now.clone() as java.util.Calendar).apply {
-                    if (next == null) add(java.util.Calendar.DAY_OF_YEAR, 1)
-                    set(java.util.Calendar.HOUR_OF_DAY, next ?: 0)
-                    set(java.util.Calendar.MINUTE, 0)
-                    set(java.util.Calendar.SECOND, 1)
-                }
-                am.set(AlarmManager.RTC, c.timeInMillis, tickIntent(context))
+                // Vẽ lại đúng mốc 30 phút kế tiếp để đổi cảnh
+                val next = (System.currentTimeMillis() / 1_800_000L + 1) * 1_800_000L + 1000L
+                am.set(AlarmManager.RTC, next, tickIntent(context))
             } catch (_: Exception) {
             }
         }

@@ -1,7 +1,10 @@
 package com.mrwind.vn
 
+import android.content.Context
 import android.graphics.*
 import java.util.Calendar
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,52 +40,59 @@ internal object DuongVeArt {
 
     /** Đang chạy trên đường (6h-11h, 13h-22h). */
     @Synchronized
-    fun road(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
+    fun road(context: Context, today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
              daysToTet: Int, progress: Float): Bitmap = frame { cv ->
         val wx = SkyWeather.of(weatherCode)
         val rain = isRain(wx)
         val night = sky.period == 3
-        background(cv, today, minute, wx, sky)
+        background(cv, today, minute, wx, sky, hills = false)
+        // Cảnh, số cây: random lại mỗi 30 phút
+        val slot = System.currentTimeMillis() / 1_800_000L
+        fun pick(n: Long) = kotlin.random.Random(n).nextInt(ROAD_SCENES.size)
+        var index = pick(slot)
+        if (index == pick(slot - 1)) index = (index + 1) % ROAD_SCENES.size
+        scene(context, cv, ROAD_SCENES[index], sky.period)
         highway(cv, night)
-        tree(cv, 326f, 141f, 1f, mai, daysToTet)
-        tree(cv, 118f, 140f, .42f, mai, daysToTet)
-        if (night || rain) {
-            poly(cv, 0x55FFE58A, 233f, 116f, 318f, 132f, 318f, 157f, 233f, 123f)
-        }
+        val rnd = kotlin.random.Random(slot * 31 + 7)
+        val spots = listOf(28f to .7f, 108f to .42f, 255f to .5f, 292f to .6f, 334f to .95f)
+        for ((x, s) in spots.shuffled(rnd).take(rnd.nextInt(2, 6))) tree(cv, x, 141f, s, mai, daysToTet)
+        decorate(cv, daysToTet, mai)
+        milestone(cv, daysToTet)
+        if (night) poly(cv, 0x66FFE58A, 225f, 107f, 330f, 126f, 330f, 157f, 225f, 114f)
         // vệt gió phía sau xe
         val wind = if (night) 0x66FFF0C8 else 0x553A1F14
         stroke(cv, 92f, 118f, 128f, 118f, 1.5f, wind)
         stroke(cv, 80f, 130f, 122f, 130f, 1.5f, wind)
         stroke(cv, 100f, 142f, 130f, 142f, 1.5f, wind)
-        bike(cv, 140f, 152f, 1.08f, rider = true, raincoat = rain, lamp = night || rain)
+        bike(cv, 140f, 152f, 1.08f, rider = true, raincoat = rain, lamp = night, mai = mai)
         rain(cv, wx)
         progressBar(cv, progress)
     }
 
     /** Ghé quán ăn (11h-13h): không có xe chạy trên đường. */
     @Synchronized
-    fun eatery(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
+    fun eatery(context: Context, today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
                daysToTet: Int, progress: Float): Bitmap = frame { cv ->
         val wx = SkyWeather.of(weatherCode)
         background(cv, today, minute, wx, sky)
         rect(cv, 0f, 148f, 360f, 180f, 0xFFB99A73.toInt())
-        tree(cv, 138f, 150f, .6f, mai, daysToTet)
-        restaurant(cv)
-        bike(cv, 52f, 158f, .72f, rider = false, raincoat = false, lamp = false)
+        scene(context, cv, "quan", sky.period)
+        tree(cv, 108f, 150f, .6f, mai, daysToTet)
+        bike(cv, 52f, 158f, .72f, rider = false, raincoat = false, lamp = false, mai = mai)
         rain(cv, wx)
         progressBar(cv, progress)
     }
 
     /** Ngủ nhà nghỉ (22h-6h). */
     @Synchronized
-    fun lodge(today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
+    fun lodge(context: Context, today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
               daysToTet: Int, progress: Float): Bitmap = frame { cv ->
         val wx = SkyWeather.of(weatherCode)
         background(cv, today, minute, wx, sky)
         rect(cv, 0f, 148f, 360f, 180f, 0xFF2B2740.toInt())
-        tree(cv, 142f, 150f, .6f, mai, daysToTet)
-        motel(cv, dawn = sky.period != 3)
-        bike(cv, 52f, 158f, .72f, rider = false, raincoat = false, lamp = false)
+        scene(context, cv, "nhanghi", sky.period)
+        tree(cv, 112f, 150f, .6f, mai, daysToTet)
+        bike(cv, 52f, 158f, .72f, rider = false, raincoat = false, lamp = false, mai = mai)
         rain(cv, wx)
         progressBar(cv, progress)
     }
@@ -117,7 +127,7 @@ internal object DuongVeArt {
     private fun isRain(wx: SkyWeather) =
         wx == SkyWeather.DRIZZLE || wx == SkyWeather.RAIN || wx == SkyWeather.STORM
 
-    private fun background(cv: Canvas, today: Calendar, minute: Int, wx: SkyWeather, sky: SkyTime.Sky) {
+    private fun background(cv: Canvas, today: Calendar, minute: Int, wx: SkyWeather, sky: SkyTime.Sky, hills: Boolean = true) {
         val period = sky.period
         val rain = isRain(wx)
         var top = intArrayOf(0xFF7FC4EC.toInt(), 0xFF4FA3E0.toInt(), 0xFF7A4A8C.toInt(), 0xFF101638.toInt())[period]
@@ -150,6 +160,7 @@ internal object DuongVeArt {
         CloudArt.draw(cv, 150f, 58f, .55f, cloud)
         if (wx != SkyWeather.CLEAR) CloudArt.draw(cv, 250f, 56f, .8f, cloud)
 
+        if (!hills) return
         // Đồi xa, đồi gần
         val far = intArrayOf(0xFF9CC78C.toInt(), 0xFFA9CF94.toInt(), 0xFFB9786A.toInt(), 0xFF27365C.toInt())[period]
         val near = intArrayOf(0xFF76A862.toInt(), 0xFF86B96F.toInt(), 0xFF8E6050.toInt(), 0xFF1D2B47.toInt())[period]
@@ -178,10 +189,6 @@ internal object DuongVeArt {
             rect(cv, x, 148.2f, x + 13f, 150f, 0xCCFFF6DC.toInt())
             x += 24f
         }
-        // cột cây số
-        rect(cv, 58f, 124f, 70f, 140f, 0xFFF4EFE4.toInt(), 2f)
-        rect(cv, 58f, 124f, 70f, 129f, RED, 2f)
-        label(cv, "QUÊ", 64f, 137f, 6f, INK)
     }
 
     private fun tree(cv: Canvas, x: Float, base: Float, s: Float, mai: Boolean, daysToTet: Int) {
@@ -195,28 +202,29 @@ internal object DuongVeArt {
             x + (b[0] + b[2]) / 2 * s, base + ((b[1] + b[3]) / 2 - 4f) * s,
             x + b[2] * s, base + b[3] * s, 2.6f * s, 1f * s, WOOD
         )
-        // Càng gần Tết nụ càng nở nhiều
+        // 60 ngày: toàn nụ; còn 1 ngày: nở hết
+        val opened = (26 * (DuongVeSeason.OPEN_DAYS - daysToTet) / (DuongVeSeason.OPEN_DAYS - 1f)).roundToInt()
+        val order = (0 until 26).shuffled(kotlin.random.Random(9))
         val place = Random(5)
         for (i in 0 until 26) {
             val b = branches[i % branches.size]
             val t = .4f + .6f * place.nextFloat()
             val fx = x + (b[0] + (b[2] - b[0]) * t + place.nextFloat() * 10f - 5f) * s
             val fy = base + (b[1] + (b[3] - b[1]) * t + place.nextFloat() * 10f - 5f) * s
-            val bloomAt = 1 + (i * 37) % DuongVeSeason.OPEN_DAYS
-            if (daysToTet <= bloomAt) FlowerArt.flower(cv, fx, fy, 4.4f * s, mai, i * 23f)
-            else FlowerArt.bud(cv, fx, fy, 1.9f * s, mai)
+            if (order[i] < opened) FlowerArt.flower(cv, fx, fy, 4.4f * s, mai, i * 23f)
+            else FlowerArt.bud(cv, fx, fy, 1.4f * s, mai)
         }
     }
 
     // ---------- Xe máy và người ----------
     /** (x, ground): đuôi xe và mặt đất; xe hướng sang phải, ở tỉ lệ 1 dài khoảng 90. */
-    private fun bike(cv: Canvas, x: Float, ground: Float, s: Float, rider: Boolean, raincoat: Boolean, lamp: Boolean) {
+    private fun bike(cv: Canvas, x: Float, ground: Float, s: Float, rider: Boolean, raincoat: Boolean, lamp: Boolean, mai: Boolean = false) {
         cv.save()
         cv.translate(x, ground)
         cv.scale(s, s)
         oval(cv, 2f, -3f, 90f, 3f, 0x44000000)
 
-        cargo(cv)
+        cargo(cv, mai)
 
         // bánh: lốp, vành, căm, đùm
         for (wx in floatArrayOf(18f, 74f)) {
@@ -263,7 +271,10 @@ internal object DuongVeArt {
         stroke(cv, 68f, -38f, 64f, -45f, 2.6f, INK)
         stroke(cv, 59f, -44f, 66f, -46f, 2.6f, INK)
         oval(cv, 67f, -44f, 79f, -33f, RED)
-        circle(cv, 76f, -38.5f, 3.6f, if (lamp) 0xFFFFF3A0.toInt() else 0xFFE6EEF5.toInt())
+        if (lamp) circle(cv, 76f, -38.5f, 10f, 0x66FFE58A)
+        circle(cv, 76f, -38.5f, 5.6f, INK)
+        circle(cv, 76f, -38.5f, 4.3f, if (lamp) 0xFFFFF3A0.toInt() else 0xFFAEB9C6.toInt())
+        circle(cv, 74.6f, -39.9f, 1.3f, 0xFFFFFFFF.toInt())
         stroke(cv, 66f, -45f, 69f, -53f, 1.2f, INK)
         oval(cv, 66f, -57f, 73f, -52f, 0xFFB9C0CA.toInt())
 
@@ -272,14 +283,14 @@ internal object DuongVeArt {
     }
 
     /** Quà Tết cột sau xe: hộp bánh chưng, túi quà, cành đào. */
-    private fun cargo(cv: Canvas) {
+    private fun cargo(cv: Canvas, mai: Boolean) {
         stroke(cv, 2f, -30f, 20f, -30f, 2.5f, INK)
         line.color = WOOD
         line.strokeWidth = 1.6f
         cv.drawPath(Path().apply { moveTo(8f, -42f); quadTo(2f, -66f, -12f, -68f) }, line)
         cv.drawPath(Path().apply { moveTo(5f, -52f); quadTo(-6f, -50f, -12f, -54f) }, line)
         for ((fx, fy) in listOf(-12f to -68f, -4f to -64f, -12f to -54f, 1f to -57f, -2f to -49f)) {
-            FlowerArt.flower(cv, fx, fy, 3.6f, false, fx * 7f)
+            FlowerArt.flower(cv, fx, fy, 3.6f, mai, fx * 7f)
         }
         rect(cv, 1f, -45f, 19f, -30f, LEAF, 2f)
         stroke(cv, 10f, -45f, 10f, -30f, 1.4f, CREAM)
@@ -355,176 +366,108 @@ internal object DuongVeArt {
         }
     }
 
-    // ---------- Quán ăn ----------
-    private fun restaurant(cv: Canvas) {
-        // tường, cột
-        rect(cv, 170f, 78f, 348f, 156f, 0xFFF3D9A4.toInt())
-        rect(cv, 170f, 132f, 348f, 156f, 0xFFD9AE6E.toInt())
-        for (x in floatArrayOf(170f, 343f)) rect(cv, x, 78f, x + 5f, 156f, WOOD)
-        // mái ngói
-        poly(cv, 0xFF9E3A28.toInt(), 160f, 80f, 182f, 56f, 336f, 56f, 358f, 80f)
-        var x = 188f
-        while (x < 336f) {
-            stroke(cv, x, 59f, x + (x - 259f) * .14f, 78f, 1.2f, 0xFFC0573C.toInt())
-            x += 10f
+    // ---------- Cảnh vẽ sẵn (res/raw/duong_ve_canh.txt) ----------
+    private val ROAD_SCENES = listOf("pho", "ruong", "bien", "doi", "cau", "lang")
+
+    /** Dòng: màu|độ dày (0 = tô)|đường vẽ|cờ ('l' luôn sáng, 'n' chỉ hiện ban đêm). */
+    private fun scene(context: Context, cv: Canvas, id: String, period: Int) {
+        var inside = false
+        context.resources.openRawResource(R.raw.duong_ve_canh).bufferedReader().useLines { lines ->
+            for (row in lines) {
+                if (row.startsWith("@")) {
+                    if (inside) break
+                    inside = row.substring(1) == id
+                    continue
+                }
+                if (!inside || row.isEmpty()) continue
+                val f = row.split('|')
+                if (f[0] == "T") {
+                    label(cv, f[5], f[3].toFloat(), f[4].toFloat(), f[2].toFloat(), tint(f[1], period, true))
+                    continue
+                }
+                val flag = f[3]
+                if (flag == "n" && period != 3) continue
+                val color = tint(f[0], period, flag.isNotEmpty())
+                val width = f[1].toFloat()
+                if (width == 0f) {
+                    fill.color = color
+                    cv.drawPath(parse(f[2]), fill)
+                } else {
+                    line.color = color
+                    line.strokeWidth = width
+                    cv.drawPath(parse(f[2]), line)
+                }
+            }
         }
-        stroke(cv, 182f, 56f, 336f, 56f, 3f, 0xFF5A2418.toInt())
-        // mái hiên sọc lượn
+    }
+
+    private fun tint(hex: String, period: Int, keep: Boolean): Int {
+        val raw = hex.substring(1).toLong(16)
+        val c = (if (hex.length == 7) raw or 0xFF000000L else raw).toInt()
+        if (keep || period < 2) return c
+        val (r, g, b) = if (period == 3) Triple(.42f, .48f, .72f) else Triple(1f, .82f, .78f)
+        return android.graphics.Color.argb(
+            c ushr 24, ((c shr 16 and 255) * r).toInt(), ((c shr 8 and 255) * g).toInt(), ((c and 255) * b).toInt()
+        )
+    }
+
+    private fun parse(d: String): Path {
+        val path = Path()
+        val t = d.split(' ')
         var i = 0
-        var ax = 166f
-        while (ax < 352f) {
-            val c = if (i % 2 == 0) RED else CREAM
-            rect(cv, ax, 80f, ax + 15.5f, 90f, c)
-            oval(cv, ax, 85f, ax + 15.5f, 95f, c)
-            ax += 15.5f
+        fun n() = t[++i].toFloat()
+        while (i < t.size) {
+            when (t[i]) {
+                "M" -> path.moveTo(n(), n())
+                "L" -> path.lineTo(n(), n())
+                "Q" -> path.quadTo(n(), n(), n(), n())
+                "C" -> path.cubicTo(n(), n(), n(), n(), n(), n())
+                "Z" -> path.close()
+            }
             i++
         }
-        // bảng hiệu
-        rect(cv, 206f, 60f, 312f, 77f, DARK_RED, 3f)
-        rect(cv, 208f, 62f, 310f, 75f, 0xFF7A2A1C.toInt(), 2f)
-        label(cv, "QUÁN CƠM PHỞ", 259f, 72.5f, 9.5f, 0xFFFFE08A.toInt())
-        // đèn lồng
-        for (lx in floatArrayOf(181f, 336f)) lantern(cv, lx, 104f, 95f)
-        // bảng thực đơn
-        rect(cv, 189f, 98f, 210f, 120f, 0xFF2F4A3A.toInt(), 2f)
-        label(cv, "PHỞ", 199.5f, 107f, 7f, CREAM)
-        label(cv, "CƠM", 199.5f, 117f, 7f, CREAM)
-        // quầy, nồi phở bốc khói
-        rect(cv, 280f, 128f, 343f, 156f, 0xFF8A5230.toInt(), 2f)
-        rect(cv, 277f, 125f, 346f, 130f, 0xFF6B3A24.toInt(), 2f)
-        rect(cv, 318f, 108f, 340f, 125f, 0xFFB9C0CA.toInt(), 3f)
-        rect(cv, 316f, 105f, 342f, 110f, 0xFFDDE2E8.toInt(), 2f)
-        steam(cv, 324f, 102f)
-        steam(cv, 334f, 101f)
-        // cô chủ quán
-        sitter(cv, 298f, 126f, 0xFF8A3F6B.toInt(), bun = true)
-        stroke(cv, 305f, 118f, 318f, 114f, 4f, 0xFF8A3F6B.toInt())
-        circle(cv, 319f, 113.5f, 2.4f, SKIN)
-        // khách: ghế đẩu, bàn, tô phở
-        rect(cv, 207f, 144f, 229f, 148f, 0xFF2E6BAF.toInt(), 1.5f)
-        stroke(cv, 209f, 147f, 207f, 156f, 2.5f, 0xFF2E6BAF.toInt())
-        stroke(cv, 227f, 147f, 229f, 156f, 2.5f, 0xFF2E6BAF.toInt())
-        stroke(cv, 220f, 143f, 236f, 145f, 7f, 0xFF2C4470.toInt())
-        stroke(cv, 236f, 145f, 237f, 156f, 6f, 0xFF2C4470.toInt())
-        sitter(cv, 218f, 144f, 0xFF2F7A7E.toInt(), bun = false)
-        stroke(cv, 225f, 128f, 242f, 132f, 4.5f, 0xFF3E9498.toInt())
-        circle(cv, 243f, 132f, 2.5f, SKIN)
-        stroke(cv, 241f, 131f, 257f, 126f, 1f, WOOD)
-        stroke(cv, 242f, 133f, 258f, 128f, 1f, WOOD)
-        rect(cv, 238f, 140f, 276f, 144f, WOOD, 1.5f)
-        stroke(cv, 243f, 144f, 241f, 156f, 2.5f, WOOD)
-        stroke(cv, 271f, 144f, 273f, 156f, 2.5f, WOOD)
-        fill.color = 0xFFF8F6F0.toInt()
-        cv.drawArc(244f, 123f, 268f, 141f, 0f, 180f, true, fill)
-        stroke(cv, 245f, 132.5f, 267f, 132.5f, 1.4f, 0xFF2E6BAF.toInt())
-        steam(cv, 251f, 129f)
-        steam(cv, 261f, 128f)
-        circle(cv, 272f, 138f, 2.5f, 0xFFD7261E.toInt())
-        // mũ bảo hiểm để trên ghế
-        fill.color = GOLD
-        cv.drawArc(186f, 139f, 202f, 155f, 180f, 180f, true, fill)
-        rect(cv, 185f, 147f, 203f, 149f, WOOD)
-        stroke(cv, 188f, 149f, 187f, 156f, 2f, WOOD)
-        stroke(cv, 200f, 149f, 201f, 156f, 2f, WOOD)
+        return path
     }
 
-    /** Người ngồi, (x, y) = hông. */
-    private fun sitter(cv: Canvas, x: Float, y: Float, dress: Int, bun: Boolean) {
-        fill.color = dress
-        cv.drawPath(Path().apply {
-            moveTo(x - 9f, y + 2f)
-            cubicTo(x - 11f, y - 22f, x + 11f, y - 22f, x + 10f, y + 2f)
-            close()
-        }, fill)
-        circle(cv, x + 1f, y - 24f, 8f, INK)
-        circle(cv, x + 2.5f, y - 22.5f, 6.6f, SKIN)
-        if (bun) circle(cv, x - 6f, y - 27f, 3.6f, INK)
-        circle(cv, x + 5f, y - 23.5f, .9f, INK)
-        line.color = 0xFF9A3A28.toInt()
-        line.strokeWidth = .9f
-        cv.drawArc(x + 1f, y - 23f, x + 7f, y - 19f, 20f, 120f, false, line)
-    }
-
-    private fun steam(cv: Canvas, x: Float, y: Float) {
-        line.color = 0xB3FFFFFF.toInt()
-        line.strokeWidth = 1.5f
-        cv.drawPath(Path().apply { moveTo(x, y); cubicTo(x - 5f, y - 5f, x + 5f, y - 8f, x, y - 14f) }, line)
-    }
-
-    private fun lantern(cv: Canvas, x: Float, y: Float, from: Float) {
-        circle(cv, x, y, 12f, 0x33FFB347)
-        stroke(cv, x, from, x, y + 13f, 1f, GOLD)
-        oval(cv, x - 7f, y - 7f, x + 7f, y + 7f, 0xFFE8432F.toInt())
-        rect(cv, x - 3.5f, y - 8.5f, x + 3.5f, y - 6f, GOLD)
-        rect(cv, x - 3.5f, y + 6f, x + 3.5f, y + 8.5f, GOLD)
-    }
-
-    // ---------- Nhà nghỉ ----------
-    private fun motel(cv: Canvas, dawn: Boolean) {
-        val wall = if (dawn) 0xFF9A86A8.toInt() else 0xFF6D5A80.toInt()
-        // khối nhà 2 tầng, mái
-        rect(cv, 180f, 66f, 336f, 156f, wall)
-        rect(cv, 180f, 106f, 336f, 111f, 0xFF4A3A5C.toInt())
-        poly(cv, 0xFF4A2438.toInt(), 170f, 68f, 192f, 50f, 324f, 50f, 346f, 68f)
-        stroke(cv, 192f, 50f, 324f, 50f, 3f, 0xFF2E1424.toInt())
-        // bảng neon
-        rect(cv, 214f, 53f, 302f, 71f, 0x33FF5A7A, 6f)
-        rect(cv, 217f, 55f, 299f, 69f, DARK_RED, 4f)
-        line.color = 0xFFFF7A9C.toInt()
-        line.strokeWidth = 1.2f
-        cv.drawRoundRect(219f, 57f, 297f, 67f, 3f, 3f, line)
-        label(cv, "NHÀ NGHỈ", 258f, 65.5f, 9.5f, 0xFFFFE08A.toInt())
-        // cửa sổ tầng trên: một phòng có người ngủ, đèn ngủ vàng
-        window(cv, 190f, 76f, lit = true)
-        rect(cv, 192f, 93f, 226f, 100f, 0xFF3E9498.toInt(), 3f)
-        rect(cv, 192f, 90f, 202f, 95f, 0xFFF8F6F0.toInt(), 2f)
-        circle(cv, 199f, 89f, 4.5f, SKIN)
-        circle(cv, 198f, 87.5f, 4f, INK)
-        circle(cv, 199.5f, 90f, 3.4f, SKIN)
-        label(cv, "z z Z", 214f, 86f, 7f, 0xFF7A2A1C.toInt())
-        window(cv, 240f, 76f, lit = false)
-        window(cv, 290f, 76f, lit = dawn)
-        // lan can
-        rect(cv, 184f, 101f, 332f, 103f, 0xFFCFC3DA.toInt())
-        var x = 188f
-        while (x < 332f) {
-            stroke(cv, x, 102f, x, 109f, 1f, 0xFFCFC3DA.toInt())
-            x += 8f
+    // ---------- Không khí Tết, cột mốc ----------
+    private fun decorate(cv: Canvas, daysToTet: Int, mai: Boolean) {
+        if (daysToTet <= 30) { // cờ đuôi nheo
+            line.color = 0xFF8A5A30.toInt()
+            line.strokeWidth = 1f
+            cv.drawPath(Path().apply { moveTo(0f, 58f); quadTo(180f, 82f, 360f, 58f) }, line)
+            for (i in 1 until 18) {
+                val x = i * 20f
+                val y = 58f + 48f * (x / 360f) * (1f - x / 360f)
+                val color = intArrayOf(RED, GOLD, 0xFF2E8B57.toInt())[i % 3]
+                poly(cv, color, x - 5f, y, x + 5f, y, x, y + 11f)
+            }
         }
-        // tầng trệt: mái che, cửa kính, quầy lễ tân
-        poly(cv, RED, 232f, 120f, 240f, 112f, 280f, 112f, 288f, 120f)
-        rect(cv, 240f, 120f, 280f, 156f, 0xFF3A2432.toInt())
-        rect(cv, 243f, 123f, 277f, 156f, 0xFFFFD88A.toInt())
-        stroke(cv, 260f, 123f, 260f, 156f, 2f, 0xFF3A2432.toInt())
-        rect(cv, 246f, 140f, 257f, 156f, 0xFF8A5230.toInt())
-        circle(cv, 251.5f, 134f, 3.6f, INK)
-        circle(cv, 256f, 140f, 0.1f, INK)
-        window(cv, 190f, 120f, lit = false)
-        window(cv, 292f, 120f, lit = true)
-        label(cv, "PHÒNG TRỐNG", 314.5f, 152f, 5.6f, CREAM)
-        lantern(cv, 230f, 128f, 120f)
-        // chậu cây, đèn đường
-        for (px in floatArrayOf(232f, 288f)) {
-            circle(cv, px, 147f, 6f, LEAF)
-            circle(cv, px - 3f, 144f, 3.5f, 0xFF4F9A48.toInt())
-            poly(cv, 0xFFB5662F.toInt(), px - 5f, 149f, px + 5f, 149f, px + 3.5f, 156f, px - 3.5f, 156f)
+        if (daysToTet <= 20) for (x in floatArrayOf(30f, 120f, 240f, 330f)) { // đèn lồng
+            val y = 70f + 12f * (1f - abs(x - 180f) / 180f)
+            stroke(cv, x, y - 8f, x, y - 3f, 1f, WOOD)
+            oval(cv, x - 7f, y - 4f, x + 7f, y + 12f, 0xFFE8402C.toInt())
+            rect(cv, x - 4f, y - 5f, x + 4f, y - 2f, GOLD)
+            rect(cv, x - 4f, y + 10f, x + 4f, y + 13f, GOLD)
         }
-        stroke(cv, 348f, 156f, 348f, 88f, 2.4f, INK)
-        stroke(cv, 348f, 88f, 340f, 86f, 2f, INK)
-        poly(cv, 0x33FFE58A, 340f, 88f, 318f, 156f, 356f, 156f)
-        circle(cv, 340f, 88f, 4f, 0xFFFFE9A0.toInt())
+        if (daysToTet <= 10) { // chợ hoa
+            rect(cv, 262f, 112f, 264f, 140f, WOOD)
+            rect(cv, 334f, 112f, 336f, 140f, WOOD)
+            poly(cv, RED, 254f, 116f, 264f, 102f, 334f, 102f, 344f, 116f)
+            label(cv, "CHỢ HOA", 299f, 113f, 8f, CREAM)
+            for (x in floatArrayOf(272f, 299f, 324f)) {
+                rect(cv, x - 7f, 130f, x + 7f, 140f, 0xFF2F5F9E.toInt(), 2f)
+                for ((dx, dy) in listOf(-6f to -6f, 4f to -9f, 0f to -1f, 7f to -3f, -2f to -13f)) {
+                    FlowerArt.flower(cv, x + dx, 126f + dy, 3f, mai, x + dx * 9f)
+                }
+            }
+        }
     }
 
-    private fun window(cv: Canvas, x: Float, y: Float, lit: Boolean) {
-        rect(cv, x - 2f, y - 2f, x + 40f, y + 28f, 0xFF3A2432.toInt(), 3f)
-        rect(cv, x, y, x + 38f, y + 26f, if (lit) 0xFFFFD66B.toInt() else 0xFF2B2A4A.toInt(), 2f)
-        if (lit) {
-            poly(cv, 0xFFD9624A.toInt(), x, y, x + 9f, y, x, y + 18f)
-            poly(cv, 0xFFD9624A.toInt(), x + 38f, y, x + 29f, y, x + 38f, y + 18f)
-        } else {
-            stroke(cv, x + 19f, y, x + 19f, y + 26f, 1.2f, 0xFF6A6A92.toInt())
-            stroke(cv, x + 5f, y + 16f, x + 14f, y + 5f, 1f, 0x558890C0)
-        }
+    private fun milestone(cv: Canvas, daysToTet: Int) {
+        rect(cv, 52f, 119f, 78f, 140f, 0xFFF4EFE4.toInt(), 3f)
+        rect(cv, 52f, 119f, 78f, 127f, RED, 3f)
+        label(cv, "QUÊ", 65f, 125.5f, 5.5f, 0xFFFFFFFF.toInt())
+        label(cv, "${((daysToTet - 4) * 8).coerceAtLeast(5)}km", 65f, 137f, 7f, INK)
     }
 
     // ---------- Mưa, thanh tiến độ ----------

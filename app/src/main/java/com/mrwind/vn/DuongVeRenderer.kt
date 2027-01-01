@@ -75,9 +75,9 @@ object DuongVeRenderer : StyleRenderer {
 
         val bitmap = when (phase) {
             is DuongVeSeason.Phase.OnRoad -> when (DuongVeSeason.stopAt(hour)) {
-                DuongVeSeason.Stop.ROAD -> DuongVeArt.road(day, minute, code, mai, sky, phase.daysToTet, phase.progress)
-                DuongVeSeason.Stop.EATERY -> DuongVeArt.eatery(day, minute, code, mai, sky, phase.daysToTet, phase.progress)
-                DuongVeSeason.Stop.LODGE -> DuongVeArt.lodge(day, minute, code, mai, sky, phase.daysToTet, phase.progress)
+                DuongVeSeason.Stop.ROAD -> DuongVeArt.road(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress)
+                DuongVeSeason.Stop.EATERY -> DuongVeArt.eatery(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress)
+                DuongVeSeason.Stop.LODGE -> DuongVeArt.lodge(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress)
             }
             // Về đến nhà: dùng nguyên cảnh của Sum vầy (cảnh ngẫu nhiên, đổi mỗi 30 phút)
             else -> SumVayArt.render(day, minute, code, mai, sky)
