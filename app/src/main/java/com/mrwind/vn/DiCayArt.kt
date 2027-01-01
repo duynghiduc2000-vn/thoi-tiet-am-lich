@@ -248,9 +248,11 @@ internal object DiCayArt {
     private fun load(context: Context): Map<String, List<String>> = cache ?: run {
         val map = HashMap<String, MutableList<String>>()
         var current: MutableList<String>? = null
+        val rows = ArrayList<String>() // các dòng gốc; dòng "=N" dùng lại dòng thứ N
         context.resources.openRawResource(R.raw.di_cay_canh).bufferedReader().forEachLine { row ->
             if (row.startsWith("@")) current = ArrayList<String>().also { map[row.substring(1)] = it }
-            else if (row.isNotEmpty()) current?.add(row)
+            else if (row.startsWith("=")) current?.add(rows[row.substring(1).toInt()])
+            else if (row.isNotEmpty()) { rows.add(row); current?.add(row) }
         }
         map.also { cache = it }
     }
