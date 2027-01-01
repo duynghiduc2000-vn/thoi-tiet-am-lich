@@ -94,7 +94,7 @@ internal object CayNeuArt {
                 val rnd = Random(7)
                 repeat(34) { dot(cv, rnd.nextFloat() * 340f, rnd.nextFloat() * 190f, 0.5f + rnd.nextFloat(), 0xCCFFF3DC.toInt()) }
             }
-        } else if (s.wx.overcast < 0.6f) {
+        } else if (s.wx.overcast < 0.45f) { // mưa phùn, mưa, mù, nhiều mây: không thấy mặt trời
             // Mặt trời đi theo cung từ lúc mọc đến lúc lặn
             val p = s.sunProgress.coerceIn(0f, 1f)
             val x = 170f + 140f * p
@@ -114,7 +114,7 @@ internal object CayNeuArt {
 
     /** Trăng đi một cung thấp sát mép trên, chỗ thoáng nhất của tranh. */
     private fun moon(cv: Canvas, s: Scene) {
-        if (s.period != 3 || s.wx.overcast >= 0.6f) return
+        if (s.period != 3 || s.wx.overcast >= 0.45f) return
         val t = s.moonProgress.coerceIn(0f, 1f)
         val x = 196f + 132f * t
         val y = 34f - 18f * kotlin.math.sin(t * Math.PI).toFloat()
