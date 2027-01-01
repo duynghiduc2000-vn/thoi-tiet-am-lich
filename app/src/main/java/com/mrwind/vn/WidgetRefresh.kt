@@ -44,6 +44,7 @@ object WidgetRefresh {
         WidgetStyle.CAY_NEU2,
         WidgetStyle.PHAO_HOA,
         WidgetStyle.DUONG_VE,
+        WidgetStyle.DI_CAY,
         WidgetStyle.NEON,
         WidgetStyle.SUN_1X2
     )

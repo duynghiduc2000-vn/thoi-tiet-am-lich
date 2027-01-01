@@ -666,7 +666,7 @@ internal fun WidgetStyle.sizeLabel(): String = when (this) {
     WidgetStyle.EVENT2, WidgetStyle.CLOCK_2X2 -> "2x2"
     WidgetStyle.VIETNAM4 -> "4x4"
     WidgetStyle.CAL_4X1, WidgetStyle.CAL_4X1_TT, WidgetStyle.QUOTE_4X1 -> "4x1"
-    WidgetStyle.CHIM_LAC, WidgetStyle.RONG_VIET, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD, WidgetStyle.TET2, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET, WidgetStyle.PHAO_HOA, WidgetStyle.DUONG_VE -> "4x2"
+    WidgetStyle.CHIM_LAC, WidgetStyle.RONG_VIET, WidgetStyle.LUNAR_HERO, WidgetStyle.CLOCK, WidgetStyle.MINIMAL, WidgetStyle.MINIMAL2, WidgetStyle.CLASSIC, WidgetStyle.LUNAR_BG, WidgetStyle.MONTH_CAL2, WidgetStyle.WINDOW, WidgetStyle.NEON, WidgetStyle.XMAS2, WidgetStyle.SNOWMAN, WidgetStyle.QR_CODE, WidgetStyle.MR_WIND, WidgetStyle.HPBD, WidgetStyle.TET2, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET, WidgetStyle.PHAO_HOA, WidgetStyle.DUONG_VE, WidgetStyle.DI_CAY -> "4x2"
     WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3, WidgetStyle.TRONG_DONG, WidgetStyle.TRONG_DONG2, WidgetStyle.SON_MAI, WidgetStyle.CLOCK2, WidgetStyle.CALENDAR2, WidgetStyle.HTC_FLIP, WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MONTH_CAL, WidgetStyle.ARCH, WidgetStyle.WEATHER, WidgetStyle.PAINTING, WidgetStyle.EVENT, WidgetStyle.XMAS, WidgetStyle.PINE, WidgetStyle.TET, WidgetStyle.CHO_HOA, WidgetStyle.CAY_NEU, WidgetStyle.CAY_NEU2 -> "4x3"
 }
 
@@ -679,7 +679,7 @@ internal fun WidgetStyle.category(): String = when (this) {
     WidgetStyle.LUNAR_HERO, WidgetStyle.LUNAR_BG, WidgetStyle.CALENDAR2, WidgetStyle.MONTH_CAL, WidgetStyle.MONTH_CAL2, WidgetStyle.CAL_4X1, WidgetStyle.DATE_2X1 -> "Lịch"
     WidgetStyle.WEATHER, WidgetStyle.CAL_4X1_TT, WidgetStyle.LOCATION_2X1, WidgetStyle.WEATHER_1X2, WidgetStyle.SUN_1X2 -> "Thời tiết"
     WidgetStyle.WINDOW, WidgetStyle.ARCH, WidgetStyle.PAINTING, WidgetStyle.NEON -> "Phong cảnh"
-    WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND -> "Tổng hợp"
+    WidgetStyle.AURORA, WidgetStyle.BENTO, WidgetStyle.MR_WIND, WidgetStyle.DI_CAY -> "Tổng hợp"
     WidgetStyle.EVENT, WidgetStyle.EVENT2, WidgetStyle.HPBD -> "Sự kiện"
     WidgetStyle.XMAS, WidgetStyle.XMAS2, WidgetStyle.PINE, WidgetStyle.SNOWMAN -> "Giáng sinh"
     WidgetStyle.TET, WidgetStyle.TET2, WidgetStyle.CHO_HOA, WidgetStyle.SUM_VAY, WidgetStyle.TRANG_TET, WidgetStyle.CAY_NEU, WidgetStyle.CAY_NEU2, WidgetStyle.PHAO_HOA, WidgetStyle.DUONG_VE -> "Tết"
