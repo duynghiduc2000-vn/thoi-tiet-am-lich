@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 
 /**
  * DANH MỤC KIỂU WIDGET — nơi DUY NHẤT cần sửa khi thêm kiểu mới.
@@ -61,6 +62,7 @@ enum class WidgetStyle(
     CAY_NEU("Cây nêu", "Cây nêu ngày Tết: dựng 23 tháng Chạp, hạ mùng 7; đào / mai nở dần; nền đổi theo giờ, thời tiết; đếm ngược Tết; giờ bold", CayNeuWidget::class.java, 272),
     CAY_NEU2("Cây nêu 2", "Cây nêu trên nền kính: đào / mai nở dần, pháo hoa, múa lân, đếm ngược Tết; giờ bold, chữ theo màu chủ đề", CayNeu2Widget::class.java, 272),
     PHAO_HOA("Pháo hoa", "Nền đổi theo giờ, thời tiết và tỉnh đang ở (63 cảnh); pháo hoa ban đêm; đếm ngược Tết; giờ bold", PhaoHoaWidget::class.java, 180),
+    DUONG_VE("Đường về quê", "Chạy xe về quê ăn Tết: quán ăn, nhà nghỉ theo giờ, 26 Chạp về đến nhà; mở 60 ngày trước Tết đến Mùng 10; giờ bold", DuongVeWidget::class.java, 182),
     PINE("Rừng thông", "Nền xanh thông, cây thông sao vàng và đèn, hạt tuyết, câu châm ngôn ngắn", PineWidget::class.java, 250),
     SNOWMAN("Người tuyết", "Người tuyết và chồng quà, tuyết rơi, vầng đèn tỏa, kính nhấn màu chủ đề", SnowmanWidget::class.java, 176),
     QR_CODE("Mã QR", "Mã QR ngân hàng và thông tin tài khoản lấy từ Thông tin cá nhân", QrCodeWidget::class.java, 176),
@@ -118,6 +120,7 @@ enum class WidgetStyle(
             CAY_NEU -> CayNeuRenderer
             CAY_NEU2 -> CayNeu2Renderer
             PHAO_HOA -> PhaoHoaRenderer
+            DUONG_VE -> DuongVeRenderer
             PINE -> PineRenderer
             SNOWMAN -> SnowmanRenderer
             QR_CODE -> QrCodeRenderer
@@ -155,6 +158,11 @@ object WidgetStyles {
 
     /** Ghim đúng kiểu được chọn ra màn hình chính. Trả về false nếu launcher không hỗ trợ. */
     fun requestPin(context: Context, style: WidgetStyle, compact: Boolean = false): Boolean {
+        // Đường về quê ngoài mùa: không cho ghim. Trả về true để app không báo "launcher không hỗ trợ".
+        if (style == WidgetStyle.DUONG_VE && DuongVeRenderer.isSeasonLocked()) {
+            Toast.makeText(context, DuongVeRenderer.lockedMessage(), Toast.LENGTH_LONG).show()
+            return true
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = context.getSystemService(AppWidgetManager::class.java) ?: return false
         if (!manager.isRequestPinAppWidgetSupported) return false
@@ -460,6 +468,68 @@ class PhaoHoaWidget : StyleWidgetProvider(WidgetStyle.PHAO_HOA) {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val manager = AppWidgetManager.getInstance(context)
                 val ids = manager.getAppWidgetIds(ComponentName(context, PhaoHoaWidget::class.java))
+                if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+}
+/**
+ * Widget "Đường về quê": cập nhật 30 phút, vẽ lại khi đổi ngày / giờ / múi giờ, và hẹn báo thức KHÔNG chính xác
+ * đúng các mốc đổi cảnh (6h, 11h, 13h, 22h, 0h). Mọi lần vẽ đều qua gatedUpdate nên khóa theo AppLock.
+ */
+class DuongVeWidget : StyleWidgetProvider(WidgetStyle.DUONG_VE) {
+
+    companion object {
+        private const val ACTION_TICK = "com.mrwind.vn.ACTION_DUONG_VE_TICK"
+
+        private fun tickIntent(context: Context): PendingIntent {
+            val intent = Intent(context, DuongVeWidget::class.java).apply { action = ACTION_TICK }
+            return PendingIntent.getBroadcast(
+                context, 7130, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun scheduleNext(context: Context) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            try {
+                val now = java.util.Calendar.getInstance()
+                val hour = now.get(java.util.Calendar.HOUR_OF_DAY)
+                val next = DuongVeSeason.SWITCH_HOURS.firstOrNull { it > hour }
+                val c = (now.clone() as java.util.Calendar).apply {
+                    if (next == null) add(java.util.Calendar.DAY_OF_YEAR, 1)
+                    set(java.util.Calendar.HOUR_OF_DAY, next ?: 0)
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 1)
+                }
+                am.set(AlarmManager.RTC, c.timeInMillis, tickIntent(context))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, manager, appWidgetIds)
+        scheduleNext(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        try {
+            (context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.cancel(tickIntent(context))
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_TICK,
+            Intent.ACTION_DATE_CHANGED,
+            "android.intent.action.TIME_SET",
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, DuongVeWidget::class.java))
                 if (ids.isNotEmpty()) onUpdate(context, manager, ids)
             }
             else -> super.onReceive(context, intent)
