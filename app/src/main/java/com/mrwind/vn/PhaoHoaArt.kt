@@ -35,7 +35,8 @@ internal object PhaoHoaArt {
         val hour: Int,             // giờ hiện tại, cho đồng hồ chợ Bến Thành
         val fireworks: Boolean,   // đêm Giao thừa đến hết đêm mùng 10
         val lunarDay: Int = 15,
-        val moonProgress: Float = 0.5f   // 0 = chập tối, 1 = rạng sáng
+        val moonProgress: Float = 0.5f,  // 0 = chập tối, 1 = rạng sáng
+        val sunProgress: Float = 0.5f    // 0 = vừa mọc, 1 = lặn
     )
 
     private const val YELLOW = 0xFFFFD04A.toInt()
@@ -275,9 +276,12 @@ internal object PhaoHoaArt {
                 // Phần trời nối thêm cũng có sao
                 repeat(up / 3) { dot(4f + r.nextFloat() * 352f, -r.nextFloat() * up, 0.5f + r.nextFloat() * 0.8f, 0xCCFFF3C9.toInt()) }
             } else {
-                val y = if (s.period == 1) 32f else 74f
+                // Mặt trời đi theo cung từ lúc mọc đến lúc lặn
+                val t = s.sunProgress.coerceIn(0f, 1f)
+                val x = 175f + 150f * t
+                val y = 80f - 52f * kotlin.math.sin(t * Math.PI).toFloat()
                 val c = if (s.period == 2) 0xFFFFB347.toInt() else 0xFFFFD84D.toInt()
-                dot(196f, y, 30f, alpha(c, 60)); dot(196f, y, 17f, c)
+                dot(x, y, 30f, alpha(c, 60)); dot(x, y, 17f, c)
             }
         }
         if (s.wx != SkyWeather.CLEAR) {

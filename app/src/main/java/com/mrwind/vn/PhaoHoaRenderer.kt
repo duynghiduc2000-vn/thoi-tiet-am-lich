@@ -57,7 +57,8 @@ object PhaoHoaRenderer : StyleRenderer {
             fireworks = fireworksNight(today, minute),
             hour = minute / 60,
             lunarDay = MoonPainter.lunarDayOf(today),
-            moonProgress = MoonPainter.nightProgress(context, minute)
+            moonProgress = MoonPainter.nightProgress(context, minute),
+            sunProgress = SkyTime.of(context, minute).sunProgress(minute)
         )
     }
 

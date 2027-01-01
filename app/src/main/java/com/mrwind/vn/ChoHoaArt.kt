@@ -90,7 +90,7 @@ internal object ChoHoaArt {
         val wx = SkyWeather.of(weatherCode)
         val lampsOn = sky.lampsOn
 
-        drawSky(cv, period, wx)
+        drawSky(cv, period, wx, sky.sunProgress(minute))
         if (period == 3 && wx.overcast < 0.45f) drawMoon(cv, today, minute, sky)
         drawStreet(cv)
 
@@ -184,15 +184,15 @@ internal object ChoHoaArt {
         cv.drawPath(path, fill)
     }
 
-    /** Trăng đi một cung bên phải khối đồng hồ, pha theo ngày âm. */
+    /** Trăng đi một cung bên phải khối đồng hồ, phía trên mái nhà, pha theo ngày âm. */
     private fun drawMoon(cv: Canvas, today: Calendar, minute: Int, sky: SkyTime.Sky) {
         val t = MoonPainter.nightProgress(minute, sky.riseMin, sky.setMin)
-        val x = 272f + 62f * t
-        val y = 112f - 62f * kotlin.math.sin(t * Math.PI).toFloat()
+        val x = 286f + 36f * t
+        val y = 74f - 26f * kotlin.math.sin(t * Math.PI).toFloat()
         MoonPainter.draw(cv, x, y, 14f, MoonPainter.lunarDayOf(today), 0xFFF4F1D8.toInt())
     }
 
-    private fun drawSky(cv: Canvas, period: Int, wx: SkyWeather) {
+    private fun drawSky(cv: Canvas, period: Int, wx: SkyWeather, sunT: Float) {
         val sky = arrayOf(
             intArrayOf(0xFF7FB6E8.toInt(), 0xFFFFD9B0.toInt()),
             intArrayOf(0xFF2F86D6.toInt(), 0xFFA9D8F5.toInt()),
@@ -210,11 +210,7 @@ internal object ChoHoaArt {
             repeat(50) { circle(cv, rnd.nextFloat() * 360f, rnd.nextFloat() * 120f, 0.4f + rnd.nextFloat(), 0x99FFFFFF.toInt()) }
         }
         if (wx.overcast < 0.45f) {
-            when (period) { // ban đêm: trăng vẽ riêng ở drawMoon
-                0 -> circle(cv, 62f, 130f, 22f, 0xFFFFE08A.toInt())
-                1 -> circle(cv, 318f, 84f, 20f, 0xFFFFF3B0.toInt())
-                2 -> circle(cv, 180f, 160f, 34f, 0xFFFFD58A.toInt())
-            }
+            if (period != 3) drawSun(cv, period, sunT) // ban đêm: trăng vẽ riêng ở drawMoon
         }
         if (wx != SkyWeather.CLEAR) {
             val color = when {
@@ -225,6 +221,19 @@ internal object ChoHoaArt {
             CloudArt.draw(cv, 48f, 112f, 1.05f, color)
             CloudArt.draw(cv, 300f, 72f, 1f, color)
         }
+    }
+
+    /**
+     * Buổi sáng mặt trời lên dần bên trái khối đồng hồ, buổi chiều hạ dần bên phải
+     * (giữa trưa chuyển sang bên phải để không bị khối đồng hồ che).
+     */
+    private fun drawSun(cv: Canvas, period: Int, t: Float) {
+        val morning = t < 0.5f
+        val k = if (morning) t * 2f else (1f - t) * 2f // 0 = chân trời, 1 = cao nhất
+        val x = if (morning) 38f + 28f * k else 322f - 28f * k
+        val y = 88f - 42f * k
+        val color = intArrayOf(0xFFFFE08A.toInt(), 0xFFFFF3B0.toInt(), 0xFFFFD58A.toInt())[period]
+        circle(cv, x, y, 15f, color)
     }
 
     private fun tintPaint(color: Int) = Paint().apply {

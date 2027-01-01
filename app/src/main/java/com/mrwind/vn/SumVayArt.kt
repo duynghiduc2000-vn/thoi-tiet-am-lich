@@ -52,7 +52,7 @@ internal object SumVayArt {
         val season = seasonOf(today)
         val daytime = minute in 360 until 1080
 
-        drawBackground(cv, sky, wx, today)
+        drawBackground(cv, sky, wx, today, sky.sunProgress(minute))
         // Pháo hoa: tối Đêm Giao Thừa (kéo sang 1h sáng Mùng 1) và tối Mùng 1..10 (18h-23h), mưa vẫn bắn
         val evening = minute in 1080 until 1380
         val newYearsEve = (season.daysLeft == 1 && minute >= 1080) || (season.since == 0 && minute < 60)
@@ -142,7 +142,7 @@ internal object SumVayArt {
     }
 
     // ---------- Nền ----------
-    private fun drawBackground(cv: Canvas, time: SkyTime.Sky, wx: SkyWeather, today: Calendar) {
+    private fun drawBackground(cv: Canvas, time: SkyTime.Sky, wx: SkyWeather, today: Calendar, sunT: Float) {
         val period = time.period
         val sky = arrayOf(
             intArrayOf(0xFF7FB6E8.toInt(), 0xFFFFD9B0.toInt()),
@@ -162,8 +162,11 @@ internal object SumVayArt {
                 circle(cv, 206f, 38f, 16f, 0x22FFF0C0)
                 MoonPainter.draw(cv, 206f, 38f, 11f, MoonPainter.lunarDayOf(today), 0xFFF6F0D4.toInt())
             } else {
-                circle(cv, 206f, 38f, 20f, 0x33FFE9A0)
-                circle(cv, 206f, 38f, 11f, 0xFFFFF0A8.toInt())
+                // Mặt trời đi theo cung từ lúc mọc đến lúc lặn
+                val x = 175f + 145f * sunT
+                val y = 80f - 48f * kotlin.math.sin(sunT * Math.PI).toFloat()
+                circle(cv, x, y, 20f, 0x33FFE9A0)
+                circle(cv, x, y, 11f, 0xFFFFF0A8.toInt())
             }
         }
         val cloudColor = if (period == 3) 0x668890B0 else if (wx.overcast >= 0.6f) 0xDD9AA3B8.toInt() else 0xD9FFFFFF.toInt()

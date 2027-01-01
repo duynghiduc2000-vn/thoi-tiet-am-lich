@@ -353,7 +353,7 @@ internal object NeonScene {
         drawMoon(c, p, bodyX, 0.31f * hf, bodyR, lunarDay, nf * (1f - 0.95f * wx.cover))
         val sunE = sin(PI * (minute - 350) / 720.0).toFloat()
         if (minute in 350..1070 && sunE > 0f) {
-            drawSun(c, p, bodyX, lerp(0.72f, 0.28f, sunE) * hf, bodyR, sunE, (1f - 1.05f * wx.cover).coerceAtLeast(0f))
+            drawSun(c, p, wf * (0.68f + 0.24f * ((minute - 350) / 720f)), lerp(0.72f, 0.28f, sunE) * hf, bodyR, sunE, (1f - 1.05f * wx.cover).coerceAtLeast(0f))
         }
 
         // 5. Mây

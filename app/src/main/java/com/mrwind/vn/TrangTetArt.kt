@@ -61,7 +61,7 @@ internal object TrangTetArt {
         val month = if (lunar.isLeap) 0 else lunar.month
         val evening = minute in 1080 until 1380
         val night = sky.period == 3
-        drawSky(cv, sky.period, awake, wx, lunar.day)
+        drawSky(cv, sky.period, awake, wx, lunar.day, sky.sunProgress(minute))
         if (newYearsEve || (tetDays && minute in 1080 until 1380)) fireworks(cv)
 
         // Đồi thoải suốt bề ngang, bên trái hạ thấp để không đè chữ; ban đêm sáng hơn cho bóng người nổi lên
@@ -162,20 +162,23 @@ internal object TrangTetArt {
     }
 
     /** Bình minh: mặt trời thấp, tia hướng lên. Ngày: mặt trời có tia + mây. Hoàng hôn: mặt trời cam hạ thấp sau đồi. Tối: trăng, quầng, sao. */
-    private fun drawSky(cv: Canvas, period: Int, awake: Boolean, wx: SkyWeather, lunarDay: Int) {
+    private fun drawSky(cv: Canvas, period: Int, awake: Boolean, wx: SkyWeather, lunarDay: Int, sunT: Float) {
         val clear = wx.overcast < 0.45f
+        // Mặt trời đi theo cung: mọc bên trái nửa phải của tranh, lên cao lúc trưa, lặn về phía phải
+        val sx = 200f + 124f * sunT
+        val sy = 136f - 44f * kotlin.math.sin(sunT * Math.PI).toFloat()
         when (period) {
             0 -> {
                 cv.drawColor(if (clear) 0xFFD4472E.toInt() else 0xFFA8483E.toInt())
-                circle(cv, 262f, 130f, 96f, 0xFFE0603A.toInt())
-                circle(cv, 262f, 130f, 74f, 0xFFF08A52.toInt())
+                circle(cv, sx, sy, 96f, 0xFFE0603A.toInt())
+                circle(cv, sx, sy, 74f, 0xFFF08A52.toInt())
                 for (k in 9..15) {
                     val a = Math.toRadians(22.5 * k)
                     val dx = Math.cos(a).toFloat()
                     val dy = Math.sin(a).toFloat()
-                    stroke(cv, 262f + 66f * dx, 130f + 66f * dy, 262f + 88f * dx, 130f + 88f * dy, 4f, GOLD)
+                    stroke(cv, sx + 66f * dx, sy + 66f * dy, sx + 88f * dx, sy + 88f * dy, 4f, GOLD)
                 }
-                circle(cv, 262f, 130f, 56f, 0xFFFFD0A0.toInt())
+                circle(cv, sx, sy, 56f, 0xFFFFD0A0.toInt())
                 CloudArt.draw(cv, 178f, 70f, .6f, 0xFFFFC9B8.toInt())
                 CloudArt.draw(cv, 340f, 104f, .65f, 0xFFFFC9B8.toInt())
             }
@@ -185,9 +188,9 @@ internal object TrangTetArt {
                     val a = Math.toRadians(22.5 * k)
                     val dx = Math.cos(a).toFloat()
                     val dy = Math.sin(a).toFloat()
-                    stroke(cv, 262f + 70f * dx, 96f + 70f * dy, 262f + 86f * dx, 96f + 86f * dy, 5f, GOLD)
+                    stroke(cv, sx + 70f * dx, sy + 70f * dy, sx + 86f * dx, sy + 86f * dy, 5f, GOLD)
                 }
-                circle(cv, 262f, 96f, 62f, 0xFFFFE066.toInt())
+                circle(cv, sx, sy, 62f, 0xFFFFE066.toInt())
                 for ((x, y) in listOf(178f to 58f, 340f to 108f)) {
                     val c = if (clear) 0xFFFFF4DA.toInt() else 0xFFD8CFCB.toInt()
                     CloudArt.draw(cv, x, y, .65f, c)
@@ -195,9 +198,9 @@ internal object TrangTetArt {
             }
             2 -> {
                 cv.drawColor(0xFFA52A22.toInt())
-                circle(cv, 262f, 132f, 104f, 0xFFC4472A.toInt())
-                circle(cv, 262f, 132f, 82f, 0xFFE4662C.toInt())
-                circle(cv, 262f, 132f, 62f, 0xFFFFA53A.toInt())
+                circle(cv, sx, sy, 104f, 0xFFC4472A.toInt())
+                circle(cv, sx, sy, 82f, 0xFFE4662C.toInt())
+                circle(cv, sx, sy, 62f, 0xFFFFA53A.toInt())
             }
             else -> {
                 cv.drawColor(if (awake) 0xFF5A0F18.toInt() else 0xFF33081A.toInt())
