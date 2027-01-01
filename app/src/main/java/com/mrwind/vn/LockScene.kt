@@ -35,6 +35,9 @@ internal object LockScene {
             // Cây nêu cao: chỉ được bớt ít trời, nếu không sẽ mất ngọn nêu
             LockCalendar.SCENE_CAY_NEU ->
                 keepTall(canvas, rect, CayNeuArt.render(CayNeuRenderer.sceneNow(c), rounded = false), 0.93f)
+            // Chỉ lấy tranh: vòng tròn giờ và đếm ngược nằm ở layout widget nên không có ở đây
+            LockCalendar.SCENE_SUM_VAY ->
+                cover(canvas, rect, SumVayArt.render(day, minute, code, isMai(c), SkyTime.of(c, minute), rounded = false))
             LockCalendar.SCENE_DI_CAY -> {
                 val today = Calendar.getInstance()
                 val female = PersonalInfoStore.load(c)?.isMale == false

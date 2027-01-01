@@ -112,7 +112,8 @@ object LockCalendar {
     const val SCENE_CHO_HOA = 4
     const val SCENE_TET = 5
     const val SCENE_DI_CAY = 6
-    val SCENE_NAMES = listOf("Không", "Địa danh", "Trăng Tết", "Cây nêu", "Chợ hoa", "Tết", "Đi cày")
+    const val SCENE_SUM_VAY = 7
+    val SCENE_NAMES = listOf("Không", "Địa danh", "Trăng Tết", "Cây nêu", "Chợ hoa", "Tết", "Đi cày", "Sum vầy")
 
     // Bản cũ chỉ có công tắc "place_scene": đang bật thì chuyển thành nền Pháo hoa
     fun sceneKind(c: Context) = prefs(c).getInt("scene_kind", if (prefs(c).getBoolean("place_scene", false)) SCENE_PHAO_HOA else SCENE_NONE)
