@@ -41,7 +41,7 @@ internal object DuongVeArt {
     /** Đang chạy trên đường (6h-11h, 13h-22h). */
     @Synchronized
     fun road(context: Context, today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
-             daysToTet: Int, progress: Float): Bitmap = frame { cv ->
+             daysToTet: Int, progress: Float, female: Boolean): Bitmap = frame { cv ->
         val wx = SkyWeather.of(weatherCode)
         val rain = isRain(wx)
         val night = sky.period == 3
@@ -64,7 +64,13 @@ internal object DuongVeArt {
         stroke(cv, 92f, 118f, 128f, 118f, 1.5f, wind)
         stroke(cv, 80f, 130f, 122f, 130f, 1.5f, wind)
         stroke(cv, 100f, 142f, 130f, 142f, 1.5f, wind)
-        bike(cv, 140f, 152f, 1.08f, rider = true, raincoat = rain, lamp = night, mai = mai)
+        bike(cv, 140f, 152f, 1.08f, lamp = night, mai = mai)
+        cv.save()
+        cv.translate(140f, 152f)
+        cv.scale(1.08f, 1.08f)
+        scene(context, cv, if (female) "lai_nu" else "lai_nam", 0)
+        if (rain) raincoat(cv)
+        cv.restore()
         rain(cv, wx)
         progressBar(cv, progress)
     }
@@ -72,13 +78,14 @@ internal object DuongVeArt {
     /** Ghé quán ăn (11h-13h): không có xe chạy trên đường. */
     @Synchronized
     fun eatery(context: Context, today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
-               daysToTet: Int, progress: Float): Bitmap = frame { cv ->
+               daysToTet: Int, progress: Float, female: Boolean): Bitmap = frame { cv ->
         val wx = SkyWeather.of(weatherCode)
         background(cv, today, minute, wx, sky)
         rect(cv, 0f, 148f, 360f, 180f, 0xFFB99A73.toInt())
         scene(context, cv, "quan", sky.period)
+        scene(context, cv, if (female) "khach_nu" else "khach_nam", sky.period)
         tree(cv, 108f, 150f, .6f, mai, daysToTet)
-        bike(cv, 52f, 158f, .72f, rider = false, raincoat = false, lamp = false, mai = mai)
+        bike(cv, 52f, 158f, .72f, lamp = false, mai = mai)
         rain(cv, wx)
         progressBar(cv, progress)
     }
@@ -86,13 +93,14 @@ internal object DuongVeArt {
     /** Ngủ nhà nghỉ (22h-6h). */
     @Synchronized
     fun lodge(context: Context, today: Calendar, minute: Int, weatherCode: Int, mai: Boolean, sky: SkyTime.Sky,
-              daysToTet: Int, progress: Float): Bitmap = frame { cv ->
+              daysToTet: Int, progress: Float, female: Boolean): Bitmap = frame { cv ->
         val wx = SkyWeather.of(weatherCode)
         background(cv, today, minute, wx, sky)
         rect(cv, 0f, 148f, 360f, 180f, 0xFF2B2740.toInt())
         scene(context, cv, "nhanghi", sky.period)
+        scene(context, cv, if (female) "ngu_nu" else "ngu_nam", 0)
         tree(cv, 112f, 150f, .6f, mai, daysToTet)
-        bike(cv, 52f, 158f, .72f, rider = false, raincoat = false, lamp = false, mai = mai)
+        bike(cv, 52f, 158f, .72f, lamp = false, mai = mai)
         rain(cv, wx)
         progressBar(cv, progress)
     }
@@ -102,7 +110,7 @@ internal object DuongVeArt {
     fun locked(): Bitmap = frame { cv ->
         shade(cv, 0f, 0f, 0f, 180f, 0xFF101638.toInt(), 0xFF33407A.toInt()) { cv.drawRect(0f, 0f, 360f, 180f, it) }
         highway(cv, true)
-        bike(cv, 140f, 152f, 1.08f, rider = false, raincoat = false, lamp = false)
+        bike(cv, 140f, 152f, 1.08f, lamp = false)
         rect(cv, 0f, 0f, 360f, 180f, 0xCC140E1E.toInt())
         line.color = GOLD
         line.strokeWidth = 4f
@@ -218,7 +226,7 @@ internal object DuongVeArt {
 
     // ---------- Xe máy và người ----------
     /** (x, ground): đuôi xe và mặt đất; xe hướng sang phải, ở tỉ lệ 1 dài khoảng 90. */
-    private fun bike(cv: Canvas, x: Float, ground: Float, s: Float, rider: Boolean, raincoat: Boolean, lamp: Boolean, mai: Boolean = false) {
+    private fun bike(cv: Canvas, x: Float, ground: Float, s: Float, lamp: Boolean, mai: Boolean = false) {
         cv.save()
         cv.translate(x, ground)
         cv.scale(s, s)
@@ -277,8 +285,6 @@ internal object DuongVeArt {
         circle(cv, 74.6f, -39.9f, 1.3f, 0xFFFFFFFF.toInt())
         stroke(cv, 66f, -45f, 69f, -53f, 1.2f, INK)
         oval(cv, 66f, -57f, 73f, -52f, 0xFFB9C0CA.toInt())
-
-        if (rider) rider(cv, raincoat)
         cv.restore()
     }
 
@@ -306,64 +312,17 @@ internal object DuongVeArt {
         cv.drawArc(12f, -30f, 20f, -22f, 180f, 180f, false, line)
     }
 
-    private fun rider(cv: Canvas, raincoat: Boolean) {
-        val jeans = 0xFF2C4470.toInt()
-        val jacket = 0xFF2F7A7E.toInt()
-        val sleeve = 0xFF3E9498.toInt()
-        // chân: đùi, cẳng, giày
-        stroke(cv, 36f, -36f, 53f, -34f, 8.5f, jeans)
-        stroke(cv, 53f, -34f, 55f, -19f, 7f, jeans)
-        stroke(cv, 55f, -17f, 62f, -17f, 5f, 0xFF5A3322.toInt())
-        // ba lô
-        cv.save()
-        cv.rotate(18f, 30f, -50f)
-        rect(cv, 22f, -60f, 34f, -40f, 0xFFB5662F.toInt(), 5f)
-        rect(cv, 23f, -50f, 31f, -43f, 0xFF8E4A20.toInt(), 2f)
-        cv.restore()
-        // thân, tay
-        stroke(cv, 36f, -38f, 44f, -56f, 14f, jacket)
-        stroke(cv, 40f, -42f, 45f, -54f, 1.2f, CREAM)
-        stroke(cv, 44f, -54f, 52f, -44f, 6f, sleeve)
-        stroke(cv, 52f, -44f, 62f, -45f, 5f, sleeve)
-        circle(cv, 63f, -45f, 2.8f, SKIN)
-        // cổ, khăn bay
-        fill.color = RED
+    private fun raincoat(cv: Canvas) {
+        fill.color = 0xD95FBCE6.toInt()
         cv.drawPath(Path().apply {
             moveTo(46f, -61f)
-            cubicTo(38f, -62f, 34f, -56f, 26f, -60f)
-            cubicTo(32f, -53f, 40f, -54f, 46f, -56f)
+            cubicTo(30f, -60f, 22f, -40f, 12f, -28f)
+            lineTo(60f, -28f)
+            cubicTo(66f, -36f, 68f, -40f, 68f, -46f)
+            cubicTo(62f, -52f, 56f, -58f, 46f, -61f)
             close()
         }, fill)
-        stroke(cv, 43f, -61f, 51f, -59f, 4f, RED)
-        // đầu, mũ bảo hiểm
-        circle(cv, 49f, -68f, 7.5f, SKIN)
-        fill.color = GOLD
-        cv.drawPath(Path().apply {
-            moveTo(39.5f, -66f)
-            cubicTo(38f, -84f, 60f, -85f, 59f, -70f)
-            lineTo(49f, -71f)
-            lineTo(45f, -63f)
-            close()
-        }, fill)
-        stroke(cv, 43f, -76f, 55f, -78f, 2f, RED)
-        stroke(cv, 52f, -71f, 60f, -70f, 2.4f, 0xFF6FB6D8.toInt())
-        stroke(cv, 45f, -66f, 51f, -61f, 1f, INK)
-        circle(cv, 53.5f, -67f, 1f, INK)
-        line.color = 0xFF9A4A30.toInt()
-        line.strokeWidth = .9f
-        cv.drawArc(50f, -67f, 56f, -63f, 20f, 110f, false, line)
-        if (raincoat) {
-            fill.color = 0xD95FBCE6.toInt()
-            cv.drawPath(Path().apply {
-                moveTo(46f, -61f)
-                cubicTo(30f, -60f, 22f, -40f, 12f, -28f)
-                lineTo(60f, -28f)
-                cubicTo(66f, -36f, 68f, -40f, 68f, -46f)
-                cubicTo(62f, -52f, 56f, -58f, 46f, -61f)
-                close()
-            }, fill)
-            stroke(cv, 46f, -60f, 40f, -30f, 1f, 0x99FFFFFF.toInt())
-        }
+        stroke(cv, 46f, -60f, 40f, -30f, 1f, 0x99FFFFFF.toInt())
     }
 
     // ---------- Cảnh vẽ sẵn (res/raw/duong_ve_canh.txt) ----------

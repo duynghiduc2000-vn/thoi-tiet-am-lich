@@ -72,12 +72,14 @@ object DuongVeRenderer : StyleRenderer {
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
         val sky = SkyTime.of(context, minute)
         val mai = isMai(context)
+        // Chưa lưu thông tin cá nhân thì mặc định là nam
+        val female = PersonalInfoStore.load(context)?.isMale == false
 
         val bitmap = when (phase) {
             is DuongVeSeason.Phase.OnRoad -> when (DuongVeSeason.stopAt(hour)) {
-                DuongVeSeason.Stop.ROAD -> DuongVeArt.road(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress)
-                DuongVeSeason.Stop.EATERY -> DuongVeArt.eatery(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress)
-                DuongVeSeason.Stop.LODGE -> DuongVeArt.lodge(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress)
+                DuongVeSeason.Stop.ROAD -> DuongVeArt.road(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress, female)
+                DuongVeSeason.Stop.EATERY -> DuongVeArt.eatery(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress, female)
+                DuongVeSeason.Stop.LODGE -> DuongVeArt.lodge(context, day, minute, code, mai, sky, phase.daysToTet, phase.progress, female)
             }
             // Về đến nhà: dùng nguyên cảnh của Sum vầy (cảnh ngẫu nhiên, đổi mỗi 30 phút)
             else -> SumVayArt.render(day, minute, code, mai, sky)
