@@ -31,23 +31,32 @@ internal object DiCayArt {
         isFakeBoldText = true
     }
 
+    private val BANNER_FIRST = setOf("dd_tet", "dd_banh", "dd_sn", "dd_tt", "dd_gs", "dd_tangca")
+    private val BANNER_LAST = setOf("dd_hoa", "dd_phao")
+
     fun isRain(code: Int): Boolean = SkyWeather.of(code).let {
         it == SkyWeather.DRIZZLE || it == SkyWeather.RAIN || it == SkyWeather.STORM
     }
 
     @Synchronized
     fun render(context: Context, scene: DiCayRenderer.Scene, day: Calendar, minute: Int, code: Int,
-               female: Boolean, sky: SkyTime.Sky): Bitmap {
+               female: Boolean, sky: SkyTime.Sky, card: Boolean = false): Bitmap {
         val bmp = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(2f, 2f)
-        cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 20f, 20f, Path.Direction.CW) })
+        if (!card) cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 20f, 20f, Path.Direction.CW) })
 
         val wx = SkyWeather.of(code)
         val rain = isRain(code)
         val g = if (female) "f" else "m"
         val sprites = load(context)
-        fun draw(id: String, period: Int = 0) = paint(cv, sprites[id].orEmpty(), period, sky.lampsOn)
+        // Làm nền thẻ màn hình khóa thì bỏ bảng chữ (3 dòng đầu hoặc cuối của lớp trang trí)
+        fun draw(id: String, period: Int = 0) {
+            var rows: List<String> = sprites[id].orEmpty()
+            if (card && id in BANNER_FIRST) rows = rows.drop(3)
+            if (card && id in BANNER_LAST) rows = rows.dropLast(3)
+            paint(cv, rows, period, sky.lampsOn)
+        }
 
         fun outdoor(vararg ids: String) {
             outdoorSky(context, cv, day, minute, wx, sky)
@@ -103,9 +112,12 @@ internal object DiCayArt {
             DiCayRenderer.Scene.MILK_TEA -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_tra") }
             DiCayRenderer.Scene.OVERTIME -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_tangca") }
         }
-        textScrim(cv)
-        bottomBar(cv, minute, scene)
-        return bmp
+        if (!card) {
+            textScrim(cv)
+            bottomBar(cv, minute, scene)
+        }
+        // Nền thẻ: cắt dải 20 đơn vị dưới cùng (chỗ của thanh chữ trên widget)
+        return if (card) Bitmap.createBitmap(bmp, 0, 0, 720, 320) else bmp
     }
 
     // ---------- Nến sinh nhật ----------

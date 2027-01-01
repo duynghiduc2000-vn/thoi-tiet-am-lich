@@ -35,6 +35,12 @@ internal object LockScene {
             // Cây nêu cao: chỉ được bớt ít trời, nếu không sẽ mất ngọn nêu
             LockCalendar.SCENE_CAY_NEU ->
                 keepTall(canvas, rect, CayNeuArt.render(CayNeuRenderer.sceneNow(c), rounded = false), 0.93f)
+            LockCalendar.SCENE_DI_CAY -> {
+                val today = Calendar.getInstance()
+                val female = PersonalInfoStore.load(c)?.isMale == false
+                cover(canvas, rect, DiCayArt.render(c, DiCayRenderer.sceneNow(c, today, minute, code), today, minute,
+                    code, female, SkyTime.of(c, minute), card = true))
+            }
             else -> {
                 val image = PhaoHoaArt.renderCard(c, PhaoHoaRenderer.sceneNow(c, halfHourSeed = false), rect.width(), rect.height())
                 cover(canvas, rect, image)

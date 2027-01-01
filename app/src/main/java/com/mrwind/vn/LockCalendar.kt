@@ -111,7 +111,8 @@ object LockCalendar {
     const val SCENE_CAY_NEU = 3
     const val SCENE_CHO_HOA = 4
     const val SCENE_TET = 5
-    val SCENE_NAMES = listOf("Không", "Địa danh", "Trăng Tết", "Cây nêu", "Chợ hoa", "Tết")
+    const val SCENE_DI_CAY = 6
+    val SCENE_NAMES = listOf("Không", "Địa danh", "Trăng Tết", "Cây nêu", "Chợ hoa", "Tết", "Đi cày")
 
     // Bản cũ chỉ có công tắc "place_scene": đang bật thì chuyển thành nền Pháo hoa
     fun sceneKind(c: Context) = prefs(c).getInt("scene_kind", if (prefs(c).getBoolean("place_scene", false)) SCENE_PHAO_HOA else SCENE_NONE)
@@ -1795,6 +1796,8 @@ internal fun LockCalendarPage(
                                     modifier = Modifier.weight(1f).height(40.dp)
                                 ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                             }
+                            // Hàng cuối thiếu nút thì chừa trống để các nút rộng bằng nhau
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }

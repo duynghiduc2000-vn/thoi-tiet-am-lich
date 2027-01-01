@@ -65,6 +65,15 @@ object DiCayRenderer : StyleRenderer {
         else -> Scene.SLEEP                     // 22:00
     }
 
+    /** Cảnh đang diễn ra; widget và nền màn hình khóa dùng chung. */
+    internal fun sceneNow(context: Context, now: Calendar, min: Int, code: Int): Scene {
+        val off = DiCayDip.isDayOff(now)
+        val dateKey = now.get(Calendar.YEAR) * 1000 + now.get(Calendar.DAY_OF_YEAR)
+        val base = sceneAt(min, off, dateKey, DiCayArt.isRain(code))
+        return DiCayDip.special(context, now, min, off)
+            ?: if (off) base else DiCayDip.variety(base, min, dateKey)
+    }
+
     private fun pad(n: Int) = n.toString().padStart(2, '0')
 
     private fun weekday(c: Calendar) = when (c.get(Calendar.DAY_OF_WEEK)) {
@@ -134,11 +143,8 @@ object DiCayRenderer : StyleRenderer {
             else now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         val off = DiCayDip.isDayOff(now)
         val tomorrowOff = DiCayDip.isDayOff((now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) })
-        val dateKey = now.get(Calendar.YEAR) * 1000 + now.get(Calendar.DAY_OF_YEAR)
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
-        val base = sceneAt(min, off, dateKey, DiCayArt.isRain(code))
-        val scene = DiCayDip.special(context, now, min, off)
-            ?: if (off) base else DiCayDip.variety(base, min, dateKey)
+        val scene = sceneNow(context, now, min, code)
         val female = PersonalInfoStore.load(context)?.isMale == false
 
         views.setImageViewBitmap(
