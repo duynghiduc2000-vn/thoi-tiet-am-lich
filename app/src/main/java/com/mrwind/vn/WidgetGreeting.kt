@@ -23,7 +23,8 @@ object WidgetGreeting {
 
     /** Các mốc giờ đổi lời chào. */
     private val BOUNDARIES = intArrayOf(5, 11, 13, 18, 22)
-    private val STYLES = listOf(WidgetStyle.VIETNAM4, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3)
+    private val STYLES = listOf(WidgetStyle.VIETNAM4, WidgetStyle.VIETNAM2, WidgetStyle.VIETNAM3,
+        WidgetStyle.CHIM_LAC, WidgetStyle.RONG_VIET)
     private const val WINDOW_MS = 10 * 60 * 1000L
 
     private fun greeting(context: Context): String {
@@ -84,7 +85,7 @@ object WidgetGreeting {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-    /** Vẽ lại ngay ba widget (gọi khi lưu / xóa Thông tin cá nhân để tên đổi liền). */
+    /** Vẽ lại ngay các widget có lời chào (gọi khi lưu / xóa Thông tin cá nhân để tên đổi liền). */
     fun refresh(context: Context) {
         try {
             val app = context.applicationContext
