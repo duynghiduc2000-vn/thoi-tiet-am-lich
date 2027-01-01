@@ -22,18 +22,9 @@ object DiCayRenderer : StyleRenderer {
         SLEEP, WAKE, COMMUTE_AM, OFFICE_AM, LUNCH, NAP, OFFICE_PM, COMMUTE_PM, ARRIVE, FAMILY, RELAX,
         CAFE, HOME_LUNCH, HOME_REST, OUTING,
         BREAKFAST, MARKET, PARK, GARDEN, COOK, MOVIE,
-        TEA, HOTPOT, BOARD_GAME
-    }
-
-    /** Cuối tuần và ngày lễ cố định thì nghỉ. Lịch nghỉ bù / nghỉ Tết dài của từng công ty không tính. */
-    private fun isDayOff(c: Calendar): Boolean {
-        val w = c.get(Calendar.DAY_OF_WEEK)
-        if (w == Calendar.SATURDAY || w == Calendar.SUNDAY) return true
-        val d = c.get(Calendar.DAY_OF_MONTH)
-        val m = c.get(Calendar.MONTH) + 1
-        if ((d == 1 && m == 1) || (d == 30 && m == 4) || (d == 1 && m == 5) || (d == 2 && m == 9)) return true
-        val l = LunarCalendar.convertSolarToLunar(d, m, c.get(Calendar.YEAR))
-        return !l.isLeap && ((l.month == 1 && l.day <= 3) || (l.month == 3 && l.day == 10))
+        TEA, HOTPOT, BOARD_GAME,
+        TET_MARKET, TET_CAKE, TET_VISIT, FIREWORKS, BIRTHDAY, MID_AUTUMN, XMAS,
+        JAM, MEETING, MILK_TEA, OVERTIME
     }
 
     /** Ngày nghỉ: cứ 30 phút bốc ngẫu nhiên một cảnh trong khung giờ; cùng 30 phút thì giữ nguyên cảnh. */
@@ -117,6 +108,17 @@ object DiCayRenderer : StyleRenderer {
             Scene.TEA -> "Mưa rồi, uống trà gừng" to ""
             Scene.HOTPOT -> "Trời mưa ăn lẩu" to ""
             Scene.BOARD_GAME -> "Cả nhà chơi cờ" to ""
+            Scene.TET_MARKET -> "Sắm Tết, đi chợ hoa" to ""
+            Scene.TET_CAKE -> "Cả nhà gói bánh chưng" to "Sắp giao thừa"
+            Scene.TET_VISIT -> "Chúc Tết, lì xì" to "Vạn sự như ý"
+            Scene.FIREWORKS -> "Đón giao thừa" to "Chúc mừng năm mới!"
+            Scene.BIRTHDAY -> "Chúc mừng sinh nhật!" to "Thêm tuổi mới"
+            Scene.MID_AUTUMN -> "Rước đèn Trung thu" to "Phá cỗ trông trăng"
+            Scene.XMAS -> "Đêm Giáng sinh" to "An lành nhé"
+            Scene.JAM -> "Kẹt xe rồi!" to (if (min < 720) "Vào làm 07:00" else "Về tới 18:00")
+            Scene.MEETING -> "Đang họp" to "Nghỉ trưa sau ${left(660)}"
+            Scene.MILK_TEA -> "Trà sữa xế chiều" to "Tan ca sau ${left(1020)}"
+            Scene.OVERTIME -> "Tăng ca chút xíu" to "Về lúc 19:00"
             Scene.SLEEP -> {
                 // Sau 12h trưa thì "sáng mai" là ngày hôm sau, qua nửa đêm thì chính là hôm nay
                 val restNext = if (min >= 720) tomorrowOff else off
@@ -130,11 +132,13 @@ object DiCayRenderer : StyleRenderer {
         val now = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, TEST_DAY_OFFSET) }
         val min = if (TEST_MINUTE >= 0) TEST_MINUTE
             else now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        val off = isDayOff(now)
-        val tomorrowOff = isDayOff((now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) })
+        val off = DiCayDip.isDayOff(now)
+        val tomorrowOff = DiCayDip.isDayOff((now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) })
         val dateKey = now.get(Calendar.YEAR) * 1000 + now.get(Calendar.DAY_OF_YEAR)
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
-        val scene = sceneAt(min, off, dateKey, DiCayArt.isRain(code))
+        val base = sceneAt(min, off, dateKey, DiCayArt.isRain(code))
+        val scene = DiCayDip.special(context, now, min, off)
+            ?: if (off) base else DiCayDip.variety(base, min, dateKey)
         val female = PersonalInfoStore.load(context)?.isMale == false
 
         views.setImageViewBitmap(
@@ -155,7 +159,8 @@ object DiCayRenderer : StyleRenderer {
         )
         views.setTextViewText(R.id.w_dc_temp, d.temp)
         views.setTextViewText(R.id.w_dc_place, d.location)
-        val (a, b) = labels(scene, min, off, tomorrowOff, DiCayArt.isRain(code))
+        var (a, b) = labels(scene, min, off, tomorrowOff, DiCayArt.isRain(code))
+        if (scene == Scene.ARRIVE || scene == Scene.FAMILY) DiCayDip.daysToTet(now)?.let { b = "Còn $it ngày tới Tết" }
         views.setTextViewText(R.id.w_dc_label, a)
         views.setTextViewText(R.id.w_dc_next, b)
         views.setTextColor(R.id.w_clock, 0xFFFFFFFF.toInt())

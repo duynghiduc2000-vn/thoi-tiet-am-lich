@@ -91,6 +91,17 @@ internal object DiCayArt {
             DiCayRenderer.Scene.RELAX, DiCayRenderer.Scene.HOME_REST -> indoor("an_bg", "an_cua", "nghi")
             DiCayRenderer.Scene.WAKE -> indoor("an_bg", "an_cua", "day")
             DiCayRenderer.Scene.SLEEP -> indoor("ngu_bg", "ngu_cua", "ngu")
+            DiCayRenderer.Scene.TET_MARKET -> outdoor("cho_$g", "dd_hoa")
+            DiCayRenderer.Scene.TET_CAKE -> { indoor("an_bg", "an_cua", "toi"); draw("dd_banh") }
+            DiCayRenderer.Scene.TET_VISIT -> { indoor("an_bg", "an_cua", "toi"); draw("dd_tet"); draw("dd_lixi") }
+            DiCayRenderer.Scene.FIREWORKS -> outdoor("nha", "venha_$g", "dd_phao")
+            DiCayRenderer.Scene.BIRTHDAY -> { indoor("an_bg", "an_cua", "toi"); draw("dd_sn") }
+            DiCayRenderer.Scene.MID_AUTUMN -> outdoor("nha", "venha_$g", "dd_tt")
+            DiCayRenderer.Scene.XMAS -> { indoor("an_bg", "an_cua", "toi"); draw("dd_gs") }
+            DiCayRenderer.Scene.JAM -> outdoor("pho", "dd_ket", (if (rain) "xemua_" else "xe_") + g)
+            DiCayRenderer.Scene.MEETING -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_hop") }
+            DiCayRenderer.Scene.MILK_TEA -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_tra") }
+            DiCayRenderer.Scene.OVERTIME -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_tangca") }
         }
         textScrim(cv)
         bottomBar(cv, minute, scene)
@@ -195,7 +206,8 @@ internal object DiCayArt {
     /** Thanh dưới; vạch vàng là tiến độ ngày làm từ 06:00 đến 18:00. */
     private fun bottomBar(cv: Canvas, minute: Int, scene: DiCayRenderer.Scene) {
         rect(cv, 0f, 160f, 360f, 180f, 0xFF8F1D1A.toInt())
-        val work = scene >= DiCayRenderer.Scene.COMMUTE_AM && scene <= DiCayRenderer.Scene.COMMUTE_PM
+        val work = (scene >= DiCayRenderer.Scene.COMMUTE_AM && scene <= DiCayRenderer.Scene.COMMUTE_PM) ||
+            scene >= DiCayRenderer.Scene.JAM
         if (work) rect(cv, 0f, 160f, 360f * ((minute - 360) / 720f).coerceIn(0f, 1f), 163f, 0xFFF4C04E.toInt())
     }
 
