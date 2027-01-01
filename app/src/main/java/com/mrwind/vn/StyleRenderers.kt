@@ -265,6 +265,16 @@ internal fun attachMapClick(context: Context, views: RemoteViews, viewId: Int, l
     )
 }
 
+/** Chip góc trên trái của Việt Nam 2 / Việt Nam 3: ẩn chấm, đệm lại cho cân hai bên, đổ lời chào. */
+private fun bindGreetingChip(context: Context, views: RemoteViews, style: WidgetStyle, chipId: Int, dotId: Int, color: Int) {
+    val density = context.resources.displayMetrics.density
+    fun px(dp: Int) = (dp * density + 0.5f).toInt()
+    views.setViewVisibility(dotId, View.GONE)
+    // Chữ có sẵn lề trái 7dp trong layout nên đệm trái 3dp = cân với đệm phải 10dp
+    views.setViewPadding(chipId, px(3), px(4), px(10), px(4))
+    WidgetGreeting.bind(context, views, style, R.id.w_loc, 11.5f, false, color)
+}
+
 /**
  * Chip 3 dòng của Việt Nam 2 / Việt Nam 3 (id w_vn2_events, w_vn2_ev1..3): Sự kiện sắp tới HOẶC Việc cần làm trong ngày
  * tùy nút "Việc cần làm" dưới khung xem trước. Việc cần làm: không có việc nào thì chip để trống (giữ nguyên kích thước).
@@ -922,15 +932,6 @@ object Vietnam2Renderer : StyleRenderer {
         else -> null
     }
 
-    /** "Nghị Đức, Lâm Đồng" -> "Lâm Đồng". Bỏ phần tên nước ở cuối nếu có. */
-    private fun provinceOf(locationName: String): String {
-        val parts = locationName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val trimmed = if (parts.size >= 3 && parts.last().lowercase().replace(" ", "") in setOf("việtnam", "vietnam")) {
-            parts.dropLast(1)
-        } else parts
-        return VietnamMap.normalizeHcm(trimmed.getOrNull(1).orEmpty())
-    }
-
     override fun bind(context: Context, views: RemoteViews, d: WidgetSnapshot) {
         val accent = AppPrefs.getWidgetAccentColor(context)
         applyWidgetBackground(context, views, WidgetStyle.VIETNAM2, R.drawable.bg_w_vietnam2_card)
@@ -951,13 +952,8 @@ object Vietnam2Renderer : StyleRenderer {
         val lon = weather?.longitude.asDouble()
         val onMap = VietnamMap.isOnMap(lat, lon)
 
-        // Chip địa điểm: chấm màu chủ đề + "Nghị Đức, Lâm Đồng"
-        views.setInt(R.id.w_vn2_dot, "setColorFilter", accent)
-        val province = provinceOf(weather?.locationName.orEmpty())
-        // TP.HCM: chip chỉ hiện "Phường X" (không kèm TP. HCM)
-        val isHcm = province.replace(" ", "").lowercase() in setOf("tp.hcm", "tphcm", "tp.hồchíminh", "thànhphốhồchíminh")
-        views.setTextViewText(R.id.w_loc, if (province.isBlank() || isHcm) d.location else "${d.location}, $province")
-        views.setTextColor(R.id.w_loc, primary)
+        // Chip lời chào theo buổi: bỏ chấm, chữ nghiêng màu chủ đề
+        bindGreetingChip(context, views, WidgetStyle.VIETNAM2, R.id.w_vn2_chip, R.id.w_vn2_dot, accent)
 
         // Giờ (TextClock tự chạy, serif đậm đặt trong layout): hai chữ số + dấu hai chấm cùng màu
         views.setTextColor(R.id.w_clock_hour, primary)
@@ -1037,10 +1033,8 @@ object Vietnam3Renderer : StyleRenderer {
         val lon = weather?.longitude.asDouble()
         val onMap = VietnamMap.isOnMap(lat, lon)
 
-        views.setInt(R.id.w_vn3_dot, "setColorFilter", accent)
-        // Chip chỉ lấy phần trước dấu phẩy đầu tiên (d.location đã được cắt sẵn: "Nghị Đức, Lâm Đồng" -> "Nghị Đức")
-        views.setTextViewText(R.id.w_loc, d.location)
-        views.setTextColor(R.id.w_loc, primary)
+        // Chip lời chào theo buổi: bỏ chấm, chữ nghiêng màu chủ đề
+        bindGreetingChip(context, views, WidgetStyle.VIETNAM3, R.id.w_vn3_chip, R.id.w_vn3_dot, accent)
 
         views.setTextColor(R.id.w_clock_hour, primary)
         views.setTextColor(R.id.w_colon, primary)

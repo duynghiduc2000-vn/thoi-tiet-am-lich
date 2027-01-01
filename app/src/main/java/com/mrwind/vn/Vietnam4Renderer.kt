@@ -71,10 +71,9 @@ object Vietnam4Renderer : StyleRenderer {
         val primary = if (dark) 0xFF1C1B1F.toInt() else CREAM
         val secondary = if (dark) 0xFF4B4A52.toInt() else GREY
 
-        // Địa điểm
-        views.setInt(R.id.w_v4_pin, "setColorFilter", accent)
-        views.setTextViewText(R.id.w_loc, d.location.substringBefore(",").trim().ifEmpty { "Chưa có vị trí" })
-        views.setTextColor(R.id.w_loc, accent) // địa điểm: đậm + màu chủ đề
+        // Lời chào theo buổi (thay địa điểm): đậm + nghiêng + màu chủ đề
+        views.setViewVisibility(R.id.w_v4_pin, View.GONE)
+        WidgetGreeting.bind(context, views, WidgetStyle.VIETNAM4, R.id.w_loc, 13.5f, true, accent)
 
         // Giờ (TextClock tự chạy, bold trong layout): dấu hai chấm màu chủ đề
         views.setTextColor(R.id.w_clock_hour, primary)

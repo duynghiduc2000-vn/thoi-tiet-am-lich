@@ -222,6 +222,17 @@ open class StyleWidgetProvider(private val style: WidgetStyle) : AppWidgetProvid
     /** Nội dung widget; provider có bản layout khác (vd Mã QR 2x2) ghi đè hàm này. */
     protected open fun buildViews(context: Context) = style.renderer.build(context)
 
+    override fun onReceive(context: Context, intent: Intent) {
+        // Tới mốc đổi lời chào (Việt Nam 2 / 3 / 4): vẽ lại widget của kiểu này
+        if (intent.action == WidgetGreeting.ACTION_TICK) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, style.providerClass))
+            if (ids.isNotEmpty()) onUpdate(context, manager, ids)
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         manager.gatedUpdate(appWidgetIds, buildViews(context))
         // Giữ nguyên hành vi cũ: mỗi lần widget cập nhật thì kiểm tra thông báo sinh nhật (mỗi ngày chỉ gửi 1 lần)

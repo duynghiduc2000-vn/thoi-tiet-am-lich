@@ -192,6 +192,7 @@ object PersonalInfoStore {
                 .putString(K_BANK_HOLDER, info.bankHolder)
                 .commit()
             refreshQrWidgets(context)
+            WidgetGreeting.refresh(context)
         } catch (_: Exception) {
         }
     }
@@ -206,6 +207,7 @@ object PersonalInfoStore {
                 .remove(K_BANK_BIN).remove(K_BANK_ACC).remove(K_BANK_HOLDER)
                 .commit()
             refreshQrWidgets(context)
+            WidgetGreeting.refresh(context)
         } catch (_: Exception) {
         }
     }
