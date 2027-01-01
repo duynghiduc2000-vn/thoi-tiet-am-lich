@@ -30,6 +30,28 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import java.util.Calendar
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -66,6 +88,12 @@ private const val TET_FORCE_ON_FOR_TEST = true
 /** CHỈ ĐỂ TEST: đặt TetTreeKind.DAO hoặc TetTreeKind.MAI để ép loại cây; null = chọn theo vị trí. */
 private val TET_TEST_TREE: TetTreeKind? = null
 
+/**
+ * CHỈ ĐỂ TEST: số ngày còn lại đến Mùng 1. 0 = Mùng 1 (nở hết, pháo hoa dày, có lời chúc),
+ * 5 = khoảng 26 Tết (còn nhiều nụ); null = theo lịch thật.
+ */
+private val TET_TEST_DAYS_LEFT: Int? = 0
+
 enum class TetTreeKind { MAI, DAO }
 
 fun tetTreeKindForLatitude(latitude: Double): TetTreeKind =
@@ -80,12 +108,36 @@ fun tetIsTetSeason(lunarDay: Int, lunarMonth: Int, isLeap: Boolean): Boolean =
         (!isLeap && ((lunarMonth == 12 && lunarDay >= 26) || (lunarMonth == 1 && lunarDay <= 5)))
 
 // ---------------------------------------------------------------------------------------------
+// Giai đoạn Tết
+// ---------------------------------------------------------------------------------------------
+
+/** [open] = tỉ lệ hoa đã nở (0..1); [festive] = đêm Giao Thừa (từ 23h) và Mùng 1. */
+private class TetStage(val open: Float, val festive: Boolean, val yearName: String)
+
+private fun tetStageNow(): TetStage {
+    val today = trueCalendar(AppTz.local())
+    val inTet = TetCountdown.stateOf(today) as? TetCountdown.State.InTet
+    val realLeft = if (inTet != null) 0 else TetCountdown.daysToTet(today, 400) ?: 5
+    val left = TET_TEST_DAYS_LEFT ?: realLeft
+    val open = if (left <= 0) 1f else (0.9f - (left - 1) * 0.15f).coerceIn(0.3f, 0.9f)
+    val festive = when {
+        TET_TEST_DAYS_LEFT != null -> left == 0
+        inTet != null -> inTet.day == 1
+        else -> left == 1 && today.get(Calendar.HOUR_OF_DAY) >= 23
+    }
+    // Năm dương lịch của cái Tết đang đón
+    val year = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, realLeft) }.get(Calendar.YEAR)
+    val can = listOf("Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh", "Tân", "Nhâm", "Quý")[(year + 6) % 10]
+    val chi = TetCountdown.CHI[(year + 8) % 12]
+    return TetStage(open, festive, "Xuân $can $chi $year")
+}
+
+// ---------------------------------------------------------------------------------------------
 // Màu
 // ---------------------------------------------------------------------------------------------
 
 private class TetPalette(
     val branch: Color,
-    val fallingPetal: Color,
     val sparks: List<Color>
 )
 
@@ -98,13 +150,11 @@ private fun tetPalette(kind: TetTreeKind, isDark: Boolean): TetPalette {
     return if (kind == TetTreeKind.MAI) {
         TetPalette(
             branch = if (isDark) Color(0xFF8D6E4A) else Color(0xFF5D4037),
-            fallingPetal = if (isDark) Color(0xFFFFD54F) else Color(0xFFF9A825),
             sparks = sparks
         )
     } else {
         TetPalette(
             branch = if (isDark) Color(0xFF8A5A4A) else Color(0xFF5A3A2E),
-            fallingPetal = if (isDark) Color(0xFFF8BBD0) else Color(0xFFEC6FA0),
             sparks = sparks
         )
     }
@@ -153,6 +203,7 @@ private class TetTreeCache {
     var w = 0f
     var h = 0f
     var kind: TetTreeKind? = null
+    var open = -1f
     var root: TetLimb? = null
 }
 
@@ -167,7 +218,7 @@ private fun tetRenderFlower(pos: Offset, r: Float, turn: Float, bud: Boolean, ma
 }
 
 /** Dựng cây (tọa độ px tuyệt đối khi đứng yên). Chỉ chạy lại khi đổi kích thước hoặc đổi loại cây. */
-private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
+private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind, open: Float): TetLimb {
     val s = w
     val dao = kind == TetTreeKind.DAO
     val seed = if (dao) 70 else 10
@@ -220,8 +271,9 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
         }
         placed.add(pos)
         val r = rBase * (0.8f + 0.5f * fxRand(idx, 42))
-        val bud = fxRand(idx, 43) < (if (dao) 0.30f else 0.18f)
-        val size = if (bud) r * 0.55f * 0.9f else r * 0.92f
+        // Mỗi bông có ngưỡng nở riêng: ngày càng gần Tết càng nhiều bông mở, Mùng 1 nở hết
+        val bud = fxRand(idx, 43) >= open
+        val size = if (bud) r * 0.5f else r * 0.92f
         limb.flowers.add(tetRenderFlower(pos, size, fxRand(idx, 44) * 72f, bud, !dao))
         return true
     }
@@ -296,34 +348,165 @@ private fun DrawScope.tetDrawLimb(limb: TetLimb, t: Float, gust: Float, pal: Tet
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cánh hoa rơi
+// Cánh hoa rơi (đúng dáng cánh đào / mai của FlowerArt)
 // ---------------------------------------------------------------------------------------------
 
-private fun DrawScope.tetPetals(t: Float, pal: TetPalette, count: Int) {
+/** Vẽ sẵn một cánh hoa, trục cánh hướng lên, [r] tính bằng px. */
+private fun tetRenderPetal(r: Float, mai: Boolean): ImageBitmap {
+    val path = android.graphics.Path().apply {
+        moveTo(0f, 0f)
+        if (mai) {
+            cubicTo(-r * .42f, -r * .2f, -r * .98f, -r * .7f, -r * .66f, -r * 1.14f)
+            cubicTo(-r * .46f, -r * 1.42f, -r * .14f, -r * 1.34f, 0f, -r * 1.2f)
+            cubicTo(r * .14f, -r * 1.34f, r * .46f, -r * 1.42f, r * .66f, -r * 1.14f)
+            cubicTo(r * .98f, -r * .7f, r * .42f, -r * .2f, 0f, 0f)
+        } else {
+            cubicTo(-r * .3f, -r * .28f, -r * .66f, -r * .66f, -r * .42f, -r * 1.08f)
+            quadTo(-r * .22f, -r * 1.36f, 0f, -r * 1.42f)
+            quadTo(r * .22f, -r * 1.36f, r * .42f, -r * 1.08f)
+            cubicTo(r * .66f, -r * .66f, r * .3f, -r * .28f, 0f, 0f)
+        }
+        close()
+    }
+    val bw = ceil(r * 2f).toInt() + 2
+    val bh = ceil(r * 1.5f).toInt() + 2
+    val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+    val cv = android.graphics.Canvas(bmp)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    cv.translate(bw / 2f, bh - 1f)
+    paint.color = if (mai) 0xFFE89A00.toInt() else 0xFFD94C7E.toInt()
+    cv.drawPath(path, paint)
+    cv.translate(0f, -r * .08f)
+    cv.scale(.82f, .85f)
+    paint.color = if (mai) 0xFFFFD21A.toInt() else 0xFFFFA9C2.toInt()
+    cv.drawPath(path, paint)
+    return bmp.asImageBitmap()
+}
+
+/** 3/4 số cánh rụng từ tán cây, số còn lại bay từ trên cùng xuống. */
+private fun DrawScope.tetPetals(t: Float, petal: ImageBitmap, count: Int) {
     val w = size.width
     val h = size.height
     val margin = 24.dp.toPx()
     for (i in 0 until count) {
-        val laps = 3 + (i % 3) // 20s / 15s / 12s mỗi lượt rơi
-        val y = tetFract(t * laps + fxRand(i, 201)) * (h + margin * 2f) - margin
-        val prog = (y + margin) / (h + margin * 2f)
+        val fromTree = i % 4 != 0
+        val laps = if (fromTree) 4 + (i % 3) else 3 + (i % 2)
+        val prog = tetFract(t * laps + fxRand(i, 201))
+        val startY = if (fromTree) h - w * (0.22f + 0.36f * fxRand(i, 207)) else -margin
+        val y = startY + prog * (h + margin - startY)
         val sway = sin(TET_TWO_PI * (t * (6 + i % 4) + fxRand(i, 202))) * w * 0.035f
-        val x = w * (0.30f + 0.90f * fxRand(i, 203) - 0.22f * prog) + sway
+        val x = if (fromTree) {
+            w * (0.38f + 0.60f * fxRand(i, 203) - 0.22f * prog) + sway
+        } else {
+            w * (0.10f + 0.90f * fxRand(i, 203) - 0.15f * prog) + sway
+        }
         val fade = min(1f, min(prog * 8f, (1f - prog) * 8f)).coerceIn(0f, 1f)
         if (fade <= 0.01f) continue
 
-        val r = (3.2f + 2.4f * fxRand(i, 204)).dp.toPx()
+        val zoom = 0.75f + 0.35f * fxRand(i, 204)
         val spin = 360f * (t * (4 + i % 5)) + fxRand(i, 205) * 360f
         val flip = 0.35f + 0.65f * abs(cos(TET_TWO_PI * (t * (5 + i % 3) + fxRand(i, 206))))
         val pivot = Offset(x, y)
         withTransform({
             rotate(spin, pivot)
-            scale(1f, flip, pivot)
+            scale(zoom, zoom * flip, pivot)
         }) {
-            drawOval(
-                color = pal.fallingPetal.copy(alpha = fade),
-                topLeft = Offset(x - r, y - r * 0.6f),
-                size = Size(r * 2f, r * 1.2f)
+            drawImage(petal, topLeft = Offset(x - petal.width / 2f, y - petal.height / 2f), alpha = fade)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Đèn lồng ở hai góc trên
+// ---------------------------------------------------------------------------------------------
+
+/** Mỗi đèn: x (theo bề ngang), độ dài dây, bán kính (đơn vị 1/1280 bề ngang), lệch pha. */
+private val TET_LANTERNS = arrayOf(
+    floatArrayOf(70f, 390f, 58f, 0f),
+    floatArrayOf(175f, 250f, 40f, 0.35f),
+    floatArrayOf(-65f, 440f, 58f, 0.6f),  // số âm = tính từ mép phải
+    floatArrayOf(-175f, 130f, 36f, 0.15f)
+)
+
+private fun DrawScope.tetLanterns(t: Float) {
+    val unit = min(size.width, 480.dp.toPx()) / 1280f
+    val gold = Color(0xFFF2B53C)
+    for (l in TET_LANTERNS) {
+        val x = if (l[0] >= 0f) l[0] * unit else size.width + l[0] * unit
+        val y = l[1] * unit
+        val r = l[2] * unit
+        val deg = 3f * sin(TET_TWO_PI * (t * 14f + l[3]))
+        withTransform({ rotate(deg, Offset(x, 0f)) }) {
+            val center = Offset(x, y)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to Color(0x66FF5A28), 1f to Color(0x00FF5A28), center = center, radius = r * 2f
+                ),
+                radius = r * 2f,
+                center = center
+            )
+            drawLine(Color(0xFFC9962E), Offset(x, 0f), Offset(x, y - r), strokeWidth = 1.2f.dp.toPx())
+            // Thân đèn: 3 lớp đỏ lồng nhau + 2 đường gân vàng
+            for ((k, color) in listOf(1f to Color(0xFFC4161C), 0.72f to Color(0xFFE0262B), 0.38f to Color(0xFFF4503A))) {
+                val oval = Size(r * 2f * k, r * 1.72f)
+                val topLeft = Offset(x - r * k, y - r * 0.86f)
+                drawOval(color, topLeft, oval)
+                if (k < 1f) drawOval(gold, topLeft, oval, style = Stroke(width = 0.8f.dp.toPx()))
+            }
+            for (cy in floatArrayOf(y - r * 0.9f, y + r * 0.9f)) {
+                drawRoundRect(
+                    color = gold,
+                    topLeft = Offset(x - r * 0.46f, cy - r * 0.13f),
+                    size = Size(r * 0.92f, r * 0.26f),
+                    cornerRadius = CornerRadius(r * 0.08f)
+                )
+            }
+            for (k in -4..4) {
+                drawLine(
+                    gold,
+                    Offset(x + k * r * 0.07f, y + r * 1.02f),
+                    Offset(x + k * r * 0.09f, y + r * 1.75f),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lời chúc đêm Giao Thừa / Mùng 1: hiện khoảng 5 giây rồi mờ đi, chạm để tắt ngay
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun TetGreetingPopup(yearName: String, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val name = remember { PersonalInfoStore.load(context)?.firstName?.trim().orEmpty() }
+    val fadeAnim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        fadeAnim.animateTo(1f, tween(600))
+        delay(5000)
+        fadeAnim.animateTo(0f, tween(900))
+        onDone()
+    }
+    val red = Shadow(color = Color(0xFF78140F), offset = Offset(0f, 4f), blurRadius = 12f)
+    val title = TextStyle(
+        color = Color(0xFFFFD54F), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center, shadow = red
+    )
+    Popup(alignment = Alignment.Center, properties = PopupProperties(focusable = false)) {
+        Column(
+            modifier = Modifier
+                .graphicsLayer { alpha = fadeAnim.value }
+                .background(Color(0xCC140A08), RoundedCornerShape(28.dp))
+                .clickable { onDone() }
+                .padding(horizontal = 26.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(if (name.isEmpty()) "Chúc Mừng Năm Mới!" else "Chúc Mừng Năm Mới,", style = title.copy(fontSize = 25.sp))
+            if (name.isNotEmpty()) Text("$name!", style = title.copy(fontSize = 34.sp))
+            Text(
+                yearName,
+                style = title.copy(color = Color(0xFFFFF3C4), fontSize = 16.sp, fontWeight = FontWeight.Normal)
             )
         }
     }
@@ -570,16 +753,17 @@ private fun DrawScope.tetLiXi(t: Float, isDark: Boolean, envelopes: Int, coins: 
 // ---------------------------------------------------------------------------------------------
 
 private val TET_FIREWORK_LAPS = intArrayOf(10, 8, 12, 9) // số lần nổ trong 60s của từng "ổ" pháo
+private val TET_FIREWORK_LAPS_FESTIVE = intArrayOf(10, 8, 12, 9, 11, 13, 7, 14) // Giao Thừa / Mùng 1: gấp đôi
 
-private fun DrawScope.tetFireworks(t: Float, pal: TetPalette) {
+private fun DrawScope.tetFireworks(t: Float, pal: TetPalette, laps: IntArray) {
     val w = size.width
     val h = size.height
     val reach = w * 0.40f
     val outerCount = 28
     val innerCount = 14
 
-    for (i in TET_FIREWORK_LAPS.indices) {
-        val n = TET_FIREWORK_LAPS[i]
+    for (i in laps.indices) {
+        val n = laps[i]
         val raw = t * n + fxRand(i, 101)
         val local = tetFract(raw)
         // mod n để vị trí khớp khi vòng 60s lặp lại -> không bị nhảy
@@ -703,6 +887,15 @@ fun TetCanvasEffect(
     val cache = remember { TetTreeCache() }
     val layerAlpha = intensity.coerceIn(0f, 1f)
 
+    // Tính lại khi sang giờ mới (đủ cho mốc 23h Giao Thừa và sang ngày)
+    val hourKey = trueCalendar(AppTz.local()).let { it.get(Calendar.DAY_OF_YEAR) * 24 + it.get(Calendar.HOUR_OF_DAY) }
+    val stage = remember(hourKey) { tetStageNow() }
+    val petalPx = with(androidx.compose.ui.platform.LocalDensity.current) { 9.dp.toPx() }
+    val petal = remember(kind, petalPx) { tetRenderPetal(petalPx, kind == TetTreeKind.MAI) }
+    // Lời chúc chỉ hiện một lần mỗi lần mở app (rời app rồi quay lại không hiện lại)
+    var greeted by remember { mutableStateOf(false) }
+    val fireworkLaps = if (stage.festive) TET_FIREWORK_LAPS_FESTIVE else TET_FIREWORK_LAPS
+
     Box(modifier = modifier) {
         // Lớp 1: pháo hoa (nằm sau cùng), sáng hơn lớp cây một chút để vẫn thấy rõ khi nằm sau các thẻ
         Canvas(
@@ -713,7 +906,7 @@ fun TetCanvasEffect(
                     compositingStrategy = CompositingStrategy.Offscreen
                 }
         ) {
-            tetFireworks(progressState.value, palette)
+            tetFireworks(progressState.value, palette, fireworkLaps)
         }
 
         // Lớp 2: cây mai/đào đung đưa + cánh hoa rơi
@@ -727,34 +920,35 @@ fun TetCanvasEffect(
         ) {
             val t = progressState.value
 
-            if (cache.root == null || cache.w != size.width || cache.h != size.height || cache.kind != kind) {
-                cache.root = tetBuildTree(size.width, size.height, kind)
+            if (cache.root == null || cache.w != size.width || cache.h != size.height || cache.kind != kind || cache.open != stage.open) {
+                cache.root = tetBuildTree(size.width, size.height, kind, stage.open)
                 cache.w = size.width
                 cache.h = size.height
                 cache.kind = kind
+                cache.open = stage.open
             }
-
-            tetPetals(t, palette, 18)
 
             // Gió thổi theo từng đợt: biên độ dao động lúc mạnh lúc nhẹ
             val gust = 0.8f + 0.2f * sin(TET_TWO_PI * (t * 2f))
             cache.root?.let { tetDrawLimb(it, t, gust, palette) }
         }
 
-        // Lớp 3: nồi bánh chưng + bao lì xì/đồng xu (đậm hơn lớp cây một chút để nổi bật)
-        if (showPot || showLiXi) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = min(1f, layerAlpha * 1.5f)
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-            ) {
-                val t = progressState.value
-                if (showLiXi) tetLiXi(t, isDark, envelopes = 9, coins = 7)
-                if (showPot) tetBanhChungPot(t, isDark)
-            }
+        // Lớp 3: cánh hoa rơi, đèn lồng, bao lì xì / đồng xu, nồi bánh chưng (đậm hơn lớp cây để nổi bật)
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = min(1f, layerAlpha * 1.5f)
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+        ) {
+            val t = progressState.value
+            tetPetals(t, petal, if (stage.open >= 1f) 36 else 22)
+            tetLanterns(t)
+            if (showLiXi) tetLiXi(t, isDark, envelopes = 9, coins = 7)
+            if (showPot) tetBanhChungPot(t, isDark)
         }
     }
+
+    if (stage.festive && isActive && !greeted) TetGreetingPopup(stage.yearName) { greeted = true }
 }
