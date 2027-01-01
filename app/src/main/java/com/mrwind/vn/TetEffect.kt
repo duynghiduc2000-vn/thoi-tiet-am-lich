@@ -83,7 +83,7 @@ private const val TET_DEG_TO_RAD = (PI / 180.0).toFloat()
  * CHỈ ĐỂ TEST: true -> hiệu ứng Tết hiện mọi ngày. Test xong đặt lại false để hiệu ứng
  * tự bật đúng dịp (26 tháng Chạp -> mùng 5 tháng Giêng).
  */
-private const val TET_FORCE_ON_FOR_TEST = true
+private const val TET_FORCE_ON_FOR_TEST = false
 
 /** CHỈ ĐỂ TEST: đặt TetTreeKind.DAO hoặc TetTreeKind.MAI để ép loại cây; null = chọn theo vị trí. */
 private val TET_TEST_TREE: TetTreeKind? = null
@@ -92,7 +92,7 @@ private val TET_TEST_TREE: TetTreeKind? = null
  * CHỈ ĐỂ TEST: số ngày còn lại đến Mùng 1. 0 = Mùng 1 (nở hết, pháo hoa dày, có lời chúc),
  * 5 = khoảng 26 Tết (còn nhiều nụ); null = theo lịch thật.
  */
-private val TET_TEST_DAYS_LEFT: Int? = 0
+private val TET_TEST_DAYS_LEFT: Int? = null
 
 enum class TetTreeKind { MAI, DAO }
 
