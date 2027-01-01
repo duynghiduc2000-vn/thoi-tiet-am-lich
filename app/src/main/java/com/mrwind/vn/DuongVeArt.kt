@@ -85,6 +85,9 @@ internal object DuongVeArt {
         rect(cv, 0f, 148f, 360f, 180f, 0xFFB99A73.toInt())
         scene(context, cv, "quan", sky.period)
         scene(context, cv, if (female) "khach_nu" else "khach_nam", sky.period)
+        // Mỗi ngày gọi một món ngẫu nhiên: phở, cơm sườn, cà phê, nước mía
+        val dishSeed = today.get(Calendar.YEAR) * 1000 + today.get(Calendar.DAY_OF_YEAR)
+        scene(context, cv, DISHES[kotlin.random.Random(dishSeed).nextInt(DISHES.size)], sky.period)
         tree(cv, 108f, 150f, .6f, mai, daysToTet)
         bike(cv, 52f, 158f, .72f, lamp = false, mai = mai)
         rain(cv, wx)
@@ -327,6 +330,7 @@ internal object DuongVeArt {
     }
 
     // ---------- Cảnh vẽ sẵn (res/raw/duong_ve_canh.txt) ----------
+    private val DISHES = listOf("mon_pho", "mon_com", "mon_cafe", "mon_nuoc")
     private val ROAD_SCENES = listOf("pho", "ruong", "bien", "doi", "cau", "lang")
 
     /** Dòng: màu|độ dày (0 = tô)|đường vẽ|cờ ('l' luôn sáng, 'n' chỉ hiện khi lên đèn). */
