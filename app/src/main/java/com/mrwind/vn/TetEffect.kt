@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.min
@@ -57,7 +61,10 @@ private const val TET_DEG_TO_RAD = (PI / 180.0).toFloat()
  * CHỈ ĐỂ TEST: true -> hiệu ứng Tết hiện mọi ngày. Test xong đặt lại false để hiệu ứng
  * tự bật đúng dịp (26 tháng Chạp -> mùng 5 tháng Giêng).
  */
-private const val TET_FORCE_ON_FOR_TEST = false
+private const val TET_FORCE_ON_FOR_TEST = true
+
+/** CHỈ ĐỂ TEST: đặt TetTreeKind.DAO hoặc TetTreeKind.MAI để ép loại cây; null = chọn theo vị trí. */
+private val TET_TEST_TREE: TetTreeKind? = null
 
 enum class TetTreeKind { MAI, DAO }
 
@@ -77,9 +84,6 @@ fun tetIsTetSeason(lunarDay: Int, lunarMonth: Int, isLeap: Boolean): Boolean =
 // ---------------------------------------------------------------------------------------------
 
 private class TetPalette(
-    val petal: Color,
-    val core: Color,
-    val bud: Color,
     val branch: Color,
     val fallingPetal: Color,
     val sparks: List<Color>
@@ -93,18 +97,12 @@ private fun tetPalette(kind: TetTreeKind, isDark: Boolean): TetPalette {
     }
     return if (kind == TetTreeKind.MAI) {
         TetPalette(
-            petal = if (isDark) Color(0xFFFFCA28) else Color(0xFFF9A825),
-            core = Color(0xFFE65100),
-            bud = if (isDark) Color(0xFFFFB74D) else Color(0xFFEF8A00),
             branch = if (isDark) Color(0xFF8D6E4A) else Color(0xFF5D4037),
             fallingPetal = if (isDark) Color(0xFFFFD54F) else Color(0xFFF9A825),
             sparks = sparks
         )
     } else {
         TetPalette(
-            petal = if (isDark) Color(0xFFF8BBD0) else Color(0xFFEC6FA0),
-            core = Color(0xFFC2185B),
-            bud = if (isDark) Color(0xFFF06292) else Color(0xFFD81B60),
             branch = if (isDark) Color(0xFF8A5A4A) else Color(0xFF5A3A2E),
             fallingPetal = if (isDark) Color(0xFFF8BBD0) else Color(0xFFEC6FA0),
             sparks = sparks
@@ -134,7 +132,8 @@ private fun tetRotate(v: Offset, deg: Float): Offset {
 // Cây mai / đào
 // ---------------------------------------------------------------------------------------------
 
-private class TetFlower(val pos: Offset, val r: Float, val rotDeg: Float, val bud: Boolean)
+/** [image] = hoa / nụ đã vẽ sẵn một lần bằng FlowerArt (cùng nét với widget), mỗi khung hình chỉ dán lại. */
+private class TetFlower(val topLeft: Offset, val image: ImageBitmap)
 
 private class TetLimb(
     val path: Path,
@@ -144,6 +143,8 @@ private class TetLimb(
     val freq: Int,
     val depth: Int
 ) {
+    /** Các điểm dọc cành (chia đều) để vẽ cành thuôn dần. */
+    var points: List<Offset> = emptyList()
     val children = ArrayList<TetLimb>()
     val flowers = ArrayList<TetFlower>()
 }
@@ -153,6 +154,16 @@ private class TetTreeCache {
     var h = 0f
     var kind: TetTreeKind? = null
     var root: TetLimb? = null
+}
+
+/** Vẽ sẵn một bông hoa / nụ vào ảnh nhỏ, tâm ảnh nằm đúng [pos]. */
+private fun tetRenderFlower(pos: Offset, r: Float, turn: Float, bud: Boolean, mai: Boolean): TetFlower {
+    val half = ceil(r * 2.3f).toInt() + 2 // đủ chỗ cho cánh, cuống nụ và lá non
+    val bmp = Bitmap.createBitmap(half * 2, half * 2, Bitmap.Config.ARGB_8888)
+    val cv = android.graphics.Canvas(bmp)
+    if (bud) FlowerArt.bud(cv, half.toFloat(), half.toFloat(), r, mai)
+    else FlowerArt.flower(cv, half.toFloat(), half.toFloat(), r, mai, turn)
+    return TetFlower(Offset(pos.x - half, pos.y - half), bmp.asImageBitmap())
 }
 
 /** Dựng cây (tọa độ px tuyệt đối khi đứng yên). Chỉ chạy lại khi đổi kích thước hoặc đổi loại cây. */
@@ -173,7 +184,10 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
             moveTo(p0.x, p0.y)
             cubicTo(c1.x, c1.y, c2.x, c2.y, p3.x, p3.y)
         }
-        return TetLimb(path, p0, width, fxRand(idx, 7), if (depth % 2 == 0) 6 else 9, depth)
+        return TetLimb(path, p0, width, fxRand(idx, 7), if (depth % 2 == 0) 6 else 9, depth).also { limb ->
+            pm.setPath(path, false)
+            limb.points = List(TET_LIMB_SEGMENTS + 1) { pm.getPosition(pm.length * it / TET_LIMB_SEGMENTS) }
+        }
     }
 
     fun sample(limb: TetLimb, t: Float): Pair<Offset, Offset> {
@@ -207,7 +221,8 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
         placed.add(pos)
         val r = rBase * (0.8f + 0.5f * fxRand(idx, 42))
         val bud = fxRand(idx, 43) < (if (dao) 0.30f else 0.18f)
-        limb.flowers.add(TetFlower(pos, if (bud) r * 0.55f else r, fxRand(idx, 44) * 72f, bud))
+        val size = if (bud) r * 0.55f * 0.9f else r * 0.92f
+        limb.flowers.add(tetRenderFlower(pos, size, fxRand(idx, 44) * 72f, bud, !dao))
         return true
     }
 
@@ -256,33 +271,26 @@ private fun tetBuildTree(w: Float, h: Float, kind: TetTreeKind): TetLimb {
     return root
 }
 
-private val TET_SWAY_AMP_DEG = floatArrayOf(1.3f, 2.2f, 3.2f)
+private const val TET_LIMB_SEGMENTS = 16
+private val TET_BARK_LIGHT = Color(0x99D08A58)
 
-private fun DrawScope.tetDrawFlower(f: TetFlower, pal: TetPalette) {
-    if (f.bud) {
-        drawCircle(color = pal.bud, radius = f.r, center = f.pos)
-        return
-    }
-    val petalR = f.r * 0.52f
-    val ring = f.r * 0.58f
-    for (i in 0 until 5) {
-        val ang = (f.rotDeg + i * 72f) * TET_DEG_TO_RAD
-        val c = Offset(f.pos.x + cos(ang) * ring, f.pos.y + sin(ang) * ring)
-        drawCircle(color = pal.petal, radius = petalR, center = c)
-    }
-    drawCircle(color = pal.core, radius = f.r * 0.22f, center = f.pos)
-}
+private val TET_SWAY_AMP_DEG = floatArrayOf(1.3f, 2.2f, 3.2f)
 
 private fun DrawScope.tetDrawLimb(limb: TetLimb, t: Float, gust: Float, pal: TetPalette) {
     val deg = TET_SWAY_AMP_DEG[limb.depth.coerceIn(0, 2)] * gust *
         sin(TET_TWO_PI * (t * limb.freq + limb.phase))
     withTransform({ rotate(deg, limb.start) }) {
-        drawPath(
-            path = limb.path,
-            color = pal.branch,
-            style = Stroke(width = limb.widthDp.dp.toPx(), cap = StrokeCap.Round)
-        )
-        for (f in limb.flowers) tetDrawFlower(f, pal)
+        // Cành thuôn dần từ gốc tới ngọn, có viền sáng bên trái như cành trên widget
+        val base = limb.widthDp.dp.toPx()
+        for (i in 0 until TET_LIMB_SEGMENTS) {
+            val a = limb.points[i]
+            val b = limb.points[i + 1]
+            val w = base * (1.35f - 0.75f * (i + 1) / TET_LIMB_SEGMENTS)
+            drawLine(pal.branch, a, b, strokeWidth = w, cap = StrokeCap.Round)
+            val shift = Offset(-w * 0.24f, 0f)
+            drawLine(TET_BARK_LIGHT, a + shift, b + shift, strokeWidth = w * 0.22f, cap = StrokeCap.Round)
+        }
+        for (f in limb.flowers) drawImage(f.image, topLeft = f.topLeft)
         for (c in limb.children) tetDrawLimb(c, t, gust, pal)
     }
 }
@@ -690,7 +698,7 @@ fun TetCanvasEffect(
 ) {
     val progressState = rememberFxLoopProgress(isActive, isScrolling)
 
-    val kind = treeOverride ?: tetTreeKindForLatitude(latitude)
+    val kind = treeOverride ?: TET_TEST_TREE ?: tetTreeKindForLatitude(latitude)
     val palette = remember(kind, isDark) { tetPalette(kind, isDark) }
     val cache = remember { TetTreeCache() }
     val layerAlpha = intensity.coerceIn(0f, 1f)
