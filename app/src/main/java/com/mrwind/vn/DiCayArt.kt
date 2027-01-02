@@ -72,9 +72,9 @@ internal object DiCayArt {
             if (id == "dd_tet" || (!festive && (!id.startsWith("cho_") || scene == DiCayRenderer.Scene.BIRTHDAY)))
                 rows = noLanterns(rows)
             paint(target, rows, period, sky.lampsOn, family, sprites, school, female) { c, row -> tune(c, id, row, alone, family, scene, period) }
-            // Độc thân, chưa có con: mẹ ngồi chơi cờ cùng
-            if (alone && id.startsWith("co_"))
-                paint(target, sprites["co_me"].orEmpty(), period, sky.lampsOn, family, sprites, false, female)
+            // Độc thân, chưa có con: mẹ chơi cờ, vào bếp cùng
+            if (alone && (id.startsWith("co_") || id.startsWith("bep_")))
+                paint(target, sprites[id.substringBefore('_') + "_me"].orEmpty(), period, sky.lampsOn, family, sprites, false, female)
         }
 
         /** Lớp tiền cảnh: tô khối nhẹ và đổ bóng, dùng chung cho mọi cảnh. */
@@ -236,6 +236,13 @@ internal object DiCayArt {
         if (id.startsWith("venha_") && scene == DiCayRenderer.Scene.FIREWORKS && b.left >= 175f &&
             b.right <= 210f && b.bottom <= 122f && b.height() < 34f && b.centerY() < 104f) cv.rotate(-14f, 191f, 104f)
         when {
+            // Vào bếp với mẹ: dời người nấu, nồi canh, đĩa quả cho khỏi khung âm lịch che và chừa chỗ cho mẹ
+            id.startsWith("bep_") && alone && b.left >= 105f && b.right <= 152f && b.top >= 68f &&
+                b.top < 130f && b.bottom <= 142f -> cv.translate(50f, 0f)
+            id.startsWith("bep_") && alone && b.left >= 158f && b.right <= 208f && b.top >= 72f &&
+                b.bottom <= 123f -> cv.translate(44f, 0f)
+            id.startsWith("bep_") && alone && b.left >= 255f && b.right <= 296f && b.top >= 108f &&
+                b.bottom <= 126f -> cv.translate(-150f, 0f)
             // Xúc xắc đặt lên bàn cờ để chân mẹ không che
             id.startsWith("co_") && alone && b.left >= 225f && b.right <= 236f && b.top >= 147f -> cv.translate(-57f, -5f)
             // Chơi cờ với mẹ: mèo dời sang phải, nhường chỗ cho mẹ

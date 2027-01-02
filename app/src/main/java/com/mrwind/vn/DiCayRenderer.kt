@@ -113,7 +113,7 @@ object DiCayRenderer : StyleRenderer {
             Scene.MARKET -> "Đi chợ cuối tuần" to ""
             Scene.PARK -> "Đạp xe công viên" to ""
             Scene.GARDEN -> "Chăm vườn hoa" to ""
-            Scene.COOK -> (if (alone) "Vào bếp trổ tài" else "Cùng nhau vào bếp") to ""
+            Scene.COOK -> (if (alone) "Vào bếp cùng mẹ" else "Cùng nhau vào bếp") to ""
             Scene.MOVIE -> (if (alone) "Xem phim thư giãn" else "Xem phim cả nhà") to ""
             Scene.TEA -> "Mưa rồi, uống trà gừng" to ""
             Scene.HOTPOT -> "Trời mưa ăn lẩu" to ""
