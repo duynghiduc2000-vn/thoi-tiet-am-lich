@@ -100,7 +100,12 @@ internal object DiCayArt {
                 for ((x, r) in listOf(36f to 30f, 305f to 46f, (if (alone) 192f else 176f) to 30f))
                     oval(cv, x - r, 146f, x + r, 155f, 0x30321E14)
             }
-            if (ids[0].startsWith("choi")) cart(cv)
+            if (ids[0].startsWith("choi")) {
+                cv.save()
+                cv.translate(-48f, 0f)
+                cart(cv)
+                cv.restore()
+            }
             for (id in ids) {
                 // Ban đêm người trước cửa được đèn nhà hắt sáng, không bị ám xám
                 val p = if (id.startsWith("venha") && sky.period == 3) 2 else sky.period
@@ -169,12 +174,14 @@ internal object DiCayArt {
                 draw("dd_hop")
                 val other = if (female) "m" else "f"
                 cv.save()
-                cv.translate(-30f, 0f)
+                cv.translate(-20f, 0f)
+                cv.scale(.8f, .8f, 135f, 158f)
                 for (r in standing(sprites["choi_$g"].orEmpty())) stroke(cv, r, 0, false)
                 cv.restore()
                 cv.save()
                 cv.translate(390f, 0f)
                 cv.scale(-1f, 1f)
+                cv.scale(.8f, .8f, 135f, 158f)
                 for (r in standing(sprites["choi_$other"].orEmpty())) stroke(cv, r, 0, false)
                 cv.restore()
             }
@@ -214,7 +221,7 @@ internal object DiCayArt {
         if (TREES.any { id.startsWith(it) }) {
             val f = row.split('|')
             if (f[0] == "#7A5138" && b.height() >= 25f) {
-                tree(cv, b.centerX(), b.bottom, b.width(), b.top, period)
+                tree(cv, b.centerX(), b.bottom, b.width() * .9f, b.top, period)
                 return false
             }
             if (f[0] in LEAVES && f[1] == "0" && b.width() >= 14f && b.height() >= 14f) return false
@@ -225,6 +232,8 @@ internal object DiCayArt {
         if (id.startsWith("venha_") && scene == DiCayRenderer.Scene.FIREWORKS && b.left >= 175f &&
             b.right <= 210f && b.bottom <= 122f && b.height() < 34f && b.centerY() < 104f) cv.rotate(-14f, 191f, 104f)
         when {
+            // Cánh tay và bàn tay của người ngồi bên trái đi cùng thân
+            crowded && b.top >= 117f && b.bottom <= 131f && b.left >= 100f && b.right <= 137f -> cv.translate(-16f, 0f)
             crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 70f && b.right <= 116f -> cv.translate(-16f, 0f)
             crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 128f && b.right <= 168f -> cv.translate(14f, 0f)
             crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 248f && b.right <= 288f -> cv.translate(8f, 0f)
