@@ -87,14 +87,15 @@ object DiCayRenderer : StyleRenderer {
     }
 
     /** (dòng trái, dòng phải) ở thanh dưới. */
-    private fun labels(scene: Scene, min: Int, off: Boolean, tomorrowOff: Boolean, rain: Boolean): Pair<String, String> {
+    private fun labels(scene: Scene, min: Int, off: Boolean, tomorrowOff: Boolean, rain: Boolean,
+                       alone: Boolean, hasKids: Boolean): Pair<String, String> {
         fun left(target: Int): String {
             val m = target - min
             return if (m >= 60) "${m / 60}g${pad(m % 60)}" else "$m phút"
         }
         return when (scene) {
             Scene.WAKE -> if (off) "Ngủ đã quá!" to "Hôm nay được nghỉ" else "Dậy thôi nào!" to "Xuất phát 06:00"
-            Scene.COMMUTE_AM -> (if (rain) "Mưa rồi, mặc áo mưa!" else "Đang đến công ty") to "Vào làm 07:00"
+            Scene.COMMUTE_AM -> (if (rain) "Mưa rồi, mặc áo mưa!" else if (hasKids) "Chở con đi học" else "Đang đến công ty") to "Vào làm 07:00"
             Scene.OFFICE_AM -> "Đang làm ca sáng" to "Nghỉ trưa sau ${left(660)}"
             Scene.LUNCH -> "Giờ cơm trưa" to "Làm lại 13:30"
             Scene.NAP -> "Suỵt, đang ngủ trưa" to "Làm lại 13:30"
@@ -107,16 +108,16 @@ object DiCayRenderer : StyleRenderer {
             Scene.CAFE -> "Ngày nghỉ, cà phê thong thả" to "Khỏi đi làm"
             Scene.HOME_LUNCH -> "Cơm nhà ngày nghỉ" to ""
             Scene.HOME_REST -> "Nghỉ ngơi ở nhà" to ""
-            Scene.OUTING -> "Cả nhà đi chơi" to ""
-            Scene.BREAKFAST -> "Cả nhà đi ăn sáng" to ""
+            Scene.OUTING -> (if (alone) "Đi chơi cuối tuần" else "Cả nhà đi chơi") to ""
+            Scene.BREAKFAST -> (if (alone) "Đi ăn sáng" else "Cả nhà đi ăn sáng") to ""
             Scene.MARKET -> "Đi chợ cuối tuần" to ""
             Scene.PARK -> "Đạp xe công viên" to ""
             Scene.GARDEN -> "Chăm vườn hoa" to ""
-            Scene.COOK -> "Cùng nhau vào bếp" to ""
-            Scene.MOVIE -> "Xem phim cả nhà" to ""
+            Scene.COOK -> (if (alone) "Vào bếp trổ tài" else "Cùng nhau vào bếp") to ""
+            Scene.MOVIE -> (if (alone) "Xem phim thư giãn" else "Xem phim cả nhà") to ""
             Scene.TEA -> "Mưa rồi, uống trà gừng" to ""
             Scene.HOTPOT -> "Trời mưa ăn lẩu" to ""
-            Scene.BOARD_GAME -> "Cả nhà chơi cờ" to ""
+            Scene.BOARD_GAME -> (if (alone) "Chơi cờ giải trí" else "Cả nhà chơi cờ") to ""
             Scene.TET_MARKET -> "Sắm Tết, đi chợ hoa" to ""
             Scene.TET_CAKE -> "Cả nhà gói bánh chưng" to "Sắp giao thừa"
             Scene.TET_VISIT -> "Chúc Tết, lì xì" to "Vạn sự như ý"
@@ -145,7 +146,9 @@ object DiCayRenderer : StyleRenderer {
         val tomorrowOff = DiCayDip.isDayOff((now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) })
         val code = try { AppPrefs.getWeather(context).weatherCode } catch (_: Exception) { 0 }
         val scene = sceneNow(context, now, min, code)
-        val female = PersonalInfoStore.load(context)?.isMale == false
+        val info = PersonalInfoStore.load(context)
+        val female = info?.isMale == false
+        val alone = info == null || (!info.married && info.children == 0)
 
         views.setImageViewBitmap(
             R.id.w_dc_scene,
@@ -165,7 +168,7 @@ object DiCayRenderer : StyleRenderer {
         )
         views.setTextViewText(R.id.w_dc_temp, d.temp)
         views.setTextViewText(R.id.w_dc_place, d.location)
-        var (a, b) = labels(scene, min, off, tomorrowOff, DiCayArt.isRain(code))
+        var (a, b) = labels(scene, min, off, tomorrowOff, DiCayArt.isRain(code), alone, (info?.children ?: 0) > 0)
         if (scene == Scene.ARRIVE || scene == Scene.FAMILY) DiCayDip.daysToTet(now)?.let { b = "Còn $it ngày tới Tết" }
         views.setTextViewText(R.id.w_dc_label, a)
         views.setTextViewText(R.id.w_dc_next, b)

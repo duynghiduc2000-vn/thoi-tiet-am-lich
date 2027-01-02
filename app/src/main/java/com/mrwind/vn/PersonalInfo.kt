@@ -71,7 +71,13 @@ data class PersonalInfo(
     /** Mã QR ngân hàng (VietQR): mã BIN, số tài khoản, tên chủ tài khoản. Trống cả ba = không có QR. */
     val bankBin: String = "",
     val bankAccount: String = "",
-    val bankHolder: String = ""
+    val bankHolder: String = "",
+    /** Đã kết hôn (false = độc thân). */
+    val married: Boolean = false,
+    /** Số con: 0 (chưa có con), 1 hoặc 2. */
+    val children: Int = 0,
+    /** Giới tính con. 1 con: 0 = Nam, 1 = Nữ. 2 con: 0 = 2 Nam, 1 = 2 Nữ, 2 = 1 Nam 1 Nữ. */
+    val childGender: Int = 0
 ) {
     /** Họ tên đầy đủ: Họ + Tên đệm + Tên (bỏ phần trống). */
     val fullName: String
@@ -98,6 +104,11 @@ object PersonalInfoStore {
     private const val K_POPUP_DATE = "last_popup_date"
     private const val K_NOTIFY_DATE = "last_notify_date"
 
+    private const val K_MARRIED = "married"
+    private const val K_CHILDREN = "children"
+    private const val K_CHILD_GENDER = "child_gender"
+
+    const val MAX_CHILDREN = 2
     const val MAX_NAME = 30
     const val MAX_HOBBIES = 100
     const val MAX_BIO = 300
@@ -117,7 +128,10 @@ object PersonalInfoStore {
         bio: String,
         bankBin: String = "",
         bankAccount: String = "",
-        bankHolder: String = ""
+        bankHolder: String = "",
+        married: Boolean = false,
+        children: Int = 0,
+        childGender: Int = 0
     ): PersonalInfo? {
         val first = firstName.trim().take(MAX_NAME)
         if (first.isEmpty()) return null
@@ -134,6 +148,7 @@ object PersonalInfoStore {
         }
         // QR ngân hàng: chỉ giữ khi đủ + hợp lệ cả ba, ngược lại bỏ hết
         val bank = BankQr.sanitize(bankBin, bankAccount, bankHolder)
+        val kids = children.coerceIn(0, MAX_CHILDREN)
         return PersonalInfo(
             lastName = lastName.trim().take(MAX_NAME),
             middleName = middleName.trim().take(MAX_NAME),
@@ -146,8 +161,18 @@ object PersonalInfoStore {
             bio = bio.trim().take(MAX_BIO),
             bankBin = bank?.first ?: "",
             bankAccount = bank?.second ?: "",
-            bankHolder = bank?.third ?: ""
+            bankHolder = bank?.third ?: "",
+            married = married,
+            children = kids,
+            childGender = if (kids == 0) 0 else childGender.coerceIn(0, childGenderLabels(kids).lastIndex)
         )
+    }
+
+    /** Các lựa chọn giới tính con theo số con. */
+    fun childGenderLabels(children: Int): List<String> = when (children) {
+        1 -> listOf("1 Nam", "1 Nữ")
+        2 -> listOf("2 Nam", "2 Nữ", "1 Nam, 1 Nữ")
+        else -> emptyList()
     }
 
     /** Thông tin đã LƯU (khóa). null = chưa lưu lần nào. */
@@ -167,7 +192,10 @@ object PersonalInfoStore {
                 bio = p.getString(K_BIO, "") ?: "",
                 bankBin = p.getString(K_BANK_BIN, "") ?: "",
                 bankAccount = p.getString(K_BANK_ACC, "") ?: "",
-                bankHolder = p.getString(K_BANK_HOLDER, "") ?: ""
+                bankHolder = p.getString(K_BANK_HOLDER, "") ?: "",
+                married = p.getBoolean(K_MARRIED, false),
+                children = p.getInt(K_CHILDREN, 0),
+                childGender = p.getInt(K_CHILD_GENDER, 0)
             )
         } catch (_: Exception) {
             null
@@ -190,6 +218,9 @@ object PersonalInfoStore {
                 .putString(K_BANK_BIN, info.bankBin)
                 .putString(K_BANK_ACC, info.bankAccount)
                 .putString(K_BANK_HOLDER, info.bankHolder)
+                .putBoolean(K_MARRIED, info.married)
+                .putInt(K_CHILDREN, info.children)
+                .putInt(K_CHILD_GENDER, info.childGender)
                 .commit()
             refreshQrWidgets(context)
             WidgetGreeting.refresh(context)
@@ -205,6 +236,7 @@ object PersonalInfoStore {
                 .remove(K_DAY).remove(K_MONTH).remove(K_YEAR).remove(K_MALE)
                 .remove(K_HOBBIES).remove(K_BIO)
                 .remove(K_BANK_BIN).remove(K_BANK_ACC).remove(K_BANK_HOLDER)
+                .remove(K_MARRIED).remove(K_CHILDREN).remove(K_CHILD_GENDER)
                 .commit()
             refreshQrWidgets(context)
             WidgetGreeting.refresh(context)
@@ -227,6 +259,13 @@ object PersonalInfoStore {
             if (ids2.isNotEmpty()) {
                 android.appwidget.AppWidgetManager.getInstance(app)
                     .gatedUpdate(ids2, QrCodeRenderer.buildCompact(app))
+            }
+            // Widget Đi cày: người nhà trong tranh theo thông tin vừa lưu / xóa
+            val ids3 = android.appwidget.AppWidgetManager.getInstance(app)
+                .getAppWidgetIds(android.content.ComponentName(app, WidgetStyle.DI_CAY.providerClass))
+            if (ids3.isNotEmpty()) {
+                android.appwidget.AppWidgetManager.getInstance(app)
+                    .gatedUpdate(ids3, WidgetStyle.DI_CAY.renderer.build(app))
             }
         } catch (_: Throwable) {
         }
@@ -458,6 +497,9 @@ internal fun PersonalInfoSection(
     var bankBin by remember { mutableStateOf(saved?.bankBin ?: "") }
     var bankAccount by remember { mutableStateOf(saved?.bankAccount ?: "") }
     var bankHolder by remember { mutableStateOf(saved?.bankHolder ?: "") }
+    var married by remember { mutableStateOf(saved?.married ?: false) }
+    var children by remember { mutableStateOf(saved?.children ?: 0) }
+    var childGender by remember { mutableStateOf(saved?.childGender ?: 0) }
     var error by remember { mutableStateOf<String?>(null) }
     // Ngày sinh nhập bằng 3 ô: ngày / tháng / năm (giữ chuỗi để gõ dở không bị mất số 0)
     var dayText by remember { mutableStateOf(if (saved != null && (saved?.day ?: 0) > 0) saved!!.day.toString() else "") }
@@ -610,6 +652,43 @@ internal fun PersonalInfoSection(
                 }
             }
 
+            // ----- Tình trạng hôn nhân, con cái: bấm để đổi -----
+            CycleRow(
+                title = "Tình trạng hôn nhân",
+                value = if (married) "Đã kết hôn" else "Độc thân",
+                accentColor = accentColor,
+                palette = palette,
+                onClick = { if (!locked) { married = !married; error = null } }
+            )
+            CycleRow(
+                title = "Con cái",
+                value = if (children == 0) "Chưa có con" else "$children con",
+                accentColor = accentColor,
+                palette = palette,
+                onClick = {
+                    if (!locked) {
+                        children = (children + 1) % (PersonalInfoStore.MAX_CHILDREN + 1)
+                        childGender = 0
+                        error = null
+                    }
+                }
+            )
+            if (children > 0) {
+                val labels = PersonalInfoStore.childGenderLabels(children)
+                CycleRow(
+                    title = "Giới tính con",
+                    value = labels[childGender.coerceIn(0, labels.lastIndex)],
+                    accentColor = accentColor,
+                    palette = palette,
+                    onClick = {
+                        if (!locked) {
+                            childGender = (childGender + 1) % labels.size
+                            error = null
+                        }
+                    }
+                )
+            }
+
             // ----- Sở thích -----
             GlassInputField(
                 value = hobbies,
@@ -738,7 +817,8 @@ internal fun PersonalInfoSection(
                                 val info = PersonalInfoStore.sanitize(
                                     lastName, middleName, firstName, day, month, year,
                                     g == AuspiciousGender.MALE, hobbies, bio,
-                                    bankBin, bankAccount, bankHolder
+                                    bankBin, bankAccount, bankHolder,
+                                    married, children, childGender
                                 )
                                 if (info == null) {
                                     error = "Ngày tháng năm sinh không hợp lệ."
@@ -838,6 +918,9 @@ internal fun PersonalInfoSection(
                             bankBin = ""
                             bankAccount = ""
                             bankHolder = ""
+                            married = false
+                            children = 0
+                            childGender = 0
                             error = null
                             editing = true
                             showDeleteConfirm = false
@@ -854,6 +937,42 @@ internal fun PersonalInfoSection(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Một dòng: tên mục bên trái, nút bên phải; bấm nút để chuyển sang lựa chọn kế tiếp. */
+@Composable
+private fun CycleRow(
+    title: String,
+    value: String,
+    accentColor: Color,
+    palette: AdaptivePalette,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            title,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        GlassPillButton(
+            onClick = onClick,
+            accentColor = accentColor,
+            palette = palette,
+            style = GlassPillStyle.GLASS,
+            cornerRadius = 14.dp,
+            modifier = Modifier
+                .width(150.dp)
+                .height(46.dp)
+        ) {
+            Text("$value ⇄", fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

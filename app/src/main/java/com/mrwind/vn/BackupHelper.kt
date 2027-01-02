@@ -335,6 +335,9 @@ object BackupHelper {
             .put("bankBin", p.bankBin)
             .put("bankAccount", p.bankAccount)
             .put("bankHolder", p.bankHolder)
+            .put("married", p.married)
+            .put("children", p.children)
+            .put("childGender", p.childGender)
         return o
     }
 
@@ -669,7 +672,10 @@ object BackupHelper {
                     bio = str(o, "bio", PersonalInfoStore.MAX_BIO),
                     bankBin = str(o, "bankBin", 6),
                     bankAccount = str(o, "bankAccount", BankQr.MAX_ACCOUNT),
-                    bankHolder = str(o, "bankHolder", BankQr.MAX_HOLDER)
+                    bankHolder = str(o, "bankHolder", BankQr.MAX_HOLDER),
+                    married = o.optBoolean("married", false),
+                    children = o.optInt("children", 0),
+                    childGender = o.optInt("childGender", 0)
                 )
             }
         }

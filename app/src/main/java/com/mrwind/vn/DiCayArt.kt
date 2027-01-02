@@ -50,12 +50,16 @@ internal object DiCayArt {
         val rain = isRain(code)
         val g = if (female) "f" else "m"
         val sprites = load(context)
+        // Người nhà trong tranh theo Thông tin cá nhân; chưa lưu = độc thân, chưa có con
+        val family = PersonalInfoStore.load(context)
+        // Buổi sáng đi làm (kể cả kẹt xe) thì chở con đi học
+        val school = scene == DiCayRenderer.Scene.COMMUTE_AM || (scene == DiCayRenderer.Scene.JAM && minute < 720)
         // Làm nền thẻ màn hình khóa thì bỏ bảng chữ (3 dòng đầu hoặc cuối của lớp trang trí)
         fun draw(id: String, period: Int = 0) {
             var rows: List<String> = sprites[id].orEmpty()
             if (card && id in BANNER_FIRST) rows = rows.drop(3)
             if (card && id in BANNER_LAST) rows = rows.dropLast(3)
-            paint(cv, rows, period, sky.lampsOn)
+            paint(cv, rows, period, sky.lampsOn, family, sprites, school, female)
         }
 
         fun outdoor(vararg ids: String) {
@@ -263,34 +267,160 @@ internal object DiCayArt {
         val rows = ArrayList<String>() // các dòng gốc; dòng "=N" dùng lại dòng thứ N
         context.resources.openRawResource(R.raw.di_cay_canh).bufferedReader().forEachLine { row ->
             if (row.startsWith("@")) current = ArrayList<String>().also { map[row.substring(1)] = it }
+            else if (row.startsWith("{") || row.startsWith("}")) current?.add(row) // mốc lớp người nhà
             else if (row.startsWith("=")) current?.add(rows[row.substring(1).toInt()])
             else if (row.isNotEmpty()) { rows.add(row); current?.add(row) }
         }
         map.also { cache = it }
     }
 
-    /** Dòng: màu|độ dày (0 = tô)|đường vẽ|cờ ('l' luôn sáng, 'n' chỉ hiện khi lên đèn). */
-    private fun paint(cv: Canvas, rows: List<String>, period: Int, lampsOn: Boolean) {
-        for (row in rows) {
-            val f = row.split('|')
-            if (f[0] == "T") {
-                text.color = color(f[1], 0)
-                text.textSize = f[2].toFloat()
-                cv.drawText(f[5], f[3].toFloat(), f[4].toFloat(), text)
-                continue
+    /**
+     * Dòng: màu|độ dày (0 = tô)|đường vẽ|cờ ('l' luôn sáng, 'n' chỉ hiện khi lên đèn).
+     * Các khối lớp người nhà, đóng bằng "}":
+     *  "{s" vợ / chồng; "{k" đồ của con (diều, bóng bay); "{a" khi chỉ có một mình (thú cưng, tai nghe);
+     *  "{nk" ba lô trên xe, cất đi khi chở con.
+     *  Dòng đơn (không cần "}"): "{h" chỗ vẽ con ngồi sau xe; "{anh" khung ảnh gia đình.
+     *  "{c|dịch ngang khi 1 con|khi 2 con: bé đầu|bé sau|trục lật bé sau": một bé, vẽ lặp theo số con.
+     *  Trong khối bé: sau "{g" là đầu bé gái; "{b|x|y|cỡ|hướng" = đầu bé trai (thu nhỏ từ @dau_nam).
+     */
+    private fun paint(cv: Canvas, rows: List<String>, period: Int, lampsOn: Boolean, family: PersonalInfo?,
+                      sprites: Map<String, List<String>>, school: Boolean, female: Boolean) {
+        val takeKids = school && (family?.children ?: 0) > 0
+        var show = true
+        var i = 0
+        while (i < rows.size) {
+            val row = rows[i++]
+            when {
+                row.startsWith("{c") -> {
+                    var end = i
+                    while (rows[end] != "}") end++
+                    kids(cv, row, rows.subList(i, end), period, lampsOn, family, sprites["dau_nam"].orEmpty())
+                    i = end + 1
+                }
+                row == "{s" -> show = family?.married == true
+                row == "{k" -> show = (family?.children ?: 0) > 0
+                row == "{a" -> show = family == null || (!family.married && family.children == 0)
+                row == "{nk" -> show = !takeKids
+                row == "}" -> show = true
+                row == "{h" -> if (takeKids) {
+                    val raining = rows.any { it.startsWith("#5FBCE6") } // người lái đang mặc áo mưa
+                    paint(cv, sprites[if (raining) "hocmua" else "hoc"].orEmpty(), period, lampsOn, family,
+                        sprites, false, female)
+                }
+                row == "{anh" -> photo(cv, period, family, female)
+                show -> stroke(cv, row, period, lampsOn)
             }
-            val flag = f[3]
-            if (flag == "n" && !lampsOn) continue
-            val c = color(f[0], if (flag.isEmpty()) period else 0)
-            val width = f[1].toFloat()
-            if (width == 0f) {
-                fill.color = c
-                cv.drawPath(parse(f[2]), fill)
-            } else {
-                line.color = c
-                line.strokeWidth = width
-                cv.drawPath(parse(f[2]), line)
+        }
+    }
+
+    /** Ảnh trong khung trên tường (x 296..334): đúng số người đang có trong nhà. */
+    private fun photo(cv: Canvas, period: Int, family: PersonalInfo?, female: Boolean) {
+        // (là trẻ con, là nam, màu áo, màu tóc theo giới)
+        val people = ArrayList<Triple<Boolean, Boolean, String>>()
+        fun adult(male: Boolean) = people.add(Triple(false, male, if (male) "#4E7CC4" else "#D4537E"))
+        adult(!female)
+        if (family?.married == true) adult(female)
+        val children = family?.children ?: 0
+        val childGender = family?.childGender ?: 0
+        for (slot in 0 until children) {
+            val boy = if (children == 1) childGender == 0
+                else childGender == 0 || (childGender == 2 && slot == 0)
+            val shirt = if (boy) listOf("#4A90D9", "#57A04C")[slot] else listOf("#F4C04E", "#F07BA0")[slot]
+            people.add(Triple(true, boy, shirt))
+        }
+        val step = minOf(38f / people.size, 16f)
+        var x = 315f - step * (people.size - 1) / 2f
+        fun oval(cx: Float, cy: Float, rx: Float, ry: Float, hex: String) {
+            fill.color = color(hex, period)
+            cv.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, fill)
+        }
+        for ((child, male, shirt) in people) {
+            val r = if (child) 3.1f else 4.2f
+            val y = if (child) 73f - r * .2f else 68f
+            val hair = if (male) "#2E2430" else "#3B2723"
+            if (male) oval(x, y - r * .3f, r * 1.08f, r * .95f, hair)
+            else oval(x, y + r * .35f, r * 1.22f, r * 1.35f, hair)
+            oval(x, y + r * .15f, r * .88f, r * .9f, "#F6C7A0")
+            val top = y + r * 1.05f
+            val w = minOf(r * 1.55f, step * .52f)
+            fill.color = color(shirt, period)
+            cv.drawPath(Path().apply {
+                moveTo(x - w, 83f)
+                cubicTo(x - w, top + 1f, x - w * .6f, top, x, top)
+                cubicTo(x + w * .6f, top, x + w, top + 1f, x + w, 83f)
+                close()
+            }, fill)
+            x += step
+        }
+    }
+
+    private fun kids(cv: Canvas, mark: String, block: List<String>, period: Int, lampsOn: Boolean,
+                     family: PersonalInfo?, boyHead: List<String>) {
+        val children = family?.children ?: 0
+        val childGender = family?.childGender ?: 0
+        val m = mark.split('|')
+        for (slot in 0 until children) {
+            // 1 con: 0 = Nam, 1 = Nữ. 2 con: 0 = 2 Nam, 1 = 2 Nữ, 2 = bé đầu Nam, bé sau Nữ
+            val boy = if (children == 1) childGender == 0
+                else childGender == 0 || (childGender == 2 && slot == 0)
+            val swap = shirt(boy, slot)
+            cv.save()
+            cv.translate(m[if (children == 1) 1 else 2 + slot].toFloat(), 0f)
+            if (slot == 1 && m[4].isNotEmpty()) { // bé sau quay mặt vào trong
+                cv.translate(2f * m[4].toFloat(), 0f)
+                cv.scale(-1f, 1f)
             }
+            var girlHead = false
+            for (row in block) {
+                if (row == "{g") {
+                    girlHead = true
+                } else if (row.startsWith("{b|")) {
+                    girlHead = false
+                    if (!boy) continue
+                    val h = row.split('|')
+                    val size = h[3].toFloat()
+                    cv.save()
+                    cv.translate(h[1].toFloat(), h[2].toFloat())
+                    cv.scale(size * h[4].toFloat(), size)
+                    cv.translate(-97f, -71f) // tâm ngang, đỉnh đầu của @dau_nam
+                    for (r in boyHead) stroke(cv, r, period, lampsOn)
+                    cv.restore()
+                } else if (!(girlHead && boy)) {
+                    stroke(cv, row, period, lampsOn, swap)
+                }
+            }
+            cv.restore()
+        }
+    }
+
+    /** Màu đồ của bé: trai mặc xanh, bé thứ hai khác màu áo để dễ phân biệt. */
+    private fun shirt(boy: Boolean, slot: Int): Map<String, String> = when {
+        boy && slot == 0 -> mapOf("#F4C04E" to "#4A90D9", "#D9A42E" to "#3576B8", "#C9302C" to "#33456E")
+        boy -> mapOf("#F4C04E" to "#57A04C", "#D9A42E" to "#3F7D4A", "#C9302C" to "#33456E")
+        slot == 1 -> mapOf("#F4C04E" to "#F07BA0", "#D9A42E" to "#CC5C82")
+        else -> emptyMap()
+    }
+
+    private fun stroke(cv: Canvas, row: String, period: Int, lampsOn: Boolean,
+                       swap: Map<String, String> = emptyMap()) {
+        val f = row.split('|')
+        if (f[0] == "T") {
+            text.color = color(f[1], 0)
+            text.textSize = f[2].toFloat()
+            cv.drawText(f[5], f[3].toFloat(), f[4].toFloat(), text)
+            return
+        }
+        val flag = f[3]
+        if (flag == "n" && !lampsOn) return
+        val c = color(swap[f[0]] ?: f[0], if (flag.isEmpty()) period else 0)
+        val width = f[1].toFloat()
+        if (width == 0f) {
+            fill.color = c
+            cv.drawPath(parse(f[2]), fill)
+        } else {
+            line.color = c
+            line.strokeWidth = width
+            cv.drawPath(parse(f[2]), line)
         }
     }
 
