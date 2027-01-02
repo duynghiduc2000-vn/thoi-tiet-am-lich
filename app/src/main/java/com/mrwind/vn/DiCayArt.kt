@@ -72,6 +72,9 @@ internal object DiCayArt {
             if (id == "dd_tet" || (!festive && (!id.startsWith("cho_") || scene == DiCayRenderer.Scene.BIRTHDAY)))
                 rows = noLanterns(rows)
             paint(target, rows, period, sky.lampsOn, family, sprites, school, female) { c, row -> tune(c, id, row, alone, family, scene, period) }
+            // Độc thân, chưa có con: mẹ ngồi chơi cờ cùng
+            if (alone && id.startsWith("co_"))
+                paint(target, sprites["co_me"].orEmpty(), period, sky.lampsOn, family, sprites, false, female)
         }
 
         /** Lớp tiền cảnh: tô khối nhẹ và đổ bóng, dùng chung cho mọi cảnh. */
@@ -233,6 +236,10 @@ internal object DiCayArt {
         if (id.startsWith("venha_") && scene == DiCayRenderer.Scene.FIREWORKS && b.left >= 175f &&
             b.right <= 210f && b.bottom <= 122f && b.height() < 34f && b.centerY() < 104f) cv.rotate(-14f, 191f, 104f)
         when {
+            // Xúc xắc đặt lên bàn cờ để chân mẹ không che
+            id.startsWith("co_") && alone && b.left >= 225f && b.right <= 236f && b.top >= 147f -> cv.translate(-57f, -5f)
+            // Chơi cờ với mẹ: mèo dời sang phải, nhường chỗ cho mẹ
+            id.startsWith("co_") && alone && b.left >= 230f && b.right <= 270f && b.top >= 125f -> cv.translate(44f, 0f)
             // Cánh tay và bàn tay của người ngồi bên trái đi cùng thân
             crowded && b.top >= 117f && b.bottom <= 131f && b.left >= 100f && b.right <= 137f -> cv.translate(-16f, 0f)
             crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 70f && b.right <= 116f -> cv.translate(-16f, 0f)
@@ -637,6 +644,14 @@ internal object DiCayArt {
         }
         val flag = f[3]
         if (flag == "n" && !lampsOn) return
+        // Con mèo: tô thành mèo tam thể cho nổi trên tường
+        if (f[0] == "#D89A5A") return calico(cv, parse(f[2]), f[1].toFloat(), period)
+        // Tai mèo (hình tam giác; màu này ở món ăn là hình bầu dục, giữ nguyên)
+        if (f[0] == "#B5773C" && " C " !in f[2]) {
+            fill.color = color("#3A3036", period)
+            cv.drawPath(parse(f[2]), fill)
+            return
+        }
         val c = color(swap[f[0]] ?: f[0], if (flag.isEmpty()) period else 0)
         val width = f[1].toFloat()
         if (width == 0f) {
@@ -647,6 +662,46 @@ internal object DiCayArt {
             line.strokeWidth = width
             cv.drawPath(parse(f[2]), line)
         }
+    }
+
+    /** Lông trắng, mảng cam và đen; đuôi cam, chân trắng, viền nâu mảnh. */
+    private fun calico(cv: Canvas, path: Path, width: Float, period: Int) {
+        val edge = color("#6E4B3A", period)
+        val white = color("#FFF8EE", period)
+        val orange = color("#E8872E", period)
+        val black = color("#3A3036", period)
+        if (width > 0f) {
+            line.color = edge
+            line.strokeWidth = width + 1f
+            cv.drawPath(path, line)
+            // Nét 2.6 là đuôi, nét 3 là chân
+            line.color = if (width < 2.8f) orange else white
+            line.strokeWidth = width
+            cv.drawPath(path, line)
+            return
+        }
+        fill.color = white
+        cv.drawPath(path, fill)
+        val b = RectF()
+        path.computeBounds(b, true)
+        fun patch(x: Float, y: Float, rx: Float, ry: Float, c: Int) {
+            fill.color = c
+            cv.drawOval(b.left + b.width() * (x - rx), b.top + b.height() * (y - ry),
+                b.left + b.width() * (x + rx), b.top + b.height() * (y + ry), fill)
+        }
+        cv.save()
+        cv.clipPath(path)
+        if (b.width() > b.height() * 1.3f) { // thân
+            patch(.48f, .12f, .24f, .5f, orange)
+            patch(.9f, .4f, .22f, .42f, black)
+        } else { // đầu
+            patch(.18f, .05f, .34f, .3f, orange)
+            patch(.85f, .22f, .36f, .42f, black)
+        }
+        cv.restore()
+        line.color = edge
+        line.strokeWidth = .7f
+        cv.drawPath(path, line)
     }
 
     /** "#RRGGBB" hoặc "#RRGGBBAA"; hoàng hôn ngả ấm, ban đêm ngả xanh tối. */

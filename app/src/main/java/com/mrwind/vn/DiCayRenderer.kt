@@ -117,7 +117,7 @@ object DiCayRenderer : StyleRenderer {
             Scene.MOVIE -> (if (alone) "Xem phim thư giãn" else "Xem phim cả nhà") to ""
             Scene.TEA -> "Mưa rồi, uống trà gừng" to ""
             Scene.HOTPOT -> "Trời mưa ăn lẩu" to ""
-            Scene.BOARD_GAME -> (if (alone) "Chơi cờ giải trí" else "Cả nhà chơi cờ") to ""
+            Scene.BOARD_GAME -> (if (alone) "Chơi cờ cùng mẹ" else "Cả nhà chơi cờ") to ""
             Scene.TET_MARKET -> "Sắm Tết, đi chợ hoa" to ""
             Scene.TET_CAKE -> "Cả nhà gói bánh chưng" to "Sắp giao thừa"
             Scene.TET_VISIT -> "Chúc Tết, lì xì" to "Vạn sự như ý"
