@@ -7,7 +7,10 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import java.util.Calendar
 import java.util.Random
@@ -41,9 +44,9 @@ internal object DiCayArt {
     @Synchronized
     fun render(context: Context, scene: DiCayRenderer.Scene, day: Calendar, minute: Int, code: Int,
                female: Boolean, sky: SkyTime.Sky, card: Boolean = false): Bitmap {
-        val bmp = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(1080, 540, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
-        cv.scale(2f, 2f)
+        cv.scale(3f, 3f)
         if (!card) cv.clipPath(Path().apply { addRoundRect(0f, 0f, 360f, 180f, 20f, 20f, Path.Direction.CW) })
 
         val wx = SkyWeather.of(code)
@@ -55,27 +58,72 @@ internal object DiCayArt {
         // Buổi sáng đi làm (kể cả kẹt xe) thì chở con đi học
         val school = scene == DiCayRenderer.Scene.COMMUTE_AM || (scene == DiCayRenderer.Scene.JAM && minute < 720)
         // Làm nền thẻ màn hình khóa thì bỏ bảng chữ (3 dòng đầu hoặc cuối của lớp trang trí)
+        val alone = family == null || (!family.married && family.children == 0)
+        val lunarMonth = LunarCalendar.convertSolarToLunar(day.get(Calendar.DAY_OF_MONTH),
+            day.get(Calendar.MONTH) + 1, day.get(Calendar.YEAR)).month
+        val festive = (lunarMonth == 12 || lunarMonth == 1) && scene != DiCayRenderer.Scene.BIRTHDAY
+        var target = cv
         fun draw(id: String, period: Int = 0) {
             var rows: List<String> = sprites[id].orEmpty()
             if (card && id in BANNER_FIRST) rows = rows.drop(3)
             if (card && id in BANNER_LAST) rows = rows.dropLast(3)
-            paint(cv, rows, period, sky.lampsOn, family, sprites, school, female)
+            // Đèn lồng chỉ treo dịp Tết (chợ giữ nguyên); dd_tet không treo thêm đèn thứ hai
+            if (id == "dd_tet" || (!festive && (!id.startsWith("cho_") || scene == DiCayRenderer.Scene.BIRTHDAY)))
+                rows = noLanterns(rows)
+            paint(target, rows, period, sky.lampsOn, family, sprites, school, female) { c, row -> tune(c, id, row, alone, family, scene) }
+        }
+
+        /** Lớp tiền cảnh: tô khối nhẹ và đổ bóng, dùng chung cho mọi cảnh. */
+        fun lit(id: String, period: Int = 0) {
+            val layer = Bitmap.createBitmap(1080, 540, Bitmap.Config.ARGB_8888)
+            target = Canvas(layer).apply { scale(3f, 3f) }
+            draw(id, period)
+            fill.color = -0x1
+            fill.shader = LinearGradient(0f, 50f, 0f, 160f, 0x00301E46, 0x38301E46, Shader.TileMode.CLAMP)
+            fill.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+            target.drawRect(0f, 0f, 360f, 180f, fill)
+            fill.xfermode = null
+            fill.shader = null
+            target = cv
+            val alpha = layer.extractAlpha()
+            fill.color = 0x38201020
+            cv.drawBitmap(alpha, null, RectF(2f, 1.5f, 362f, 181.5f), fill)
+            cv.drawBitmap(layer, null, RectF(0f, 0f, 360f, 180f), null)
+            alpha.recycle()
+            layer.recycle()
         }
 
         fun outdoor(vararg ids: String) {
             outdoorSky(context, cv, day, minute, wx, sky)
-            for (id in ids) draw(id, sky.period)
+            if (TOWN.any { ids[0].startsWith(it) }) town(cv, sky)
+            if (ids[0].startsWith("cho_")) {
+                for ((x, r) in listOf(36f to 30f, 305f to 46f, (if (alone) 192f else 176f) to 30f))
+                    oval(cv, x - r, 146f, x + r, 155f, 0x30321E14)
+            }
+            if (ids[0].startsWith("choi")) cart(cv)
+            for (id in ids) {
+                // Ban đêm người trước cửa được đèn nhà hắt sáng, không bị ám xám
+                val p = if (id.startsWith("venha") && sky.period == 3) 2 else sky.period
+                if (id == "pho" || id == "nha") draw(id, p) else lit(id, p)
+            }
             if (rain) rain(cv, wx, 0f, 0f, 360f, 160f, 70)
         }
 
-        fun indoor(bg: String, window: String, people: String) {
+        fun indoor(bg: String, window: String, people: String?) {
             draw(bg)
             cv.save()
             cv.clipRect(122f, 30f, 238f, 92f)
             windowSky(context, cv, day, minute, wx, sky)
             cv.restore()
             draw(window)
-            draw("${people}_$g")
+            if (people != null) lit("${people}_$g")
+            if (scene == DiCayRenderer.Scene.OVERTIME) {
+                rect(cv, 0f, 0f, 360f, 160f, 0x73101535)
+                glow(cv, 107f, 102f, 48f, 0x66BFEFE0)
+                glow(cv, 245f, 102f, 48f, 0x66BFEFE0)
+            } else if (sky.lampsOn && scene != DiCayRenderer.Scene.SLEEP) {
+                glow(cv, 180f, 60f, 170f, 0x40FFC45A)
+            }
         }
 
         when (scene) {
@@ -109,10 +157,27 @@ internal object DiCayArt {
             DiCayRenderer.Scene.TET_VISIT -> { indoor("an_bg", "an_cua", "toi"); draw("dd_tet"); draw("dd_lixi") }
             DiCayRenderer.Scene.FIREWORKS -> outdoor("nha", "venha_$g", "dd_phao")
             DiCayRenderer.Scene.BIRTHDAY -> { indoor("an_bg", "an_cua", "toi"); draw("dd_sn"); ageCandles(context, cv, day) }
-            DiCayRenderer.Scene.MID_AUTUMN -> outdoor("nha", "venha_$g", "dd_tt")
+            DiCayRenderer.Scene.MID_AUTUMN -> {
+                outdoor("nha", "venha_$g", "dd_tt")
+                // Có con thì giơ đèn cao hơn để không che đầu bé
+                handLantern(cv, if ((family?.children ?: 0) > 0) 90f else 120f)
+            }
             DiCayRenderer.Scene.XMAS -> { indoor("an_bg", "an_cua", "toi"); draw("dd_gs") }
             DiCayRenderer.Scene.JAM -> outdoor("pho", "dd_ket", (if (rain) "xemua_" else "xe_") + g)
-            DiCayRenderer.Scene.MEETING -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_hop") }
+            DiCayRenderer.Scene.MEETING -> {
+                indoor("vp_bg", "vp_cua", null)
+                draw("dd_hop")
+                val other = if (female) "m" else "f"
+                cv.save()
+                cv.translate(-30f, 0f)
+                for (r in standing(sprites["choi_$g"].orEmpty())) stroke(cv, r, 0, false)
+                cv.restore()
+                cv.save()
+                cv.translate(390f, 0f)
+                cv.scale(-1f, 1f)
+                for (r in standing(sprites["choi_$other"].orEmpty())) stroke(cv, r, 0, false)
+                cv.restore()
+            }
             DiCayRenderer.Scene.MILK_TEA -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_tra") }
             DiCayRenderer.Scene.OVERTIME -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_tangca") }
         }
@@ -120,7 +185,136 @@ internal object DiCayArt {
             bottomBar(cv, minute, scene)
         }
         // Nền thẻ: cắt dải 20 đơn vị dưới cùng (chỗ của thanh chữ trên widget)
-        return if (card) Bitmap.createBitmap(bmp, 0, 0, 720, 320) else bmp
+        return if (card) Bitmap.createBitmap(bmp, 0, 0, 1080, 480) else bmp
+    }
+
+    // ---------- Chỉnh bố cục và đồ dùng chung ----------
+    private val TOWN = listOf("cho_", "choi", "com_", "cafe_", "ansang_", "vien_")
+
+    private fun bounds(row: String): RectF? {
+        val f = row.split('|')
+        if (f.size < 4 || f[0] == "T" || !f[0].startsWith("#")) return null
+        return RectF().also { parse(f[2]).computeBounds(it, true) }
+    }
+
+    /** Bỏ đèn lồng: dây treo bắt đầu từ mép trên, cùng mọi nét nằm quanh dây đó. */
+    private fun noLanterns(rows: List<String>): List<String> {
+        val cords = rows.mapNotNull { bounds(it) }.filter { it.top <= 0.5f && it.width() < 1f && it.bottom < 70f }
+        return rows.filterNot { row ->
+            val b = bounds(row)
+            b != null && cords.any { b.left >= it.left - 10f && b.right <= it.left + 10f && b.bottom <= it.bottom + 28f }
+        }
+    }
+
+    /** Dời / thu nhỏ vài nhóm nét để tranh không che nhau và chừa chỗ cho chữ. */
+    private fun tune(cv: Canvas, id: String, row: String, alone: Boolean, family: PersonalInfo?,
+                     scene: DiCayRenderer.Scene): Boolean {
+        val b = bounds(row) ?: return true
+        // Cả nhà 5 người: nới chỗ ngồi quanh bàn
+        val crowded = id.startsWith("toi_") && family?.married == true && family.children >= 2
+        // Giao thừa: ngước đầu xem pháo hoa
+        if (id.startsWith("venha_") && scene == DiCayRenderer.Scene.FIREWORKS && b.left >= 175f &&
+            b.right <= 210f && b.bottom <= 122f && b.height() < 34f && b.centerY() < 104f) cv.rotate(-14f, 191f, 104f)
+        when {
+            crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 70f && b.right <= 116f -> cv.translate(-16f, 0f)
+            crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 128f && b.right <= 168f -> cv.translate(14f, 0f)
+            crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 248f && b.right <= 288f -> cv.translate(8f, 0f)
+            // Đồng hồ treo tường không bị cây che
+            (id == "vp_bg" || id.startsWith("trua_")) && b.left >= 294f && b.right <= 326f &&
+                b.top >= 62f && b.bottom <= 98f -> cv.translate(-20f, -14f)
+            id.startsWith("cho_") && b.right <= 118f -> cv.scale(.72f, .72f, 8f, 156f)
+            id.startsWith("cho_") && alone && b.left > 118f && b.right < 240f && b.top >= 55f -> cv.translate(16f, 0f)
+            id == "dd_hoa" && b.right <= 60f -> cv.scale(.65f, .65f, 2f, 158f)
+            id == "dd_hoa" && b.left >= 300f -> cv.scale(.65f, .65f, 358f, 158f)
+            id.startsWith("com_") && b.left >= 122f && b.right <= 172f && b.top >= 70f && b.bottom <= 142f -> cv.translate(9f, 0f)
+            id.startsWith("trua_") && b.left >= 52f && b.right <= 94f && b.top >= 78f -> cv.translate(24f, 0f)
+        }
+        return true
+    }
+
+    /** Người đứng một mình trong cảnh đi chơi (bỏ vợ/chồng, con, thú cưng). */
+    private fun standing(rows: List<String>): List<String> {
+        var inBlock = false
+        return rows.filter { row ->
+            if (row.startsWith("{")) {
+                if (!row.startsWith("{h") && !row.startsWith("{anh")) inBlock = true
+                false
+            } else if (row == "}") {
+                inBlock = false
+                false
+            } else {
+                val b = bounds(row)
+                !inBlock && b != null && b.left >= 112f && b.right <= 160f && b.top >= 60f
+            }
+        }
+    }
+
+    /** Lồng đèn ông sao cầm tay, cán nối từ bàn tay nhân vật. */
+    private fun handLantern(cv: Canvas, y: Float) {
+        line.color = 0xFF8A5A2B.toInt()
+        line.strokeWidth = 1.6f
+        cv.drawLine(214f, 109f, 229f, y - 16f, line)
+        line.strokeWidth = .7f
+        cv.drawLine(229f, y - 16f, 229f, y - 9f, line)
+        glow(cv, 229f, y, 22f, 0x88FFD23C.toInt())
+        val star = Path()
+        for (i in 0 until 10) {
+            val a = -PI / 2 + i * PI / 5
+            val r = if (i % 2 == 0) 11f else 4.6f
+            val px = 229f + r * kotlin.math.cos(a).toFloat()
+            val py = y + r * sin(a).toFloat()
+            if (i == 0) star.moveTo(px, py) else star.lineTo(px, py)
+        }
+        star.close()
+        fill.color = 0xFFE8412E.toInt()
+        cv.drawPath(star, fill)
+        circle(cv, 229f, y, 3.2f, 0xFFFFD23C.toInt())
+    }
+
+    private fun oval(cv: Canvas, l: Float, t: Float, r: Float, b: Float, color: Int) {
+        fill.color = color
+        cv.drawOval(l, t, r, b, fill)
+    }
+
+    private fun glow(cv: Canvas, x: Float, y: Float, r: Float, color: Int) {
+        fill.color = -0x1
+        fill.shader = RadialGradient(x, y, r, color, color and 0x00FFFFFF, Shader.TileMode.CLAMP)
+        cv.drawCircle(x, y, r, fill)
+        fill.shader = null
+    }
+
+    /** Phố xa và cây: vẽ bằng một vòng lặp, không thêm dữ liệu vào file cảnh. */
+    private fun town(cv: Canvas, sky: SkyTime.Sky) {
+        val dim = sky.period == 3
+        val walls = intArrayOf(0x99D69678.toInt(), 0x99E8C482.toInt(), 0x9996B4C4.toInt())
+        listOf(0f, 30f, 56f, 88f, 236f, 268f, 300f, 330f).forEachIndexed { i, x ->
+            val top = 124f - intArrayOf(24, 36, 22, 32)[i % 4]
+            rect(cv, x, top, x + 28f, 140f, if (dim) 0xAA323C64.toInt() else walls[i % 3])
+            shape(cv, "M ${x - 2} $top L ${x + 14} ${top - 10} L ${x + 30} $top Z", if (dim) 0xAA4A3040.toInt() else 0x99AA5A46.toInt())
+            for (w in 0..1) rect(cv, x + 5f + w * 12f, top + 6f, x + 11f + w * 12f, top + 13f,
+                if (sky.lampsOn) 0xDDFFD66B.toInt() else 0xAAFFF4D6.toInt())
+        }
+        for (x in listOf(118f, 262f)) tree(cv, x, 140f, dim)
+    }
+
+    private fun tree(cv: Canvas, x: Float, y: Float, dim: Boolean) {
+        rect(cv, x - 1.5f, y - 16f, x + 1.5f, y, 0xAA7A5038.toInt())
+        val leaf = if (dim) 0xCC1F3D3A.toInt() else 0xCC6FAE62.toInt()
+        circle(cv, x, y - 22f, 9f, leaf)
+        circle(cv, x - 6f, y - 16f, 7f, leaf)
+        circle(cv, x + 6f, y - 16f, 7f, leaf)
+    }
+
+    /** Xe kem và bóng bay cho cảnh đi chơi. */
+    private fun cart(cv: Canvas) {
+        rect(cv, 268f, 122f, 302f, 142f, 0xFFF07BA0.toInt())
+        shape(cv, "M 264 108 Q 285 92 306 108 Z", 0xFFF4C04E.toInt())
+        rect(cv, 284f, 108f, 286f, 122f, 0xFF8A5A3A.toInt())
+        for (x in listOf(274f, 296f)) circle(cv, x, 144f, 5f, 0xFF2A2230.toInt())
+        listOf(0xFFE8412E, 0xFF4EA5E0, 0xFF5BC8A0).forEachIndexed { i, c ->
+            rect(cv, 309f + i * 7f, 96f + i % 2 * 6f, 309.6f + i * 7f, 122f, 0x99FFFFFF.toInt())
+            circle(cv, 309f + i * 7f, 92f + i % 2 * 6f, 5f, c.toInt())
+        }
     }
 
     // ---------- Nến sinh nhật ----------
@@ -271,7 +465,8 @@ internal object DiCayArt {
      *  Trong khối bé: sau "{g" là đầu bé gái; "{b|x|y|cỡ|hướng" = đầu bé trai (thu nhỏ từ @dau_nam).
      */
     private fun paint(cv: Canvas, rows: List<String>, period: Int, lampsOn: Boolean, family: PersonalInfo?,
-                      sprites: Map<String, List<String>>, school: Boolean, female: Boolean) {
+                      sprites: Map<String, List<String>>, school: Boolean, female: Boolean,
+                      tune: (Canvas, String) -> Boolean = { _, _ -> true }) {
         val takeKids = school && (family?.children ?: 0) > 0
         var show = true
         var i = 0
@@ -291,11 +486,17 @@ internal object DiCayArt {
                 row == "}" -> show = true
                 row == "{h" -> if (takeKids) {
                     val raining = rows.any { it.startsWith("#5FBCE6") } // người lái đang mặc áo mưa
-                    paint(cv, sprites[if (raining) "hocmua" else "hoc"].orEmpty(), period, lampsOn, family,
+                    val seat = sprites[if (raining) "hocmua" else "hoc"].orEmpty()
+                        .map { it.replace("{c|0|-22|0|", "{c|0|-27|1|") }
+                    paint(cv, seat, period, lampsOn, family,
                         sprites, false, female)
                 }
                 row == "{anh" -> photo(cv, period, family, female)
-                show -> stroke(cv, row, period, lampsOn)
+                show -> {
+                    cv.save()
+                    if (tune(cv, row)) stroke(cv, row, period, lampsOn)
+                    cv.restore()
+                }
             }
         }
     }
