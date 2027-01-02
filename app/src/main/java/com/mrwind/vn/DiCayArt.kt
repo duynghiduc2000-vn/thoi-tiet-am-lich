@@ -248,7 +248,7 @@ internal object DiCayArt {
             // Chơi cờ với mẹ: mèo dời sang phải, nhường chỗ cho mẹ
             id.startsWith("co_") && alone && b.left >= 230f && b.right <= 270f && b.top >= 125f -> cv.translate(44f, 0f)
             // Cánh tay và bàn tay của người ngồi bên trái đi cùng thân
-            crowded && b.top >= 117f && b.bottom <= 131f && b.left >= 100f && b.right <= 137f -> cv.translate(-16f, 0f)
+            crowded && b.top >= 117f && b.bottom <= 135f && b.left >= 100f && b.right <= 137f -> cv.translate(-16f, 0f)
             crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 70f && b.right <= 116f -> cv.translate(-16f, 0f)
             crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 128f && b.right <= 168f -> cv.translate(14f, 0f)
             crowded && b.top >= 65f && b.bottom <= 143f && b.left >= 248f && b.right <= 288f -> cv.translate(8f, 0f)
