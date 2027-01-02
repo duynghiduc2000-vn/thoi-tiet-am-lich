@@ -52,7 +52,8 @@ internal object DiCayArt {
         val wx = SkyWeather.of(code)
         val rain = isRain(code)
         val g = if (female) "f" else "m"
-        val sprites = load(context)
+        // Quán ăn, món ăn đổi theo ngày
+        val sprites = DiCayQuan.thay(load(context), day, g)
         // Người nhà trong tranh theo Thông tin cá nhân; chưa lưu = độc thân, chưa có con
         val family = PersonalInfoStore.load(context)
         // Buổi sáng đi làm (kể cả kẹt xe) thì chở con đi học

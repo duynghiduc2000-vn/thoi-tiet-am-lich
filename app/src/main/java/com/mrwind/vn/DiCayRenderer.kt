@@ -97,7 +97,7 @@ object DiCayRenderer : StyleRenderer {
             Scene.WAKE -> if (off) "Ngủ đã quá!" to "Hôm nay được nghỉ" else "Dậy thôi nào!" to "Xuất phát 06:00"
             Scene.COMMUTE_AM -> (if (rain) "Mưa rồi, mặc áo mưa!" else if (hasKids) "Chở con đi học" else "Đang đến công ty") to "Vào làm 07:00"
             Scene.OFFICE_AM -> "Đang làm ca sáng" to "Nghỉ trưa sau ${left(660)}"
-            Scene.LUNCH -> "Giờ cơm trưa" to "Làm lại 13:30"
+            Scene.LUNCH -> "Giờ ăn trưa" to "Làm lại 13:30"
             Scene.NAP -> "Suỵt, đang ngủ trưa" to "Làm lại 13:30"
             Scene.OFFICE_PM -> "Đang làm ca chiều" to "Tan ca sau ${left(1020)}"
             Scene.COMMUTE_PM -> (if (rain) "Tan ca, đội mưa về nhà" else "Tan ca rồi, về thôi!") to
