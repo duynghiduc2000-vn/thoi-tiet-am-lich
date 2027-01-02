@@ -115,7 +115,7 @@ object LockCalendar {
     fun cardFrame(c: Context) = prefs(c).getBoolean("card_frame", true)
     fun setCardFrame(c: Context, v: Boolean) = prefs(c).edit().putBoolean("card_frame", v).apply()
     /** Làm nhòe của khung trên (QR / quote / thời tiết) được giữ lại khi thẻ lịch tắt khung. */
-    private fun topBlur(c: Context) = prefs(c).getBoolean("top_blur", false)
+    fun topBlur(c: Context) = prefs(c).getBoolean("top_blur", false)
     fun setTopBlur(c: Context, v: Boolean) = prefs(c).edit().putBoolean("top_blur", v).apply()
     // Nền thẻ là tranh theo vị trí. Không ghi đè màu thẻ, làm nhòe, bản đồ, họa tiết để tắt đi là trở lại như cũ
     const val SCENE_NONE = 0
@@ -167,6 +167,27 @@ object LockCalendar {
     fun weatherFrame(c: Context) = prefs(c).getBoolean("weather_frame", true)
     fun setWeatherFrame(c: Context, v: Boolean) = prefs(c).edit().putBoolean("weather_frame", v).apply()
 
+    /** "Hiển thị lịch": thẻ lịch âm. Luôn phải còn ít nhất lịch hoặc 1 trong 3 thẻ thời tiết / mã QR / quote. */
+    fun showCalendar(c: Context) = prefs(c).getBoolean("calendar", true)
+    private fun hasTop(c: Context) =
+        (showQr(c) && QrCodeRenderer.bankCard(c) != null) || showWeather(c) || showQuote(c)
+
+    fun setShowCalendar(c: Context, v: Boolean) {
+        prefs(c).edit().putBoolean("calendar", v).apply()
+        if (v) return
+        if (!hasTop(c)) setShowWeather(c, true) else fillEmptyQuote(c)
+    }
+
+    /** Gọi sau khi tắt thời tiết / QR / quote: tắt hết cả ba thì bật lại lịch. */
+    fun keepSomething(c: Context) {
+        if (!showCalendar(c) && !hasTop(c)) prefs(c).edit().putBoolean("calendar", true).apply()
+    }
+
+    /** Lịch đang tắt mà quote chưa có chữ thì bật "Quote theo ngày" để màn hình khóa không trống. */
+    fun fillEmptyQuote(c: Context) {
+        if (!showCalendar(c) && showQuote(c) && !quoteDaily(c) && quoteText(c).isBlank()) setQuoteDaily(c, true)
+    }
+
     const val QUOTE_MAX = 50
     fun showQuote(c: Context) = prefs(c).getBoolean("quote", false)
     fun setShowQuote(c: Context, v: Boolean) {
@@ -185,7 +206,7 @@ object LockCalendar {
             "mode", "top", "bottom", "custom_pos", "pos", "pos_last", "pos_min", "pos_max", "pos_end", "blur", "dim", "card_color",
             "map", "art", "scene_kind", "place_scene", "birthday_deco", "qr", "qr_mask", "qr_frame", "weather", "weather_place", "weather_frame",
             "quote", "quote_daily", "quote_frame", "quote_bold", "quote_italic", "quote_underline", "quote_color",
-            "photo_blur", "photo_blur_amount", "card_frame", "top_blur"
+            "photo_blur", "photo_blur_amount", "card_frame", "top_blur", "calendar"
         ).forEach { edit.remove(it) }
         // Đặt lại: Họa tiết = Không (bản đồ mặc định bật khi cài mới nên phải ghi tắt), hiệu ứng đều tắt
         edit.putBoolean("map", false).putBoolean("blur", false)
@@ -475,12 +496,16 @@ object LockCalendar {
         val brightGold = gold // dùng cho chữ nằm thẳng trên ảnh (không khung)
         // Ngày sinh nhật: tạm ẩn nền, bản đồ và họa tiết đang chọn
         val birthday = birthdayToday(c)
-        val scene = !birthday && placeScene(c)
-        val withMap = !birthday && !scene && (showMap(c) || (art(c) == ART_RANDOM && randomPick() == 0))
+        val calendar = showCalendar(c) || !hasTop(c)
+        val scene = calendar && !birthday && placeScene(c)
+        val withMap = calendar && !birthday && !scene && (showMap(c) || (art(c) == ART_RANDOM && randomPick() == 0))
         // Đang chọn nền thì luôn có khung (kể cả ngày sinh nhật tạm ẩn nền)
-        val framedCard = placeScene(c) || cardFrame(c)
+        val savedFrame = placeScene(c) || cardFrame(c)
+        // Tắt lịch thì cài đặt khung của thẻ lịch không còn ảnh hưởng tới chữ ở thẻ trên
+        val framedCard = !calendar || savedFrame
+        val colorIndex = (if (calendar) drawColor(c) else cardColor(c)).coerceIn(0, CARD_RGB.lastIndex)
         // Thẻ màu nhạt (hồng phấn) thì dùng chữ đậm cho dễ đọc
-        val lightCard = framedCard && !scene && CARD_RGB[drawColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
+        val lightCard = framedCard && !scene && CARD_RGB[colorIndex] == 0xF8CDDA
         if (lightCard) {
             // Màu chủ đề được làm sẫm lại
             gold = (0xFF shl 24) or ((((gold shr 16) and 0xFF) * 2 / 5) shl 16) or
@@ -555,9 +580,9 @@ object LockCalendar {
         val bank = if (showQr(c)) QrCodeRenderer.bankCard(c) else null
         val qrChip = bank?.let { QrCodeRenderer.chip(it, AppPrefs.getAccentColor(c)) }
         val qrHeight = 136 * u
-        val quoteValue = if (qrChip != null || showWeather(c) || !showQuote(c)) "" else if (quoteDaily(c)) DailyAphorism.todayUpTo(QUOTE_MAX) else quoteText(c).trim()
+        val quoteValue = if (qrChip != null || showWeather(c) || !showQuote(c)) "" else if (quoteDaily(c) || (!calendar && quoteText(c).isBlank())) DailyAphorism.todayUpTo(QUOTE_MAX) else quoteText(c).trim()
         val quoteFramed = quoteFrame(c)
-        val pinkCard = CARD_RGB[drawColor(c).coerceIn(0, CARD_RGB.lastIndex)] == 0xF8CDDA
+        val pinkCard = CARD_RGB[colorIndex] == 0xF8CDDA
         val quote = if (quoteValue.isEmpty()) null else {
             val picked = quoteColor(c)
             val color = when {
@@ -685,7 +710,7 @@ object LockCalendar {
             withMap -> maxOf(used + 32 * u, 190 * u)
             else -> used + 32 * u
         }
-        val group = topSpace + cardHeight
+        val group = if (calendar) topSpace + cardHeight else topHeight
         // Tùy chỉnh đi được từ mép trên tới mép dưới, chỉ chặn để thẻ không ra ngoài màn hình
         val customMax = max(0f, height - group)
         val groupTop = when {
@@ -699,13 +724,13 @@ object LockCalendar {
         val top = groupTop + topSpace
         val rect = RectF(14 * u, top, width - 14 * u, top + cardHeight)
         val radius = 24 * u
-        val blurred = framedCard && !scene && blur(c)
+        val blurred = calendar && framedCard && !scene && blur(c)
         if (blurred) drawBlur(canvas, image, rect, radius)
-        val color = drawColor(c).coerceIn(0, CARD_RGB.lastIndex)
+        val color = colorIndex
         val alpha = if (lightCard) 0xB3 else if (color == 0) (if (blurred) 0x6B else 0x9E) else (if (blurred) 0xAA else 0xD0)
         paint.style = Paint.Style.FILL
         paint.color = (alpha shl 24) or CARD_RGB[color]
-        if (framedCard) {
+        if (calendar && framedCard) {
             if (scene) drawScene(c, canvas, rect, radius)
             else canvas.drawRoundRect(rect, radius, radius, paint)
             paint.style = Paint.Style.STROKE
@@ -716,7 +741,7 @@ object LockCalendar {
 
         // Khung phía trên (QR / quote) luôn theo màu thẻ và làm nhòe đã chọn, kể cả khi thẻ thông tin dùng nền theo vị trí
         fun drawTopFrame(box: RectF) {
-            val frameBlur = if (framedCard) blur(c) else topBlur(c)
+            val frameBlur = if (savedFrame) blur(c) else topBlur(c)
             val frameAlpha = if (pinkCard) 0xB3 else if (color == 0) (if (frameBlur) 0x6B else 0x9E) else (if (frameBlur) 0xAA else 0xD0)
             if (frameBlur) drawBlur(canvas, image, box, radius)
             paint.style = Paint.Style.FILL
@@ -842,6 +867,8 @@ object LockCalendar {
         }
 
         // Chip địa điểm nằm ngay dưới dòng "Ngày ..." (canh phải)
+        if (!calendar) return
+
         if (withMap) drawMap(c, canvas, rect, gold, lightCard, u, rect.top + 28 * u + dayName.height)
         else if (!scene) drawArt(c, canvas, rect, gold, u)
 
@@ -1221,6 +1248,8 @@ object LockCalendar {
     }
 
     fun enable(c: Context): Boolean {
+        // Vừa bật tính năng thì lịch bật theo; đang bật sẵn (đổi ảnh nền) thì giữ lựa chọn
+        if (!isEnabled(c)) prefs(c).edit().putBoolean("calendar", true).apply()
         prefs(c).edit().putBoolean("enabled", true).remove("signature").apply()
         val ok = apply(c)
         if (ok) schedule(c) else prefs(c).edit().putBoolean("enabled", false).apply()
@@ -1311,8 +1340,9 @@ object LockCalendar {
     /** Hẹn vẽ lại: có nền theo vị trí thì 30 phút, chỉ có thẻ thời tiết thì theo chu kỳ widget người dùng chọn. RTC thường nên không đánh thức máy đang ngủ. */
     private fun scheduleScene(c: Context) {
         val alarms = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        if (!placeScene(c) && !showWeather(c)) return alarms.cancel(sceneIntent(c))
-        val minutes = if (placeScene(c)) WidgetRefresh.MIN_30 else WidgetRefresh.getMinutes(c)
+        val scene = showCalendar(c) && placeScene(c)
+        if (!scene && !showWeather(c)) return alarms.cancel(sceneIntent(c))
+        val minutes = if (scene) WidgetRefresh.MIN_30 else WidgetRefresh.getMinutes(c)
         val step = minutes * 60_000L
         val next = (System.currentTimeMillis() / step + 1) * step + 5_000L
         alarms.setAndAllowWhileIdle(AlarmManager.RTC, next, sceneIntent(c))
@@ -1347,7 +1377,7 @@ class LockWeatherWorker(context: Context, params: androidx.work.WorkerParameters
         if (LockCalendar.isEnabled(app) && LockCalendar.showWeather(app)) {
             try {
                 // Đi cùng hiệu ứng nền (30 phút) thì chỉ vẽ màn hình khóa; theo chu kỳ widget thì vẽ widget chung
-                WeatherService.syncWeather(app, refreshLocation = false, updateWidgets = !LockCalendar.placeScene(app))
+                WeatherService.syncWeather(app, refreshLocation = false, updateWidgets = !(LockCalendar.showCalendar(app) && LockCalendar.placeScene(app)))
             } catch (_: Exception) {
                 // Mất mạng: vẽ lại bằng dữ liệu cũ, giờ cập nhật trên thẻ cho biết độ mới
             }
@@ -1407,6 +1437,10 @@ internal fun LockCalendarPage(
     var weatherPlace by remember { mutableStateOf(LockCalendar.weatherPlace(app)) }
     var weatherFrame by remember { mutableStateOf(LockCalendar.weatherFrame(app)) }
     var confirmReset by remember { mutableStateOf(false) }
+    var showCalendar by remember {
+        LockCalendar.keepSomething(app)
+        mutableStateOf(LockCalendar.showCalendar(app))
+    }
     var showMap by remember { mutableStateOf(LockCalendar.showMap(app)) }
     var art by remember { mutableStateOf(LockCalendar.art(app)) }
     var cardColor by remember { mutableIntStateOf(LockCalendar.cardColor(app)) }
@@ -1454,8 +1488,27 @@ internal fun LockCalendarPage(
         LockCalendar.setSceneKind(app, sceneKind)
     }
 
+    // Các công tắc tự bật / tắt theo nhau: đọc lại đúng giá trị đã lưu
+    fun syncToggles() {
+        showCalendar = LockCalendar.showCalendar(app)
+        showWeather = LockCalendar.showWeather(app)
+        showQr = LockCalendar.showQr(app)
+        showQuote = LockCalendar.showQuote(app)
+        quoteDaily = LockCalendar.quoteDaily(app)
+    }
+
+    // Vừa có thẻ thời tiết: tải dữ liệu mới rồi vẽ lại cả bản xem trước
+    fun loadWeather() {
+        scope.launch {
+            WeatherService.syncWeather(app)
+            version++
+            LockCalendar.refreshAsync(app)
+        }
+    }
+
     fun resetAll() {
         LockCalendar.resetOptions(app)
+        showCalendar = LockCalendar.showCalendar(app)
         mode = LockCalendar.mode(app)
         atTop = LockCalendar.atTop(app)
         atBottom = LockCalendar.atBottom(app)
@@ -1498,7 +1551,7 @@ internal fun LockCalendarPage(
     }
 
     LaunchedEffect(mode, dim, version, atBottom, blur, cardColor, showMap, art, sceneKind, showQr, maskQr, enabled, customPos, atTop, birthdayDeco, cardFrame, photoBlur, blurAmount,
-        qrFrame, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily, showWeather, weatherPlace, weatherFrame) {
+        qrFrame, showCalendar, showQuote, quoteText, quoteFrame, quoteBold, quoteItalic, quoteUnderline, quoteColor, quoteDaily, showWeather, weatherPlace, weatherFrame) {
         delay(150)
         renderPreview()
     }
@@ -1525,7 +1578,10 @@ internal fun LockCalendarPage(
         }
     }
     DisposableEffect(Unit) {
-        onDispose { if (LockCalendar.quoteText(app) != firstQuoteText) LockCalendar.refreshAsync(app) }
+        onDispose {
+            LockCalendar.fillEmptyQuote(app)
+            if (LockCalendar.quoteText(app) != firstQuoteText) LockCalendar.refreshAsync(app)
+        }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -1579,6 +1635,7 @@ internal fun LockCalendarPage(
                             scope.launch {
                                 withContext(Dispatchers.IO) { if (on) LockCalendar.enable(app) else LockCalendar.disable(app) }
                                 enabled = LockCalendar.isEnabled(app)
+                                syncToggles()
                                 if (on && !enabled) toast("Máy không cho đặt hình khóa")
                                 busy = false
                             }
@@ -1590,6 +1647,18 @@ internal fun LockCalendarPage(
                 }
                 // Chưa bật thì ẩn hết các thẻ tùy chỉnh
                 if (enabled) {
+                LockCard(accentColor, palette) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiển thị lịch", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = showCalendar, onCheckedChange = {
+                            val hadWeather = showWeather
+                            LockCalendar.setShowCalendar(app, it)
+                            syncToggles()
+                            LockCalendar.refreshAsync(app)
+                            if (showWeather && !hadWeather) loadWeather()
+                        })
+                    }
+                }
                 // Ảnh nền: chọn ảnh và chỉnh độ tối chung một thẻ
                 LockCard(accentColor, palette) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1656,16 +1725,11 @@ internal fun LockCalendarPage(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Hiển thị thẻ thời tiết", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = showWeather, onCheckedChange = {
-                            showWeather = it
-                            if (it) { showQr = false; showQuote = false }
                             LockCalendar.setShowWeather(app, it)
+                            LockCalendar.keepSomething(app)
+                            syncToggles()
                             LockCalendar.refreshAsync(app)
-                            // Vừa bật: tải dữ liệu mới rồi vẽ lại cả bản xem trước
-                            if (it) scope.launch {
-                                WeatherService.syncWeather(app)
-                                version++
-                                LockCalendar.refreshAsync(app)
-                            }
+                            if (it) loadWeather()
                         })
                     }
                     if (showWeather) {
@@ -1692,9 +1756,9 @@ internal fun LockCalendarPage(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Hiển thị mã QR", Modifier.weight(1f).alpha(if (hasBank) 1f else 0.4f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = showQr && hasBank, enabled = hasBank, onCheckedChange = {
-                            showQr = it
-                            if (it) { showQuote = false; showWeather = false }
                             LockCalendar.setShowQr(app, it)
+                            LockCalendar.keepSomething(app)
+                            syncToggles()
                             LockCalendar.refreshAsync(app)
                         })
                     }
@@ -1724,9 +1788,10 @@ internal fun LockCalendarPage(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Hiển thị câu quote", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                         Switch(checked = showQuote, onCheckedChange = {
-                            showQuote = it
-                            if (it) { showQr = false; showWeather = false }
                             LockCalendar.setShowQuote(app, it)
+                            LockCalendar.fillEmptyQuote(app)
+                            LockCalendar.keepSomething(app)
+                            syncToggles()
                             LockCalendar.refreshAsync(app)
                         })
                     }
@@ -1734,8 +1799,9 @@ internal fun LockCalendarPage(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("Quote theo ngày", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                             Switch(checked = quoteDaily, onCheckedChange = {
-                                quoteDaily = it
                                 LockCalendar.setQuoteDaily(app, it)
+                                LockCalendar.fillEmptyQuote(app)
+                                syncToggles()
                                 LockCalendar.refreshAsync(app)
                             })
                         }
@@ -1829,11 +1895,12 @@ internal fun LockCalendarPage(
                         }
                     }
                 }
+                Box(Modifier.alpha(if (showCalendar) 1f else 0.4f)) {
                 LockCard(accentColor, palette) {
                     Text("Hiện cùng lịch", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     listOf("Bản tin sáng", "Hôm nay cần biết", "Sự kiện và việc cần làm").forEachIndexed { i, label ->
                         Row(
-                            Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                            Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = showCalendar) {
                                 mode = i
                                 LockCalendar.setMode(app, i)
                                 LockCalendar.refreshAsync(app)
@@ -1845,6 +1912,8 @@ internal fun LockCalendarPage(
                         }
                     }
                 }
+                }
+                Box(Modifier.alpha(if (showCalendar) 1f else 0.4f)) {
                 LockCard(accentColor, palette) {
                     Text("Hiển thị nền", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     LockCalendar.SCENE_NAMES.withIndex().chunked(3).forEach { row ->
@@ -1865,6 +1934,7 @@ internal fun LockCalendarPage(
                                     },
                                     accentColor = accentColor,
                                     palette = palette,
+                                    enabled = showCalendar,
                                     style = if (sceneKind == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     modifier = Modifier.weight(1f).height(40.dp)
@@ -1875,10 +1945,11 @@ internal fun LockCalendarPage(
                         }
                     }
                 }
+                }
                 // Tắt khung thẻ lịch thì màu thẻ chỉ còn dùng cho khung trên (nếu đang hiện)
                 val topFramed = (showQr && hasBank && qrFrame) || (showWeather && weatherFrame) ||
                     (showQuote && quoteFrame && !(showQr && hasBank) && !showWeather)
-                val colorEnabled = !placeScene && (cardFrame || topFramed)
+                val colorEnabled = if (showCalendar) !placeScene && (cardFrame || topFramed) else topFramed
                 Box(Modifier.alpha(if (colorEnabled) 1f else 0.4f)) {
                 LockCard(accentColor, palette) {
                     Text("Màu thẻ", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
@@ -1950,6 +2021,9 @@ internal fun LockCalendarPage(
                             ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         }
                     }
+                }
+                Box(Modifier.alpha(if (showCalendar) 1f else 0.4f)) {
+                LockCard(accentColor, palette) {
                     Text("Họa tiết", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     // Mỗi hàng 3 ô bằng nhau; hàng thiếu thì chừa ô trống để chip không bị giãn
                     val selected = when {
@@ -1988,6 +2062,7 @@ internal fun LockCalendarPage(
                                     },
                                     accentColor = accentColor,
                                     palette = palette,
+                                    enabled = showCalendar,
                                     style = if (selected == i) GlassPillStyle.SOLID else GlassPillStyle.GLASS,
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     modifier = Modifier.weight(1f).height(40.dp)
@@ -1997,19 +2072,20 @@ internal fun LockCalendarPage(
                         }
                     }
                 }
+                }
                 LockCard(accentColor, palette) {
                     Text("Hiệu ứng", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().alpha(if (showCalendar) 1f else 0.4f), verticalAlignment = Alignment.CenterVertically) {
                         Text("Mừng sinh nhật", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = birthdayDeco, onCheckedChange = {
+                        Switch(checked = birthdayDeco, enabled = showCalendar, onCheckedChange = {
                             birthdayDeco = it
                             LockCalendar.setBirthdayOn(app, it)
                             LockCalendar.refreshAsync(app)
                         })
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().alpha(if (showCalendar) 1f else 0.4f), verticalAlignment = Alignment.CenterVertically) {
                         Text("Hiện khung", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = cardFrame && !placeScene, onCheckedChange = {
+                        Switch(checked = cardFrame && !placeScene, enabled = showCalendar, onCheckedChange = {
                             if (!it) {
                                 // Tắt khung thì tắt làm nhòe; khung trên vẫn giữ lựa chọn nhòe cũ
                                 LockCalendar.setTopBlur(app, blur)
@@ -2027,14 +2103,26 @@ internal fun LockCalendarPage(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Làm nhòe sau thẻ", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = blur && cardFrame && !placeScene, onCheckedChange = {
-                            turnOffPlaceScene()
-                            if (it) {
-                                cardFrame = true
-                                LockCalendar.setCardFrame(app, true)
+                        // Tắt lịch: công tắc này chỉnh làm nhòe của thẻ trên, không đụng cài đặt của thẻ lịch
+                        val savedFrame = cardFrame || placeScene
+                        val blurOn = if (showCalendar) blur && cardFrame && !placeScene
+                            else if (savedFrame) blur else LockCalendar.topBlur(app)
+                        Switch(checked = blurOn, onCheckedChange = {
+                            if (showCalendar) {
+                                turnOffPlaceScene()
+                                if (it) {
+                                    cardFrame = true
+                                    LockCalendar.setCardFrame(app, true)
+                                }
+                                blur = it
+                                LockCalendar.setBlur(app, it)
+                            } else if (savedFrame) {
+                                blur = it
+                                LockCalendar.setBlur(app, it)
+                            } else {
+                                LockCalendar.setTopBlur(app, it)
+                                version++
                             }
-                            blur = it
-                            LockCalendar.setBlur(app, it)
                             LockCalendar.refreshAsync(app)
                         })
                     }
