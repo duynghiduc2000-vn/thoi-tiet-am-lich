@@ -40,7 +40,32 @@ internal object DiCayQuan {
         if (DiCayDip.isDayOff(day)) map["day_$g"] = chiCaPhe(goc["day_$g"].orEmpty())
         map["ansang_$g"] = anSang(goc["ansang_$g"].orEmpty(), boc(SANG, day, 11))
         map["com_$g"] = anTrua(goc["com_$g"].orEmpty(), boc(TRUA, day, 12))
+        map["cafe_$g"] = themGhe(goc["cafe_$g"].orEmpty())
         return map
+    }
+
+    /** Thêm ghế cho quán cà phê; ghế bên phải chỉ hiện cùng vợ / chồng. */
+    private fun themGhe(rows: List<String>): List<String> {
+        val out = ArrayList<String>()
+        for (row in rows) {
+            // Ghế vẽ trước người để người ngồi đè lên ghế
+            if (row.startsWith("#E3A67F|0|M 132 100")) out.addAll(ghe(111f, 117f, 146f))
+            if (row.startsWith("#E3A67F|0|M 230 100")) out.addAll(ghe(251f, 245f, 216f))
+            out.add(row)
+        }
+        return out
+    }
+
+    /** [ngoai], [trong]: hai mép lưng ghế; [truoc]: mép trước của mặt ghế. */
+    private fun ghe(ngoai: Float, trong: Float, truoc: Float): List<String> {
+        val huong = if (truoc > ngoai) 1f else -1f
+        fun khoi(a: Float, t: Float, b: Float, d: Float, mau: String) = o(minOf(a, b), t, maxOf(a, b), d, mau)
+        return listOf(
+            khoi(ngoai, 111f, trong, 157f, "#8A5A3C"),
+            khoi(ngoai - huong * 2f, 108f, trong + huong * 2f, 114f, "#A8714A"),
+            khoi(truoc - huong * 5f, 142f, truoc - huong * 1f, 157f, "#6B4030"),
+            khoi(ngoai, 137f, truoc, 143f, "#A8714A")
+        )
     }
 
     /** Bỏ đĩa bánh trên bàn. */
