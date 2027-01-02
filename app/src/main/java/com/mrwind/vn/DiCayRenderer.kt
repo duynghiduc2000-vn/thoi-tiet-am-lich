@@ -132,7 +132,7 @@ object DiCayRenderer : StyleRenderer {
             Scene.SLEEP -> {
                 // Sau 12h trưa thì "sáng mai" là ngày hôm sau, qua nửa đêm thì chính là hôm nay
                 val restNext = if (min >= 720) tomorrowOff else off
-                "Chúc ngủ ngon" to if (restNext) "Mai ngủ tới 8:00" else "Báo thức 05:30"
+                "Chúc ngủ ngon" to if (restNext) "${if (min >= 720) "Mai" else "Hôm nay"} ngủ tới 8:00" else "Báo thức 05:30"
             }
         }
     }

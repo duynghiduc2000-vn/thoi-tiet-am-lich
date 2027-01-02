@@ -117,7 +117,6 @@ internal object DiCayArt {
             DiCayRenderer.Scene.OVERTIME -> { indoor("vp_bg", "vp_cua", "lam"); draw("dd_tangca") }
         }
         if (!card) {
-            textScrim(cv)
             bottomBar(cv, minute, scene)
         }
         // Nền thẻ: cắt dải 20 đơn vị dưới cùng (chỗ của thanh chữ trên widget)
@@ -238,18 +237,6 @@ internal object DiCayArt {
     }
 
     // ---------- Lớp phủ ----------
-    private fun textScrim(cv: Canvas) {
-        fill.color = -0x1
-        fill.shader = RadialGradient(
-            20f, 35f, 150f, intArrayOf(0x88140A28.toInt(), 0x55140A28, 0x00140A28),
-            floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP
-        )
-        cv.drawRect(0f, 0f, 200f, 120f, fill)
-        fill.shader = RadialGradient(345f, 25f, 85f, 0x77140A28, 0x00140A28, Shader.TileMode.CLAMP)
-        cv.drawRect(250f, 0f, 360f, 120f, fill)
-        fill.shader = null
-    }
-
     /** Thanh dưới; vạch vàng là tiến độ ngày làm từ 06:00 đến 18:00. */
     private fun bottomBar(cv: Canvas, minute: Int, scene: DiCayRenderer.Scene) {
         rect(cv, 0f, 160f, 360f, 180f, 0xFF8F1D1A.toInt())
