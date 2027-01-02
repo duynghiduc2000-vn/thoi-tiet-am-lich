@@ -70,7 +70,7 @@ internal object DiCayArt {
             // Đèn lồng chỉ treo dịp Tết (chợ giữ nguyên); dd_tet không treo thêm đèn thứ hai
             if (id == "dd_tet" || (!festive && (!id.startsWith("cho_") || scene == DiCayRenderer.Scene.BIRTHDAY)))
                 rows = noLanterns(rows)
-            paint(target, rows, period, sky.lampsOn, family, sprites, school, female) { c, row -> tune(c, id, row, alone, family, scene) }
+            paint(target, rows, period, sky.lampsOn, family, sprites, school, female) { c, row -> tune(c, id, row, alone, family, scene, period) }
         }
 
         /** Lớp tiền cảnh: tô khối nhẹ và đổ bóng, dùng chung cho mọi cảnh. */
@@ -208,8 +208,17 @@ internal object DiCayArt {
 
     /** Dời / thu nhỏ vài nhóm nét để tranh không che nhau và chừa chỗ cho chữ. */
     private fun tune(cv: Canvas, id: String, row: String, alone: Boolean, family: PersonalInfo?,
-                     scene: DiCayRenderer.Scene): Boolean {
+                     scene: DiCayRenderer.Scene, period: Int): Boolean {
         val b = bounds(row) ?: return true
+        // Cây ven đường: thay nét cũ trong file cảnh bằng một hàm cây dùng chung
+        if (TREES.any { id.startsWith(it) }) {
+            val f = row.split('|')
+            if (f[0] == "#7A5138" && b.height() >= 25f) {
+                tree(cv, b.centerX(), b.bottom, b.width(), b.top, period)
+                return false
+            }
+            if (f[0] in LEAVES && f[1] == "0" && b.width() >= 14f && b.height() >= 14f) return false
+        }
         // Cả nhà 5 người: nới chỗ ngồi quanh bàn
         val crowded = id.startsWith("toi_") && family?.married == true && family.children >= 2
         // Giao thừa: ngước đầu xem pháo hoa
@@ -294,15 +303,33 @@ internal object DiCayArt {
             for (w in 0..1) rect(cv, x + 5f + w * 12f, top + 6f, x + 11f + w * 12f, top + 13f,
                 if (sky.lampsOn) 0xDDFFD66B.toInt() else 0xAAFFF4D6.toInt())
         }
-        for (x in listOf(118f, 262f)) tree(cv, x, 140f, dim)
+        for (x in listOf(118f, 262f)) tree(cv, x, 140f, 11f, 128f, sky.period)
     }
 
-    private fun tree(cv: Canvas, x: Float, y: Float, dim: Boolean) {
-        rect(cv, x - 1.5f, y - 16f, x + 1.5f, y, 0xAA7A5038.toInt())
-        val leaf = if (dim) 0xCC1F3D3A.toInt() else 0xCC6FAE62.toInt()
-        circle(cv, x, y - 22f, 9f, leaf)
-        circle(cv, x - 6f, y - 16f, 7f, leaf)
-        circle(cv, x + 6f, y - 16f, 7f, leaf)
+    private val TREES = listOf("pho", "com_", "cafe_", "choi", "ansang_", "vien_", "cay_")
+    private val LEAVES = setOf("#4F9447", "#57A04C", "#74B65C")
+
+    // Tán cây: mỗi bộ ba là (lệch ngang, lệch dọc, bán kính), tính theo bề rộng gốc
+    private val CROWN = floatArrayOf(-.72f, .22f, .56f, .72f, .22f, .56f, 0f, .32f, .66f,
+        -.48f, -.26f, .62f, .5f, -.22f, .6f, 0f, -.52f, .66f)
+
+    private fun tree(cv: Canvas, x: Float, base: Float, u: Float, top: Float, period: Int) {
+        oval(cv, x - u * .8f, base - 2.5f, x + u * .8f, base + 2.5f, 0x33301E10)
+        shape(cv, "M ${x - u * .22f} $base Q ${x - u * .08f} ${base - u * .4f} ${x - u * .09f} ${top - u * .2f} " +
+            "L ${x + u * .09f} ${top - u * .2f} Q ${x + u * .08f} ${base - u * .4f} ${x + u * .24f} $base Z",
+            color("#7A5138", period))
+        line.color = color("#7A5138", period)
+        line.strokeWidth = u * .09f
+        cv.drawLine(x, top + u * .35f, x - u * .45f, top - u * .15f, line)
+        cv.drawLine(x, top + u * .15f, x + u * .45f, top - u * .3f, line)
+        val y = top - u * .45f
+        // 3 lớp: viền tối, thân lá, mảng nắng
+        for ((hex, shift, scale) in listOf(Triple("#3F7D45", 0f, 1f), Triple("#57A04C", -.07f, .84f),
+                Triple("#7CC062", -.17f, .48f))) {
+            val c = color(hex, period)
+            for (i in CROWN.indices step 3)
+                circle(cv, x + (CROWN[i] + shift) * u, y + (CROWN[i + 1] + shift) * u, CROWN[i + 2] * u * scale, c)
+        }
     }
 
     /** Xe kem và bóng bay cho cảnh đi chơi. */
