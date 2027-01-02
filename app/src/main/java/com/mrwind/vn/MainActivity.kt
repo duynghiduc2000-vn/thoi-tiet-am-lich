@@ -3581,7 +3581,9 @@ private data class FeatureSearchTarget(
     /** Mục tìm kiếm của một chip kiểu widget: khi chọn sẽ chuyển tới Trang chủ và chọn luôn kiểu đó. */
     val widgetStyle: WidgetStyle? = null,
     /** Mục "Thêm ...": mở thẳng trang thêm ở tab Lịch tháng. 0 = Sự kiện, 1 = Sinh nhật, 2 = Kỷ niệm, 3 = Hóa đơn. */
-    val addKind: Int? = null
+    val addKind: Int? = null,
+    /** Chọn xong thì mở luôn trang "Thông tin trên màn hình khóa". */
+    val openLockScreen: Boolean = false
 )
 
 private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
@@ -3713,6 +3715,16 @@ private val FEATURE_SEARCH_TARGETS: List<FeatureSearchTarget> = listOf(
         "Giao diện, Hiệu ứng & Nhạc nền ứng dụng", MainTab.SETTINGS, ExpandableSection.APP_APPEARANCE_AUDIO,
         "app_and_widget_appearance_row_section",
         listOf("giao diện", "hiệu ứng", "nhạc nền", "âm thanh", "sáng tối", "chế độ tối", "dark mode", "nhạc")
+    ),
+    FeatureSearchTarget(
+        "Ảnh nền của bạn", MainTab.SETTINGS, ExpandableSection.LOCK_SCREEN, "wallpaper_section",
+        listOf("hình nền", "ảnh nền", "hình nền ứng dụng", "kho ảnh theo chủ đề", "chọn ảnh", "đổi ảnh", "wallpaper")
+    ),
+    FeatureSearchTarget(
+        "Thông tin trên màn hình khóa", MainTab.SETTINGS, ExpandableSection.LOCK_SCREEN, "wallpaper_section",
+        listOf("màn hình khóa", "hình khóa", "hình nền khóa", "hình nền", "khóa màn hình", "lịch trên màn hình khóa",
+            "làm mờ ảnh", "độ mờ ảnh", "hiện khung", "làm nhòe", "lock screen"),
+        openLockScreen = true
     ),
     FeatureSearchTarget(
         "Vị trí cập nhật thời tiết", MainTab.SETTINGS, ExpandableSection.LOCATION,
@@ -11916,6 +11928,11 @@ fun ThoiTietAmLichApp() {
                 if (t.section == ExpandableSection.TODAY_INFO) todayInfoBringIntoView.bringIntoView()
                 else countdownBringIntoView.bringIntoView()
             } catch (_: Exception) { }
+        }
+        if (t.openLockScreen) {
+            // Giống bấm dòng trong thẻ Hình nền; đóng trang khóa thì còn lại thẻ Hình nền
+            if (AppLock.isBasic(context)) showBasicLockedPopup = true
+            else showLockScreen = true
         }
         pendingSearchTarget = null
     }
