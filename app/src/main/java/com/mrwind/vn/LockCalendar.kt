@@ -1647,18 +1647,6 @@ internal fun LockCalendarPage(
                 }
                 // Chưa bật thì ẩn hết các thẻ tùy chỉnh
                 if (enabled) {
-                LockCard(accentColor, palette) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hiển thị lịch", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = showCalendar, onCheckedChange = {
-                            val hadWeather = showWeather
-                            LockCalendar.setShowCalendar(app, it)
-                            syncToggles()
-                            LockCalendar.refreshAsync(app)
-                            if (showWeather && !hadWeather) loadWeather()
-                        })
-                    }
-                }
                 // Ảnh nền: chọn ảnh và chỉnh độ tối chung một thẻ
                 LockCard(accentColor, palette) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1893,6 +1881,18 @@ internal fun LockCalendarPage(
                                 LockCalendar.refreshAsync(app)
                             })
                         }
+                    }
+                }
+                LockCard(accentColor, palette) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hiển thị lịch", Modifier.weight(1f), color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = showCalendar, onCheckedChange = {
+                            val hadWeather = showWeather
+                            LockCalendar.setShowCalendar(app, it)
+                            syncToggles()
+                            LockCalendar.refreshAsync(app)
+                            if (showWeather && !hadWeather) loadWeather()
+                        })
                     }
                 }
                 Box(Modifier.alpha(if (showCalendar) 1f else 0.4f)) {
