@@ -53,7 +53,6 @@ internal object DuongVeArt {
         if (index == pick(slot - 1)) index = (index + 1) % ROAD_SCENES.size
         // Nhà, phố lên đèn từ 18h đến trước 22h
         scene(context, cv, ROAD_SCENES[index], sky.period, lightsOn = minute / 60 in 18..21)
-        textScrim(cv)
         highway(cv, night)
         val rnd = kotlin.random.Random(slot * 31 + 7)
         val spots = listOf(28f to .7f, 108f to .42f, 255f to .5f, 292f to .6f, 334f to .95f)
@@ -89,7 +88,6 @@ internal object DuongVeArt {
         // Mỗi ngày gọi một món ngẫu nhiên: phở, cơm sườn, cà phê, nước mía
         val dishSeed = today.get(Calendar.YEAR) * 1000 + today.get(Calendar.DAY_OF_YEAR)
         scene(context, cv, DISHES[kotlin.random.Random(dishSeed).nextInt(DISHES.size)], sky.period)
-        textScrim(cv)
         tree(cv, 108f, 150f, .6f, mai, daysToTet)
         bike(cv, 52f, 158f, .72f, lamp = false, mai = mai)
         rain(cv, wx)
@@ -105,7 +103,6 @@ internal object DuongVeArt {
         rect(cv, 0f, 148f, 360f, 180f, 0xFF2B2740.toInt())
         scene(context, cv, "nhanghi", sky.period)
         scene(context, cv, if (female) "ngu_nu" else "ngu_nam", 0)
-        textScrim(cv)
         tree(cv, 112f, 150f, .6f, mai, daysToTet)
         bike(cv, 52f, 158f, .72f, lamp = false, mai = mai)
         rain(cv, wx)
@@ -298,11 +295,12 @@ internal object DuongVeArt {
     /** Quà Tết cột sau xe: hộp bánh chưng, túi quà, cành đào. */
     private fun cargo(cv: Canvas, mai: Boolean) {
         stroke(cv, 2f, -30f, 20f, -30f, 2.5f, INK)
+        // Cành ngả thấp ra sau để hoa không lấn lên dòng âm lịch
         line.color = WOOD
         line.strokeWidth = 1.6f
-        cv.drawPath(Path().apply { moveTo(8f, -42f); quadTo(2f, -66f, -12f, -68f) }, line)
-        cv.drawPath(Path().apply { moveTo(5f, -52f); quadTo(-6f, -50f, -12f, -54f) }, line)
-        for ((fx, fy) in listOf(-12f to -68f, -4f to -64f, -12f to -54f, 1f to -57f, -2f to -49f)) {
+        cv.drawPath(Path().apply { moveTo(8f, -34f); quadTo(-4f, -50f, -20f, -46f) }, line)
+        cv.drawPath(Path().apply { moveTo(2f, -40f); quadTo(-8f, -34f, -17f, -35f) }, line)
+        for ((fx, fy) in listOf(-20f to -46f, -12f to -48f, -17f to -35f, -7f to -43f, -6f to -34f)) {
             FlowerArt.flower(cv, fx, fy, 3.6f, mai, fx * 7f)
         }
         rect(cv, 1f, -45f, 19f, -30f, LEAF, 2f)
@@ -394,19 +392,6 @@ internal object DuongVeArt {
             i++
         }
         return path
-    }
-
-    /** Nền mờ sau chữ: đậm ở góc giờ / ngày, nhẹ ở góc thời tiết. */
-    private fun textScrim(cv: Canvas) {
-        fill.color = -0x1
-        fill.shader = RadialGradient(
-            20f, 40f, 175f, intArrayOf(0x99140A28.toInt(), 0x66140A28, 0x00140A28),
-            floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP
-        )
-        cv.drawRect(0f, 0f, 220f, 139f, fill)
-        fill.shader = RadialGradient(345f, 25f, 85f, 0x66140A28, 0x00140A28, Shader.TileMode.CLAMP)
-        cv.drawRect(250f, 0f, 360f, 120f, fill)
-        fill.shader = null
     }
 
     // ---------- Không khí Tết, cột mốc ----------
