@@ -33,9 +33,9 @@
             android:format24Hour="HH:mm"
             android:textColor="#FFFFFF"
             android:textSize="36dp"
-            android:shadowColor="#99000000"
-            android:shadowDy="1"
-            android:shadowRadius="4" />
+            android:shadowColor="#FF000000"
+            android:shadowDy="2"
+            android:shadowRadius="8" />
 
         <TextView
             android:id="@+id/w_dc_date"
@@ -46,9 +46,9 @@
             android:textStyle="bold"
             android:textColor="#FFFFFF"
             android:textSize="13dp"
-            android:shadowColor="#CC000000"
-            android:shadowDy="1"
-            android:shadowRadius="3" />
+            android:shadowColor="#FF000000"
+            android:shadowDy="2"
+            android:shadowRadius="8" />
 
         <TextView
             android:id="@+id/w_dc_lunar"
@@ -60,9 +60,9 @@
             android:maxLines="1"
             android:textColor="#FFFFFF"
             android:textSize="12.5dp"
-            android:shadowColor="#CC000000"
-            android:shadowDy="1"
-            android:shadowRadius="3" />
+            android:shadowColor="#FF000000"
+            android:shadowDy="2"
+            android:shadowRadius="8" />
     </LinearLayout>
 
     <LinearLayout
@@ -84,9 +84,9 @@
             android:textStyle="bold"
             android:textColor="#FFFFFF"
             android:textSize="24dp"
-            android:shadowColor="#99000000"
-            android:shadowDy="1"
-            android:shadowRadius="4" />
+            android:shadowColor="#FF000000"
+            android:shadowDy="2"
+            android:shadowRadius="8" />
 
         <TextView
             android:id="@+id/w_dc_place"
@@ -98,9 +98,9 @@
             android:ellipsize="end"
             android:textColor="#FFFFFF"
             android:textSize="11dp"
-            android:shadowColor="#99000000"
-            android:shadowDy="1"
-            android:shadowRadius="3" />
+            android:shadowColor="#FF000000"
+            android:shadowDy="2"
+            android:shadowRadius="8" />
     </LinearLayout>
 
     <TextView
